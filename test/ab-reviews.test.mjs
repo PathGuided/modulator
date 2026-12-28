@@ -62,7 +62,7 @@ test('a run without a review contrast stops before Pi starts, or warns when the 
   writeFileSync(pi, `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
 appendFileSync(${JSON.stringify(called)}, 'x');
-if (process.env.PI_MODULATOR_STATE_DIR) appendFileSync(process.env.PI_MODULATOR_STATE_DIR + '/ab-build.jsonl', '{"type":"activated"}\\n');
+if (process.env.MODULATOR_STATE_DIR) appendFileSync(process.env.MODULATOR_STATE_DIR + '/ab-build.jsonl', '{"type":"activated"}\\n');
 console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', content: [], usage: { cost: { total: 0 } } } }));
 `, { mode: 0o755 });
   const run = (...args) => spawnSync(process.execPath, [

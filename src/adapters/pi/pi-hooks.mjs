@@ -497,7 +497,6 @@ export function createPiHookController({
   // Runs executable checks by other models: { models, replacesReview, search(params), replay(found, params) }.
   witness = null,
   disabledRules = [], // Also turns off built-in guards, see `config/builtin-guards.mjs`.
-  env = process.env, // Their variables are read from here.
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
 } = {}) {
@@ -593,7 +592,7 @@ export function createPiHookController({
   const rothermelVerifiedTests = new Set();
   let rothermelRefusals = 0;
 
-  const guardOn = (id) => isGuardEnabled(id, { model, disabledRules, env });
+  const guardOn = (id) => isGuardEnabled(id, { model, disabledRules });
 
   /** Add the note of a built-in guard, unless it is off, already reported this or reached its limit. */
   function addGuardNote(notes, id, build) {
@@ -960,7 +959,6 @@ export function createPiHookController({
       cwd: sessionCwd,
       eventType: 'start',
       disabledRules,
-      env,
       role,
       elapsedMs: elapsedMs(),
       maxElapsedMs,

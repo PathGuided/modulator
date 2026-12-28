@@ -5,7 +5,8 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { spawn } from 'node:child_process';
-import { delimiter } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { redactText } from '../../packs/record-store.mjs';
 import { reviewerEnv } from './spawn-review.mjs';
 
@@ -35,9 +36,13 @@ function readAnswer(stdout) {
 }
 
 async function main() {
-  // Probes have the same PATH in their first run, and must not start a model. They have MODULATOR_REVIEW_DEPTH too,
-  // but only the search gets Pi's own variable.
-  if (!process.env.PI_MODULATOR_REVIEW_DEPTH) return fail('pi: command not found', 127);
+  // Probes have the same PATH in their first run, and must not start a model. They run after the search, so only
+  // the first start of this script is the search.
+  try {
+    writeFileSync(join(scriptDir, 'started'), '', { flag: 'wx' });
+  } catch {
+    return fail('pi: command not found', 127);
+  }
   const child = spawn('claude', [
     '-p', '--output-format', 'json', '--tools', TOOLS, '--allowedTools', TOOLS, '--add-dir', probeDir,
     '--setting-sources', 'user', '--settings', '{"disableAllHooks":true}', '--strict-mcp-config', '--disable-slash-commands',

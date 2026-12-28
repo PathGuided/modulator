@@ -52,7 +52,7 @@ export const CLAUDE_CODE_BUILT_IN_RULES = Object.freeze({
 /** The bundled rules that this adapter turns off itself, with the reason. A second look alone does not turn on the first review. */
 export const claudeCodeDisabledRules = ({ review }) => ({
   ...CLAUDE_CODE_BUILT_IN_RULES,
-  ...(review ? {} : { 'fresh-self-review': 'no reviewer is set; CLAUDE_MODULATOR_REVIEW_MODEL turns it on' }),
+  ...(review ? {} : { 'fresh-self-review': 'no reviewer is set; "modulator config set review_model <provider/model>" turns it on' }),
 });
 
 // Claude Code replaces a hook text over 10,000 characters with a file reference.

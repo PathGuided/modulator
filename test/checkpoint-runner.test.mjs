@@ -312,7 +312,7 @@ async function complete(_model, context) {
     cwd: process.cwd(),
     argv,
     hasGitDirEnv: Object.keys(process.env).some((k) => k.startsWith('GIT_')),
-    hasModulatorEnv: Object.keys(process.env).some((k) => k.startsWith('PI_MODULATOR_') || k === 'MODULATOR_SHADOW'),
+    hasModulatorEnv: Object.keys(process.env).some((k) => k.startsWith('PI_MODULATOR_')),
     prompt,
   };
   appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(logEntry) + '\\n');
@@ -2056,8 +2056,7 @@ describe('Isolated Pi CLI Checkpoint Runner (fake Pi shim)', () => {
       env: {
         ...process.env,
         GIT_DIR: '/should/be/scrubbed',
-        PI_MODULATOR_MODE: 'active',
-        MODULATOR_SHADOW: '1',
+        PI_MODULATOR_AB_STAGE: 'build',
       },
     });
 

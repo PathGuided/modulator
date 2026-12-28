@@ -68,6 +68,7 @@ async function runInProcessPi({
   prompt,
   responses,
   env = {},
+  flags = {}, // Extension flags, as if given on the command line.
   queue,
   setup,
 }) {
@@ -77,17 +78,8 @@ async function runInProcessPi({
   const schedule = join(agentDir, 'schedule.json');
   const envPatch = {
     PI_MODULATOR_YOKED_SCHEDULE: queue ? schedule : '',
-    PI_MODULATOR_STATE_DIR: agentDir,
-    MODULATOR_TRUST_STORE: '',
-    PI_MODULATOR_TRUST_STORE: '',
-    PI_MODULATOR_RECORDS_DIR: join(agentDir, 'records'),
-    MODULATOR_SHADOW: '',
-    MODULATOR_DISABLE_RULES: '',
-    PI_MODULATOR_DISABLE_RULES: '',
-    PI_MODULATOR_PROFILE: 'deepseek-official-v2',
-    PI_MODULATOR_ROLE: 'ambient',
-    PI_MODULATOR_SPEC: '',
-    PI_MODULATOR_OFF: '',
+    MODULATOR_STATE_DIR: agentDir,
+    MODULATOR_ROLE: 'ambient',
     PI_MODULATOR_PRESERVE_TOOLS: '',
     ...env,
   };
@@ -138,6 +130,9 @@ async function runInProcessPi({
       model,
       sessionManager: piAgent.SessionManager.inMemory(),
     });
+    for (const [name, value] of Object.entries({ 'modulator-profile': 'deepseek-official-v2', ...flags })) {
+      session.extensionRunner.setFlagValue(name, value);
+    }
     await session.bindExtensions({});
 
     const events = [];
@@ -236,7 +231,7 @@ test('Pi integration: ambient hooks fire on habits, stay zero-byte when silent, 
   const shadow = await runInProcessPi({
     prompt: 'Inspect and edit routes.',
     responses: steps,
-    env: { MODULATOR_SHADOW: '1' },
+    env: { MODULATOR_MODE: 'silent' },
   });
   assert.equal(JSON.stringify(shadow.contexts[0]).includes('[env-fact-sheet]'), false);
   assert.ok(shadow.toolResults.every(r => r.appendedTexts.length === 0));
@@ -410,7 +405,7 @@ test('Pi integration: agent_before_settle forces one continuation turn when mode
 test('Pi integration: the harness tool selection survives activation of review contract tools', async () => {
   const result = await runInProcessPi({
     prompt: 'Review the change.',
-    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_PRESERVE_TOOLS: '1' },
+    env: { MODULATOR_ROLE: 'review', PI_MODULATOR_PRESERVE_TOOLS: '1' },
     responses: [() => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', {
       verdict: 'pass', findings: [], summary: 'Reviewed.',
     })], { stopReason: 'toolUse' })],
@@ -426,10 +421,8 @@ test('Pi integration: study replays exact trigger text after the current and pre
   const responses = [read('missing.mjs'), read('README.md'), read('README.md'), () => piAi.fauxAssistantMessage('Done')];
   const run = (arm, queue) => runInProcessPi({
     responses, prompt: 'Read files.', queue,
-    env: {
-      PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build',
-      PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_TIMING_ARM: arm,
-    },
+    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_TIMING_ARM: arm },
+    flags: { 'modulator-engine': 'v2', 'modulator-profile': '', 'modulator-no-review': true },
   });
   const trigger = await run('t2-trigger');
   const msg = trigger.observations.find(row => row.rule_id === 'missing-path');
@@ -453,10 +446,8 @@ test('Pi integration: study replays exact trigger text after the current and pre
 test('Pi integration: study silences only the chosen rule', async () => {
   const result = await runInProcessPi({
     prompt: 'Update a file.',
-    env: {
-      PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build',
-      PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_SILENT_RULES: 'use-edit-tools',
-    },
+    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_SILENT_RULES: 'use-edit-tools' },
+    flags: { 'modulator-engine': 'v2', 'modulator-profile': '', 'modulator-no-review': true },
     responses: [
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: "cat > src/tmp.mjs <<'EOF'\nexport const x = 1;\nEOF" })], { stopReason: 'toolUse' }),
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'missing.mjs' })], { stopReason: 'toolUse' }),
@@ -481,10 +472,8 @@ test('Pi integration: a study candidate pack applies as an approved team pack an
   try {
     const result = await runInProcessPi({
       prompt: 'Update the routes.',
-      env: {
-        PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1',
-        PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_TIMING_ARM: 't2-trigger', PI_MODULATOR_AB_CANDIDATE_PACK: packPath,
-      },
+      env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_TIMING_ARM: 't2-trigger', PI_MODULATOR_AB_CANDIDATE_PACK: packPath },
+      flags: { 'modulator-engine': 'v2', 'modulator-profile': '', 'modulator-no-review': true },
       setup: ({ dir, stateDir }) => {
         const repoPack = join(dir, '.modulator', 'pack.json');
         mkdirSync(join(dir, '.modulator'));
@@ -523,7 +512,7 @@ test('Pi integration: hanging commands are stopped at the limits a team pack set
   const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
   const result = await runInProcessPi({
     prompt: 'Run the tests.',
-    env: { PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-engine': 'v2', 'modulator-profile': '', 'modulator-no-review': true },
     // Raise or lower the limit the documented way: override the bundled rules by ID, then approve the pack.
     setup: ({ dir, stateDir }) => {
       const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
@@ -570,7 +559,7 @@ test('Pi integration: an unread diff holds a build open only when a team pack tu
   const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
   const run = setup => runInProcessPi({
     prompt: 'Add tests.',
-    env: { PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-engine': 'v2', 'modulator-profile': '', 'modulator-no-review': true },
     setup,
     responses: [
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('write', {
@@ -609,7 +598,7 @@ test('Pi integration: a team file check refuses a finish until its command has p
   const use = (name, args) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall(name, args)], { stopReason: 'toolUse' });
   const run = await runInProcessPi({
     prompt: 'Add a file.',
-    env: { PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-engine': 'v2', 'modulator-profile': '', 'modulator-no-review': true },
     setup: ({ dir, stateDir }) => {
       const pack = JSON.parse(/```json\r?\n([\s\S]*?)```/.exec(readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8'))[1]);
       pack.rules[0].when.params.globs = ['src/**'];
@@ -636,7 +625,7 @@ test('Pi integration: a session without a UI warns once on stderr when records c
   t.mock.method(process.stderr, 'write', text => written.push(String(text)));
   const run = await runInProcessPi({
     prompt: 'Read a missing file',
-    env: { PI_MODULATOR_PROFILE: '', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-profile': '', 'modulator-no-review': true },
     // Replace the records folder with a file, which fails on every platform and for every user.
     setup: ({ stateDir }) => writeFileSync(file = join(stateDir, 'records'), ''),
     responses: [

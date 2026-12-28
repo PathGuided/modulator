@@ -162,10 +162,10 @@ export function splitThinking(reference) {
 }
 
 /** Model and thinking level of an extra check. Without its own level it uses the build's (adjusted by workload policy when set), and never more than `high`. */
-export function extraCheckModel(reference, buildThinking = null, { workload = null, env = process.env } = {}) {
+export function extraCheckModel(reference, buildThinking = null, { workload = null } = {}) {
   const { model, thinking } = splitThinking(reference);
   const resolved = workload
-    ? resolveWorkloadThinking(model, workload, buildThinking, { env, explicitThinking: thinking }).thinking
+    ? resolveWorkloadThinking(model, workload, buildThinking, { explicitThinking: thinking }).thinking
     : (thinking ?? buildThinking);
   return { model, thinking: ['xhigh', 'max'].includes(resolved) ? 'high' : resolved };
 }
@@ -237,17 +237,19 @@ async function runOnHost({ piAgent, modelRegistry, currentModel }, reference, op
 }
 
 /**
- * Review the isolated copy at `workspacePath` in a new session. `createExtension(env)` returns the
- * extension of that session, which reads its settings from `env` only. See `runOnHost` for the rest.
+ * Review the isolated copy at `workspacePath` in a new session. `createExtension(options)` returns the
+ * extension of that session, which takes its settings from `options` only. See `runOnHost` for the rest.
  *
- * A review that ends on a network or provider failure starts again once, after `retryDelayMs`. Pi has
- * then already repeated the request. `isTransientError(message)` says which failures can pass.
+ * After Pi finishes its own retries, restart a transiently failed review once if budget remains.
  */
 export async function runPiSubsessionReview(params) {
-  const { signal, isTransientError, retryDelayMs = 10_000 } = params;
+  const { signal, piAi, maxSpendUsd, retryDelayMs = 10_000 } = params;
   const first = await reviewOnce(params);
   const { failedMessage, ...result } = first;
-  if (!failedMessage || signal?.aborted || !isTransientError?.(failedMessage)) return result;
+  if (!failedMessage || signal?.aborted || !piAi) return result;
+  if (Number.isFinite(maxSpendUsd) && result.usage?.spend_usd >= maxSpendUsd) return result;
+  // Pi handles context overflow separately, even when the error also matches a transient pattern.
+  if (piAi.isContextOverflow(failedMessage) || !piAi.isRetryableAssistantError(failedMessage)) return result;
   const cancelled = await sleep(retryDelayMs, false, { signal }).catch(() => true);
   if (cancelled) return { ...result, verdict: 'cancelled', error: 'Isolated review cancelled' };
   const { failedMessage: _, ...second } = await reviewOnce({
@@ -280,36 +282,36 @@ async function reviewOnce(params) {
     task, reviewBrief, request !== reviewBrief ? request : null,
   ].filter(Boolean).join('\n\n');
   // The reviewer's settings. The builder shares this process, so process.env stays as it is.
-  const env = { ...process.env };
-  // A parent's Git directory or index would redirect probes to its checkout.
-  // Rules the user turned off stay off in the review.
-  for (const key of Object.keys(env)) {
-    if (key === 'PI_MODULATOR_DISABLE_RULES') continue;
-    if (key.startsWith('GIT_') || key.startsWith('PI_MODULATOR_') || key === 'MODULATOR_SHADOW') delete env[key];
-  }
+  // A parent's Git directory or index would redirect probes to its checkout, and a study
+  // variable would make the review a part of the study.
+  const env = Object.fromEntries(Object.entries(process.env)
+    .filter(([key]) => !key.startsWith('GIT_') && !key.startsWith('PI_MODULATOR_')));
+  Object.assign(env, {
+    MODULATOR_ROLE: 'review', MODULATOR_MODE: 'active', MODULATOR_REVIEW_DEPTH: String(reviewDepth),
+    // It does not read the user config again, because the check that this file is outside the
+    // project would look at the copy instead. What the build read from it is passed below.
+    MODULATOR_USER_CONFIG: '',
+  });
   // The reviewer checks these folders against its copy, so it would accept one
   // inside the project and change the project under review. Such a folder moves
   // next to the copy, which is deleted after the review.
   const outsideProject = (dir, name) =>
     isPathOutsideCheckout(dir, params.projectRoot) ? dir : join(params.containerPath, name);
-  if (env.MODULATOR_EVENTS_DIR?.trim()) {
-    env.MODULATOR_EVENTS_DIR = outsideProject(env.MODULATOR_EVENTS_DIR.trim(), 'events');
-  }
-  Object.assign(env, {
-    PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_ROLE: 'review', PI_MODULATOR_MODE: 'active',
-    // The review leaves out the same rules as the build. It does not read the user config again, because
-    // the check that this file is outside the project would look at the copy instead.
-    MODULATOR_USER_CONFIG: '',
-    ...(params.disabledRules && { PI_MODULATOR_DISABLE_RULES: params.disabledRules.join(',') }),
-    PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_REVIEW_DEPTH: String(reviewDepth),
-    PI_MODULATOR_STATE_DIR: outsideProject(params.stateDir, 'state'),
-    PI_MODULATOR_RECORDS_DIR: outsideProject(params.recordsDir, 'records'),
-  });
+  const options = {
+    env,
+    noReview: true,
+    // Rules the user turned off stay off in the review.
+    disabledRules: params.disabledRules ?? [],
+    modelProfiles: params.modelProfiles ?? [],
+    stateDir: outsideProject(params.stateDir, 'state'),
+    recordsDir: outsideProject(params.recordsDir, 'records'),
+    eventsDir: params.eventsDir ? outsideProject(params.eventsDir, 'events') : null,
+  };
 
   let verdict = null;
   let usedTool = false;
   const { error, usage, failedMessage } = await runOnHost(params, model, {
-    cwd: workspacePath, thinking, tools: REVIEW_TOOLS, extensionFactories: [params.createExtension(env)],
+    cwd: workspacePath, thinking, tools: REVIEW_TOOLS, extensionFactories: [params.createExtension(options)],
     input, signal, onUsage: params.onUsage,
     onMessage(msg) {
       // A failed request is not a reply, so it does not take back an accepted verdict.
@@ -459,9 +461,9 @@ function secondLookPrompt({ spec, task, diff, interfaceCone = '' }) {
  */
 export async function runPiSecondLook({
   root, baseSha = null, model: reference, thinking: buildThinking = null, spec = null, task = '',
-  remainingMs = Infinity, signal = null, env = process.env, disabledRules = [], ...host
+  remainingMs = Infinity, signal = null, disabledRules = [], ...host
 }) {
-  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'second_look', env });
+  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'second_look' });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
   const timeoutMs = Math.floor(Math.min(SECOND_LOOK_TIMEOUT_MS, remainingMs));
   if (!(timeoutMs > 0)) return { skipped: 'the time limit was reached' };

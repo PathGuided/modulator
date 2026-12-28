@@ -23,8 +23,9 @@ import {
   readReviewOutput,
   readTranscriptPrompts,
   resolveHookConfig,
-  resolveReviewConfig,
+  REVIEW_TIMEOUT_MS,
   reviewerArgs,
+  runClaudeCodeReview,
   sessionFileName,
 } from '../src/adapters/claude-code/index.mjs';
 
@@ -46,7 +47,7 @@ const STACK_FILES = {
 };
 
 /** Answer hooks one after the other for one session in a real Git checkout, as Claude Code does. */
-function createSession(t, { files = STACK_FILES.python, env = {} } = {}) {
+function createSession(t, { files = STACK_FILES.python, env = {}, user = {} } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'claude-code-adapter-')));
   t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
   const repo = join(outer, 'repo');
@@ -55,6 +56,10 @@ function createSession(t, { files = STACK_FILES.python, env = {} } = {}) {
   mkdirSync(bin);
   // A check whose program is not installed does not hold a finish. This one only has to exist: `bash` reports its result.
   writeFileSync(join(bin, 'pytest'), '', { mode: 0o755 });
+  // A configured model must never start the reviewer of the machine that runs the tests.
+  for (const name of ['claude', 'pi']) writeFileSync(join(bin, name), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const userConfig = join(outer, 'user.json');
+  writeFileSync(userConfig, JSON.stringify({ notices: 'off', ...user }));
   const write = (path, text) => {
     mkdirSync(join(repo, path, '..'), { recursive: true });
     writeFileSync(join(repo, path), text);
@@ -72,7 +77,7 @@ function createSession(t, { files = STACK_FILES.python, env = {} } = {}) {
     async raw(stdin, extraEnv = {}) {
       const child = spawn(process.execPath, [HOOK], {
         cwd: repo,
-        env: { ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', MODULATOR_NOTICES: 'off', CLAUDE_PROJECT_DIR: repo, ...session.env, ...extraEnv },
+        env: { ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: userConfig, CLAUDE_PROJECT_DIR: repo, ...session.env, ...extraEnv },
       });
       let stdout = '';
       session.stderr = '';
@@ -121,7 +126,7 @@ const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('nod
 const { execFileSync } = require('node:child_process');
 const log = ${JSON.stringify(log)};
 const nth = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\\n').length : 0;
-const entry = { args: process.argv.slice(2), cwd: process.cwd(), prompt: readFileSync(0, 'utf8'), depth: process.env.MODULATOR_CLAUDE_REVIEW_DEPTH };
+const entry = { args: process.argv.slice(2), cwd: process.cwd(), prompt: readFileSync(0, 'utf8'), depth: process.env.MODULATOR_REVIEW_DEPTH };
 // A reviewer that is itself Claude Code would run this hook.
 entry.hook = execFileSync(process.execPath, [${JSON.stringify(HOOK)}], { encoding: 'utf8', input: JSON.stringify({
   hook_event_name: 'Stop', session_id: ${JSON.stringify(session.id)}, cwd: process.cwd(), stop_hook_active: false }) }).trim();
@@ -180,8 +185,8 @@ describe('Claude Code adapter contract', () => {
   });
 
   it('builds a settings block that registers every handled event', () => {
-    const { env, hooks } = buildClaudeSettingsSnippet({ hookPath: HOOK, role: 'build', secondLook: 'pi:openai/gpt-5' });
-    assert.deepEqual(env, { CLAUDE_MODULATOR_ROLE: 'build', CLAUDE_MODULATOR_SECOND_LOOK: 'pi:openai/gpt-5' });
+    const { env, hooks } = buildClaudeSettingsSnippet({ hookPath: HOOK, role: 'build' });
+    assert.deepEqual(env, { MODULATOR_ROLE: 'build' });
     assert.deepEqual(Object.keys(hooks).sort(), [...HOOK_EVENTS].sort());
     for (const [{ hooks: [command] }] of Object.values(hooks)) {
       assert.deepEqual([command.type, command.command, command.args], ['command', 'node', [HOOK]]);
@@ -189,23 +194,17 @@ describe('Claude Code adapter contract', () => {
     const matcher = new RegExp(`^(?:${hooks.PreToolUse[0].matcher})$`);
     assert.ok(['Bash', 'MultiEdit', 'Glob'].every((tool) => matcher.test(tool)));
     // Both reviews of one finish must fit, or Claude Code kills the hook during the second.
-    assert.ok(hooks.Stop[0].hooks[0].timeout * 1000 > 2 * resolveReviewConfig({}).timeoutMs);
+    assert.ok(hooks.Stop[0].hooks[0].timeout * 1000 > 2 * REVIEW_TIMEOUT_MS);
     assert.throws(() => buildClaudeSettingsSnippet({ hookPath: 'hook.mjs' }), /absolute/);
     assert.throws(() => buildClaudeSettingsSnippet({ hookPath: HOOK, role: 'review' }), /role/);
   });
 
-  it('reads settings, with the Claude Code variable before the shared one', () => {
-    const cfg = resolveHookConfig({ MODULATOR_ROLE: 'chat', CLAUDE_MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent', MODULATOR_STATE_DIR: '/s' });
-    assert.deepEqual([cfg.role, cfg.mode, cfg.autoBuild, cfg.maxFinishRefusals, cfg.review, cfg.secondLook], ['build', 'silent', false, 3, null, null]);
-    assert.deepEqual(resolveReviewConfig({ CLAUDE_MODULATOR_REVIEW_CMD: '/opt/pi', CLAUDE_MODULATOR_SECOND_LOOK: 'claude:opus' }), {
-      review: { kind: 'pi', program: '/opt/pi', model: null },
-      secondLook: { kind: 'claude', program: 'claude', model: 'opus' },
-      timeoutMs: 240_000,
-    });
-    for (const [name, value] of [
-      ['ROLE', 'review'], ['MODE', 'loud'], ['MAX_FINISH_REFUSALS', '9'], ['SECOND_LOOK', '1'],
-      ['REVIEW_CMD', 'claude -p'], ['REVIEW_TIMEOUT_SECONDS', '0'],
-    ]) assert.throws(() => resolveHookConfig({ [`CLAUDE_MODULATOR_${name}`]: value }), new RegExp(name), name);
+  it('reads the role, mode and state folder of one session', () => {
+    const cfg = resolveHookConfig({ MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent', MODULATOR_STATE_DIR: '/s' });
+    assert.deepEqual([cfg.role, cfg.mode, cfg.maxFinishRefusals, cfg.review, cfg.secondLook], ['build', 'silent', 3, null, null]);
+    for (const [name, value] of [['MODULATOR_ROLE', 'review'], ['MODULATOR_MODE', 'loud']]) {
+      assert.throws(() => resolveHookConfig({ [name]: value }), new RegExp(name), name);
+    }
   });
 });
 
@@ -274,7 +273,7 @@ describe('Claude Code observations', () => {
     const pi = reviewerArgs({ kind: 'pi', model: 'openai/gpt-5' });
     assert.equal(pi[pi.indexOf('--tools') + 1], 'read,grep,find,ls');
     assert.ok(pi.includes('--no-extensions'));
-    assert.deepEqual(reviewerArgs({ kind: 'custom', model: 'x' }), []);
+    assert.throws(() => reviewerArgs({ kind: 'custom', model: 'x' }), /Unknown reviewer/);
   });
 });
 
@@ -306,8 +305,12 @@ describe('Claude Code session store', () => {
 });
 
 describe('Claude Code hook process', { concurrency: 4 }, () => {
-  const BUILD = { CLAUDE_MODULATOR_ROLE: 'build' };
-  const REVIEW = { ...BUILD, CLAUDE_MODULATOR_STACK: 'none', CLAUDE_MODULATOR_REVIEW_CMD: 'claude' };
+  const BUILD = { MODULATOR_ROLE: 'build' };
+  // A build with a review model and no stack rules.
+  const REVIEW = {
+    env: BUILD, user: { review_model: 'anthropic/opus' },
+    files: { ...STACK_FILES.python, '.modulator/config.json': '{"stacks":[]}' },
+  };
 
   for (const { files, path, texts, check, rule } of [
     { files: STACK_FILES.python, path: 'app.py', texts: ['x = 2\n', 'x = 3\n'], check: 'pytest', rule: 'python-pytest-before-finish' },
@@ -432,14 +435,13 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
   });
 
   it('honors project and session choices during pnpm rediscovery after a manager switch', async (t) => {
-    for (const [env, extra] of [
-      [{ CLAUDE_MODULATOR_STACK: 'none' }, {}],
-      [{ CLAUDE_MODULATOR_DISABLE_RULES: 'pnpm-manager-change' }, {}],
+    for (const [user, extra] of [
+      [{ disabled_rules: ['pnpm-manager-change'] }, {}],
       [{}, { '.modulator/config.json': '{"stacks":[]}' }],
       [{}, { 'package-lock.json': '{}' }],
     ]) {
       const files = { 'package.json': '{"packageManager":"npm@10"}', 'pnpm-lock.yaml': 'lockfileVersion: 9\n', ...extra };
-      const session = createSession(t, { files, env: { ...BUILD, ...env } });
+      const session = createSession(t, { files, env: BUILD, user });
       const file_path = join(session.repo, 'package.json');
       const output = await session.hook('PostToolUse', {
         tool_name: 'Edit', tool_use_id: 'switch',
@@ -542,7 +544,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
   });
 
   it('lets every refused session finish: unchanged work once, changing work up to the limit', async (t) => {
-    const session = createSession(t, { env: { ...BUILD, CLAUDE_MODULATOR_MAX_FINISH_REFUSALS: '2' } });
+    const session = createSession(t, { env: BUILD });
     await session.start();
     await session.edit('app.py', 'x = 2\n');
     assert.equal((await session.stop()).decision, 'block');
@@ -550,15 +552,15 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.equal(ended.decision, undefined);
     assert.match(ended.systemMessage, /python-pytest-before-finish/);
 
-    const busy = createSession(t, { env: { ...BUILD, CLAUDE_MODULATOR_MAX_FINISH_REFUSALS: '2' } });
+    const busy = createSession(t, { env: BUILD });
     await busy.start();
     const decisions = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       await busy.edit('app.py', `x = ${i + 2}\n`);
       decisions.push((await busy.stop(i > 0)).decision ?? 'allow');
       if (decisions.at(-1) === 'allow') break;
     }
-    assert.deepEqual(decisions, ['block', 'block', 'allow']);
+    assert.deepEqual(decisions, ['block', 'block', 'block', 'allow']);
 
     // Without saved state nothing counts the refusals.
     busy.id = 'unknown-session';
@@ -577,15 +579,6 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
         assert.ok(records.every((record) => record.delivery.status === status && record.delivery.injected_bytes === 0));
       }
     }
-  });
-
-  it('changes a chat session to build at its first project edit when asked to', async (t) => {
-    const session = createSession(t, { env: { CLAUDE_MODULATOR_AUTO_BUILD: '1' } });
-    await session.start();
-    await session.edit('../plan.md', 'A plan outside the project\n');
-    assert.deepEqual(await session.stop(), {});
-    await session.edit('app.py', 'x = 2\n');
-    assert.match((await session.stop()).reason, /python-pytest-before-finish/);
   });
 
   it('sends a reminder again after each compaction, and once each time', async (t) => {
@@ -625,7 +618,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
   });
 
   it('keeps open checks and the review allowance after a compaction', { skip: NOT_WINDOWS }, async (t) => {
-    const session = createSession(t, { env: { ...BUILD, CLAUDE_MODULATOR_REVIEW_CMD: 'claude' } });
+    const session = createSession(t, { env: BUILD, user: REVIEW.user });
     const reviews = installReviewer(session, [PASS, PASS]);
     const selectNothing = () => session.bash('pytest -k nothing', { code: 5, output: '3 deselected / 0 selected' });
     await session.start();
@@ -635,7 +628,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.match(contextOf(await selectNothing()), /ran no selected tests/);
     assert.match((await session.stop()).reason, /python-pytest-before-finish/);
     await session.bash('pytest', { output: '3 passed' });
-    assert.match((await session.stop(true)).systemMessage, /review \(claude\) passed/);
+    assert.match((await session.stop(true)).systemMessage, /review \(claude, opus\) passed/);
 
     await session.hook('SessionStart', { source: 'compact' });
     await session.edit('app.py', 'x = 3\n');
@@ -692,11 +685,11 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
   });
 
   it('reviews a frozen copy, returns the findings and accepts the repair', { skip: NOT_WINDOWS }, async (t) => {
-    const session = createSession(t, { env: REVIEW });
+    const session = createSession(t, REVIEW);
     const reviews = installReviewer(session, [NEEDS_FIX, PASS]);
     session.write('SPEC.md', 'x must stay positive.\n');
-    session.env = { ...REVIEW, CLAUDE_MODULATOR_SPEC: 'SPEC.md' };
     await session.start();
+    await session.hook('UserPromptSubmit', { prompt: '/modulator:build SPEC.md' });
     await session.hook('UserPromptSubmit', { prompt: 'Change x' });
     // A question that changes nothing costs no review, also with changes from before the session.
     assert.deepEqual(await session.stop(), {});
@@ -721,7 +714,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
 
   // node --test --test-name-pattern='reviews only edits made after the build command' test/claude-code-adapter.test.mjs
   it('reviews only edits made after the build command', { skip: NOT_WINDOWS }, async (t) => {
-    const session = createSession(t, { env: { ...REVIEW, CLAUDE_MODULATOR_ROLE: 'chat' } });
+    const session = createSession(t, { ...REVIEW, env: { MODULATOR_ROLE: 'chat' } });
     const reviews = installReviewer(session, [PASS]);
     await session.start();
     await session.hook('UserPromptSubmit', { prompt: 'Earlier work' });
@@ -745,7 +738,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
   });
 
   it('runs the second look once, after the first review, with its own model', { skip: NOT_WINDOWS }, async (t) => {
-    const session = createSession(t, { env: { ...REVIEW, CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet', CLAUDE_MODULATOR_SECOND_LOOK: 'opus' } });
+    const session = createSession(t, { ...REVIEW, user: { review_model: 'anthropic/sonnet', second_look_model: 'anthropic/opus' } });
     const reviews = installReviewer(session, [PASS, NEEDS_FIX, PASS]);
     writeFileSync(join(session.outer, 'transcript.jsonl'), `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'Request from the transcript' } })}\n`);
     await session.start();
@@ -766,13 +759,18 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
   });
 
   it('allows the finish and says so when a review cannot give a verdict', { skip: NOT_WINDOWS }, async (t) => {
-    for (const [verdict, extra, reason] of [
-      ['crash', {}, /no credits/],
-      ['hang', { CLAUDE_MODULATOR_REVIEW_TIMEOUT_SECONDS: '2' }, /timed out/],
-      [null, { CLAUDE_MODULATOR_REVIEW_CMD: 'no-such-reviewer' }, /could not start/],
-    ]) {
-      const session = createSession(t, { env: { ...REVIEW, ...extra } });
-      installReviewer(session, [verdict]);
+    for (const [verdict, reason] of [['crash', /no credits/], [null, /could not start/]]) {
+      const session = createSession(t, REVIEW);
+      if (verdict) installReviewer(session, [verdict]);
+      else {
+        // A PATH with Git and without any reviewer.
+        rmSync(join(session.bin, 'claude'));
+        rmSync(join(session.bin, 'pi'));
+        const gitOnly = join(session.outer, 'git-only');
+        mkdirSync(gitOnly);
+        symlinkSync(execFileSync('which', ['git'], { encoding: 'utf8' }).trim(), join(gitOnly, 'git'));
+        session.env = { ...BUILD, PATH: session.bin + delimiter + gitOnly };
+      }
       await session.start();
       await session.edit('app.py', 'x = -1\n');
       const output = await session.stop();
@@ -783,5 +781,17 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
         .map((record) => record.delivery.status);
       assert.ok(deliveries.includes('failed') && !deliveries.includes('delivered'), String(deliveries));
     }
+  });
+
+  // node --test --test-name-pattern='stops a reviewer at its time limit' test/claude-code-adapter.test.mjs
+  it('stops a reviewer at its time limit', { skip: NOT_WINDOWS }, async (t) => {
+    const session = createSession(t);
+    installReviewer(session, ['hang']);
+    const result = await runClaudeCodeReview({
+      config: { kind: 'claude', program: join(session.bin, 'claude'), model: 'opus' },
+      cwd: session.repo, scratchDir: join(session.stateDir, 'scratch'), sessionId: 's', timeoutMs: 2000, env: BASE_ENV,
+    });
+    assert.equal(result.ok, false);
+    assert.match(result.failure_reason, /timed out/);
   });
 });

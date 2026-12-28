@@ -111,7 +111,7 @@ function defaultStoreReferenceText(originalText, artifactPath, isError) {
 
 // The transform describes the output. Only this writer may publish its
 // artifact. Each result has a private namespace, even if call IDs collide.
-function transformOutput({ action, transformDef, cwd, env, scratchDir, event, retainedFailures, originalText, originalIsError, content }) {
+function transformOutput({ action, transformDef, cwd, scratchDir, event, retainedFailures, originalText, originalIsError, content }) {
   // Append only at the storage boundary. Keep the existing line numbers,
   // and validate the entire file through the normal storage instruction.
   const captureChars = originalText.length;
@@ -141,10 +141,7 @@ function transformOutput({ action, transformDef, cwd, env, scratchDir, event, re
   const transformed = transformDef.apply(
     {
       text: originalText,
-      ...(captureChars < originalText.length ? {
-        captureChars,
-        firstFailure: env.PI_MODULATOR_INLINE_FAILURES === '1' ? retainedFailures[0] : undefined,
-      } : {}),
+      ...(captureChars < originalText.length ? { captureChars } : {}),
       content: structuredClone(content ?? [{ type: 'text', text: originalText }]),
       is_error: originalIsError,
       exit_code: event.exit_code ?? null,
@@ -292,7 +289,6 @@ export function buildPiAdapterCapabilities(overrides = {}) {
  */
 export function createPiAdapter(options = {}) {
   const defaultCwd = resolve(options.cwd ?? process.cwd());
-  const env = options.env ?? process.env;
   const scratchDir = options.scratchDir
     ? resolve(options.scratchDir)
     : join(tmpdir(), 'pi-modulator-v2-scratch');
@@ -917,7 +913,7 @@ export function createPiAdapter(options = {}) {
           let retainedReadLines;
           try {
             ({ finalText, storedPath, retainedReadLines } = transformOutput({
-              action, transformDef, cwd, env, scratchDir, event,
+              action, transformDef, cwd, scratchDir, event,
               retainedFailures: ctx.toolResult?.retainedFailures,
               originalText, originalIsError, content: ctx.toolResult?.content,
             }));

@@ -85,7 +85,7 @@ Modulator · checks passed, finish allowed
 
 This replaces the built-in status line. To see both, add `"stack_with_default": true` to `statusLine` in `~/.gemini/antigravity-cli/settings.json`.
 
-[`modulator summary --follow`](../troubleshooting.md) prints the lines in a second terminal and needs no status line. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
+[`modulator summary --follow`](../troubleshooting.md) prints the lines in a second terminal and needs no status line. To hide the lines, run `modulator config set notices off`. The checks stay on.
 
 ## Cost
 
@@ -93,9 +93,9 @@ A held finish makes the model continue, which uses your quota like any other tur
 
 ## Build without a spec
 
-`modulator config set role build` turns the checks on in every session, also without a build command. That also works in the Antigravity app, which may not get the variables of your shell. For one session, start `AGY_MODULATOR_ROLE=build agy`.
+`modulator config set role build` turns the checks on in every session, also without a build command. That also works in the Antigravity app, which may not get the variables of your shell. For one session, start `MODULATOR_ROLE=build agy`.
 
-Role variables take precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
+`MODULATOR_ROLE` takes precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
 
 ## Update
 
@@ -161,24 +161,24 @@ The adapter observes `run_command`, `read_file`, `edit_file` and `write_file`. I
 
 ## Configuration
 
-An `AGY_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them in the shell that starts `agy`.
+Your own settings for every project are in the user config, which `modulator config set <name> <value>` writes. Settings of one project are in its [`.modulator/config.json`](../cli-and-configuration.md).
 
-| Variable | Values | Default | Effect |
-| --- | --- | --- | --- |
-| `AGY_MODULATOR_ROLE` / `MODULATOR_ROLE` | `chat`, `build` | `chat` | `chat` keeps only safety and recovery rules. `build` adds the finish checks |
-| `AGY_MODULATOR_AUTO_BUILD` | `1` | off | Changes a `chat` session to `build` at its first successful edit inside the project |
-| `AGY_MODULATOR_MODE` / `MODULATOR_MODE` | `active`, `silent`, `off` | `.modulator/config.json`, else `active` | `silent` records what the rules would do and changes nothing. `off` does nothing |
-| `AGY_MODULATOR_STACK` / `MODULATOR_STACK` | Stack names, or `none` | detected | Loads the named stack packs |
-| `AGY_MODULATOR_OPINIONS` / `MODULATOR_OPINIONS` | Opinion pack names | none | Loads the named [opinion packs](../../packs/opinion/README.md) |
-| `AGY_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Rule IDs | none | Turns rules off, together with those in `.modulator/config.json` |
-| `AGY_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | A folder outside the checkout | `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator` | Holds sessions, records and approvals |
-| `AGY_MODULATOR_MAX_FINISH_REFUSALS` | `0` to `8` | `3` | Most refused finishes in a row, and most finish checks that can refuse per session |
+| Setting | Where | Effect |
+| --- | --- | --- |
+| `role` | User config | `chat` keeps only safety and recovery rules. `build` adds the finish checks. The default is `chat`, and the build command starts a build |
+| `mode` | Either file | `active`, `silent` or `off`. `silent` records what the rules would do and changes nothing. `off` does nothing |
+| `opinions` | User config | Loads the named [opinion packs](../../packs/opinion/README.md) |
+| `notices` | User config | `off` hides the lines about what Modulator does |
+| `disabled_rules` | Either file | Turns rules off |
+| `stacks` | Project config | Loads these [stack packs](../cli-and-configuration.md#automatic-stack-packs) in place of the detected ones |
+
+Four variables are optional. `MODULATOR_ROLE` and `MODULATOR_MODE` set the role and the mode of one session. `MODULATOR_STATE_DIR` moves the state folder, which is `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator`. `MODULATOR_USER_CONFIG` names another user config, for example in CI. Set them in the shell that starts `agy`.
 
 `modulator explain --adapter agy` shows the rules that apply.
 
 ## Limits on held finishes
 
-An unchanged state is refused once. A second attempt without a change ends the turn. At most `AGY_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked. The hook always exits 0, and answers malformed input and internal errors with `{}`, which changes nothing.
+An unchanged state is refused once. A second attempt without a change ends the turn. At most 3 finishes in a row are blocked. The hook always exits 0, and answers malformed input and internal errors with `{}`, which changes nothing.
 
 ## Storage
 
@@ -189,7 +189,7 @@ Nothing is written inside the checkout. `agy-sessions/` in the state folder hold
 - [`test/agy-adapter.test.mjs`](../../test/agy-adapter.test.mjs) starts the real `hook.mjs` in Git checkouts with payloads in the format of `agy` 1.6.4.
 - `agy plugin` lists, disables and enables the plugin.
 - One live `agy -p` build on macOS with a Gemini model and the plugin in the project: a finish was held, the type check then failed, and the build ended after it passed.
-- In the terminal UI of 1.6.4, with a test hook: the variables reach the hooks, and the model gets the text from `SessionStart` and `PreInvocation`.
+- In the terminal UI of 1.6.4, with a test hook: variables of the shell reach the hooks, and the model gets the text from `SessionStart` and `PreInvocation`.
 - In the terminal UI of 1.6.4 on macOS, with the built plugin in a new home folder and a local stand-in for the model: an edit in a chat opened no check. After `/modulator:build spec.md`, a finish was held until the type check passed. The status line showed each step, and no request to the model contained one of its lines.
 - `agy plugin` validates, installs, updates, lists and removes the built plugin.
 

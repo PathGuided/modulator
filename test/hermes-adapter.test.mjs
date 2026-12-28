@@ -4,85 +4,14 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { renderHermesSkill } from '../src/adapters/hermes/commands.mjs';
 import { SettingError, createHermesHandler } from '../src/adapters/hermes/index.mjs';
 import { WORKFLOW_COMMANDS } from '../src/workflow/commands.mjs';
-
-const adapter = fileURLToPath(new URL('../src/adapters/hermes/', import.meta.url));
-
-// A stand-in for the parts of Hermes that the plugin uses. The real SDK needs a full Hermes installation.
-const HERMES = `
-import contextvars, importlib.util, json, os, sys
-from types import ModuleType, SimpleNamespace as Obj
-hooks, tools, commands, cleanups, posts, settings = {}, {}, {}, [], [], {}
-class Plugin:
-    def setup(self, run):
-        self.run = run
-    def on(self, name):
-        return lambda hook: hooks.setdefault(name, []).append(hook) or hook
-    def tool(self, **options):
-        return lambda run: tools.update({run.__name__: run})
-    def command(self, name, *args, **options):
-        return lambda run: commands.update({name: run})
-    def skill(self, *args):
-        pass
-class Names:
-    def __init__(self, group):
-        self.group = group
-    def __getattr__(self, name):
-        return f"{self.group}.{name}"
-class Event:
-    def __init__(self, **fields):
-        vars(self).update(fields)
-    def __getattr__(self, name):
-        return None
-def module(name, **members):
-    sys.modules[name] = ModuleType(name)
-    vars(sys.modules[name]).update(members)
-kinds = "ChildFinished ChildRequested Compacted SessionClosing SessionReset ToolProposed ToolResultReady TurnInput VerifyStop"
-module("hermes_sdk", Plugin=Plugin, CommandContext=object, HookContext=object, SetupContext=object, ToolCall=object,
-       ToolParams=object, **{name: Names(name) for name in ("session", "subagent", "tool", "turn")})
-module("hermes_sdk.hooks", AddContext=str, ContinueTurn=str, ReplaceResult=str, ToolBlock=str, **{kind: object for kind in kinds.split()})
-module("pydantic", Field=lambda **options: None)
-def context(session_id=None):
-    return Obj(session_id=session_id, interrupted=False, on_cleanup=cleanups.append,
-               session=Obj(cwd=os.getcwd(), origin=None, post=posts.append),
-               services=Obj(settings=settings, host_settings={}))
-def load():
-    spec = importlib.util.spec_from_file_location("plugin_under_test", sys.argv[1] + "__init__.py", submodule_search_locations=[sys.argv[1]])
-    loaded = sys.modules["plugin_under_test"] = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(loaded)
-    loaded.plugin.run(context())
-def fire(name, **event):
-    return [reply for hook in hooks.get(name, []) if (reply := hook(context(), Event(**event)))]
-`;
-
-// The plugin needs Python 3.10. The first `python3` can be older: macOS comes with 3.9.
-function findPython() {
-  const candidates = ['python3', ...(process.env.PATH ?? '').split(delimiter).filter(Boolean).map(dir => join(dir, 'python3'))];
-  for (const candidate of candidates) {
-    const probe = spawnSync(candidate, [
-      '-I', '-S', '-B', '-c',
-      'import sys; print(sys.executable if sys.version_info >= (3, 10) else "")',
-    ], { encoding: 'utf8' });
-    const executable = probe.stdout?.trim();
-    if (probe.status === 0 && executable) return executable;
-  }
-}
-
-const PYTHON = findPython();
-const NO_PYTHON = 'Python 3.10 or newer is unavailable';
-
-/** Run Python code against the plugin. */
-function runPlugin(t, code, { cwd, env = {}, args = [] }) {
-  if (!PYTHON) return t.skip(NO_PYTHON);
-  const run = spawnSync(PYTHON, ['-I', '-B', '-c', HERMES + code, adapter, ...args], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
-  assert.equal(run.status, 0, run.stderr);
-}
+import { adapter, HERMES, PYTHON, NO_PYTHON, runPlugin } from './hermes-sdk.mjs';
 
 function workspace(t, settings = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'hermes-modulator-')));
@@ -93,7 +22,7 @@ function workspace(t, settings = {}) {
   execFileSync('git', ['init', '-q'], { cwd });
   writeFileSync(join(cwd, 'package.json'), '{"scripts":{"typecheck":"tsc --noEmit"}}');
   writeFileSync(join(cwd, 'tsconfig.json'), '{}');
-  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state, HERMES_MODULATOR_ROLE: 'build', ...settings };
+  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state, MODULATOR_ROLE: 'build', ...settings };
   const handle = createHermesHandler(env);
   const send = (event, fields = {}) => handle({ session_id: 'one', model: 'offline', cwd, event, ...fields });
   return { cwd, state, env, send };
@@ -150,7 +79,7 @@ test('Hermes honors repository silent mode and an explicit off switch', async t 
   assert.equal((await send('tool_call', search)).block, undefined);
   const records = readFileSync(join(state, 'records', 'one.jsonl'), 'utf8');
   assert.match(records, /block-root-traversal/);
-  const off = workspace(t, { MODULATOR_MODE: 'active', HERMES_MODULATOR_MODE: 'off' });
+  const off = workspace(t, { MODULATOR_MODE: 'off' });
   assert.deepEqual(await off.send('tool_call', search), {});
   assert.equal(existsSync(off.state), false);
 });
@@ -183,7 +112,7 @@ assert "off" in commands["modulator"](context("local"), "off")
 assert fire("tool.before_call", **call) == []
 fire("subagent.stopped", parent_session_id="local", child_session_id="child")
 fire("session.close", session_id="local")
-`, { cwd, env: { ...env, HERMES_MODULATOR_MODE: 'active' } });
+`, { cwd, env: { ...env, MODULATOR_MODE: 'active' } });
 });
 
 // node --test --test-name-pattern='without a working bridge' test/hermes-adapter.test.mjs
@@ -218,7 +147,7 @@ test('an invalid setting blocks Hermes tool calls with the reason', t => {
 load()
 assert "role" in fire("tool.before_call", session_id="one", tool_name="terminal", args={"command": "ls"}, tool_call_id="1")[0].lower()
 assert len(posts) == 1 and "role" in posts[0].lower(), posts
-`, { cwd, env: { ...env, HERMES_MODULATOR_ROLE: 'nonsense', HERMES_MODULATOR_MODE: 'active' } });
+`, { cwd, env: { ...env, MODULATOR_ROLE: 'nonsense', MODULATOR_MODE: 'active' } });
 });
 
 test('Hermes rejects in-project state without blocking a silent session', async t => {
@@ -554,7 +483,7 @@ const invoked = (name, args) => `[IMPORTANT: The user has invoked the "modulator
 
 /** A session that changed `old.js` before the user started a build of `spec.md`. */
 async function startBuild(t, role = 'chat') {
-  const ws = workspace(t, { HERMES_MODULATOR_ROLE: role });
+  const ws = workspace(t, { MODULATOR_ROLE: role });
   rmSync(join(ws.cwd, 'tsconfig.json'));
   writeFileSync(join(ws.cwd, 'spec.md'), 'REQ-1: export x as 1\n');
   writeFileSync(join(ws.cwd, 'old.js'), 'export const committed = 1;\n');
@@ -610,7 +539,7 @@ test('a second Hermes build command keeps the session review limit', async t => 
 
 // node --test --test-name-pattern='from before the build' test/hermes-adapter.test.mjs
 test('edits from before each Hermes build command do not open a check', async t => {
-  const { send, cwd } = workspace(t, { HERMES_MODULATOR_ROLE: 'chat' });
+  const { send, cwd } = workspace(t, { MODULATOR_ROLE: 'chat' });
   const edit = async content => {
     const call = { ...write, tool_call_id: content, args: { ...write.args, content } };
     await send('tool_call', call);

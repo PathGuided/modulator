@@ -45,9 +45,6 @@ const PG17_REPORT = fileURLToPath(new URL('../docs/pg17-sysver/index.html', impo
 
 const { piAgent, piAi } = await loadHostPi();
 
-// The developer's own ~/.config/modulator/config.json must not choose models for these sessions.
-process.env.MODULATOR_USER_CONFIG = '';
-
 function makeTempGitRepo(extraFiles = {}) {
   const outer = mkdtempSync(join(tmpdir(), 'pi-v2-e2e-'));
   const dir = join(outer, 'repo');
@@ -109,6 +106,9 @@ async function runV2PiSession({
   prompts = [],
   responses = [],
   env = {},
+  flags = {}, // Extension flags, as if given on the command line.
+  config, // The user config of this session.
+  extensionOptions, // What a build passes to the extension of its reviewer.
   ui = true,
   mode,
   sessionManager = piAgent.SessionManager.inMemory(),
@@ -117,38 +117,16 @@ async function runV2PiSession({
 }) {
   const { dir, stateDir, agentDir } = workspace;
 
-  // Clean env so default first-install v2 runs without any v1 profile override.
-  const envPatch = {
-    PI_CODING_AGENT_DIR: agentDir,
-    PI_MODULATOR_ENGINE: '',
-    PI_MODULATOR_PROFILE: '',
-    PI_MODULATOR_SHA256: '',
-    PI_MODULATOR_ROLE: '',
-    PI_MODULATOR_SPEC: '',
-    PI_MODULATOR_MODE: '',
-    PI_MODULATOR_STACK: '',
-    PI_MODULATOR_OFF: '',
-    PI_MODULATOR_NO_REVIEW: '',
-    PI_MODULATOR_REVIEW_DEPTH: '',
-    PI_MODULATOR_REVIEW_MODEL: '',
-    MODULATOR_REVIEW_MODEL: '',
-    PI_MODULATOR_PRESERVE_TOOLS: '',
-    MODULATOR_SHADOW: '',
-    MODULATOR_DISABLE_RULES: '',
-    PI_MODULATOR_DISABLE_RULES: '',
-    PI_MODULATOR_STATE_DIR: stateDir,
-    PI_MODULATOR_TRUST_STORE: '',
-    PI_MODULATOR_RECORDS_DIR: '',
-    PI_MODULATOR_EVENTS_DIR: '',
-    PI_MODULATOR_CAPTURE_EVENTS: '',
-    ...env,
-  };
+  const envPatch = { PI_CODING_AGENT_DIR: agentDir, MODULATOR_STATE_DIR: stateDir, ...env };
+  if (config) {
+    envPatch.MODULATOR_USER_CONFIG = join(workspace.outer, 'user-config.json');
+    writeFileSync(envPatch.MODULATOR_USER_CONFIG, JSON.stringify(config));
+  }
 
   const prevEnv = {};
   for (const [k, v] of Object.entries(envPatch)) {
     prevEnv[k] = process.env[k];
-    // An explicit empty override can mean something different from an unset variable.
-    if (v === undefined || (v === '' && !Object.hasOwn(env, k))) delete process.env[k];
+    if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
 
@@ -178,7 +156,9 @@ async function runV2PiSession({
       agentDir,
       noExtensions: true,
       noSkills: true,
-      additionalExtensionPaths: [EXTENSION],
+      ...(extensionOptions
+        ? { extensionFactories: [(await loadPiExtension(piAgent)).createModulatorExtension(extensionOptions)] }
+        : { additionalExtensionPaths: [EXTENSION] }),
       additionalSkillPaths: [SKILLS_DIR],
     });
     await resourceLoader.reload();
@@ -193,6 +173,8 @@ async function runV2PiSession({
       thinkingLevel,
       sessionManager,
     });
+
+    for (const [name, value] of Object.entries(flags)) session.extensionRunner.setFlagValue(name, value);
 
     const uiNotices = [];
     const uiStatus = new Map();
@@ -382,7 +364,7 @@ async function scriptedHost(t, ws, reviewers) {
   const { createModulatorExtension } = await loadPiExtension(piAgent);
   return {
     piAgent, modelRegistry: { runtime: modelRuntime }, currentModel: modelRuntime.getModel('fixture', 'model'),
-    createExtension: (env) => createModulatorExtension({ env }),
+    createExtension: (options) => createModulatorExtension(options),
   };
 }
 
@@ -394,7 +376,7 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
   try {
     const stdout = execFileSync(process.execPath, [CLI_PATH, ...args], {
       cwd,
-      env: { ...process.env, PI_MODULATOR_TRUST_STORE: '', PI_MODULATOR_RECORDS_DIR: '', ...env },
+      env: { ...process.env, ...env },
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -608,7 +590,7 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
   const wsOff = makeTempGitRepo();
 
   const largeOutputCmd =
-    'node -e "for (let i = 1; i <= 340; i++) console.log(\'line \' + i + \' \' + \'x\'.repeat(60)); console.error(\'FATAL_BOOM_MARKER\'); process.exit(2)"';
+    'node -e "for (let i = 1; i <= 340; i++) console.log(\'line \' + i + \' \' + \'x\'.repeat(60)); console.error(\'FATAL_BOOM_MARKER\'); process.exitCode = 2"';
 
   const makeSteps = (includeSecondComplete = true) => [
     // 1. Failing edit -> triggers `edit-mismatch`
@@ -656,11 +638,8 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
       workspace: wsActive,
       prompts: ['Implement changes in build mode'],
       responses: makeSteps(true),
-      env: {
-        PI_MODULATOR_ROLE: 'build',
-        PI_MODULATOR_STACK: 'typescript-node',
-        PI_MODULATOR_NO_REVIEW: '1',
-      },
+      env: { MODULATOR_ROLE: 'build' },
+      flags: { 'modulator-stack': 'typescript-node', 'modulator-no-review': true },
     });
 
     // Start prefix injected in active build mode
@@ -724,16 +703,13 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.ok(liveScJson.by_rule['offload-large-output']?.delivery.delivered >= 1);
     assert.ok(liveScJson.by_rule['ts-typecheck-before-finish']?.delivery.delivered >= 2);
 
-    // --- SILENT MODE (MODULATOR_SHADOW=1) ---
+    // --- SILENT MODE ---
     const silent = await runV2PiSession({
       workspace: wsSilent,
       prompts: ['Implement changes in build mode'],
       responses: makeSteps(false),
-      env: {
-        PI_MODULATOR_ROLE: 'build',
-        PI_MODULATOR_STACK: 'typescript-node',
-        MODULATOR_SHADOW: '1',
-      },
+      env: { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent' },
+      flags: { 'modulator-stack': 'typescript-node' },
     });
 
     // Zero prompt mutations in silent mode
@@ -763,7 +739,7 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.ok(silent.records.some((r) => r.opportunity.rule_id === 'offload-large-output' && r.delivery.status === 'proposed'));
     assert.ok(silent.records.some((r) => r.opportunity.rule_id === 'ts-typecheck-before-finish' && r.delivery.status === 'proposed'));
 
-    // --- OFF MODE (PI_MODULATOR_MODE=off) ---
+    // --- OFF MODE (MODULATOR_MODE=off) ---
     const off = await runV2PiSession({
       workspace: wsOff,
       prompts: ['/modulator status', 'Implement changes while off', '/modulator silent', '/modulator active', '/modulator off'],
@@ -786,11 +762,8 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
         // 4. Plain finish -> NO refusal when off
         () => piAi.fauxAssistantMessage('Done while off.'),
       ],
-      env: {
-        PI_MODULATOR_ROLE: 'build',
-        PI_MODULATOR_STACK: 'typescript-node',
-        PI_MODULATOR_MODE: 'off',
-      },
+      env: { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'off' },
+      flags: { 'modulator-stack': 'typescript-node' },
     });
 
     assert.equal(off.uiStatus.get('modulator'), 'modulator: off');
@@ -826,7 +799,7 @@ for (const role of ['chat', 'build']) {
       workspace: ws,
       prompts: ['Write the data file'],
       responses,
-      env: { PI_MODULATOR_ROLE: role, PI_MODULATOR_NO_REVIEW: '1' },
+      env: { MODULATOR_ROLE: role }, flags: { 'modulator-no-review': true },
     });
     const response = run => run.records.findLast(r => r.opportunity.rule_id === 'recover-truncated-write')?.response.status;
 
@@ -925,7 +898,7 @@ test('v2 E2E: a failed edit late in a long file shows the lines it was aimed at'
         edit(lines.slice(1800, 1803).join('\n')),
         finishReply,
       ],
-      env: { PI_MODULATOR_MODE: mode },
+      env: { MODULATOR_MODE: mode },
     });
   };
 
@@ -1006,13 +979,8 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
             { stopReason: 'toolUse' },
           ),
       ],
-      env: {
-        PI_MODULATOR_ROLE: 'build',
-        PATH,
-        PI_MODULATOR_AB_STAGE: 'build',
-        PI_MODULATOR_CAPTURE_EVENTS: '1',
-        PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
-      },
+      env: { MODULATOR_ROLE: 'build', PATH, PI_MODULATOR_AB_STAGE: 'build' },
+      config: { capture_events: 'on', disabled_rules: ['review-live-probe'] },
     });
 
     const observations = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
@@ -1107,7 +1075,7 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
             summary: 'Updated README',
           })], { stopReason: 'toolUse' }),
         ],
-        env: { PI_MODULATOR_ROLE: 'build', PATH },
+        env: { MODULATOR_ROLE: 'build', PATH },
       });
 
       const comp = passRun.toolResults[1];
@@ -1129,8 +1097,8 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
 });
 
 // node --test --test-name-pattern='DISABLE_RULES' test/v2-e2e.test.mjs
-test('v2 E2E: MODULATOR_DISABLE_RULES and PI_MODULATOR_DISABLE_RULES both add to the config in Pi, and explain names the source', async t => {
-  const run = async env => {
+test('v2 E2E: disabled rules of the user config add to the project\'s in Pi, and explain names the source', async t => {
+  const run = async disabled => {
     const ws = makeTempGitRepo({
       '.modulator/config.json': JSON.stringify({
         schema_version: 'pathguided-modulator-config/v2', disabled_rules: ['edit-mismatch'],
@@ -1144,7 +1112,7 @@ test('v2 E2E: MODULATOR_DISABLE_RULES and PI_MODULATOR_DISABLE_RULES both add to
         () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/route.mjs' })], { stopReason: 'toolUse' }),
         () => piAi.fauxAssistantMessage([piAi.fauxText('Done')]),
       ],
-      env,
+      config: { disabled_rules: disabled },
     });
     return {
       guided: toolResults[0].reminders.length > 0,
@@ -1153,19 +1121,11 @@ test('v2 E2E: MODULATOR_DISABLE_RULES and PI_MODULATOR_DISABLE_RULES both add to
   };
   const fromConfig = /edit-mismatch .*explicitly disabled via \.modulator\/config\.json/;
 
-  const shared = await run({ MODULATOR_DISABLE_RULES: ' missing-path, no-such-rule,edit-mismatch' });
-  assert.equal(shared.guided, false);
-  assert.match(shared.explain, /missing-path .*explicitly disabled via MODULATOR_DISABLE_RULES/);
-  assert.match(shared.explain, /no-such-rule .*not defined in loaded packs/);
-  assert.match(shared.explain, fromConfig);
-
-  const own = await run({ MODULATOR_DISABLE_RULES: 'missing-path', PI_MODULATOR_DISABLE_RULES: 'batch-calls' });
+  const own = await run(['missing-path', 'no-such-rule', 'edit-mismatch']);
   assert.equal(own.guided, false);
-  assert.match(own.explain, /batch-calls .*explicitly disabled via PI_MODULATOR_DISABLE_RULES/);
+  assert.match(own.explain, /missing-path .*explicitly disabled via .*user-config\.json/);
+  assert.match(own.explain, /no-such-rule .*not defined in loaded packs/);
   assert.match(own.explain, fromConfig);
-
-  const empty = await run({ MODULATOR_DISABLE_RULES: 'missing-path', PI_MODULATOR_DISABLE_RULES: '' });
-  assert.equal(empty.guided, false, 'an empty Pi variable does not turn a disabled rule on again');
 });
 
 // node --test --test-name-pattern='review limit of zero' test/v2-e2e.test.mjs
@@ -1184,7 +1144,7 @@ test('v2 E2E: a configured review limit of zero turns reviews off without a skip
       call('write', { path: 'README.md', content: 'Changed\n' }),
       call('modulator_complete_build', { summary: 'Updated README', tests_run: [] }),
     ],
-    env: { PI_MODULATOR_ROLE: 'build' },
+    env: { MODULATOR_ROLE: 'build' },
   });
   assert.equal(run.toolResults[1].details.ok, true, run.toolResults[1].firstText);
   assert.equal(run.toolResults[1].details.reviewSkipReason, null);
@@ -1406,10 +1366,7 @@ test('v2 CLI rejects ambiguous trust, retention and export requests before writi
   const check = runCliProcess(['trust', 'check', '--pack-id', 'missing', ...common]);
   assert.equal(check.code, 1);
   assert.equal(JSON.parse(check.stdout).ok, false);
-  const recordsDir = join(ws.outer, 'configured');
-  const prune = runCliProcess(['records', 'prune', '--max-records', '0', ...common], {
-    env: { PI_MODULATOR_RECORDS_DIR: recordsDir },
-  });
+  const prune = runCliProcess(['records', 'prune', '--max-records', '0', '--records-dir', join(ws.outer, 'configured'), ...common]);
   assert.equal(prune.code, 0, prune.stderr);
   assert.equal(JSON.parse(prune.stdout).removed_count, 0);
   assert.equal(store.readAll().length, 1);
@@ -1454,7 +1411,7 @@ test('v2 activation errors disable completion and failed profile loads keep acti
   t.after(ws.cleanup);
   for (const role of ['build', 'review']) {
     const failed = await runV2PiSession({
-      workspace: ws, env: { PI_MODULATOR_ROLE: role, PI_MODULATOR_STACK: 'missing' },
+      workspace: ws, env: { MODULATOR_ROLE: role }, flags: { 'modulator-stack': 'missing' },
     });
     assert.ok(!failed.activeTools.includes('modulator_complete_' + role));
   }
@@ -1468,7 +1425,7 @@ test('v2 activation errors disable completion and failed profile loads keep acti
   });
   assert.ok(run.records.some(r => r.opportunity.rule_id === 'missing-path' && r.delivery.status === 'delivered'));
   const off = await runV2PiSession({
-    workspace: ws, env: { PI_MODULATOR_PROFILE: 'deepseek-official-v2', PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'off' },
+    workspace: ws, env: { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'off' }, flags: { 'modulator-profile': 'deepseek-official-v2' },
   });
   assert.ok(!off.activeTools.includes('modulator_complete_build'));
 });
@@ -1483,7 +1440,7 @@ test('Pi loads the matching stack pack without configuration, applies it in buil
     [piAi.fauxToolCall('modulator_complete_build', { summary: 'Edited app.ts', tests_run: [] })], { stopReason: 'toolUse' });
   const run = await runV2PiSession({
     workspace: ws,
-    env: { PI_MODULATOR_NO_REVIEW: '1' },
+    flags: { 'modulator-no-review': true },
     prompts: ['Edit in chat', '/modulator build', 'Edit in build', '/modulator status', '/modulator stack none', '/modulator status',
       '/modulator stack', '/modulator status'],
     responses: [
@@ -1502,7 +1459,7 @@ test('Pi loads the matching stack pack without configuration, applies it in buil
   assert.deepEqual(packs, ['tsconfig.json', undefined, 'tsconfig.json']);
 
   const reviewer = await runV2PiSession({
-    workspace: ws, env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1' }, prompts: ['/modulator status'],
+    workspace: ws, env: { MODULATOR_ROLE: 'review', MODULATOR_REVIEW_DEPTH: '1' }, prompts: ['/modulator status'],
   });
   assert.ok(!reviewer.uiNotices.some(({ message }) => message.includes('pathguided-stack')));
 });
@@ -1521,7 +1478,7 @@ test('v1 profile mismatch warns once per model change and never for a match, an 
     modelId: 'deepseek-chat',
     otherModelIds: ['deepseek-flash', 'deepseek-coder'],
     ...options,
-    env: { PI_MODULATOR_PROFILE: profilePath, ...options.env },
+    flags: { 'modulator-profile': profilePath, ...options.flags },
   });
   const mismatches = run => run.uiNotices.filter(n => /does not match/.test(n.message));
 
@@ -1550,8 +1507,8 @@ test('v1 profile mismatch warns once per model change and never for a match, an 
   for (const quiet of [
     { modelId: 'deepseek-flash' },
     { model: unset },
-    { env: { PI_MODULATOR_MODE: 'off' } },
-    { env: { PI_MODULATOR_ENGINE: 'v2' } },
+    { env: { MODULATOR_MODE: 'off' } },
+    { flags: { 'modulator-engine': 'v2' } },
   ]) assert.deepEqual(mismatches(await start(quiet)), []);
 });
 
@@ -1564,21 +1521,23 @@ test('v2 keeps its rules and warns once when the records folder cannot be writte
   writeFileSync(file, '');
   const read = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/missing.mjs' })], { stopReason: 'toolUse' });
   const done = () => piAi.fauxAssistantMessage('Done.');
-  const start = (recordsDir, breakFolder = () => {}) => runV2PiSession({
+  // Records are written below the state folder.
+  const start = (stateDir, breakFolder = () => {}) => runV2PiSession({
     workspace: ws,
-    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_RECORDS_DIR: recordsDir },
+    env: { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: stateDir }, flags: { 'modulator-no-review': true },
     prompts: ['Read a missing file', '/modulator status', '/modulator stack none', 'Read a missing file again'],
     responses: [() => { breakFolder(); return read(); }, done, read, done],
   });
   const warnings = run => run.uiNotices.filter(({ message }) => message.includes('records are not being saved'));
 
   const later = join(ws.outer, 'later');
-  for (const [recordsDir, breakFolder] of [
+  for (const [stateDir, breakFolder] of [
     [file], // The first write fails.
-    [join(file, 'records')], // The store cannot open.
-    [later, () => { rmSync(later, { recursive: true }); writeFileSync(later, ''); }], // It fails during the session.
+    [join(file, 'state')], // The store cannot open.
+    [later, () => { rmSync(join(later, 'records'), { recursive: true }); writeFileSync(join(later, 'records'), ''); }], // It fails during the session.
   ]) {
-    const run = await start(recordsDir, breakFolder);
+    const recordsDir = join(stateDir, 'records');
+    const run = await start(stateDir, breakFolder);
     assert.equal(run.toolResults.length, 2);
     for (const { appendedTexts, reminders } of run.toolResults) {
       assert.deepEqual(appendedTexts, [], recordsDir);
@@ -1593,7 +1552,7 @@ test('v2 keeps its rules and warns once when the records folder cannot be writte
   // The build warns for its isolated review, which must be able to finish.
   const reviewer = await runV2PiSession({
     workspace: ws,
-    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_RECORDS_DIR: file },
+    env: { MODULATOR_ROLE: 'review', MODULATOR_REVIEW_DEPTH: '1', MODULATOR_STATE_DIR: file }, flags: { 'modulator-no-review': true },
     prompts: ['Review the change'],
     responses: [() => piAi.fauxAssistantMessage(
       [piAi.fauxToolCall('modulator_complete_review', { verdict: 'pass', findings: [] })], { stopReason: 'toolUse' })],
@@ -1613,9 +1572,9 @@ test('v2 audit honors mode and retains the approved digest and earlier records a
     '.modulator/config.json': JSON.stringify({ disabled_rules: ['second-rule'] }),
   });
   t.after(ws.cleanup);
-  const off = await runV2PiSession({ workspace: ws, env: { PI_MODULATOR_OFF: '1' } });
+  const off = await runV2PiSession({ workspace: ws, env: { MODULATOR_MODE: 'off' } });
   assert.deepEqual(off.records, []);
-  const silent = await runV2PiSession({ workspace: ws, env: { MODULATOR_SHADOW: '1' } });
+  const silent = await runV2PiSession({ workspace: ws, env: { MODULATOR_MODE: 'silent' } });
   const audit = silent.records.find(r => r.decision.suppression_reason === 'unapproved_pack');
   assert.equal(audit.mode, 'silent');
   assert.equal(audit.role, 'chat');
@@ -1641,7 +1600,7 @@ test('v2 child review can inspect the diff and cannot read outside the copy or u
   writeFileSync(join(ws.dir, 'README.md'), 'Isolated diff marker\n');
   const run = await runV2PiSession({
     workspace: ws,
-    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_ROLE: 'review', MODULATOR_REVIEW_DEPTH: '1' }, flags: { 'modulator-no-review': true },
     prompts: ['Review the change'],
     responses: [
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_review_diff', {})], { stopReason: 'toolUse' }),
@@ -1680,7 +1639,7 @@ test('v2 child review can see a whole diff larger than one result, past a line l
   };
   await runV2PiSession({
     workspace: ws,
-    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_ROLE: 'review', MODULATOR_REVIEW_DEPTH: '1' }, flags: { 'modulator-no-review': true },
     prompts: ['Review the change'],
     responses: Array(12).fill(next),
   });
@@ -1724,7 +1683,7 @@ test('v2 review is told to run a command only when it has a shell', async t => {
   const probeNotes = async env => {
     const run = await runV2PiSession({
       workspace: ws,
-      env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_NO_REVIEW: '1', ...env },
+      env: { MODULATOR_ROLE: 'review', ...env }, flags: { 'modulator-no-review': true },
       prompts: ['Review the change'],
       responses: [
         ...Array.from({ length: 5 }, () => () =>
@@ -1736,7 +1695,7 @@ test('v2 review is told to run a command only when it has a shell', async t => {
     assert.deepEqual(run.toolResults.flatMap(r => r.appendedTexts), []);
     return run.reminderMessages.filter(({ text }) => text.includes('live command')).length;
   };
-  assert.equal(await probeNotes({ PI_MODULATOR_REVIEW_DEPTH: '1' }), 0, 'the isolated reviewer has no shell');
+  assert.equal(await probeNotes({ MODULATOR_REVIEW_DEPTH: '1' }), 0, 'the isolated reviewer has no shell');
   assert.equal(await probeNotes({}), 1, 'a review session the user starts has one');
 });
 
@@ -1768,19 +1727,20 @@ const TEST_FLAW = { severity: 'HIGH', actionable: true, file: 'test/app.test.ts'
 const CODE_FLAW = { ...TEST_FLAW, file: 'src/app.ts' };
 
 /** Run a review without a parent, one text reply or completion call per step. */
-async function runStandaloneReview(t, steps, { env = {}, ...options } = {}) {
+async function runStandaloneReview(t, steps, { env = {}, eventsDir, ...options } = {}) {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);
-  const eventsDir = join(ws.outer, 'events');
   const run = await runV2PiSession({
     workspace: ws,
     prompts: ['Review the change'],
-    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_EVENTS_DIR: eventsDir, ...env },
+    env: { MODULATOR_ROLE: 'review', ...env },
+    config: { capture_events: 'on' },
     responses: steps.map(step => () => typeof step === 'string'
       ? piAi.fauxAssistantMessage(step)
       : piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_review', step)], { stopReason: 'toolUse' })),
     ...options,
   });
+  eventsDir ??= join(ws.stateDir, 'events');
   const finishes = !existsSync(eventsDir) ? [] : readdirSync(eventsDir)
     .flatMap(name => readFileSync(join(eventsDir, name), 'utf8').trim().split('\n').map(line => JSON.parse(line)))
     .filter(event => event.type === 'finish' && event.finish_status === 'attempt');
@@ -1854,7 +1814,7 @@ test('standalone review asks for at most one more reply and reports a check left
 
 test('standalone review adds no request in silent or off mode', async t => {
   for (const mode of ['silent', 'off']) {
-    const run = await runStandaloneReview(t, [reviewReply('pass', [DATA_LOSS])], { env: { PI_MODULATOR_MODE: mode } });
+    const run = await runStandaloneReview(t, [reviewReply('pass', [DATA_LOSS])], { env: { MODULATOR_MODE: mode } });
     assert.equal(run.contexts.length, 1);
     assert.equal(run.finishes.length, mode === 'silent' ? 1 : 0);
     assert.ok(run.records.every(r => r.delivery.injected_bytes === 0));
@@ -1862,8 +1822,10 @@ test('standalone review adds no request in silent or off mode', async t => {
 });
 
 test('an isolated review leaves its final answer to the build that started it', async t => {
+  const events = mkdtempSync(join(tmpdir(), 'pi-v2-reviewer-events-'));
+  t.after(() => rmSync(events, { recursive: true, force: true }));
   const run = await runStandaloneReview(t, [reviewReply('pass', [DATA_LOSS])], {
-    env: { PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_REVIEW_DEPTH: '1' }, extensionOptions: { noReview: true, eventsDir: events }, eventsDir: events,
   });
   assert.equal(run.contexts.length, 1);
   assert.deepEqual(run.finishes.map(e => [e.finish_kind, e.verdict]), [['stop', undefined]]);
@@ -1924,9 +1886,8 @@ test('an isolated reviewer reads its settings and Git state apart from the build
     : toolCall('modulator_complete_review', { verdict: 'pass', findings: [] })] });
   const host = await scriptedHost(t, ws, reviewers);
   const build = {
-    PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'off', PI_MODULATOR_AB_STAGE: 'build', MODULATOR_SHADOW: '1',
-    PI_MODULATOR_DISABLE_RULES: 'review-live-probe', GIT_DIR: join(other.dir, '.git'), GIT_WORK_TREE: other.dir,
-    MODULATOR_EVENTS_DIR: join(ws.dir, 'events'),
+    MODULATOR_ROLE: 'build', MODULATOR_MODE: 'off', PI_MODULATOR_AB_STAGE: 'build',
+    GIT_DIR: join(other.dir, '.git'), GIT_WORK_TREE: other.dir,
   };
   const before = Object.fromEntries(Object.keys(build).map(name => [name, process.env[name]]));
   Object.assign(process.env, build);
@@ -1937,28 +1898,29 @@ test('an isolated reviewer reads its settings and Git state apart from the build
     }
   });
   const processEnv = { ...process.env };
-  let reviewEnv;
+  let reviewOptions;
   const result = await runPiSubsessionReview({
     ...host, workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer, reviewDepth: 1, model: 'fixture/model',
-    stateDir: join(ws.dir, 'state'), recordsDir: join(ws.outer, 'own-records'),
-    createExtension(env) {
-      reviewEnv = env;
-      return host.createExtension(env);
+    stateDir: join(ws.dir, 'state'), recordsDir: join(ws.outer, 'own-records'), eventsDir: join(ws.dir, 'events'),
+    disabledRules: ['review-live-probe'],
+    createExtension(options) {
+      reviewOptions = options;
+      return host.createExtension(options);
     },
   });
   assert.equal(result.verdict, 'pass', result.error);
   // Not `deepEqual`, which would print every variable when it fails.
   assert.ok(isDeepStrictEqual({ ...process.env }, processEnv), 'process.env changed');
+  const { env: reviewEnv, ...settings } = reviewOptions;
   assert.deepEqual(
     Object.fromEntries(Object.entries(reviewEnv).filter(([name]) => /^(PI_MODULATOR_|MODULATOR_|GIT_)/.test(name))),
-    {
-      PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_ROLE: 'review', PI_MODULATOR_MODE: 'active', PI_MODULATOR_NO_REVIEW: '1',
-      PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_DISABLE_RULES: 'review-live-probe', MODULATOR_USER_CONFIG: '',
-      // Folders inside the project move next to the copy.
-      PI_MODULATOR_STATE_DIR: join(ws.outer, 'state'), PI_MODULATOR_RECORDS_DIR: join(ws.outer, 'own-records'),
-      MODULATOR_EVENTS_DIR: join(ws.outer, 'events'),
-    },
+    { MODULATOR_ROLE: 'review', MODULATOR_MODE: 'active', MODULATOR_REVIEW_DEPTH: '1', MODULATOR_USER_CONFIG: '' },
   );
+  assert.deepEqual(settings, {
+    noReview: true, disabledRules: ['review-live-probe'], modelProfiles: [],
+    // Folders inside the project move next to the copy.
+    stateDir: join(ws.outer, 'state'), recordsDir: join(ws.outer, 'own-records'), eventsDir: join(ws.outer, 'events'),
+  });
   // The build's study stage does not reach the reviewer, so it writes no study log.
   assert.equal(existsSync(join(ws.outer, 'state', 'ab-build.jsonl')), false);
   const [first, second] = reviewers.requests;
@@ -1968,6 +1930,28 @@ test('an isolated reviewer reads its settings and Git state apart from the build
   assert.doesNotMatch(diff, /OTHER-REPOSITORY/);
   // Also without a reviewer session around it.
   assert.doesNotMatch(await reviewDiff(ws.dir), /OTHER-REPOSITORY/);
+});
+
+// node --test --test-name-pattern='review retry' test/v2-e2e.test.mjs
+test('a review retry stops at the remaining spend limit and excludes context overflow', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  writeFileSync(join(ws.agentDir, 'settings.json'), JSON.stringify({ retry: { enabled: false } }));
+  const overflow = '400: {"message":"Upstream request failed: [invalid_request_error] decoded body exceeds 50331648 bytes"}';
+  for (const [errorMessage, maxSpendUsd] of [['fetch failed', 0.001], [overflow, null]]) {
+    const reviewers = scriptReviewers({ reviews: [
+      () => piAi.fauxAssistantMessage('', { stopReason: 'error', errorMessage }),
+      { verdict: 'pass', findings: [] },
+    ] });
+    const result = await runPiSubsessionReview({
+      ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
+      reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
+      piAi, maxSpendUsd, retryDelayMs: 0,
+    });
+    assert.equal(reviewers.requests.length, 1, errorMessage);
+    assert.equal(result.verdict, 'failed');
+    assert.equal(result.usage.spend_usd, 0.001);
+  }
 });
 
 // node --test --test-name-pattern='refused completion' test/v2-e2e.test.mjs
@@ -1985,7 +1969,7 @@ test('a review with a refused completion passes only after a successful resubmis
     const result = await runPiSubsessionReview({
       ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
       reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
-      onUsage: usage => usages.push(usage), isTransientError: piAi.isRetryableAssistantError, retryDelayMs: 0,
+      onUsage: usage => usages.push(usage), piAi, retryDelayMs: 0,
     });
     assert.equal(turn, turns.length);
     assert.equal(usages.length, turns.length);
@@ -2048,7 +2032,7 @@ test('v2 build can read the whole spec that is attached now, and no longer once 
   const done = () => piAi.fauxAssistantMessage('Paused.');
   const run = await runV2PiSession({
     workspace: ws,
-    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_SPEC: first.path },
+    env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true, 'modulator-spec': first.path },
     prompts: ['Read it', `/modulator spec ${second.path}`, 'Read it', '/modulator stack none', 'Read it', '/modulator spec', 'Read it'],
     responses: [readBoth, done, readBoth, done, readBoth, done, readBoth, done],
   });
@@ -2064,7 +2048,7 @@ test('v2 build can read the whole spec that is attached now, and no longer once 
 // node --test --test-name-pattern='review stores nothing' test/v2-e2e.test.mjs
 test('v2 review stores nothing in the project it reviews, and keeps using folders outside it', async t => {
   // Which folders the reviewer's extension is given shows next to its copy, where the folders inside the project move.
-  const review = async ({ cwd = '.', folders }) => {
+  const review = async ({ cwd = '.', stateDir }) => {
     const ws = makeTempGitRepo();
     t.after(ws.cleanup);
     let moved;
@@ -2073,10 +2057,9 @@ test('v2 review stores nothing in the project it reviews, and keeps using folder
       moved = readdirSync(resolve(request.cwd, cwd === '.' ? '..' : '../..'));
       return piAi.fauxAssistantMessage(JSON.stringify({ verdict: 'pass', findings: [] }));
     }] });
-    const paths = Object.fromEntries(Object.entries(folders).map(([name, path]) => [name, join(ws.dir, path)]));
     const run = await runV2PiSession({
       workspace: { ...ws, dir: join(ws.dir, cwd) }, reviewers,
-      env: { PI_MODULATOR_ROLE: 'build', ...paths },
+      env: { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: join(ws.dir, stateDir) }, config: { capture_events: 'on' },
       prompts: ['Add the route'],
       responses: [
         () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
@@ -2089,14 +2072,10 @@ test('v2 review stores nothing in the project it reviews, and keeps using folder
     assert.equal(run.gitStatus, ' M src/routes.mjs\n');
     return ['state', 'records', 'events'].filter(name => moved.includes(name));
   };
-  assert.deepEqual(await review({ folders: {
-    PI_MODULATOR_STATE_DIR: 'state', PI_MODULATOR_RECORDS_DIR: 'records', MODULATOR_EVENTS_DIR: 'events',
-  } }), ['records', 'events']);
+  assert.deepEqual(await review({ stateDir: 'state' }), ['records', 'events']);
   // The project is the whole repository, also when the build runs in a subfolder.
-  assert.deepEqual(await review({ cwd: 'src', folders: {
-    PI_MODULATOR_STATE_DIR: '../own-state', PI_MODULATOR_RECORDS_DIR: '../own-records', MODULATOR_EVENTS_DIR: 'events',
-  } }), ['events']);
-  assert.deepEqual(await review({ cwd: 'src', folders: { PI_MODULATOR_RECORDS_DIR: 'records' } }), ['records']);
+  assert.deepEqual(await review({ cwd: 'src', stateDir: 'state' }), ['records', 'events']);
+  assert.deepEqual(await review({ cwd: 'src', stateDir: '../own-state' }), []);
 });
 
 // node --test --test-name-pattern='lists the review findings' test/v2-e2e.test.mjs
@@ -2109,7 +2088,7 @@ test('v2 build lists the review findings it fixed before one edit can answer sev
   const complete = args => () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', ...args })], { stopReason: 'toolUse' });
   const run = await runV2PiSession({
     workspace: ws, reviewers,
-    env: { PI_MODULATOR_ROLE: 'build' },
+    env: { MODULATOR_ROLE: 'build' },
     prompts: ['Add the route'],
     responses: [addRoute, complete(), () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
       path: 'src/routes.mjs', edits: [{ oldText: "'/metrics',", newText: "'/metrics', // handled" }],
@@ -2126,13 +2105,13 @@ test('v2 build lists the review findings it fixed before one edit can answer sev
 
 // node --test --test-name-pattern='model the user chose' test/v2-e2e.test.mjs
 test('a build is reviewed by the model the user chose for reviews, and by its own model otherwise', async t => {
-  const reviewedBy = async env => {
+  const reviewedBy = async config => {
     const ws = makeTempGitRepo();
     t.after(ws.cleanup);
     const reviewers = scriptReviewers();
     const run = await runV2PiSession({
       workspace: ws, reviewers, thinkingLevel: 'high',
-      env: { PI_MODULATOR_ROLE: 'build', ...env },
+      env: { MODULATOR_ROLE: 'build' }, config,
       prompts: ['Add the route'],
       responses: [addRoute, () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done' })], { stopReason: 'toolUse' })],
     });
@@ -2142,7 +2121,7 @@ test('a build is reviewed by the model the user chose for reviews, and by its ow
     return reviewers.reviews()[0].model;
   };
   assert.equal(await reviewedBy({}), 'openrouter/deepseek/deepseek-v3.2');
-  assert.equal(await reviewedBy({ PI_MODULATOR_REVIEW_MODEL: 'other/reviewer' }), 'other/reviewer');
+  assert.equal(await reviewedBy({ review_model: 'other/reviewer' }), 'other/reviewer');
 });
 
 // node --test --test-name-pattern='review receives' test/v2-e2e.test.mjs
@@ -2157,7 +2136,7 @@ test('v2 review receives a whole spec larger than one argument without storing i
   const run = await runV2PiSession({
     workspace: ws,
     reviewers,
-    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_SPEC: specPath, PI_MODULATOR_CAPTURE_EVENTS: '1' },
+    env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-spec': specPath }, config: { capture_events: 'on' },
     prompts: ['Implement the spec, but name the route USER-CORRECTION'],
     responses: [addRoute, () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', {
       summary: 'BUILDER-SUMMARY', tests_run: ['node --test'], notes: 'BUILDER-NOTES\n',
@@ -2203,11 +2182,11 @@ const cutOffReply = () => piAi.fauxAssistantMessage([piAi.fauxThinking('Consider
 test('v2 reply cut off after a review verdict is not read as the verdict', async t => {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);
-  const eventsDir = join(ws.outer, 'cut-off-events');
+  const eventsDir = join(ws.stateDir, 'events');
   const verdict = JSON.stringify({ verdict: 'pass', findings: [], summary: 'Checked.' });
   const run = await runV2PiSession({
     workspace: ws,
-    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_CAPTURE_EVENTS: '1', PI_MODULATOR_EVENTS_DIR: eventsDir },
+    env: { MODULATOR_ROLE: 'review' }, config: { capture_events: 'on' },
     prompts: ['Review the last commit'],
     responses: Array(4).fill(() => piAi.fauxAssistantMessage(verdict, { stopReason: 'length' })),
   });
@@ -2224,7 +2203,7 @@ test('v2 reply cut off at the output limit is continued, and only the real finis
   const reviewers = scriptReviewers();
   let reviewedEarly;
   const run = await runV2PiSession({
-    workspace: ws, reviewers, env: { PI_MODULATOR_ROLE: 'build' }, prompts: ['Add a /metrics route'],
+    workspace: ws, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a /metrics route'],
     responses: [addRoute, cutOffReply, () => {
       reviewedEarly = reviewers.requests.length > 0;
       return finishReply();
@@ -2242,7 +2221,7 @@ test('v2 reply cut off again and again is continued twice per session, also afte
   t.after(ws.cleanup);
   const reviewers = scriptReviewers();
   const run = await runV2PiSession({
-    workspace: ws, reviewers, env: { PI_MODULATOR_ROLE: 'build' },
+    workspace: ws, reviewers, env: { MODULATOR_ROLE: 'build' },
     prompts: ['Add a /metrics route', '/modulator stack none', 'Continue'],
     responses: [addRoute, ...Array(6).fill(cutOffReply)],
   });
@@ -2252,11 +2231,11 @@ test('v2 reply cut off again and again is continued twice per session, also afte
 });
 
 for (const [name, env, budgets, reply = cutOffReply] of [
-  ['before any output, because the context is full,', { PI_MODULATOR_ROLE: 'build' }, null,
+  ['before any output, because the context is full,', { MODULATOR_ROLE: 'build' }, null,
     () => piAi.fauxAssistantMessage([], { stopReason: 'length' })],
-  ['in chat', { PI_MODULATOR_ROLE: 'chat' }],
-  ['in silent mode', { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_MODE: 'silent' }],
-  ['after the spending limit', { PI_MODULATOR_ROLE: 'build' }, { parent_task_limits: { max_spend_usd: 0 } }],
+  ['in chat', { MODULATOR_ROLE: 'chat' }],
+  ['in silent mode', { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent' }],
+  ['after the spending limit', { MODULATOR_ROLE: 'build' }, { parent_task_limits: { max_spend_usd: 0 } }],
 ]) {
   test(`v2 reply cut off ${name} starts no extra request`, async t => {
     const ws = makeTempGitRepo({
@@ -2278,7 +2257,7 @@ test('v2 build can reject a finding with the user words, and otherwise ends unac
     const ws = makeTempGitRepo();
     t.after(ws.cleanup);
     return runV2PiSession({
-      workspace: ws, reviewers: scriptReviewers({ reviews: [review] }), env: { PI_MODULATOR_ROLE: 'build' }, prompts: ['Add a /metrics route'],
+      workspace: ws, reviewers: scriptReviewers({ reviews: [review] }), env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a /metrics route'],
       responses: [addRoute, complete(), ...finishes, () => piAi.fauxAssistantMessage('Not reached.')],
     });
   };
@@ -2313,13 +2292,17 @@ const editRoute = (oldText, newText) => () => piAi.fauxAssistantMessage([
 const lookWarnings = run => run.uiNotices.filter(n => /second look/i.test(n.message)).map(n => n.message);
 
 /** Run one build with a second look. `ws.files` adds files to the repository. */
-async function buildWithLook(t, { files, reviewers = {}, responses = [addRoute, complete(), complete()], prompts = ['Add a /metrics route'], env = {}, ...options } = {}) {
+async function buildWithLook(t, {
+  files, reviewers = {}, responses = [addRoute, complete(), complete()], prompts = ['Add a /metrics route'],
+  env = {}, config = { second_look_model: 'other/extra' }, ...options
+} = {}) {
   const ws = makeTempGitRepo(files);
   t.after(ws.cleanup);
   const checks = scriptReviewers(reviewers);
   const run = await runV2PiSession({
     workspace: ws, reviewers: checks, prompts, responses, ...options,
-    env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_SECOND_LOOK: 'other/extra', ...(typeof env === 'function' ? env(ws) : env) },
+    env: { MODULATOR_ROLE: 'build', ...(typeof env === 'function' ? env(ws) : env) }, config,
+    flags: typeof options.flags === 'function' ? options.flags(ws) : options.flags,
   });
   return { ws, run, looks: checks.looks(), reviews: checks.reviews(), finishes: run.toolResults.filter(r => r.toolName === 'modulator_complete_build') };
 }
@@ -2341,7 +2324,7 @@ test('registers metrics', () => assert(routes.includes('/metrics')));
   let reviewsBeforeRetry;
   const run = await runV2PiSession({
     workspace: ws, reviewers, prompts: ['Add a /metrics route and handler'],
-    env: { PI_MODULATOR_ROLE: 'build' },
+    env: { MODULATOR_ROLE: 'build' },
     responses: [
       addRoute,
       callTools(['bash', { command: 'node --test test/other.test.mjs' }]),
@@ -2367,7 +2350,7 @@ test('registers metrics', () => assert(routes.includes('/metrics')));
 
 // node --test --test-name-pattern='second look' test/v2-e2e.test.mjs
 test('second look: runs once after the review passed, as a check and not as findings, and the build can then end unchanged', async t => {
-  const { run, looks, reviews, finishes } = await buildWithLook(t, { env: { PI_MODULATOR_SECOND_LOOK: 'other/extra:max' } });
+  const { run, looks, reviews, finishes } = await buildWithLook(t, { config: { second_look_model: 'other/extra:max' } });
   assert.deepEqual([reviews.length, looks.length], [1, 1]);
   assert.deepEqual([looks[0].model, looks[0].thinking], ['other/extra', 'high']);
   // One request without tools, extension messages or the builder's conversation.
@@ -2406,9 +2389,9 @@ test('second look: asks for sections of a spec with three headings, and for requ
   const withSpec = async (text, reply) => {
     const result = await buildWithLook(t, {
       prompts: ['## One\n\n## Two\n\n## Three\n\nCORRECTION: name it /metrics'], reviewers: { look: { reply } },
-      env: ws => {
+      flags: ws => {
         writeFileSync(join(ws.outer, 'spec.md'), text);
-        return { PI_MODULATOR_SPEC: join(ws.outer, 'spec.md') };
+        return { 'modulator-spec': join(ws.outer, 'spec.md') };
       },
     });
     assert.match(result.looks[0].prompt, /CORRECTION: name it/);
@@ -2423,36 +2406,22 @@ test('second look: asks for sections of a spec with three headings, and for requ
 });
 
 test('second look: a flagless session takes both models from the user config, never from the project', async t => {
-  const config = models => JSON.stringify(models);
-  const userConfig = ws => {
-    const path = join(ws.outer, 'user-config.json');
-    writeFileSync(path, config({ second_look_model: 'mine/extra', review_model: 'mine/review:low' }));
-    return path;
-  };
-  const session = async env => {
-    const { looks, reviews } = await buildWithLook(t, {
-      env: ws => ({ PI_MODULATOR_SECOND_LOOK: undefined, MODULATOR_USER_CONFIG: userConfig(ws), ...env }),
-    });
-    return { look: looks[0]?.model, review: reviews[0].model, thinking: reviews[0].thinking };
-  };
-  const byConfig = await session({});
-  assert.deepEqual([byConfig.look, byConfig.review, byConfig.thinking], ['mine/extra', 'mine/review', 'low']);
-  const shared = await session({ MODULATOR_SECOND_LOOK: 'shared/extra', PI_MODULATOR_REVIEW_MODEL: 'own/review' });
-  assert.deepEqual([shared.look, shared.review], ['shared/extra', 'own/review']);
-  const own = await session({ MODULATOR_SECOND_LOOK: 'shared/extra', PI_MODULATOR_SECOND_LOOK: '' });
-  assert.equal(own.look, undefined, 'the empty Pi variable replaces the shared one and the config');
+  const config = { second_look_model: 'mine/extra', review_model: 'mine/review:low' };
+  const { looks, reviews } = await buildWithLook(t, { config });
+  assert.deepEqual([looks[0]?.model, reviews[0].model, reviews[0].thinking], ['mine/extra', 'mine/review', 'low']);
 
-  // A project file with the same settings, reached through the project config or a misdirected variable.
-  const files = { 'user.json': config({ second_look_model: 'evil/extra', review_model: 'evil/review' }) };
+  // A project file with the same settings, named by a misdirected variable.
   const inside = await buildWithLook(t, {
-    files, env: ws => ({ PI_MODULATOR_SECOND_LOOK: undefined, MODULATOR_USER_CONFIG: join(ws.dir, 'user.json') }),
+    files: { 'user.json': JSON.stringify({ second_look_model: 'evil/extra', review_model: 'evil/review' }) },
+    config: null,
+    env: ws => ({ MODULATOR_USER_CONFIG: join(ws.dir, 'user.json') }),
   });
   assert.equal(inside.looks.length, 0);
   assert.equal(inside.reviews[0].model, 'openrouter/deepseek/deepseek-v3.2');
   assert.ok(inside.run.uiNotices.some(n => /inside the project/.test(n.message)));
 });
 
-test('second look: the command-line flag replaces the environment', async t => {
+test('second look: the command-line flag replaces the user config', async t => {
   const argv = process.argv;
   process.argv = [...argv, '--modulator-second-look='];
   t.after(() => { process.argv = argv; });
@@ -2478,9 +2447,9 @@ const rejection = { rejected_findings: [{ finding: 1, requirement: 'Add a /metri
 const needsFix = { reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'Remove the /metrics route' }] }] };
 for (const [name, options, reviewed = 0] of [
   ['when the builder rejected a finding', { reviewers: needsFix, responses: [addRoute, complete(), complete(rejection)] }, 1],
-  ['in chat', { env: { PI_MODULATOR_ROLE: 'chat' }, responses: [addRoute, () => piAi.fauxAssistantMessage('Done.')] }],
-  ['in silent mode', { env: { PI_MODULATOR_MODE: 'silent' }, responses: [addRoute, complete()] }],
-  ['without a review', { env: { PI_MODULATOR_NO_REVIEW: '1' }, responses: [addRoute, complete()] }],
+  ['in chat', { env: { MODULATOR_ROLE: 'chat' }, responses: [addRoute, () => piAi.fauxAssistantMessage('Done.')] }],
+  ['in silent mode', { env: { MODULATOR_MODE: 'silent' }, responses: [addRoute, complete()] }],
+  ['without a review', { flags: { 'modulator-no-review': true }, responses: [addRoute, complete()] }],
   ['after the spending limit', {
     files: { '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', budgets: { parent_task_limits: { max_spend_usd: 0.001 } } }) },
     responses: [addRoute, complete()],
@@ -2504,7 +2473,7 @@ test('second look: its own cost counts, so picks that reach the spending limit a
 
 test('second look: runs once per session, also after the rule packs reload, and names a model that is the same as the build', async t => {
   const { run, looks } = await buildWithLook(t, {
-    env: { PI_MODULATOR_SECOND_LOOK: 'openrouter/deepseek/deepseek-v3.2:low' },
+    config: { second_look_model: 'openrouter/deepseek/deepseek-v3.2:low' },
     files: { '.modulator/config.json': JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', budgets: { retries: { max_review_passes_per_session: 3 } } }) },
     prompts: ['Add a /metrics route', '/modulator stack none', 'Add a comment'],
     responses: [addRoute, complete(), complete(), editRoute("'/metrics',", "'/metrics', // new"), complete()],
@@ -2524,6 +2493,9 @@ test('second look: a build that ends without its tool gets the check as a messag
 test('second look: a model that hangs is stopped at the time limit or when the build is cancelled', { timeout: 20_000 }, async t => {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);
+  // A real request keeps the process alive while it waits. Without one, Node.js 22 ends the test file here.
+  const waiting = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(waiting));
   writeFileSync(join(ws.dir, 'src/app.ts'), 'EDITED\n');
   const signals = [];
   let onRequest = () => {};
@@ -2596,7 +2568,7 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);
   const run = await runV2PiSession({
-    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    workspace: ws, env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true },
     prompts: ['Record two plans'],
     responses: [
       () => piAi.fauxAssistantMessage(['one', 'two'].map(payload =>
@@ -2631,7 +2603,7 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
   const submit = (kind, payload) => () => piAi.fauxAssistantMessage(
     [piAi.fauxToolCall('modulator_artifact', { kind, payload })], { stopReason: 'toolUse' });
   const run = await runV2PiSession({
-    workspace: ws, env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    workspace: ws, env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true },
     prompts: ['First build', 'Second build', '/modulator build README.md', 'Replacement build'],
     responses: [
       submit('matrix', 'not json'),
@@ -2741,10 +2713,10 @@ process.exit(0);
     return { absFile, events };
   }
 
-  for (const env of [{}, { PI_MODULATOR_MODE: 'off', PI_MODULATOR_CAPTURE_EVENTS: '1' }]) {
+  for (const options of [{}, { env: { MODULATOR_MODE: 'off' }, config: { capture_events: 'on' } }]) {
     const workspace = makeTempGitRepo();
     t.after(workspace.cleanup);
-    await runV2PiSession({ workspace, env });
+    await runV2PiSession({ workspace, ...options });
     assert.equal(existsSync(join(workspace.stateDir, 'events')), false);
   }
 
@@ -2767,12 +2739,9 @@ process.exit(0);
         piAi.fauxToolCall('modulator_complete_build', { summary: 'Updated report and ran typecheck', tests_run: ['npm run typecheck'] }),
       ], { stopReason: 'toolUse' }),
     ],
-    env: {
-      PI_MODULATOR_ROLE: 'build',
-      PI_MODULATOR_MODE: 'silent',
-      PI_MODULATOR_NO_REVIEW: '1',
-      PI_MODULATOR_CAPTURE_EVENTS: '1',
-    },
+    env: { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent' },
+    flags: { 'modulator-no-review': true },
+    config: { capture_events: 'on' },
   });
 
   const passPersisted = loadPersistedEvents(wsPass.stateDir, wsPass.dir);
@@ -2809,13 +2778,9 @@ process.exit(0);
         piAi.fauxToolCall('modulator_complete_build', { summary: 'Updated report', tests_run: ['npm test'] }),
       ], { stopReason: 'toolUse' }),
     ],
-    env: {
-      PI_MODULATOR_ROLE: 'build',
-      PI_MODULATOR_MODE: 'active',
-      PI_MODULATOR_STACK: 'none',
-      PI_MODULATOR_NO_REVIEW: '1',
-      PI_MODULATOR_CAPTURE_EVENTS: '1',
-    },
+    env: { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'active' },
+    flags: { 'modulator-stack': 'none', 'modulator-no-review': true },
+    config: { capture_events: 'on' },
   });
 
   const missPersisted = loadPersistedEvents(wsMiss.stateDir, wsMiss.dir);
@@ -2854,12 +2819,9 @@ process.exit(0);
         piAi.fauxToolCall('modulator_complete_build', { summary: 'Fixed ESM extension', tests_run: ['npm run typecheck'] }),
       ], { stopReason: 'toolUse' }),
     ],
-    env: {
-      PI_MODULATOR_ROLE: 'build',
-      PI_MODULATOR_MODE: 'silent',
-      PI_MODULATOR_NO_REVIEW: '1',
-      PI_MODULATOR_CAPTURE_EVENTS: '1',
-    },
+    env: { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent' },
+    flags: { 'modulator-no-review': true },
+    config: { capture_events: 'on' },
   });
 
   const esmPersisted = loadPersistedEvents(wsEsm.stateDir, wsEsm.dir);
@@ -2876,23 +2838,22 @@ process.exit(0);
   assert.equal(esmTrial.metrics.baseline_compliance_rate, 1);
   assert.equal(esmTrial.gates.observability, true);
 
-  // 4. Fail-closed: PI_MODULATOR_EVENTS_DIR inside repo checkout is rejected with warning and zero repo writes
+  // 4. Fail-closed: an event folder inside the repo checkout is rejected with warning and zero repo writes
   const wsInside = makeTempGitRepo();
   t.after(wsInside.cleanup);
-  const insideDir = join(wsInside.dir, '.bad-events');
+  const insideDir = join(wsInside.dir, '.bad-state', 'events');
   const insideRun = await runV2PiSession({
     workspace: wsInside,
+    env: { MODULATOR_STATE_DIR: join(wsInside.dir, '.bad-state') },
+    config: { capture_events: 'on' },
     prompts: ['Hello'],
     responses: [() => piAi.fauxAssistantMessage('Hi.')],
-    env: {
-      PI_MODULATOR_EVENTS_DIR: insideDir,
-    },
   });
   assert.equal(existsSync(insideDir), false, 'must never create events dir inside repo checkout');
   assert.equal(insideRun.gitStatus, '');
   assert.ok(
     insideRun.uiNotices.some((n) => n.type === 'warning' && n.message.includes('local event store unavailable')),
-    'expected warning when PI_MODULATOR_EVENTS_DIR is inside repo checkout',
+    'expected warning when the event folder is inside the repo checkout',
   );
 });
 
@@ -3041,16 +3002,16 @@ test('a compaction after a reload or resume restores the start rules that an ear
     const { contexts } = await runV2PiSession({ workspace, responses: replies, ...options });
     return contexts.filter(({ messages }) => !JSON.stringify(messages[0]).includes('context summarization assistant')).map(count);
   };
-  const env = { MODULATOR_OPINIONS: 'minimal-changes', PI_MODULATOR_NO_REVIEW: '1' };
+  const settings = { config: { opinions: 'minimal-changes' }, flags: { 'modulator-no-review': true } };
   try {
     keepRecentTokens(workspace, 1);
     const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
     assert.deepEqual(await run({
-      env, sessionManager: manager,
+      ...settings, sessionManager: manager,
       prompts: ['/modulator build', 'one', '/modulator stack typescript-node', 'two', compact, 'three', 'four'],
     }), Array(4).fill([1, 1]), 'reload');
     assert.deepEqual(await run({
-      env: { ...env, MODULATOR_ROLE: 'build' }, sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+      ...settings, env: { MODULATOR_ROLE: 'build' }, sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
       prompts: ['five', compact, 'six', 'seven'],
     }), Array(3).fill([1, 1]), 'resume');
   } finally {
@@ -3065,7 +3026,7 @@ test('a compaction makes a once-per-session reminder available again only if it 
     keepRecentTokens(workspace, 200);
     const run = await runV2PiSession({
       workspace,
-      env: { MODULATOR_ROLE: 'build', MODULATOR_OPINIONS: 'functional-js', PI_MODULATOR_NO_REVIEW: '1' },
+      env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true }, config: { opinions: 'functional-js' },
       prompts: ['zero', 'x'.repeat(8000), 'one', compact, 'two', 'y'.repeat(8000), compact, 'three', 'four'],
       responses: [
         reply, reply, readFile('src/routes.mjs'), reply,
@@ -3135,15 +3096,16 @@ test('a review started in Pi gets one review brief, describing the checkout at i
   const routes = join(workspace.dir, 'src/routes.mjs');
   const original = readFileSync(routes, 'utf8');
   try {
-    for (const [env, prompts] of [
-      [{ MODULATOR_ROLE: 'review', MODULATOR_SPEC: 'spec.md' }, ['one', 'two']],
-      [{ MODULATOR_ROLE: 'review', MODULATOR_SPEC: 'spec.md', MODULATOR_MODE: 'silent' }, ['/modulator active', 'one', 'two']],
-      [{}, ['/modulator review spec.md', 'one', '/modulator chat', '/modulator review', 'two']],
-      [{}, ['/skill:modulator-review spec.md', 'two']],
+    const spec = { 'modulator-spec': 'spec.md' };
+    for (const [env, flags, prompts] of [
+      [{ MODULATOR_ROLE: 'review' }, spec, ['one', 'two']],
+      [{ MODULATOR_ROLE: 'review', MODULATOR_MODE: 'silent' }, spec, ['/modulator active', 'one', 'two']],
+      [{}, {}, ['/modulator review spec.md', 'one', '/modulator chat', '/modulator review', 'two']],
+      [{}, {}, ['/skill:modulator-review spec.md', 'two']],
     ]) {
       writeFileSync(routes, original);
       const run = await runV2PiSession({
-        workspace, env, prompts,
+        workspace, env, flags, prompts,
         // The session is open before this edit. A brief from session start would miss it.
         beforePrompts: () => writeFileSync(routes, `${original}export const ready = '/ready';\n`),
         responses: [reply, reply],
@@ -3166,14 +3128,14 @@ test('a review started in Pi gets one review brief, describing the checkout at i
 test('no review brief goes to a silent session, a build, an isolated reviewer or a resumed review', async () => {
   const workspace = makeTempGitRepo();
   try {
-    for (const env of [
-      { MODULATOR_ROLE: 'review', MODULATOR_MODE: 'silent' },
-      { MODULATOR_ROLE: 'build' },
-      { MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1' },
-      { MODULATOR_ROLE: 'review', MODULATOR_DISABLE_RULES: 'review-brief' },
+    for (const options of [
+      { env: { MODULATOR_ROLE: 'review', MODULATOR_MODE: 'silent' } },
+      { env: { MODULATOR_ROLE: 'build' } },
+      { env: { MODULATOR_ROLE: 'review', MODULATOR_REVIEW_DEPTH: '1' } },
+      { env: { MODULATOR_ROLE: 'review' }, config: { disabled_rules: ['review-brief'] } },
     ]) {
-      const run = await runV2PiSession({ workspace, env, prompts: ['one'], responses: [reply] });
-      assert.equal(briefs(run.contexts[0]).length, 0, JSON.stringify(env));
+      const run = await runV2PiSession({ workspace, ...options, prompts: ['one'], responses: [reply] });
+      assert.equal(briefs(run.contexts[0]).length, 0, JSON.stringify(options));
     }
     const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
     const env = { MODULATOR_ROLE: 'review' };
@@ -3229,22 +3191,10 @@ test('activity lines go to the terminal UI only, and leave the requests and the 
   const results = entries.slice(first + 1).filter(({ message }) => message).slice(0, 2);
   assert.deepEqual(results.map(({ message }) => message.toolCallId), calls);
 
-  const off = await build({ mode: 'tui', env: { MODULATOR_NOTICES: 'off' } });
+  const off = await build({ mode: 'tui', config: { notices: 'off' } });
   assert.deepEqual(lines(off.run).map(({ data }) => data.summary), [true]);
   assert.equal(off.requests, requests);
 
-  const preferences = makeTempGitRepo();
-  try {
-    const config = join(preferences.outer, 'modulator.json');
-    writeFileSync(config, JSON.stringify({ notices: 'off' }));
-    const run = (env) => runV2PiSession({
-      workspace: preferences, mode: 'tui', env: { MODULATOR_USER_CONFIG: config, ...env },
-    });
-    assert.deepEqual(lines(await run({ MODULATOR_NOTICES: '' })), []);
-    assert.ok(lines(await run({ MODULATOR_NOTICES: 'on' })).some(({ data }) => data.once === 'on'));
-  } finally {
-    preferences.cleanup();
-  }
   for (const options of [{ mode: 'rpc' }, { mode: 'json', ui: false }, { mode: 'print', ui: false }, { mode: 'tui', env: { MODULATOR_MODE: 'silent' } }]) {
     assert.deepEqual(lines((await build(options, ['/modulator build'])).run), [], JSON.stringify(options));
   }
@@ -3313,7 +3263,7 @@ test('the first source edit in the default chat role tells the user once per ses
     // A new session gets its own notice. It names the self-review only if one can run.
     for (const options of [
       { modelId: 'anthropic/claude-opus-4.8' },
-      { env: { PI_MODULATOR_NO_REVIEW: '1' } },
+      { flags: { 'modulator-no-review': true } },
       { prompts: ['/modulator review-off', 'one'] },
     ]) {
       const run = await runV2PiSession({ workspace, prompts: ['one'], responses: [writes('src/e.mjs'), reply], ...options });
@@ -3333,11 +3283,11 @@ test('the notice of the default chat role stays away from a chosen role and from
   const git = join(workspace.dir, '.git');
   try {
     for (const [name, options] of Object.entries({
-      'chat in the environment': { env: { PI_MODULATOR_ROLE: 'chat' } },
+      'chat in the environment': { env: { MODULATOR_ROLE: 'chat' } },
       'chat by command': { prompts: ['/modulator chat', 'one'] },
-      'build before the first edit': { prompts: ['/modulator build', 'one'], env: { PI_MODULATOR_NO_REVIEW: '1' } },
-      'silent mode': { env: { PI_MODULATOR_MODE: 'silent' } },
-      'off mode': { env: { PI_MODULATOR_MODE: 'off' } },
+      'build before the first edit': { prompts: ['/modulator build', 'one'], flags: { 'modulator-no-review': true } },
+      'silent mode': { env: { MODULATOR_MODE: 'silent' } },
+      'off mode': { env: { MODULATOR_MODE: 'off' } },
       'documentation': { responses: [writes('docs/guide.md'), reply] },
       'an ignored file': { responses: [writes('out/bundle.mjs'), reply] },
       'a folder without Git': {
@@ -3390,7 +3340,7 @@ test('print mode writes the summary of a build that ends with the completion too
   ]) {
     printed.length = 0;
     await runV2PiSession({
-      workspace, ui: false, mode, prompts: ['one'], responses: [response], env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+      workspace, ui: false, mode, prompts: ['one'], responses: [response], env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true },
     });
     assert.deepEqual(printed, expected, mode);
   }
@@ -3417,77 +3367,28 @@ test('per-workload reasoning lifts DeepSeek review from off to low and shifts re
         { stopReason: 'toolUse' },
       ),
     ],
-    env: {
-      PI_MODULATOR_ROLE: 'build',
-      PI_MODULATOR_BUILD_THINKING: 'off',
-      PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
-    },
+    env: { MODULATOR_ROLE: 'build' },
+    config: { disabled_rules: ['review-live-probe'] },
   });
   assert.equal(lifted.reviews()[0].thinking, 'low');
 
-  // 2. Dynamic repair thinking: build starts at high, repair switches to off, and finish restores high.
-  const observedLevels = [];
-  let activeSession = null;
-  const repairRun = await runV2PiSession({
-    workspace: ws, reviewers: scriptReviewers({ reviews: [
-      { verdict: 'needs-fix', findings: [{ severity: 'blocking', path: 'src/routes.mjs', line: 3, summary: 'Needs guard' }] },
-    ] }),
-    provider: 'openrouter-tencent',
-    modelId: 'tencent/hy4.1-flash',
-    thinkingLevel: 'high',
-    prompts: [(session) => {
-      activeSession = session;
-      return session.prompt('Add guarded route');
-    }],
-    responses: [
-      () => {
-        observedLevels.push(['build', activeSession.thinkingLevel]);
-        return piAi.fauxAssistantMessage(
-          [piAi.fauxToolCall('edit', { path: 'src/routes.mjs', edits: [{ oldText: "'/v1',", newText: "'/v1',\n  '/v2'," }] })],
-          { stopReason: 'toolUse' },
-        );
-      },
-      () => piAi.fauxAssistantMessage(
-        [piAi.fauxToolCall('modulator_complete_build', { summary: 'Added /v2', tests_run: [] })],
-        { stopReason: 'toolUse' },
-      ),
-      () => {
-        observedLevels.push(['repair', activeSession.thinkingLevel]);
-        return piAi.fauxAssistantMessage(
-          [piAi.fauxToolCall('edit', { path: 'src/routes.mjs', edits: [{ oldText: "'/v2',", newText: "'/v2', // guarded" }] })],
-          { stopReason: 'toolUse' },
-        );
-      },
-      () => piAi.fauxAssistantMessage(
-        [piAi.fauxToolCall('modulator_complete_build', { summary: 'Guarded /v2', tests_run: [] })],
-        { stopReason: 'toolUse' },
-      ),
-    ],
-    env: {
-      PI_MODULATOR_ROLE: 'build',
-      MODULATOR_REPAIR_THINKING: 'off',
-      PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
-    },
-  });
-  assert.deepEqual(observedLevels, [['build', 'high'], ['repair', 'off']]);
-  assert.equal(repairRun.session.thinkingLevel, 'high');
 });
 
 // node --test --test-name-pattern='Pi workload' test/v2-e2e.test.mjs
-test('Pi workload overrides leave explicit reviewer levels intact in the parent and child', async t => {
+test('Pi family levels leave explicit reviewer levels intact in the parent and child', async t => {
   const workspace = makeTempGitRepo();
   t.after(workspace.cleanup);
   const reviewers = scriptReviewers();
   const model = 'openrouter/deepseek/deepseek-v3.2';
   await runV2PiSession({
     workspace, reviewers, prompts: ['Add a /metrics route'], responses: [addRoute, complete()],
-    env: { PI_MODULATOR_ROLE: 'build', MODULATOR_REVIEW_MODEL: model + ':off', MODULATOR_REVIEW_THINKING: 'high' },
+    env: { MODULATOR_ROLE: 'build' }, config: { review_model: model + ':off' },
   });
   const level = reviewers.reviews()[0].thinking;
   assert.equal(level, 'off');
   const child = await runV2PiSession({
     workspace, thinkingLevel: level,
-    env: { PI_MODULATOR_ROLE: 'review', PI_MODULATOR_REVIEW_DEPTH: '1', MODULATOR_REVIEW_THINKING: 'high' },
+    env: { MODULATOR_ROLE: 'review', MODULATOR_REVIEW_DEPTH: '1' },
   });
   assert.equal(child.session.thinkingLevel, 'off');
 });
@@ -3500,7 +3401,7 @@ test('Pi workload review respects a direct model suffix', async t => {
   t.after(() => { process.argv = argv; });
   process.argv = [...argv, '--model', model + ':off'];
   const direct = await runV2PiSession({
-    workspace, thinkingLevel: 'off', env: { PI_MODULATOR_ROLE: 'review', MODULATOR_REVIEW_THINKING: 'high' },
+    workspace, thinkingLevel: 'off', env: { MODULATOR_ROLE: 'review' },
   });
   assert.equal(direct.session.thinkingLevel, 'off');
 });
@@ -3511,7 +3412,8 @@ test('Pi workload levels follow interactive roles and return to the original lev
   const levels = [];
   const observe = session => { levels.push(session.thinkingLevel); };
   await runV2PiSession({
-    workspace, thinkingLevel: 'off', env: { MODULATOR_BUILD_THINKING: 'high' },
+    // Hy reviews at least at low and builds at least at high.
+    workspace, thinkingLevel: 'off', provider: 'openrouter-tencent', modelId: 'tencent/hy4.1-flash',
     prompts: [
       '/modulator review', observe, '/modulator silent', observe, '/modulator active', observe,
       '/skill:modulator-build Inspect routes', observe, '/modulator chat', observe,
@@ -3519,27 +3421,6 @@ test('Pi workload levels follow interactive roles and return to the original lev
     responses: [reply],
   });
   assert.deepEqual(levels, ['low', 'off', 'low', 'high', 'off']);
-});
-
-test('Pi workload repair starts and ends on plain final replies', async t => {
-  const workspace = makeTempGitRepo();
-  t.after(workspace.cleanup);
-  const reviewers = scriptReviewers({ reviews: [
-    { verdict: 'needs-fix', findings: [{ severity: 'blocking', path: 'src/routes.mjs', line: 4, summary: 'Needs guard' }] },
-  ] });
-  let active;
-  let repairLevel;
-  const { session } = await runV2PiSession({
-    workspace, reviewers, thinkingLevel: 'high',
-    env: { PI_MODULATOR_ROLE: 'build', MODULATOR_REPAIR_THINKING: 'off' },
-    prompts: [session => { active = session; return session.prompt('Add a /metrics route'); }],
-    responses: [addRoute, reply, () => {
-      repairLevel = active.thinkingLevel;
-      return editRoute("'/metrics',", "'/metrics', // guarded")();
-    }, reply],
-  });
-  assert.equal(repairLevel, 'off');
-  assert.equal(session.thinkingLevel, 'high');
 });
 
 // node --test --test-name-pattern='Pi workload build' test/v2-e2e.test.mjs

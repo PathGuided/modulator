@@ -2,7 +2,7 @@ import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -275,33 +275,35 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
     assert.ok(compat.compatible.includes('ts-node-esm-import-extension'));
     assert.ok(compat.compatible.includes('elixir-mix-exunit-guidance'));
 
-    // Without explicit disables, runtime activation MUST fail closed with guidance.
-    await assert.rejects(
-      () =>
-        createOpenCodePluginRuntime(
-          { directory: dir },
-          { stateDir, stacks: ['typescript-node', 'elixir'] },
-          {},
-        ),
-      /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
-    );
+    // A named stack has a finish check that OpenCode cannot run. It is left out and does not stop the session.
+    const named = await createOpenCodePluginRuntime({ directory: dir }, { stateDir, role: 'build', stacks: ['typescript-node', 'elixir'] }, {});
+    assert.equal(named.resolution.ok, true);
+    assert.ok(named.resolution.unsupportedRules.includes('ts-typecheck-before-finish'));
+    assert.equal(named.resolution.activeRules.length, compat.compatible.length);
+
+    // A rule of the team that OpenCode cannot run does stop the session, and the reason names the remedy.
+    const team = makeTempDir('oc-team-check-');
+    t.after(() => rmSync(team, { recursive: true, force: true }));
+    initGitRepo(team, { 'README.md': 'hello\n' });
+    const pack = signPack({
+      schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'team-check', layer: 'team', version: '1.0.0', owner: 'team',
+      rules: [{ id: 'team-finish', pack: 'team', when: { event: 'finish', role: 'build', detector: 'always' }, do: { refuse: 'Run the check.' } }],
+    });
+    mkdirSync(join(team, '.modulator'));
+    writeFileSync(join(team, '.modulator', 'pack.json'), JSON.stringify(pack));
+    createTrustStore({ stateDir }).approve({ repoPath: team, pack });
+    const refusal = /OpenCode modulator activation failed closed[\s\S]*"disabled_rules" in \.modulator\/config\.json: team-finish/;
+    await assert.rejects(createOpenCodePluginRuntime({ directory: team }, { stateDir, role: 'build' }, {}), refusal);
 
     // Host plugin entrypoint catches init errors (which OpenCode 1.18.31 otherwise swallows),
     // reports diagnostics, and returns fail-closed barrier hooks that throw before any request/tool call.
     const capturedDiagnostics = [];
     const barrierHooks = await PiModulatorPlugin(
-      { directory: dir },
-      {
-        stateDir,
-        stacks: ['typescript-node', 'elixir'],
-        onActivationError: (msg) => capturedDiagnostics.push(msg),
-      },
+      { directory: team },
+      { stateDir, role: 'build', onActivationError: (msg) => capturedDiagnostics.push(msg) },
     );
     assert.equal(capturedDiagnostics.length, 1);
-    assert.match(
-      capturedDiagnostics[0],
-      /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
-    );
+    assert.match(capturedDiagnostics[0], refusal);
     for (const hookName of [
       'chat.message',
       'chat.params',
@@ -312,11 +314,12 @@ describe('OpenCode v2 Adapter — Contracts, Capabilities & Fail-Closed Activati
       'tool.execute.before',
     ]) {
       assert.equal(typeof barrierHooks[hookName], 'function', `Expected barrier hook "${hookName}"`);
-      await assert.rejects(
-        () => barrierHooks[hookName]({}, {}),
-        /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=/,
-      );
+      await assert.rejects(() => barrierHooks[hookName]({}, {}), refusal);
     }
+
+    writeFileSync(join(team, '.modulator', 'config.json'), '{"disabled_rules":["team-finish"]}');
+    const remedied = await createOpenCodePluginRuntime({ directory: team }, { stateDir, role: 'build' }, {});
+    assert.equal(remedied.resolution.ok, true);
 
     // With explicit compatible disables, runtime activates cleanly. A list written before
     // the time-limit rules existed still works: the plugin turns them off itself.
@@ -926,7 +929,10 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     })));
     await useRuntime();
 
-    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir, role: 'build', stacks: ['typescript-node'] }, {}),
+    // Rule packs of the user's own, so that a check which OpenCode cannot run stops the session.
+    const packsDir = join(root, 'packs');
+    cpSync(join(REPO_ROOT, 'packs'), packsDir, { recursive: true });
+    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir, role: 'build', stacks: ['typescript-node'], packsDir }, {}),
       /activation failed closed/);
   });
 
@@ -1259,25 +1265,19 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     await hooks.dispose();
   });
 
-  it('rejects invalid env role/mode values and parses plugin env config cleanly', () => {
+  it('rejects invalid role and mode variables and reads the variables and plugin options', () => {
     assert.throws(
-      () => resolveOpenCodePluginConfig({}, {}, { OPENCODE_MODULATOR_ROLE: 'admin' }),
-      /Invalid OPENCODE_MODULATOR_ROLE/,
+      () => resolveOpenCodePluginConfig({}, {}, { MODULATOR_ROLE: 'admin' }),
+      /Invalid MODULATOR_ROLE/,
     );
     assert.throws(
-      () => resolveOpenCodePluginConfig({}, {}, { OPENCODE_MODULATOR_MODE: 'bypass' }),
-      /Invalid OPENCODE_MODULATOR_MODE/,
+      () => resolveOpenCodePluginConfig({}, {}, { MODULATOR_MODE: 'bypass' }),
+      /Invalid MODULATOR_MODE/,
     );
     const cfg = resolveOpenCodePluginConfig(
       { directory: '/tmp/proj' },
-      {},
-      {
-        OPENCODE_MODULATOR_ROLE: 'build',
-        OPENCODE_MODULATOR_MODE: 'silent',
-        OPENCODE_MODULATOR_STACK: 'typescript-node, elixir',
-        OPENCODE_MODULATOR_DISABLE_RULES: 'fresh-self-review, offload-large-output',
-        OPENCODE_MODULATOR_STATE_DIR: '/tmp/oc-state',
-      },
+      { stacks: ['typescript-node', 'elixir'], disabledRules: ['fresh-self-review', 'offload-large-output'] },
+      { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent', MODULATOR_STATE_DIR: '/tmp/oc-state' },
     );
     assert.equal(cfg.role, 'build');
     assert.equal(cfg.mode, 'silent');
@@ -1463,13 +1463,20 @@ describe(
   'OpenCode v2 Plugin — Opt-in Live $0 Local-Mock End-to-End Verification (OPENCODE_LIVE_ADAPTER=1)',
   { skip: process.env.OPENCODE_LIVE_ADAPTER !== '1' },
   () => {
-    it('fails closed in real opencode run with exit 1, stderr diagnostic, and 0 model requests when a named stack needs an unsupported rule', async (t) => {
+    it('fails closed in real opencode run with exit 1, stderr diagnostic, and 0 model requests when a team rule needs an unsupported action', async (t) => {
       const dir = makeTempDir('oc-live-fail-closed-');
       t.after(() => rmSync(dir, { recursive: true, force: true }));
 
       const proj = join(dir, 'proj');
       const stateDir = join(dir, 'modulator-state');
       initGitRepo(proj, { 'sample.txt': 'line one\n' });
+      const pack = signPack({
+        schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'team-check', layer: 'team', version: '1.0.0', owner: 'team',
+        rules: [{ id: 'team-finish', pack: 'team', when: { event: 'finish', role: 'build', detector: 'always' }, do: { refuse: 'Run the check.' } }],
+      });
+      mkdirSync(join(proj, '.modulator'));
+      writeFileSync(join(proj, '.modulator', 'pack.json'), JSON.stringify(pack));
+      createTrustStore({ stateDir }).approve({ repoPath: proj, pack });
 
       const mock = await createMockOpenAiServer(({ res }) =>
         writeSseTextResponse(res, 'SHOULD_NEVER_EXECUTE'),
@@ -1478,10 +1485,9 @@ describe(
       try {
         const cfgPath = writeLiveOpenCodeConfig(proj, mock.baseURL, true);
         const env = makeLiveEnv(dir, cfgPath, {
-          OPENCODE_MODULATOR_ROLE: 'build',
-          OPENCODE_MODULATOR_MODE: 'active',
-          OPENCODE_MODULATOR_STACK: 'typescript-node',
-          OPENCODE_MODULATOR_STATE_DIR: stateDir,
+          MODULATOR_ROLE: 'build',
+          MODULATOR_MODE: 'active',
+          MODULATOR_STATE_DIR: stateDir,
         });
 
         const proc = await runLiveOpenCode({ proj, env, prompt: 'Must fail closed before model call' });
@@ -1489,7 +1495,7 @@ describe(
         assert.equal(proc.watchdogExpired, false);
         assert.match(
           proc.stderr,
-          /OpenCode modulator activation failed closed[\s\S]*OPENCODE_MODULATOR_DISABLE_RULES=ts-typecheck-before-finish\n/,
+          /OpenCode modulator activation failed closed[\s\S]*"disabled_rules" in \.modulator\/config\.json: team-finish/,
         );
         assert.equal(mock.mainRequests.length, 0, 'Must send 0 main model requests when activation fails closed');
         assert.equal(mock.requests.length, 0, 'Must send 0 total HTTP requests when activation fails closed');
@@ -1609,9 +1615,9 @@ describe(
       try {
         const cfgPath = writeLiveOpenCodeConfig(proj, mock.baseURL, true);
         const env = makeLiveEnv(dir, cfgPath, {
-          OPENCODE_MODULATOR_ROLE: 'build',
-          OPENCODE_MODULATOR_MODE: 'active',
-          OPENCODE_MODULATOR_STATE_DIR: stateDir,
+          MODULATOR_ROLE: 'build',
+          MODULATOR_MODE: 'active',
+          MODULATOR_STATE_DIR: stateDir,
         });
 
         const proc = await runLiveOpenCode({ proj, env, prompt: 'Run live adapter verification' });
@@ -1735,10 +1741,9 @@ describe(
         try {
           const cfgPath = writeLiveOpenCodeConfig(proj, mock.baseURL, !pure);
           const env = makeLiveEnv(dir, cfgPath, {
-            OPENCODE_MODULATOR_ROLE: 'build',
-            OPENCODE_MODULATOR_MODE: 'silent',
-            OPENCODE_MODULATOR_DISABLE_RULES: compat.disabled_rules.join(','),
-            OPENCODE_MODULATOR_STATE_DIR: stateDir,
+            MODULATOR_ROLE: 'build',
+            MODULATOR_MODE: 'silent',
+            MODULATOR_STATE_DIR: stateDir,
           });
           const proc = await runLiveOpenCode({ proj, env, prompt: 'Run silent comparison', pure });
           assert.equal(proc.code, 0, `opencode (pure=${pure}) failed: ${proc.stderr}`);

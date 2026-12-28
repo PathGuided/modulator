@@ -157,11 +157,11 @@ function describeReviews({ runs, passed: passes, verdicts, blocking_findings: bl
     return `Review:    ${verdicts.map(({ verdict }) => verdict).join(', then ')}; ${plural(blocking, 'blocking finding')}`;
   }
   if (passes === runs) return `Review:    ${plural(runs, 'run')}, passed`;
-  return `Review:    ${plural(runs, 'run')}, ${passes} passed (set MODULATOR_CAPTURE_EVENTS=1 to keep verdicts and findings)`;
+  return `Review:    ${plural(runs, 'run')}, ${passes} passed (to keep verdicts and findings, run: modulator config set capture_events on)`;
 }
 
 function describeWitness({ finish_holds: count, later_finished: finished }) {
-  if (!count) return 'Witness:   finish held by a reproduced counterexample (set MODULATOR_CAPTURE_EVENTS=1 to count the holds)';
+  if (!count) return 'Witness:   finish held by a reproduced counterexample (to count the holds, run: modulator config set capture_events on)';
   return `Witness:   finish held ${plural(count, 'time')} by reproduced counterexamples${finished ? '; the build later finished' : ''}`;
 }
 

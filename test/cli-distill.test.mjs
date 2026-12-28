@@ -31,9 +31,7 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      PI_MODULATOR_TRUST_STORE: '',
-      PI_MODULATOR_STATE_DIR: '',
-      PI_MODULATOR_RECORDS_DIR: '',
+      MODULATOR_STATE_DIR: '',
       ...env,
     },
   });

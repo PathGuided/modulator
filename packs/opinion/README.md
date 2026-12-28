@@ -8,7 +8,7 @@ modulator explain --adapter pi
 pi --modulator-role build
 ```
 
-The first command saves the choice in [your own config](../../docs/cli-and-configuration.md#your-own-config), for every project and harness. The second shows which rules would load. The third starts a build. For one session only, set `MODULATOR_OPINIONS=functional-js,minimal-changes` instead. If the first file read is a Markdown document, only the small-patch preference has appeared so far. When the agent successfully reads a JavaScript file, the functional JavaScript preference arrives with that result. Later file reads do not repeat it.
+The first command saves the choice in [your own config](../../docs/cli-and-configuration.md#your-own-config), for every project and harness. The second shows which rules would load. The third starts a build. If the first file read is a Markdown document, only the small-patch preference has appeared so far. When the agent successfully reads a JavaScript file, the functional JavaScript preference arrives with that result. Later file reads do not repeat it.
 
 | Name | Preference | When it can appear in a build |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ All six choices are off by default. They use **Tell** at most once each per sess
 
 ## Selection and precedence
 
-- Every harness reads `opinions` from your own config. `MODULATOR_OPINIONS` replaces that list for one session, and an empty value turns the preferences off. `modulator config unset opinions` removes them. Repeated names are deduplicated. `modulator config set` refuses an unknown name. A session with an unknown name in the config file warns and uses no opinions, and one with an unknown name in the variable does not start.
+- Every harness reads `opinions` from your own config. `modulator config unset opinions` removes them. Repeated names are deduplicated. `modulator config set` refuses an unknown name. A session with an unknown name in the config file warns and uses no opinions.
 - The selection is separate from stack detection. Choosing functional JavaScript leaves automatic TypeScript checks intact. The loader uses the installed opinion packs even with a custom stack directory. Repository config cannot opt users into these packs.
 - Each selected pack uses [stack precedence](../README.md#layering-and-precedence). A trusted team rule can override a matching ID. To suppress one preference, disable its rule ID, such as `prefer-test-first`.
 - Programmatic callers can pass `opinions: ['functional-js']` to `discoverPacks`. Ambient choices do not affect offline replay or the experimental headless runner. For a replay, pass a chosen pack file with `--pack` and explicitly name any other required stacks.

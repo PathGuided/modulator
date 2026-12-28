@@ -97,10 +97,15 @@ test('OpenCode 2.x: rules add start facts, refuse a call, and add notes to faile
 
 test('OpenCode 2.x: a refused activation blocks requests and calls with its reason', async (t) => {
   // This version may not have the finish hook, and OpenCode does not report an unknown hook.
-  const { callbacks } = await startPlugin(t, makeRepo(t), { stacks: ['typescript-node'] }, { version: '2.6.6' });
+  const files = makeRepo(t);
+  const pack = writeTeamPack(files.repo, [
+    { id: 'team-finish', when: { event: 'finish', role: 'build', detector: 'always' }, do: { refuse: 'Run the check.' } },
+  ]);
+  createTrustStore({ stateDir: files.stateDir }).approve({ repoPath: files.repo, packId: pack.pack_id, digest: pack.digest });
+  const { callbacks } = await startPlugin(t, files, {}, { version: '2.6.6' });
   // OpenCode shows the user an error from `context`. It only logs an error that setup() throws.
   for (const name of ['session.context', 'session.title', 'tool.execute.before']) {
-    assert.throws(() => callbacks.get(name)({}), /activation failed closed[\s\S]*ts-typecheck-before-finish/, name);
+    assert.throws(() => callbacks.get(name)({}), /activation failed closed[\s\S]*team-finish/, name);
   }
   assert.equal(callbacks.has('tool.execute.after'), false);
 });

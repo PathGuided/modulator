@@ -24,7 +24,6 @@ export const CODEX_BUILT_IN_RULES = Object.freeze({
 export const CODEX_HOST = Object.freeze({
   id: 'codex',
   name: 'Codex',
-  envPrefix: 'CODEX_MODULATOR',
   modelChecks: true,
   reviewer: 'codex',
   witnessCheck: false,

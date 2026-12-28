@@ -1,11 +1,10 @@
 // node --test --test-name-pattern="<case>" research/trials/profiles.test.mjs
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { runPlugin } from '../../test/hermes-sdk.mjs';
 import { handleHook } from '../../src/adapters/claude-code/hook.mjs';
 import { stackFileFacts } from '../../src/adapters/stack-signals.mjs';
 import { createHermesHandler } from '../../src/adapters/hermes/index.mjs';
@@ -100,6 +99,13 @@ test('The factorial contrast measures the pair separately from the two single ar
   assert.throws(() => summarize(plan, result), /combination/);
 });
 
+/** The environment of a session whose user config names these profiles. */
+function userConfig(dir, file, context) {
+  const path = join(dir, 'config.json');
+  writeFileSync(path, JSON.stringify({ model_profiles: { file, context } }));
+  return { MODULATOR_USER_CONFIG: path };
+}
+
 function activation(t) {
   const build = entry(), validation = entry(build);
   const { bundle } = compose([build, validation], '2026-01-03');
@@ -110,7 +116,7 @@ function activation(t) {
   const path = join(outer, 'profiles.json');
   const registry = createDefaultRegistry();
   const load = (host = 'pi', context = 'meta/example/low', file = path) =>
-    loadModelProfiles(host, repo, registry, { MODULATOR_PROFILE_CONTEXT: context, MODULATOR_MODEL_PROFILES: file }, () => {}, '2026-01-03');
+    loadModelProfiles(host, repo, registry, userConfig(outer, file, context), () => {}, '2026-01-03');
   writeFileSync(path, JSON.stringify(bundle));
   return { load, registry, path, repo, model: build.plan.models[0], bundle };
 }
@@ -256,14 +262,14 @@ function liveProfile(t, host) {
     study.result.date = date;
   }
   writeFileSync(path, JSON.stringify(compose([build, validation], date).bundle));
-  return { repo, model, env: { MODULATOR_MODEL_PROFILES: path, MODULATOR_PROFILE_CONTEXT: 'meta/example/low',
+  return { repo, model, env: { ...userConfig(join(repo, '..'), path, 'meta/example/low'),
     MODULATOR_STATE_DIR: join(repo, '..', 'state') } };
 }
 
 test('Claude Code subagent events leave the parent profile available after replay', async t => {
   const { repo, model, env } = liveProfile(t, 'claude-code');
   const hook = payload => handleHook({ cwd: repo, session_id: 'parent', ...payload },
-    { ...env, CLAUDE_MODULATOR_ROLE: 'build', MODULATOR_USER_CONFIG: '' });
+    { ...env, MODULATOR_ROLE: 'build' });
   await hook({ hook_event_name: 'SessionStart', model });
   const read = { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: join(repo, 'worker/package.json') },
     tool_response: { type: 'text', file: { content: '{}' } } };
@@ -275,25 +281,16 @@ test('Claude Code subagent events leave the parent profile available after repla
 
 test('Hermes passes profile settings across the Python bridge', t => {
   const { repo, model, env } = liveProfile(t, 'hermes');
-  const plugin = fileURLToPath(new URL('../../src/adapters/hermes/__init__.py', import.meta.url));
-  const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(HERMES_)?MODULATOR_/i.test(name)));
-  const run = spawnSync('python3', ['-I', '-B', '-c', `
-import os, runpy, sys
-from types import SimpleNamespace
-hooks = {}
-ctx = SimpleNamespace(register_hook=hooks.__setitem__, session_cwd=os.getcwd)
-runpy.run_path(sys.argv[1])["register"](ctx)
-print(hooks["pre_llm_call"](session_id="offline", model=sys.argv[2])["context"])
-`, plugin, model], { cwd: repo, encoding: 'utf8', env: { ...baseEnv, ...env, TERMINAL_ENV: 'local',
-    HERMES_MODULATOR_ROLE: 'build', HERMES_MODULATOR_MODE: 'active' } });
-  if (run.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
-  assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /If the owning/);
+  runPlugin(t, `
+load()
+[message] = fire("turn.before_start", session_id="offline", model=sys.argv[2], is_first_turn=True)
+assert "If the owning" in message, message
+`, { cwd: repo, args: [model], env: { ...env, TERMINAL_ENV: 'local', MODULATOR_ROLE: 'build', MODULATOR_MODE: 'active' } });
 });
 
 test('Hermes delivers a validated session reminder and preserves its native refusal', async t => {
   const { repo, model, env } = liveProfile(t, 'hermes');
-  const handle = createHermesHandler({ ...env, HERMES_MODULATOR_ROLE: 'build' });
+  const handle = createHermesHandler({ ...env, MODULATOR_ROLE: 'build' });
   const request = { cwd: repo, session_id: 'test-session', model };
   assert.match((await handle({ ...request, event: 'start' })).message, /If the owning/);
   const refusal = await handle({ ...request, event: 'tool_call', tool_name: 'search_files',

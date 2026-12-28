@@ -30,7 +30,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { explainStackFile, formatStackFile } from './stack-explain.mjs';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
-import { pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { buildHermesAdapterCapabilities } from '../adapters/hermes/index.mjs';
 import { buildClaudeCodeAdapterCapabilities, resolveHookConfig } from '../adapters/claude-code/index.mjs';
@@ -43,7 +42,7 @@ import { CURSOR_BUILT_IN_RULES, buildCursorAdapterCapabilities } from '../adapte
 import { OMP_BUILT_IN_RULES, buildOmpAdapterCapabilities } from '../adapters/omp/index.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import {
-  OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities,
+  OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities, optionalShippedStacks,
 } from '../adapters/opencode/index.mjs';
 import { KILO_BUILT_IN_RULES, buildKiloAdapterCapabilities } from '../adapters/kilo/index.mjs';
 import {
@@ -59,7 +58,7 @@ import { createEngine } from '../core/index.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
 import { resolveFamilyPolicy } from '../config/family-policy.mjs';
 import { describeGuards } from '../config/builtin-guards.mjs';
-import { adapterEnvName, resolveSessionConfig } from '../config/resolve-config.mjs';
+import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import {
@@ -156,7 +155,8 @@ Commands:
 
   config <path|show|init|set|unset|validate> [options]
       Your own settings for every project and harness: mode, opinions, review_model, second_look_model,
-      witness_models and disabled_rules. Set MODULATOR_USER_CONFIG to use another file.
+      witness_models, disabled_rules, notices, role, capture_events and model_profiles. Set
+      MODULATOR_USER_CONFIG to use another file.
       Subcommands:
         path                   Print where the file is on this computer
         show                   Print the settings that apply here, and where each comes from
@@ -196,9 +196,9 @@ Commands:
       Options:
         --spec <path>          File with the task or specification
         --prompt <text>        Task as text. With --spec, it comes before the file
-        --model <provider/model[:thinking][,model2]|auto> One or two models (default: MODULATOR_WITNESS, then
-                               witness_models in ~/.config/modulator/config.json, then auto). "auto" takes
-                               a model from a provider that you have credentials for
+        --model <provider/model[:thinking][,model2]|auto> One or two models (default: witness_models in
+                               ~/.config/modulator/config.json, then auto). "auto" takes a model from a
+                               provider that you have credentials for
         --base <git-ref>       Check everything that differs from this commit (default: HEAD, so only
                                uncommitted changes)
         --cwd <dir>            Directory in the checkout (default: cwd; --repo also works)
@@ -290,7 +290,7 @@ Commands:
 
   explain [options]
       Show resolved active, overridden, disabled, and rejected rules with pack origins.
-      Reads the stack, disabled-rule and storage variables of the chosen adapter. Flags override them.
+      Reads the user config and the project config, as a session does. Flags override them.
       Options:
         --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix> Target adapter capability profile (default: pi)
         --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
@@ -299,9 +299,6 @@ Commands:
         --operation <name>     Inspect read (default), edit or write without changing the file
         --stack <a,b|none>     Comma-separated stack packs, or none (default: detected from project files)
         --pack <path>          Explicit extra rule pack JSON path (repeatable)
-        MODULATOR_OPINIONS     Load comma-separated style packs (see packs/opinion)
-        MODULATOR_MODEL_PROFILES  Optional absolute path to an exported v2 reminder bundle
-        MODULATOR_PROFILE_CONTEXT  Exact provider/revision/reasoning context for that bundle
         --no-universal         Exclude bundled universal pack
         --packs-dir <path>     Override bundled packs directory
         --full-digest          Show full SHA-256 digests
@@ -366,7 +363,7 @@ Commands:
       Options:
         --repo <path>          Repository path (default: cwd)
         --state-dir <path>     Override out-of-repo state directory
-        --records-dir <path>   Override MODULATOR_RECORDS_DIR / PI_MODULATOR_RECORDS_DIR or default
+        --records-dir <path>   Override the records directory (default: records in the state directory)
         --local-only           Report local-only mode in data-flow
         --provider <name>      Configured model provider name for data-flow
         --model <id>           Configured model ID for data-flow
@@ -419,17 +416,11 @@ function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered, se
     const prepared = prepareClaudeReviews(cfg, process.env, root, settings, discovered?.packs, host);
     if (discovered) {
       discovered.packs = prepared.packs;
-      const checksEnabled = settings.mode === 'active' && (cfg.role === 'build' || cfg.autoBuild);
-      for (const [check, ...names] of [['review', 'REVIEW_CMD', 'REVIEW_MODEL'], ['secondLook', 'SECOND_LOOK']]) {
-        const explicit = names.map(name => `${host.envPrefix}_${name}`).filter(name => process.env[name]?.trim());
-        const reviewer = checksEnabled ? cfg[check] : null;
-        if (!reviewer) {
-          settings.models[check] = null;
-          delete settings.sources.models[check];
-        } else if (explicit.length) {
-          settings.models[check] = [reviewer.program, reviewer.model].filter(Boolean).join(':');
-          settings.sources.models[check] = explicit.join(', ');
-        }
+      const checksEnabled = settings.mode === 'active' && cfg.role === 'build';
+      for (const check of ['review', 'secondLook']) {
+        if (checksEnabled && cfg[check]) continue;
+        settings.models[check] = null;
+        delete settings.sources.models[check];
       }
     }
     limits = prepared.limits;
@@ -555,27 +546,18 @@ function parseStacks(rawStacks) {
   return [...new Set(list)];
 }
 
-// `explain` reads the variables of its adapter. Other commands have no adapter and use Pi's.
-function readAdapterEnv(name, adapterId = 'pi') {
-  return pickEnv(process.env, adapterEnvName(name, adapterId), `MODULATOR_${name}`)?.trim();
-}
-
-function resolveStateDir(flags, adapterId) {
-  const dir = flags['state-dir']?.trim() || readAdapterEnv('STATE_DIR', adapterId);
+function resolveStateDir(flags) {
+  const dir = flags['state-dir']?.trim() || process.env.MODULATOR_STATE_DIR?.trim();
   return dir ? resolve(dir) : defaultStateDir();
 }
 
-function makeTrustStore(flags, adapterId = 'pi') {
-  // Only Pi has a trust-store variable. The other adapters always use their state directory.
-  const path = flags['trust-store']?.trim() || (adapterId === 'pi' ? readAdapterEnv('TRUST_STORE') : null);
-  return createTrustStore({
-    storePath: path ? resolve(path) : undefined,
-    stateDir: resolveStateDir(flags, adapterId),
-  });
+function makeTrustStore(flags) {
+  const path = flags['trust-store']?.trim();
+  return createTrustStore({ storePath: path ? resolve(path) : undefined, stateDir: resolveStateDir(flags) });
 }
 
 function resolveRecordsDir(flags, stateDir) {
-  const dir = flags['records-dir'] ?? readAdapterEnv('RECORDS_DIR');
+  const dir = flags['records-dir'];
   return dir ? resolve(dir) : defaultRecordsDir(stateDir);
 }
 
@@ -633,7 +615,7 @@ function cmdExplain(flags, io) {
   const model = typeof flags.model === 'string' && flags.model.trim() ? flags.model.trim() : null;
 
   const registry = createDefaultRegistry();
-  const trustStore = makeTrustStore(flags, adapterId);
+  const trustStore = makeTrustStore(flags);
 
   const discovered = discoverPacks({
     packsDir,
@@ -649,7 +631,8 @@ function cmdExplain(flags, io) {
 
   const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered, settings);
   const { capabilities, adapterRules } = adapter;
-  const resolution = resolvePacks(discovered.packs, {
+  const packs = ['opencode', 'opencode2', 'kilo'].includes(adapter.id) ? optionalShippedStacks(discovered.packs, packsDir) : discovered.packs;
+  const resolution = resolvePacks(packs, {
     registry,
     capabilities,
     trustStore,
@@ -684,7 +667,7 @@ function cmdExplain(flags, io) {
     combinedIssues.push(iss);
   }
   const ok = discovered.ok && resolution.ok;
-  const profiles = process.env.MODULATOR_MODEL_PROFILES && ok
+  const profiles = settings.modelProfiles && ok
     ? loadModelProfiles(adapter.adapter_id, checkoutRoot(repoPath), registry, process.env, message => io.stderr(message + '\n'))
     : [];
   const reminders = profileRules(profiles.filter(p => !model || model === p.target.model), {
@@ -693,7 +676,7 @@ function cmdExplain(flags, io) {
     ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));
 
   const guards = describeGuards({ adapterId, model, disabledRules: settings.disabledRules });
-  const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model, { env: process.env }) : null;
+  const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model) : null;
   if (flags.json) {
     io.stdout(
       `${JSON.stringify(
@@ -715,7 +698,7 @@ function cmdExplain(flags, io) {
           guards,
           explain: resolution.explainReport,
           ...(familyPolicy ? { family_policy: familyPolicy } : {}),
-          ...(process.env.MODULATOR_MODEL_PROFILES ? { profile_reminders: reminders } : {}),
+          ...(settings.modelProfiles ? { profile_reminders: reminders } : {}),
           warnings: resolution.structuredWarnings,
           errors: combinedErrors,
           issues: combinedIssues,
@@ -735,9 +718,9 @@ function cmdExplain(flags, io) {
       const featureNames = familyPolicy.active.map((p) => `${p.id} (${p.source})`);
       const reasoningNames = (familyPolicy.workload_thinking ?? []).map((p) => `${p.workload}:${p.rule} (${p.source})`);
       const names = [...featureNames, ...reasoningNames].join(', ') || 'none';
-      adapterLines.push(`Model family policy (${familyPolicy.family ?? 'unknown'}${familyPolicy.enabled ? '' : ', off'}): ${names}`);
+      adapterLines.push(`Model family policy (${familyPolicy.family ?? 'unknown'}): ${names}`);
     }
-    if (process.env.MODULATOR_MODEL_PROFILES) {
+    if (settings.modelProfiles) {
       adapterLines.push('Applicable model reminders: ' + (reminders.map(r => r.model + ' (' + r.role + ') ' + r.rule_id).join(', ') || 'none'));
     }
     const capIssues = combinedIssues.filter(i => i.code === 'UNSUPPORTED_CAPABILITY');
@@ -1297,9 +1280,9 @@ function cmdScorecard(positionals, flags, io) {
 }
 
 // What `status`, `doctor` and `summary --follow` need to know about this folder and this machine.
-function projectSource(flags, adapterId) {
+function projectSource(flags) {
   const cwd = resolve(flags.repo ?? process.cwd());
-  const stateDir = resolveStateDir(flags, adapterId);
+  const stateDir = resolveStateDir(flags);
   return { cwd, root: checkoutRoot(cwd), stateDir, recordsDir: resolveRecordsDir(flags, stateDir) };
 }
 
@@ -1311,7 +1294,7 @@ function cmdSessionSummary(flags, io) {
   return cmdSummary(flags, io, {
     records: store.readAll({ sessionId: flags.session }),
     source: store.recordsDir,
-    eventsDir: resolve(readAdapterEnv('EVENTS_DIR') || join(store.stateDir, 'events')),
+    eventsDir: join(store.stateDir, 'events'),
     repoPath,
   });
 }
@@ -2679,7 +2662,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
   }
 
   try {
-    if (command === 'status') return cmdStatus(flags, out, projectSource(flags, flags.adapter));
+    if (command === 'status') return cmdStatus(flags, out, projectSource(flags));
     if (command === 'doctor') return cmdDoctor(flags, out, projectSource(flags));
     if (command === 'init') return await cmdInit(flags, out);
     if (command === 'config') return cmdConfig(rest, flags, out);

@@ -25,7 +25,6 @@ export const CURSOR_BUILT_IN_RULES = Object.freeze({
 export const CURSOR_HOST = Object.freeze({
   id: 'cursor',
   name: 'Cursor',
-  envPrefix: 'CURSOR_MODULATOR',
   modelChecks: false,
   disabledAutomaticRules: CURSOR_BUILT_IN_RULES,
   // The `cwd` of a command event is the folder of that command.

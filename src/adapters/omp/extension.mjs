@@ -13,7 +13,7 @@ const HOOK_TIMEOUT_MS = 25_000; // omp itself stops waiting after 30 seconds.
 /** Run the hook program with one payload. Rejects when it gives no answer. */
 function runHook(payload) {
   return new Promise((done, fail) => {
-    const child = spawn(process.env.OMP_MODULATOR_NODE?.trim() || 'node', [HOOK_PATH], {
+    const child = spawn('node', [HOOK_PATH], {
       stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
     });
     // The `timeout` option of `spawn` keeps its timer when the program cannot start, which delays the exit.
@@ -59,7 +59,7 @@ export default function modulator(pi) {
     } catch (error) {
       if (!failed) {
         tell(`modulator: the rules are not in force, because the hook program did not run (${error.message}). ` +
-          'It needs Node.js 22.19 or newer. Set OMP_MODULATOR_NODE to its path if `node` is another version.', ctx);
+          'It needs Node.js 22.19 or later on PATH.', ctx);
       }
       failed = true;
       return {};

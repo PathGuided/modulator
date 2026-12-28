@@ -83,7 +83,7 @@ Modulator · the review found no problem to fix
 Modulator · checks passed, finish allowed
 ```
 
-The classic terminal interface prints the lines together at the end of the turn. `hermes --tui` shows only the last line of a turn, shortened, in its status bar. In a messaging chat the model can read earlier messages, so the plugin shows no lines there. `hermes chat -Q` shows none. To hide them, set `notices` to `false`, or `MODULATOR_NOTICES=off`.
+The classic terminal interface prints the lines together at the end of the turn. `hermes --tui` shows only the last line of a turn, shortened, in its status bar. In a messaging chat the model can read earlier messages, so the plugin shows no lines there. `hermes chat -Q` shows none. To hide them, set `notices` to `false`, or run `modulator config set notices off`.
 
 ## Cost
 
@@ -169,16 +169,16 @@ To turn the review off, add `fresh-self-review` to `disabled_rules` in the proje
 
 Set these in Hermes with `hermes config set plugins.entries.modulator.settings.<name> <value>`, then restart the gateway with `hermes gateway stop`. `hermes plugins config modulator` lists them:
 
-| Setting | Environment variable | Values |
-| --- | --- | --- |
-| `mode` | `HERMES_MODULATOR_MODE` | `active`, `silent` or `off` |
-| `role` | `HERMES_MODULATOR_ROLE` | `chat` or `build` |
-| `stack`, `opinions` | `HERMES_MODULATOR_STACK`, `HERMES_MODULATOR_OPINIONS` | Comma-separated packs |
-| `notices` | `MODULATOR_NOTICES` | `true` or `false` (`off` in the variable) |
-| `disable_rules` | `HERMES_MODULATOR_DISABLE_RULES` | Comma-separated rule IDs |
-| `state_dir` | `HERMES_MODULATOR_STATE_DIR` | A folder outside your projects |
+| Setting | Values |
+| --- | --- |
+| `mode` | `active`, `silent` or `off` |
+| `role` | `chat` or `build` |
+| `stack`, `opinions` | Comma-separated packs |
+| `notices` | `true` or `false` |
+| `disable_rules` | Comma-separated rule IDs |
+| `state_dir` | A folder outside your projects |
 
-An environment variable, or its shared `MODULATOR_*` form, replaces the Hermes setting. It counts only when it was set for the command that started the gateway, so `HERMES_MODULATOR_ROLE=build hermes` has no effect while a gateway is running. `modulator explain` reads the variables and the project config, not the Hermes settings. Silent mode records decisions without changing messages or tool calls. Keep state, stored outputs and the trust store outside the project.
+`MODULATOR_MODE`, `MODULATOR_ROLE` and `MODULATOR_STATE_DIR` replace `mode`, `role` and `state_dir`. They are optional, and count only when they were set for the command that started the gateway, so `MODULATOR_ROLE=build hermes` has no effect while a gateway is running. `modulator explain` reads the user config and the project config, not the Hermes settings. Silent mode records decisions without changing messages or tool calls. Keep state, stored outputs and the trust store outside the project.
 
 The checkout's [project config and team pack](../cli-and-configuration.md) apply. Approve team packs through the usual trust workflow. The plugin cannot prompt for trust. Use `modulator explain --adapter hermes` to see which rules are active and why any were skipped.
 
