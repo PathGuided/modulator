@@ -74,6 +74,8 @@ const RE_DIFF_SUMMARY_FLAG =
 const RE_DIFF_PATCH_FLAG = /^(?:-p|-u|--patch|--patch-with-stat|--patch-with-raw|-U\d+|--unified(?:=\d+)?)$/;
 const RE_EDIT_MISMATCH = /old\s?text|exact\s+text|did\s+not\s+match|could\s+not\s+find|no\s+match/i;
 const RE_PATH_NOT_FOUND = /ENOENT|No such file or directory|cannot find path|does not exist/i;
+// `grep: src/a.go: No such file or directory`, `ls: cannot access 'src': No such file or directory`
+const RE_SHELL_MISSING_PATH = /(?:^|[\s'"‘])([^\s'"‘’:]+)['"’]?: No such file or directory/im;
 
 const RE_TS_SOURCE_FILE = /\.(?:[mc]?ts|tsx)$/i;
 const RE_TSCONFIG_BASENAME = /^tsconfig.*\.json$/i;
@@ -3208,14 +3210,15 @@ export function captureObservationsForEvent({
       if (excerpt) fileExcerpts.push(excerpt);
     }
 
-    if (isError && path && RE_PATH_NOT_FOUND.test(outputExcerpt)) {
-      const targetDir = dirname(path);
+    const missingPath = path ?? (tool === 'bash' ? RE_SHELL_MISSING_PATH.exec(outputExcerpt)?.[1] : null);
+    if (isError && missingPath && RE_PATH_NOT_FOUND.test(outputExcerpt)) {
+      const targetDir = dirname(missingPath);
       const normTargetDir = targetDir.replace(/\\/g, '/').replace(/^\.\//, '') || '.';
       const cap = captureDirectoryListing(cwd, targetDir);
       const normListingPath = cap.listing ? String(cap.listing.path ?? '.').replace(/\\/g, '/').replace(/^\.\//, '') || '.' : null;
       const exactDirHit = Boolean(cap.listing && normListingPath === normTargetDir);
       const inv = collectCheckoutInventory(cwd);
-      const candidates = rankMissingPathCandidates(inv.allFiles, path, { cwd, maxResults: 6 });
+      const candidates = rankMissingPathCandidates(inv.allFiles, missingPath, { cwd, maxResults: 6 });
       const resolved = candidates
         .filter((c) => c.aliasReason || c.score >= 30)
         .map((c) => c.file);
@@ -3232,7 +3235,7 @@ export function captureObservationsForEvent({
           facts.nearby = cap.listing.entries.slice(0, 40);
         }
       } else if (resolved.length > 0) {
-        const nearest = findNearestExistingAncestor(cwd, path);
+        const nearest = findNearestExistingAncestor(cwd, missingPath);
         const ancCap = nearest ? captureDirectoryListing(cwd, nearest) : null;
         if (ancCap?.listing) dirListings.push(ancCap.listing);
         const fallbackEntries = ancCap?.listing ? ancCap.listing.entries.filter((e) => !resolved.includes(e)) : [];
