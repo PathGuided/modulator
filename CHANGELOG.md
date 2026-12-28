@@ -113,6 +113,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- A build is told to copy each case that the spec lists into the requirements matrix, with one more for each "never" or "zero" rule, and to certify a row only when every case has its own passing check. Before, a summarized row could lose a case, and the certification did not show it.
+- Reviewers are told to rate a defect as blocking when input or configuration that the request allows can reach it and it breaks required behavior. Whether a test exercises it must not change the severity.
 - The second look has ten minutes instead of three, in Pi, the headless harness and dsh. A large change read at `high` thinking could take longer than three minutes, and the check was then skipped (`docs/cli-and-configuration.md`).
 - The witness check reads a reply whose shell commands have backslashes that JSON does not allow. It used to skip the whole check. If it still cannot read a reply, the reason shows the end of that reply.
 - When a typecheck passes but its projects do not include a changed TypeScript file, such as a test outside `include`, a held finish names the file. Before, it only asked for the typecheck that had just passed.

@@ -194,6 +194,7 @@ describe('dsh isolated review', () => {
     assert.match(call.diff, /\+added/);
     assert.match(call.input, /<user_message>\nSet the limit to 10\n<\/user_message>/);
     assert.doesNotMatch(call.input, /A note of the plugin|\[unavailable\]/);
+    assert.match(call.input, /is HIGH when input or configuration the request allows can reach it/);
     assert.equal(call.args[call.args.indexOf('--permission-mode') + 1], 'read-only');
     assert.deepEqual(call.patch.find(entry => entry.id === 'agent-default-model').config,
       { provider: 'mocklocal', model: 'mock-model', reasoningEffort: 'high' });

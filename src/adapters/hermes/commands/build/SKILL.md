@@ -45,6 +45,8 @@ Before making your **first production file edit** on a complex spec (4,000+ char
 
 Every `REQ-*` clause must map to a checkout-relative `planned_test_file` (or `verification_command`) and at least one concrete edge/error/fault case that fails if the behavior is missing or subtly wrong.
 
+When the spec lists cases (such as "delete the partial upload on cancel, timeout or disconnect"), copy each one into `edge_or_fault_cases` as its own entry, in the spec's words. Do not summarize the list. Also add a case for each "never", "no X" or "zero X" rule.
+
 Check the matrix against this shape before you edit. Do not rely on Modulator to stop you if you skip this step: it does not read the matrix in Hermes.
 
 ## Phase 3: Minimal, Native Implementation
@@ -93,7 +95,7 @@ Before finishing:
 }
 ```
 
-   Include every requirement ID from the matrix. The certification is not valid if an entry is missing, not verified, or has no passing command. Fix the requirement and re-run its command; never mark an unverified requirement as verified. If a gap remains, skip the certification and report the gap in `notes`.
+   Include every requirement ID from the matrix. Mark a row verified only when each of its cases has a passing check that would fail if that case broke. The certification is not valid if an entry is missing, not verified, or has no passing command. Fix the requirement and re-run its command; never mark an unverified requirement as verified. If a gap remains, skip the certification and report the gap in `notes`.
 
 3. End your final reply with:
    - `summary`: concise summary mapping changed files to verified requirements,

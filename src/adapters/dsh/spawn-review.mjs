@@ -25,6 +25,7 @@ export const REVIEW_AUDIT_GUIDE = [
   'Compare each requirement with the code: exact literal values and names, error and refusal paths, and null, empty and missing values. A helper or a test of the builder that accepts something else does not settle a requirement.',
   'Trace changed values through their callers and producers, and check how rules behave in combination.',
   'Report only concrete defects and unmet explicit requirements as HIGH, each with its file, line and evidence. Do not ask for changes to code that already does what was asked.',
+  'A defect that breaks required behavior is HIGH when input or configuration the request allows can reach it. Whether a test exercises it does not change its severity.',
 ].join('\n');
 
 /** Split `provider/model`. A model without a provider uses the provider of the build. */

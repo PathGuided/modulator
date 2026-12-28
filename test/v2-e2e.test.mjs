@@ -2659,6 +2659,8 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   assert.equal(run.gitStatus, '');
   const promptText = JSON.stringify(run.contexts[0]);
   assert.match(promptText, /modulator_artifact/);
+  assert.match(promptText, /copy each case the spec lists as its own edge_or_fault_cases entry/);
+  assert.match(promptText, /Certify a row only when each of its cases has its own passing check/);
   assert.doesNotMatch(promptText, /Use modulator_artifact with kind='matrix'|before editing production files on medium or hard specs/);
 });
 
