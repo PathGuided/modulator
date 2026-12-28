@@ -2869,8 +2869,8 @@ test('reviewer text cannot pass for another finding or for a message from Modula
 // node --test --test-name-pattern='review finding' test/pi-adapter.test.mjs
 const REVIEW_REQUEST = '## REQ-1: Greeting\nThe greeting must be `bye`, **not** hello.';
 
-/** A build whose one review found two blocking problems and one advisory. */
-async function buildWithOpenFindings(t) {
+/** A build whose first review found two blocking problems and one advisory. */
+async function buildWithOpenFindings(t, { requirements = REVIEW_REQUEST, reviewLimit = 1, secondLookRunner } = {}) {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
   t.after(cleanup);
   const edit = text => writeFileSync(join(cwd, 'src/app.mjs'), text);
@@ -2880,6 +2880,7 @@ async function buildWithOpenFindings(t) {
     cwd, scratchDir,
     reviewRunner: async () => {
       reviews += 1;
+      if (reviews > 1) return { verdict: 'pass', findings: [] };
       return { verdict: 'needs-fix', findings: [
         { severity: 'blocking', summary: 'Say hello' },
         { severity: 'advisory', summary: 'Add a comment' },
@@ -2888,13 +2889,13 @@ async function buildWithOpenFindings(t) {
     },
   });
   const engine = createStatefulMockEngine({
-    onEvaluate: e => e.finish_status === 'attempt' && e.role === 'build' && reviews === 0
+    onEvaluate: e => e.finish_status === 'attempt' && e.role === 'build' && reviews < reviewLimit
       ? [{ rule_id: 'audit', action_type: 'review', target: 'review' }] : [],
   });
-  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const controller = createPiHookController({ adapter, engine, role: 'build', secondLookRunner });
   const { ctx, uiNotices } = createScriptedPiRuntime({ cwd });
   const answer = (fixed, ...rejected) => controller.onFinishAttempt({
-    requirements: REVIEW_REQUEST, fixed_findings: fixed,
+    requirements, fixed_findings: fixed,
     rejected_findings: rejected.map(([finding, requirement]) => ({ finding, requirement })),
   }, ctx);
   const finish = (...rejected) => answer([], ...rejected);
@@ -3026,6 +3027,32 @@ test('A review finding is rejected only by quoting a requirement, and the user s
   const stored = JSON.stringify(controller.getEmittedEvents());
   assert.match(stored, /rejected review findings: 1, 3/);
   assert.doesNotMatch(stored, /greeting must be/, 'spec text stays out of the event log');
+});
+
+// node --test --test-name-pattern='advisory rejection' test/pi-adapter.test.mjs
+test('an explicit advisory rejection is reported once alongside both blocking fixes', async t => {
+  const { edit, answer, uiNotices } = await buildWithOpenFindings(t, { requirements: 'Say hello. Do not add comments.' });
+  edit('export const greet = name => name && "hello";\n');
+  const quote = 'Do not add comments.';
+  const accepted = await answer([1, 3], [2, quote], [2, quote]);
+  assert.equal(accepted.accepted, true);
+  assert.deepEqual(accepted.reportedFixes, [1, 3]);
+  assert.deepEqual(accepted.rejectedFindings, [{ number: 2, requirement: quote }]);
+  assert.equal(uiNotices.length, 1);
+  assert.match(uiNotices[0].msg, /Add a comment[^]*Do not add comments/);
+});
+
+// node --test --test-name-pattern='nonexistent finding' test/pi-adapter.test.mjs
+test('rejecting a nonexistent finding leaves a passing repair eligible for a second look', async t => {
+  const { edit, answer } = await buildWithOpenFindings(t, {
+    requirements: 'Say hello. Do not add comments.',
+    reviewLimit: 2,
+    secondLookRunner: async () => ({ message: 'Check the empty greeting', picks: ['Empty greeting'] }),
+  });
+  edit('export const greet = name => name && "hello";\n');
+  const result = await answer([1, 3], [4, 'Do not add comments.']);
+  assert.equal(result.reviewResult.verdict, 'pass');
+  assert.deepEqual(result.secondLook?.picks, ['Empty greeting']);
 });
 
 // node --test --test-name-pattern='factual rejection' test/pi-adapter.test.mjs
