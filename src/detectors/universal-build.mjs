@@ -310,6 +310,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       min: { type: 'integer', min: 2, max: 50 },
     },
     run: (event, state, paramsOrOrigin) => {
+      if (event?.observations?.facts?.tool_blocked === true) return detectorResult(false);
       const min = extractParams(paramsOrOrigin).min ?? 4;
       if (typeof event?.turn_call_count === 'number' && event.turn_call_count >= 2) {
         return detectorResult(false);

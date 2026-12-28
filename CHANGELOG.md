@@ -115,6 +115,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Pi now counts reminder bytes only when Modulator sends the steer at turn end. Switching to silent mode or cancelling before then records a failed delivery with zero bytes.
+- A blocked tool call no longer uses up the reminder to batch independent calls or starts its cooldown.
 - A blocked tool call no longer uses up the reviewer's one reminder to inspect callers outside the diff.
 - Isolated reviews now record when a reviewer follows the reminder to read a caller outside the diff. Changed and untracked files remain excluded.
 - A build no longer records a second request to sort review findings when it receives an isolated verdict. A later review cannot count as the response to that request.
