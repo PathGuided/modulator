@@ -411,12 +411,12 @@ describe('Role gating for chat, build, and review', () => {
     assert.deepEqual(rule.when.tool, ['bash', 'grep', 'find', 'ls']);
   });
 
-  it('excludes muse-ember from use-edit-tools and alerts on every truncated write without cooldown', () => {
+  it('excludes muse-ember from use-edit-tools and disables the truncated write cooldown', () => {
     const universal = loadJson('packs/universal/pack.json');
     const useEdit = universal.rules.find((r) => r.id === 'use-edit-tools');
-    assert.ok(useEdit?.when?.model?.exclude?.includes('muse-ember*'));
+    assert.equal(matchesModelCondition(useEdit.when.model, 'openrouter-meta/meta/muse-ember-1.1'), false);
     const truncated = universal.rules.find((r) => r.id === 'recover-truncated-write');
-    assert.equal(truncated?.limit?.cooldown_turns, undefined);
+    assert.equal(truncated.limit.cooldown_turns, 0);
   });
 });
 
