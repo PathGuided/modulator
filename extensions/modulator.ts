@@ -1196,6 +1196,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir, ...digestRoles.files]),
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
+				secondLookModel,
 				secondLookRunner,
 				witness,
 				// The isolated reviewer of a build gets its context from that build.

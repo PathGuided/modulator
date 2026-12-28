@@ -44,7 +44,8 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
-import { reviewFinishFields } from './spawn-review.mjs';
+import { reviewFinishFields, splitThinking } from './spawn-review.mjs';
+import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 
@@ -489,10 +490,12 @@ export function createPiHookController({
   onOutcomes = null, // (outcomes)
   onToolResultActivity = null, // (outcomes, tool with a built-in note or null), after handing off the result or steer.
   onFinishResult = null,
+  onExtraCheck = null, // (name, result) after a second look, witness check or witness replay, also if it was skipped.
   onUserSteer = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   // Null where every repair is reviewed again, so that the builder need not list its fixes.
   fixHelp = 'If you had several findings to answer, list the numbers of the ones you fixed in fixed_findings when you call modulator_complete_build.',
+  secondLookModel = null,
   secondLookRunner = null, // Asks another model once where a reviewed build may still be wrong.
   // Runs executable checks by other models: { models, replacesReview, search(params), replay(found, params) }.
   witness = null,
@@ -2161,12 +2164,23 @@ export function createPiHookController({
    * a signal, and resolves to a result or to `{ skipped }`. Returns that, or `{ stop }` with the finish
    * result if the build was cancelled, or `{ ended: true }` if the check no longer applies.
    */
-  async function runExtraCheck(name, event, ctx, git, run) {
+  async function runExtraCheck(name, event, ctx, git, run, reference = null) {
+    // A paid result can be withheld from the builder. Keep its usage and findings in
+    // the study alongside the final skip reason. A null result is a duplicate.
+    function finish(outcome, checked = outcome) {
+      if (checked) onExtraCheck?.(name, {
+        ...checked,
+        model: checked.model ?? (reference ? splitThinking(reference).model : null),
+        skipped: outcome.skipped ?? checked.skipped,
+      });
+      return outcome;
+    }
+
     const limits = caps.budgets?.parent_task_limits ?? {};
     const maxSpendUsd = limits.max_spend_usd ?? Infinity;
     const accounting = adapter.getSessionAccounting(sessionId);
     const spentUsd = accounting.spentUsd + (pendingUsage.spend_usd ?? 0);
-    if (spentUsd >= maxSpendUsd) return { skipped: 'the spending limit was reached' };
+    if (spentUsd >= maxSpendUsd) return finish({ skipped: 'the spending limit was reached' });
 
     const session = sessionId;
     const finishSignal = event.signal ?? ctx.signal ?? null;
@@ -2186,15 +2200,15 @@ export function createPiHookController({
     } finally {
       extraCheckAbort = null;
     }
-    if (sessionId !== session) return { stop: { accepted: false, refused: true, reason: `Session changed during the ${name}` } };
+    if (sessionId !== session) return finish({ stop: { accepted: false, refused: true, reason: `Session changed during the ${name}` } }, result);
     // Charged to the build with its next event.
     if (limits.charge_reviews_and_retries !== false) addUsage(result?.usage);
     if (cancellationRecorded || finishSignal?.aborted) {
-      return { stop: { accepted: false, refused: true, reason: `Cancelled during the ${name}` } };
+      return finish({ stop: { accepted: false, refused: true, reason: `Cancelled during the ${name}` } }, result);
     }
-    if (!result || ownAbort.signal.aborted || adapter.getMode() !== 'active' || role !== 'build') return { ended: true };
-    if (!result.skipped && spentUsd + (result.usage?.spend_usd ?? 0) >= maxSpendUsd) return { skipped: 'it reached the spending limit' };
-    return result;
+    if (!result || ownAbort.signal.aborted || adapter.getMode() !== 'active' || role !== 'build') return finish({ ended: true }, result);
+    if (!result.skipped && spentUsd + (result.usage?.spend_usd ?? 0) >= maxSpendUsd) return finish({ skipped: 'it reached the spending limit' }, result);
+    return finish(result);
   }
 
   function tellCheckSkipped(name, reason, ctx) {
@@ -2209,7 +2223,7 @@ export function createPiHookController({
   async function takeSecondLook(event, ctx, decision, git) {
     if (!secondLookRunner || secondLookUsed || !allowsExtraChecks() || decision.remaining_gaps?.length) return null;
     secondLookUsed = true;
-    const look = await runExtraCheck('second look', event, ctx, git, secondLookRunner);
+    const look = await runExtraCheck('second look', event, ctx, git, secondLookRunner, secondLookModel);
     if (look.stop) return look.stop;
     if (look.ended) return null;
     if (!look.message) {
@@ -2277,7 +2291,7 @@ export function createPiHookController({
       const result = await runExtraCheck('witness check', event, ctx, git, async params => {
         found = await witness.search({ ...params, model: reference });
         return found;
-      });
+      }, resolveWitnessModel(reference, model));
       // A duplicate returns null. It cannot cover a later build after a session reload.
       if (found !== null) witnessSearched = true;
       if (result.witnesses?.length) {

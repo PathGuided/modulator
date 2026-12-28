@@ -47,6 +47,13 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
           log({ type: 'review', reviewer_session_id, usage, verdict, findings: findings?.length ?? 0, at: event.timestamp });
         }
       },
+      // The cost of these checks is otherwise only part of the build's total.
+      onExtraCheck(check, result) {
+        log({
+          type: 'extra_check', check, model: result?.model ?? null, usage: result?.usage ?? null,
+          found: (result?.picks ?? result?.witnesses)?.length ?? null, skipped: result?.skipped ?? null,
+        });
+      },
       // Why a build ended without a review appears nowhere else when it settles without the completion tool.
       onFinishResult(result) {
         log({
