@@ -330,6 +330,23 @@ for (const [stack, { files, source, accepted, rejected }] of Object.entries(COMM
   });
 }
 
+test('the pytest pack rejects the same selections inline and in PYTEST_ADDOPTS', async t => {
+  installTools(t, 'pytest');
+  const { files, source } = COMMANDS['python-pytest'];
+  const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
+  await s.edit(source, 'x = 1\n');
+  for (const option of ['--ignore=integration', '--deselect=test_extra.py', '-k basic', '-qkslow']) {
+    for (const command of [`pytest ${option}`, `env PYTEST_ADDOPTS='-q ${option}' python -m pytest`]) {
+      await s.bash(command, { text: PYTEST_PASSED });
+      assert.equal(s.isOpen(), true, command);
+    }
+  }
+  await s.bash('PYTEST_ADDOPTS="--junitxml #results.xml -k basic" pytest', { text: PYTEST_PASSED });
+  assert.equal(s.isOpen(), true, 'a filename in PYTEST_ADDOPTS cannot start a shell comment');
+  await s.bash('PYTEST_ADDOPTS="-q -rsm" pytest', { text: PYTEST_PASSED });
+  assert.equal(s.isOpen(), false);
+});
+
 test('several stacks in one repository share one refusal, and an edit concerns only its own stack', async t => {
   installTools(t, 'go', 'pytest', 'mypy');
   const s = await startSession(t, {
