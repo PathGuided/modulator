@@ -409,7 +409,6 @@ export function evaluateObligationsForEvent({
 
     if (outcome.matched) {
       // A fresh check can resolve the live gate. Interrupted snapshots keep their original outcome.
-      const turnsAfterDelivery = Math.max(0, event.turn - obl.anchorTurn);
       const isWithinWindow = obl.deadlineTurn === null || event.turn <= obl.deadlineTurn;
       const status = isWithinWindow ? 'within_window' : 'late_pass';
 
@@ -421,7 +420,7 @@ export function evaluateObligationsForEvent({
         if (hasInterruptingReason(rec.trace)) return;
         rec.response.status = status;
         rec.response.observed_at_turn = event.turn;
-        rec.response.turns_after_delivery = turnsAfterDelivery;
+        rec.response.turns_after_delivery = Math.max(0, event.turn - rec.opportunity.turn);
         rec.response.deadline_turn = obl.deadlineTurn;
         rec.response.cleared_finish_gate = true;
         if (status === 'late_pass') {

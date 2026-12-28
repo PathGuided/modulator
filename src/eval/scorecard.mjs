@@ -147,9 +147,16 @@ function addRecordToBucket(acc, record) {
   if (record.response.cleared_finish_gate === true) {
     acc.finish_gates_cleared += 1;
   }
-  if (typeof record.response.turns_after_delivery === 'number' && Number.isFinite(record.response.turns_after_delivery)) {
-    acc.turns_after_delivery_sum += record.response.turns_after_delivery;
-    acc.turns_after_delivery_count += 1;
+  if (dStatus === 'delivered') {
+    // Older records timed linked refusals from the original trigger.
+    const { observed_at_turn, turns_after_delivery } = record.response;
+    const turns = observed_at_turn == null
+      ? turns_after_delivery
+      : Math.max(0, observed_at_turn - record.opportunity.turn);
+    if (Number.isFinite(turns)) {
+      acc.turns_after_delivery_sum += turns;
+      acc.turns_after_delivery_count += 1;
+    }
   }
 
   if (record.cost?.direct) acc.direct.push(record.cost.direct);
