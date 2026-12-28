@@ -12,6 +12,18 @@ Fixes go to the `main` branch and the next release. Older versions get no fixes.
 
 Modulator runs inside your coding agent, with your user's permissions. It has no server and sends no telemetry.
 
+| | |
+| --- | --- |
+| **Reads** | The files and the Git state of your project, the tool calls and results of the session, and Modulator's own settings. `modulator init` and `modulator doctor` also read the settings of your coding agents, but do not print or store credentials. |
+| **Starts** | Its own Node.js programs, Git, and tools that it asks for their version. The agent normally runs your tests and build. A witness check also runs shell commands written by a model on your machine. |
+| **Stores** | What the rules did, session commands and part of their output, review findings, and large tool outputs. Reviews can also keep a temporary copy of the project and, in some agents, your prompts. The default [state folder](docs/cli-and-configuration.md#local-storage-and-privacy) is `~/.local/state/modulator`, outside the project. Your own settings are in `~/.config/modulator`. |
+| **Blocks** | Tool calls that a rule refuses, and the end of a build while a check is open, up to a limit. It never approves a call that your agent would ask you about. |
+| **Sends** | Nothing by itself. Reminders become part of the request that your agent sends to its model. A review, the witness check and `check-spec` make requests to a model provider, as below. |
+
+**Keep the state folder private.** Pi can save large tool outputs verbatim, even in chat. These files and optional raw event logs can contain unmasked credentials. `modulator records export` masks recognized secrets in the exported records and leaves the original files unchanged. Inspect the export before sharing it.
+
+## How the checks work
+
 | Part | What it does |
 | --- | --- |
 | Rules | Validated JSON data. A rule cannot contain code. |
@@ -19,7 +31,7 @@ Modulator runs inside your coding agent, with your user's permissions. It has no
 | Rules of a repository | `.modulator/pack.json` does nothing until you [approve its digest](docs/team-rules.md). A change needs a new approval. |
 | Records | Saved outside the project, on your machine. `modulator records data-flow --repo .` shows the folder and what a model provider receives. |
 | Reviews | A build in some agents starts a review on your model provider. The provider then receives your changes, your messages and the spec. See [cost and data flow](docs/roles-and-reviews.md#automatic-self-review-cost-and-data-flow). |
-| Witness check | Off unless you name a model. That model writes a small test program, which runs on your machine. |
+| Witness check | Automatic witness checks during a build are opt-in. The standalone [`modulator witness` command](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness) can choose a model from your configured providers and incur charges even without `--model`. Modulator runs the model's test programs and shell commands in disposable copies of your project with your user permissions. |
 
 Modulator is not a sandbox. A refused call stops a common mistake, but it does not contain an agent that tries to get around it. Keep the permission settings of your coding agent.
 

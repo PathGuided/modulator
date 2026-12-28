@@ -12,6 +12,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [What you see](#what-you-see)
 - [Cost](#cost)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Turn off or remove](#turn-off-or-remove)
 - [How the adapter works](#how-the-adapter-works)
 - [Capabilities](#capabilities)
@@ -50,6 +51,8 @@ With both, the plugin skips the events that `hooks.json` already covers. Hooks f
 
 Modulator can deny a call, but never approves one, so Cursor's own permission prompts stay as they are.
 
+Nothing in this guide was tried on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
@@ -60,7 +63,7 @@ Modulator can deny a call, but never approves one, so Cursor's own permission pr
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** The checks are already on, because the Cursor app often starts without the variables of your shell. This command also turns them on if you chose the `chat` role.
 
@@ -87,6 +90,18 @@ A held finish makes the model continue, which uses your plan like any other turn
 ## Build without a spec
 
 The checks run in every session. For only the safety and recovery rules, run `modulator config set role chat`. A role variable takes precedence over the saved setting.
+
+## Update
+
+Close the open sessions first, because they use the files that you replace.
+
+```sh
+git -C modulator pull
+rm -rf ~/modulator-plugins
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
+
+Then delete `~/.cursor/plugins/local/modulator`, copy the new plugin as in [Install](#install), and restart Cursor. The hooks in `hooks.json` start the program in your checkout, so `git pull` is enough for them.
 
 ## Turn off or remove
 

@@ -8,6 +8,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [What you see](#what-you-see)
 - [Cost](#cost)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Turn off or remove](#turn-off-or-remove)
 - [How the adapter works](#how-the-adapter-works)
 - [Capabilities](#capabilities)
@@ -38,6 +39,8 @@ This replaces a Modulator plugin that is already in your home folder. If a proje
 
 Until you start a build, a session has only the safety and recovery rules. `agy`'s own permission prompts stay as they are: Modulator can deny a call, but never approves one.
 
+The install and the commands were tried on macOS, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
@@ -48,7 +51,7 @@ Until you start a build, a session has only the safety and recovery rules. `agy`
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the checks on for the session. It must be at the start of your message.
 
@@ -93,6 +96,22 @@ A held finish makes the model continue, which uses your quota like any other tur
 `modulator config set role build` turns the checks on in every session, also without a build command. That also works in the Antigravity app, which may not get the variables of your shell. For one session, start `AGY_MODULATOR_ROLE=build agy`.
 
 Role variables take precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
+
+## Update
+
+Close the open sessions first, because they use the files that you replace.
+
+```sh
+git -C modulator pull
+rm -rf ~/modulator-plugins
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
+
+Then install it again. This replaces the old version:
+
+```sh
+agy plugin install ~/modulator-plugins/agy
+```
 
 ## Turn off or remove
 

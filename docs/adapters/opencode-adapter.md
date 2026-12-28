@@ -8,6 +8,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [What you see](#what-you-see)
 - [Cost](#cost)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Turn off or remove](#turn-off-or-remove)
 - [How the adapter works](#how-the-adapter-works)
 - [Declared capabilities and scope](#declared-capabilities-and-scope)
@@ -36,6 +37,8 @@ The first start can take a minute, because OpenCode installs its own packages. T
 
 Until you start a build, a session has only the safety and recovery rules.
 
+The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
@@ -46,7 +49,7 @@ Until you start a build, a session has only the safety and recovery rules.
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the `build` role on for the session. Subagents of the session get the same role.
 
@@ -69,7 +72,10 @@ The role is not saved. After you restart OpenCode, or its server on 2.x, run the
 The terminal UI shows a short notification when Modulator does something. There is nothing to confirm, and the model does not get the lines. On 2.x, for example:
 
 ```text
-Modulator · checks are on. Open checks can hold a finish
+Modulator · checks are on. A finish is held until they pass
+Modulator · listed nearby files after a wrong path
+Modulator · blocked a search outside the project
+Modulator · reminder: typecheck has not passed since the last edit
 Modulator · finish held: typecheck has not passed since the last edit
 ```
 
@@ -84,6 +90,18 @@ A held finish on 2.x makes the model continue, which your provider bills like an
 ## Build without a spec
 
 The build command also takes a task in place of a spec. `modulator config set role build` turns the checks on in every session, also without a build command.
+
+## Update
+
+On 1.x, run the install command again. On 2.x, `opencode plugin update` does not find a new version of a plugin from GitHub. Remove it with its saved copy, and add it again:
+
+```sh
+opencode plugin remove git+https://github.com/PathGuided/modulator.git
+rm -rf ~/.cache/opencode/npm/git-modulator-*
+opencode plugin add git+https://github.com/PathGuided/modulator.git
+```
+
+Restart OpenCode after an update.
 
 ## Turn off or remove
 

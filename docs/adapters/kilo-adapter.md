@@ -8,6 +8,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [What you see](#what-you-see)
 - [Cost](#cost)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Turn off or remove](#turn-off-or-remove)
 - [How the adapter works](#how-the-adapter-works)
 - [What it can do](#what-it-can-do)
@@ -26,6 +27,8 @@ kilo plugin "git:github.com/PathGuided/modulator#src/adapters/kilo" --global
 
 Until you start a build, a session has only the safety and recovery rules.
 
+The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
@@ -36,7 +39,7 @@ Until you start a build, a session has only the safety and recovery rules.
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the `build` role on for the session.
 
@@ -69,6 +72,17 @@ Modulator starts no other model in Kilo Code and holds no finish, so it adds no 
 ## Build without a spec
 
 The build command also takes a task in place of a spec. `modulator config set role build` turns the role on in every session.
+
+## Update
+
+Kilo Code keeps its saved copy, even if you repeat the install with `--force`. Delete the copy first:
+
+```sh
+rm -rf ~/.cache/kilo/packages/git/git_github.com_PathGuided_modulator_*
+kilo plugin "git:github.com/PathGuided/modulator#src/adapters/kilo" --global --force
+```
+
+Restart Kilo Code after an update.
 
 ## Turn off or remove
 

@@ -399,7 +399,7 @@ export async function cmdInit(flags, io, env = process.env) {
       : `Detected stacks (automatic): ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none yet, so the general rules apply'} — updates as languages are added`,
     `Mode:   ${config.mode}`,
     ...(plugins ? ['', `First, build the plugins for ${plugins.harnesses.join(', ')}`, `  ${plugins.command}`,
-      '  # Build into a new or empty folder. When updating, follow the instructions for your agent below.'] : []),
+      '  # Build into a new or empty folder, and keep it: Claude Code and dsh run the plugin from there. The guide of each agent says how to update.'] : []),
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
     ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, kilo, claude, codex, agy, omp, cursor, cline, strix, hermes). Install one, then run init again.']),
     ...(harnesses.length && config.mode === 'active' ? ['', `Install once. The build command turns the finish checks on for its session. To turn them on in every session, run: ${cli} config set role build`] : []),
