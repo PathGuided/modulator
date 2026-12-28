@@ -4985,6 +4985,60 @@ test('a multiline filename cannot start another labeled steer reminder', { skip:
   assert.deepEqual(notes[0].match(/^\[Modulator\] /gm), ['[Modulator] ']);
 });
 
+// node --test --test-name-pattern='queued Pi reminders' test/pi-adapter.test.mjs
+for (const end of ['silent', 'cancel', 'reject', 'send']) {
+  test(`queued Pi reminders charge bytes only on handoff (${end})`, async t => {
+    const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+    t.after(cleanup);
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
+    const engine = createEngine({
+      registry, capabilities: adapter.getCapabilities(), mode: 'active',
+      packs: [makePack('reminders', 'universal', [
+        { pack: 'universal', id: 'before', when: { event: 'tool_call', tool: ['read'] }, do: { tell: 'Read carefully.' } },
+        { pack: 'universal', id: 'after', when: { event: 'tool_result', tool: ['read'] }, do: { tell: 'Check the résumé.' } },
+      ])],
+    });
+    const accounting = () => engine.getRecords().map(({ delivery, cost }) =>
+      [delivery.status, delivery.injected_bytes, cost.direct.injected_bytes]);
+    const steers = [];
+    const reported = [];
+    const controller = createPiHookController({
+      adapter, engine, cwd,
+      onDelivery(event, actions, outcomes) {
+        for (const { status, injected_bytes } of outcomes) reported.push([event.type, status, injected_bytes]);
+      },
+      onUserSteer(text) {
+        assert.deepEqual(accounting(), [['proposed', 0, 0], ['proposed', 0, 0]]);
+        if (end === 'reject') throw new Error('Cannot send steer');
+        steers.push(text);
+      },
+    });
+    const rt = createScriptedPiRuntime({ cwd });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start');
+    await rt.emit('turn_start');
+    await rt.invokeTool({
+      toolCallId: 'read', toolName: 'read', input: { path: 'README.md' }, execute: () => ({ text: 'Contents' }),
+    });
+    if (end === 'silent') await rt.runCommand('modulator', 'silent');
+    if (end === 'cancel') await rt.emit('session_cancel');
+    if (end === 'reject') await assert.rejects(rt.emit('turn_end'), /Cannot send steer/);
+    else await rt.emit('turn_end');
+
+    if (end === 'send') {
+      assert.equal(steers.length, 1);
+      assert.match(steers[0], /Read carefully\..*Check the résumé\./s);
+      assert.deepEqual(accounting(), [['delivered', 15, 15], ['delivered', 19, 19]]);
+      assert.deepEqual(reported, [['tool_call', 'delivered', 15], ['tool_result', 'delivered', 19]]);
+    } else {
+      assert.deepEqual(steers, []);
+      assert.deepEqual(accounting(), [['failed', 0, 0], ['failed', 0, 0]]);
+      assert.deepEqual(reported, [['tool_call', 'failed', 0], ['tool_result', 'failed', 0]]);
+    }
+  });
+}
+
 test('user_steer separates mid-session reminders from tool_result, respects silent mode, and tracks compaction carriers', async (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
   t.after(cleanup);

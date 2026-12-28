@@ -544,7 +544,9 @@ export function createPiHookController({
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
+  const deliverViaSteer = typeof onUserSteer === 'function';
   const pendingUserSteers = [];
+  const pendingDeliveryEvents = new Map();
   // Role to the IDs of its start rules in the system prompt.
   let systemPromptRules = new Map();
   // The start event of a reload or resume that found this role's start rules in an earlier message.
@@ -688,24 +690,43 @@ export function createPiHookController({
     const outcomes = await adapter.applyDecision(decision, event, deliveryCtx);
     if (outcomes.length > 0) {
       engine.reportDelivery(outcomes);
-      onDelivery?.(event, decision.actions, outcomes);
+      if (onDelivery && deliverViaSteer && (event.type === 'tool_call' || event.type === 'tool_result')) {
+        // Report each queued reminder once, with its original event and final outcome.
+        const pending = new Set(outcomes.filter(o => o.status === 'proposed').map(o => o.record_id));
+        for (const action of decision.actions) {
+          if (pending.has(action.record_id)) pendingDeliveryEvents.set(action.record_id, { event, action });
+        }
+        const ready = outcomes.filter(o => !pending.has(o.record_id));
+        if (ready.length) onDelivery(event, decision.actions.filter(a => !pending.has(a.record_id)), ready);
+      } else {
+        onDelivery?.(event, decision.actions, outcomes);
+      }
       if (reportActivity) onOutcomes?.(outcomes);
     }
     return { decision, outcomes };
   }
 
+  function reportSettledTells(outcomes) {
+    if (!outcomes.length) return;
+    engine.reportDelivery(outcomes);
+    for (const outcome of outcomes) {
+      const source = pendingDeliveryEvents.get(outcome.record_id);
+      if (!source) continue;
+      pendingDeliveryEvents.delete(outcome.record_id);
+      onDelivery(source.event, [source.action], [outcome]);
+    }
+  }
+
   function settleTells(callId, reason, reportActivity = true) {
     const { messages, outcomes } = adapter.settleTells(sessionId, callId, reason);
-    if (outcomes.length) {
-      engine.reportDelivery(outcomes);
-      if (reportActivity) onOutcomes?.(outcomes);
-    }
+    reportSettledTells(outcomes);
+    if (outcomes.length && reportActivity) onOutcomes?.(outcomes);
     return { messages, outcomes };
   }
 
   function abandonPending(reason) {
-    const outcomes = adapter.failPendingTells(sessionId, reason);
-    if (outcomes.length) engine.reportDelivery(outcomes);
+    pendingUserSteers.length = 0;
+    reportSettledTells(adapter.failPendingTells(sessionId, reason));
     // Start rules that no prompt has carried yet were taken out again.
     if (!Object.keys(adapter.getStartPrefixSections(sessionId)).length) systemPromptRules.clear();
     pendingTurnTailMessages = [];
@@ -914,7 +935,6 @@ export function createPiHookController({
     inheritedStart = null;
     systemPromptRules = new Map(adapter.getMode() === 'active' ? [[role, new Set()]] : []);
     openCalls.clear();
-    pendingUserSteers.length = 0;
     editedFilesSinceLastVerify.clear();
     passedCaseHistory.clear();
     failedVerifyAttempts.length = 0;
@@ -1063,7 +1083,7 @@ export function createPiHookController({
     const lost = engine.getRecords().filter(({ session_id, role: from, opportunity, delivery }) => {
       if (session_id !== sessionId || opportunity.action_type !== 'tell' || delivery.prompt_position === 'start_prefix' ||
           !['proposed', 'delivered'].includes(delivery.status)) return false;
-      const callCarrier = typeof onUserSteer === 'function' ? `steer:${opportunity.call_id}` : `call:${opportunity.call_id}`;
+      const callCarrier = deliverViaSteer ? `steer:${opportunity.call_id}` : `call:${opportunity.call_id}`;
       return isLost(opportunity.event_type === 'start' ? `start:${from}` : callCarrier);
     });
     const seqs = lost.map(({ opportunity }) => opportunity.seq);
@@ -1187,7 +1207,6 @@ export function createPiHookController({
     if (verb === 'off' || verb === 'silent' || verb === 'active') {
       if (verb !== 'active') {
         abandonPending('Adapter disabled before delivery');
-        pendingUserSteers.length = 0;
         if (verb === 'off') openCalls.clear();
       }
       adapter.setMode(verb);
@@ -1282,10 +1301,22 @@ export function createPiHookController({
   function onTurnEnd() {
     plannedTurnCallCount = 1;
     const queued = pendingUserSteers.splice(0);
-    if (!queued.length || adapter.getMode() !== 'active' || cancellationRecorded) return;
+    if (!queued.length) return;
+    if (adapter.getMode() !== 'active' || cancellationRecorded) {
+      for (const { callId } of queued) settleTells(callId, 'Steer discarded before delivery');
+      return;
+    }
     const content = formatModulatorNotes(queued.flatMap(({ notes }) => notes));
     const callIds = [...new Set(queued.map(({ callId }) => callId).filter(Boolean))];
-    onUserSteer(content, { call_ids: callIds });
+    try {
+      onUserSteer(content, { call_ids: callIds });
+    } catch (error) {
+      for (const { callId } of queued) settleTells(callId, 'Pi rejected the steer');
+      throw error;
+    }
+    for (const { callId, outcomes } of queued) {
+      outcomes.push(...settleTells(callId, null, false).outcomes);
+    }
     for (const { outcomes, noteTool } of queued) onToolResultActivity?.(outcomes, noteTool);
   }
 
@@ -1558,6 +1589,7 @@ export function createPiHookController({
       : [{ type: 'text', text: rawText }];
 
     const deliveryCtx = adapter.createDeliveryContext({
+      deferToolNotes: deliverViaSteer,
       toolResult: {
         text: rawText,
         content: originalContent,
@@ -1606,8 +1638,16 @@ export function createPiHookController({
       return undefined;
     }
 
-    const settledTells = settleTells(callId, null, false);
-    const allNotes = [...settledTells.messages, ...deliveryCtx.appendedToolNotes];
+    // A steer carries both tool_call and tool_result reminders at turn_end.
+    const allNotes = [];
+    const resultOutcomes = outcomes.filter(outcome => outcome.status !== 'proposed');
+    if (deliverViaSteer) {
+      allNotes.push(...adapter.pendingTellMessages(sessionId, callId));
+    } else {
+      const callTells = settleTells(callId, null, false);
+      allNotes.push(...callTells.messages, ...deliveryCtx.appendedToolNotes);
+      resultOutcomes.push(...callTells.outcomes);
+    }
     const initialNoteCount = allNotes.length;
     const wasTransformed = Boolean(deliveryCtx.toolResult?.transformed);
 
@@ -1755,7 +1795,8 @@ export function createPiHookController({
           action.action_type === 'tell' &&
           action.pack_layer === 'stack' &&
           GENERATED_EDIT_RULE_PACKS.get(action.rule_id) === action.pack_id &&
-          outcomes.some(outcome => outcome.record_id === action.record_id && outcome.status === 'delivered'));
+          outcomes.some(outcome => outcome.record_id === action.record_id &&
+            outcome.status === (deliverViaSteer ? 'proposed' : 'delivered')));
         if (!saidByPack) return hit;
 
         // Remember the coverage across edits without spending a provenance note slot.
@@ -1802,8 +1843,6 @@ export function createPiHookController({
     }
 
     const noteTool = allNotes.length > initialNoteCount ? toolName : null;
-    const resultOutcomes = [...outcomes, ...settledTells.outcomes];
-    const deliverViaSteer = typeof onUserSteer === 'function';
     const toolNotes = deliverViaSteer ? [] : allNotes;
 
     if (deliverViaSteer && allNotes.length > 0) {
@@ -2623,7 +2662,6 @@ export function createPiHookController({
     const finishStatus = kind === 'timeout' ? 'timeout' : 'cancelled';
     cancellationRecorded = true;
     abandonPending(reason || ('Session ' + finishStatus));
-    pendingUserSteers.length = 0;
 
     if (currentMode === 'off') {
       openCalls.clear();
@@ -2676,7 +2714,6 @@ export function createPiHookController({
     pi.on('session_shutdown', () => {
       abandonPending('Session ended before delivery');
       endExtraChecks();
-      pendingUserSteers.length = 0;
       openCalls.clear();
       started = false;
     });
@@ -2727,6 +2764,7 @@ export function createPiHookController({
     onFinishAttempt,
     onAgentBeforeSettle,
     onCancelOrTimeout,
+    abandonPending,
     handleCommand,
     endExtraChecks,
     getState() {

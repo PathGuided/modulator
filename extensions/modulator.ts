@@ -863,9 +863,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Controller.endExtraChecks();
 				v2SessionNextSeq.set(sid, Math.max(v2SessionNextSeq.get(sid) ?? 0, st.seq));
 				previousReviewPasses += v2Adapter.getSessionAccounting(sid).reviewPasses;
-				v2Adapter.abortInFlightReviews(sid, new Error("Session ended or packs changed"));
-				const outcomes = v2Adapter.failPendingTells(sid, "Session ended or packs changed before delivery");
-				if (outcomes.length) v2Engine?.reportDelivery(outcomes);
+				v2Controller.abandonPending("Session ended or packs changed before delivery");
 			}
 			v2Controller = null;
 			v2Engine = null;
