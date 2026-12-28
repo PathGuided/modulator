@@ -59,6 +59,7 @@ import {
   buildUnreadCoherenceNote,
   readBoundedCheckoutText,
   recordDeliveredRead,
+  recordWrittenText,
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { GENERATED_EDIT_RULE_PACKS, resolveCodegenProvenance } from './codegen-provenance.mjs';
@@ -1653,12 +1654,19 @@ export function createPiHookController({
           if (outline) allNotes.push(outline);
         }
         if (rawText) addGuardNote(allNotes, 'diff3-conflict', () => buildStage1ConflictNote(sessionCwd, pathVal, rawText));
-      } else if ((toolName === 'edit' || toolName === 'write') && tracked?.prevEditContent != null) {
+      } else if (toolName === 'write') {
+        readDirectory.delete(pathVal); // The earlier lines are gone.
+        const written = readBoundedCheckoutText(sessionCwd, pathVal);
+        if (written != null) recordWrittenText(readDirectory, pathVal, written, [inputObj.content]);
+      }
+      if ((toolName === 'edit' || toolName === 'write') && tracked?.prevEditContent != null) {
         const before = tracked.prevEditContent;
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
         if (nextText != null) {
           if (toolName === 'edit') {
             adjustReadWindowsAfterEdit(readDirectory, pathVal, before, nextText);
+            recordWrittenText(readDirectory, pathVal, nextText,
+              [inputObj, ...(Array.isArray(inputObj.edits) ? inputObj.edits : [])].map(edit => edit?.newText));
             addGuardNote(allNotes, 'unread-coherence', () => buildUnreadCoherenceNote(pathVal, before, nextText, readDirectory));
           }
           for (const [id, build] of EDIT_GUARDS) {
