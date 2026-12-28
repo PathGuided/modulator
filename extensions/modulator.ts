@@ -1490,7 +1490,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					offset: Type.Optional(Type.Integer({ minimum: 0, description: "Character to continue from, as given by the previous part." })),
 				}),
 				async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-					return { content: [{ type: "text", text: await reviewDiff(ctx.cwd, params.offset) }], details: {} };
+					// The isolated workspace marks every build addition intent-to-add before the
+					// shell copies dependencies. Untracked files after that belong to the review.
+					const text = await reviewDiff(ctx.cwd, params.offset, { includeUntracked: !options.reviewShell });
+					return { content: [{ type: "text", text }], details: {} };
 				},
 			});
 		}

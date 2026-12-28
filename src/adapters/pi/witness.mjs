@@ -204,7 +204,10 @@ export async function createReviewShell({
   delete env.BASH_ENV;
   delete env.ENV;
   delete env.NODE_TEST_CONTEXT;
-  return searchShell(piAgent, workspacePath, env, { maxSeconds: 90 });
+  return {
+    ...searchShell(piAgent, workspacePath, env, { maxSeconds: 90 }),
+    omittedLinks: omittedLinks.filter(name => !existsSync(join(workspaceRoot, name))),
+  };
 }
 
 /** A fresh copy of the project with the builder's current changes and the installed dependencies. */

@@ -2230,15 +2230,14 @@ test('Pi review shell checks the changed behavior in its copy and refuses a suit
 
 // node --test --test-name-pattern='Pi review shell user config' test/v2-e2e.test.mjs
 test('Pi review shell user config copies symlinked dependencies and scopes follow-up shell prompts', async t => {
-  const ws = makeTempGitRepo({
-    '.gitignore': 'node_modules\n',
-    'check-dep.mjs': "import { readFileSync } from 'node:fs';\nconsole.log(readFileSync('node_modules/fixture', 'utf8'));\n",
-  });
+  // Exercise both the ignored directory scan and an untracked link, even with a global ignore file.
+  const ws = makeTempGitRepo({ '.gitignore': 'vendor\n!node_modules\n' });
   t.after(ws.cleanup);
   const externalDeps = join(ws.outer, 'external-node-modules');
   mkdirSync(externalDeps, { recursive: true });
   writeFileSync(join(externalDeps, 'fixture'), 'symlinked-ready');
   symlinkSync(externalDeps, join(ws.dir, 'node_modules'), 'dir');
+  symlinkSync(externalDeps, join(ws.dir, 'vendor'), 'dir');
 
   let round = 0;
   const results = [];
@@ -2250,6 +2249,7 @@ test('Pi review shell user config copies symlinked dependencies and scopes follo
           return toolCall('bash', { command: 'node check-dep.mjs' });
         }
         results.push(messageText(ctx.messages.findLast(m => m.role === 'toolResult')));
+        if (results.length === 1) return toolCall('modulator_review_diff', {});
         return toolCall('modulator_complete_review', {
           verdict: 'needs-fix',
           findings: [{ severity: 'HIGH', file: 'src/routes.mjs', line: 1, summary: 'Missing guard', evidence: 'no guard', correction: 'add guard' }],
@@ -2272,6 +2272,10 @@ test('Pi review shell user config copies symlinked dependencies and scopes follo
     prompts: ['Add a /metrics route'],
     responses: [
       addRoute,
+      callTools(['write', {
+        path: 'check-dep.mjs',
+        content: "import { readFileSync } from 'node:fs';\nfor (const dir of ['node_modules', 'vendor']) console.log(readFileSync(dir + '/fixture', 'utf8'));\n",
+      }]),
       complete(),
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
         path: 'src/routes.mjs', edits: [{ oldText: "'/metrics',", newText: "'/metrics', // guarded" }],
@@ -2281,7 +2285,11 @@ test('Pi review shell user config copies symlinked dependencies and scopes follo
   });
 
   assert.equal(round, 2);
-  assert.match(results[0], /symlinked-ready/, 'symlinked dependency dir from omittedLinks must be copied into review shell worktree');
+  assert.match(results[0], /symlinked-ready\s+symlinked-ready/);
+  assert.match(results[1], /diff --git a\/check-dep\.mjs/);
+  assert.match(results[1], /diff --git a\/src\/routes\.mjs/);
+  assert.doesNotMatch(results[1], /node_modules\/fixture/);
+  assert.doesNotMatch(reviewers.reviews()[0].prompt, /leaves them out: .*"node_modules"/);
   assert.match(reviewers.reviews()[0].prompt, /permitted non-default option/);
   assert.doesNotMatch(reviewers.reviews()[1].prompt, /permitted non-default option/);
   assert.match(reviewers.reviews()[1].prompt, /verify that repaired behaviors work/);

@@ -22,7 +22,7 @@ export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_dif
 const DIFF_PART_CHARS = 60_000;
 
 /** Return status and diff from character `offset`, and say how to get the rest. */
-export async function reviewDiff(cwd, offset = 0) {
+export async function reviewDiff(cwd, offset = 0, { includeUntracked = true } = {}) {
   // Count the full text for the continuation notice, keeping only this page.
   let page = '';
   let length = 0;
@@ -48,7 +48,7 @@ export async function reviewDiff(cwd, offset = 0) {
       });
     });
   }
-  await git('status', '--short', '-uall');
+  await git('status', '--short', includeUntracked ? '-uall' : '-uno');
   append('\n');
   await git('diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--');
   if (offset > 0 && offset >= length) return `[Nothing at offset ${offset}. The diff has ${length} characters.]`;
@@ -250,7 +250,7 @@ export async function runPiSubsessionReview(params) {
   if (!params.createReviewShell || params.signal?.aborted) return reviewWithRetry(params);
   const shell = await params.createReviewShell(params);
   try {
-    return await reviewWithRetry({ ...params, shell });
+    return await reviewWithRetry({ ...params, shell, omittedLinks: shell.omittedLinks ?? params.omittedLinks });
   } finally {
     shell.stop();
   }
