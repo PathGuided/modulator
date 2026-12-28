@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
+import { DSH_ENGINE_RANGE } from '../adapters/dsh/index.mjs';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { loadUserConfig } from '../config/user-config.mjs';
 import { loadRepoModulatorDir } from '../packs/index.mjs';
@@ -36,6 +37,61 @@ const isSupported = (version) => {
   const [major, minor] = version.split('.').map(Number);
   return major > 22 || (major === 22 && minor >= 19);
 };
+
+/** Extract the first SemVer `major.minor.patch[-prerelease]` token from `dsh --version` output. */
+export function parseDshVersion(text) {
+  const match = /(?:^|[\s/v])(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?=$|[\s,+)])/.exec(String(text ?? ''));
+  return match ? match[1] : null;
+}
+
+function comparePrerelease(a, b) {
+  const pa = a.split('.');
+  const pb = b.split('.');
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if (i >= pa.length) return -1;
+    if (i >= pb.length) return 1;
+    const na = /^\d+$/.test(pa[i]);
+    const nb = /^\d+$/.test(pb[i]);
+    if (na && nb) {
+      const diff = Number(pa[i]) - Number(pb[i]);
+      if (diff !== 0) return diff;
+    } else if (na !== nb) {
+      return na ? -1 : 1;
+    } else if (pa[i] !== pb[i]) {
+      return pa[i] < pb[i] ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+/** Whether `version` satisfies `DSH_ENGINE_RANGE` (`>=0.4.0-rc.1 <0.5.0-0`). */
+export function isSupportedDshVersion(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(version ?? '').trim());
+  if (!match) return false;
+  const [, major, minor, patch, pre] = match;
+  if (Number(major) !== 0 || Number(minor) !== 4) return false;
+  if (Number(patch) > 0 || !pre) return true;
+  return comparePrerelease(pre, 'rc.1') >= 0;
+}
+
+function checkDshVersion(env, { active }) {
+  const path = findCommand('dsh', env);
+  if (!path) return [];
+  const update = `Upgrade DeepSeek Harness (dsh) to 0.4.0-rc.1 or later (<0.5.0).`;
+  try {
+    const out = execFileSync(path, ['--version'], { env, encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'ignore'] });
+    const found = parseDshVersion(out);
+    if (!found) return active ? [unknown(`DeepSeek Harness: the version of ${path} is not known`)] : [];
+    if (isSupportedDshVersion(found)) {
+      return [ok(`DeepSeek Harness: "dsh" on PATH is ${found} (${path})`)];
+    }
+    return active
+      ? [fail(`DeepSeek Harness: "dsh" on PATH is ${found} (${path}), which does not satisfy ${DSH_ENGINE_RANGE}`, update)]
+      : [none(`DeepSeek Harness: "dsh" on PATH is ${found} (${path}), which does not satisfy ${DSH_ENGINE_RANGE}; upgrade dsh before installing the plugin`)];
+  } catch {
+    return active ? [unknown(`DeepSeek Harness: the version of ${path} is not known, because it did not run`)] : [];
+  }
+}
 
 /** Hosts start the hooks with `node` from PATH, which can be another one than the one that runs this command. */
 function checkNode(env) {
@@ -155,9 +211,13 @@ function checkHost({ id, name, setups, notes, gone, unreadable }) {
   return [...checks, ok(`${name}: set up in ${where(active)}${only}${pending}`)];
 }
 
-function checkHosts(hosts) {
+function checkHosts(hosts, env) {
   const byId = Object.fromEntries(hosts.map((host) => [host.id, host]));
   const checks = hosts.filter(({ present, id }) => present && id !== 'strix').flatMap(checkHost);
+
+  if (byId.dsh.present) {
+    checks.push(...checkDshVersion(env, { active: byId.dsh.setups.some(({ active }) => active) }));
+  }
 
   if (byId.codex.setups.some(({ active }) => active)) {
     checks.push(unknown('Codex: whether you trust these hooks is not known. Codex skips hooks that you have not trusted; open /hooks in Codex to see them'));
@@ -186,7 +246,7 @@ export function cmdDoctor(flags, io, { root, cwd, stateDir, env = process.env })
     ...checkNode(env),
     checkStateDir(stateDir, root),
     ...checkConfigs(env, root),
-    ...checkHosts(findHosts({ env, cwd, root })),
+    ...checkHosts(findHosts({ env, cwd, root }), env),
   ];
   const failed = checks.filter(({ status }) => status === 'fail').length;
   if (flags.json) {

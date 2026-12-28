@@ -24,6 +24,7 @@ import { normalizeWindowsStoredPathInMessage } from '../../transforms/store-and-
 
 export const DSH_ADAPTER_ID = 'dsh';
 export const DSH_ADAPTER_VERSION = '0.4.0-rc.1';
+export const DSH_ENGINE_RANGE = '>=0.4.0-rc.1 <0.5.0-0';
 export const DSH_DISPLAY_NAME = 'DeepSeek Harness (dsh 0.4.0-rc.1) Headless Adapter';
 export const DSH_MESSAGE_SOURCE_KIND = 'modulator';
 

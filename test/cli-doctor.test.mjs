@@ -11,6 +11,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { describeActivity } from '../src/adapters/activity-line.mjs';
+import { isSupportedDshVersion, parseDshVersion } from '../src/cli/doctor.mjs';
 import { createFollower } from '../src/cli/follow.mjs';
 import { adapterPaths } from '../src/cli/hosts.mjs';
 import { createRecordStore } from '../src/packs/index.mjs';
@@ -411,4 +412,38 @@ test('a closed pipe ends follow and other commands without an error', posix, asy
   let id = 0;
   const own = storeFor(box.project);
   await ends(['summary', '--follow'], () => own.write(record(String(++id), { seq: id })));
+});
+
+test('DeepSeek Harness version parsing and >=0.4.0-rc.1 <0.5.0-0 range check', () => {
+  assert.equal(parseDshVersion('0.3.0-rc.5\n'), '0.3.0-rc.5');
+  assert.equal(parseDshVersion('dsh v0.4.0-rc.1'), '0.4.0-rc.1');
+  assert.equal(parseDshVersion(''), null);
+
+  for (const okVer of ['0.4.0-rc.1', '0.4.0-rc.2', '0.4.0-rc.10', '0.4.0', '0.4.1-alpha.1', '0.4.9']) {
+    assert.equal(isSupportedDshVersion(okVer), true, okVer);
+  }
+  for (const badVer of ['0.3.0-rc.5', '0.3.9', '0.4.0-alpha.1', '0.4.0-rc.0', '0.5.0-rc.1', '0.5.0', '1.0.0', '']) {
+    assert.equal(isSupportedDshVersion(badVer), false, badVer);
+  }
+});
+
+test('doctor notes incompatible dsh when not set up, fails when set up, and passes on 0.4.0-rc.1', posix, (t) => {
+  const box = sandbox(t, ['dsh']);
+  box.command('dsh', 'echo 0.3.0-rc.5');
+  const unconfigured = box.doctor();
+  assert.deepEqual(unconfigured.failures, []);
+  assert.ok(unconfigured.checks.some(({ status, message }) =>
+    status === 'none' && message.includes('0.3.0-rc.5') && message.includes('>=0.4.0-rc.1 <0.5.0-0')));
+
+  const patch = `plugin: "${join(ROOT, 'src', 'adapters', 'dsh', 'plugin.mjs')}"\n`;
+  box.write('.dsh/profiles/headless/cordis.patch.yml', patch);
+  const [failure] = box.doctor().failures;
+  assert.match(failure.message, /0\.3\.0-rc\.5/);
+  assert.match(failure.message, />=0\.4\.0-rc\.1 <0\.5\.0-0/);
+  assert.match(failure.fix, /0\.4\.0-rc\.1/);
+
+  box.command('dsh', 'echo 0.4.0-rc.1');
+  const report = box.doctor();
+  assert.deepEqual(report.failures, []);
+  assert.ok(report.checks.some(({ status, message }) => status === 'ok' && message.includes('0.4.0-rc.1')));
 });
