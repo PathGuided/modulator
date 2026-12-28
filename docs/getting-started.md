@@ -78,7 +78,7 @@ modulator init --witness auto --write-user-config      # or let init choose the 
 | --- | --- | --- | --- |
 | [Pi](cli-and-configuration.md#witness-check-in-pi) | `--modulator-witness <models>` | Yes | `--modulator-witness ""` |
 | [`dsh`](adapters/dsh-adapter.md#witness-check) | The `witness` plugin setting | Yes | An empty `witness` plugin setting |
-| [Claude Code](adapters/claude-code-adapter.md#witness-check) | No option: save `witness_models` | Yes | `modulator config unset witness_models` |
+| [Claude Code](adapters/claude-code-adapter.md#witness-check) | Uses the saved `witness_models` | Yes | No per-session switch. `modulator config unset witness_models` removes the setting for every host until you set it again. |
 | [`modulator-harness`](headless-harness.md#witness-check) | `--witness <models>` | With `--use-user-config` | Leave out both options |
 
 ### Pi (`7/7` capabilities + 4 skills)

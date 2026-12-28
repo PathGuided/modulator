@@ -62,6 +62,14 @@ test('the saved role applies unless a flag or MODULATOR_ROLE chooses one, and a 
   assert.equal(workspace(t, { repo: { role: 'build' } }).resolve().role, 'chat');
 });
 
+test('Strix scans default to build and respect a saved or explicit chat role', t => {
+  const strix = { adapterId: 'strix' };
+  const { resolve } = workspace(t);
+  assert.equal(resolve(strix).role, 'build');
+  assert.equal(resolve({ ...strix, env: { MODULATOR_ROLE: 'chat' } }).role, 'chat');
+  assert.equal(workspace(t, { user: { role: 'chat' } }).resolve(strix).role, 'chat');
+});
+
 test('disabled rules of every source add up, and each names the first source that has it', t => {
   const { path, resolve } = workspace(t, { repo: { disabled_rules: ['a-rule', 'constructor'] }, user: { disabled_rules: ['a-rule', 'b-rule'] } });
   const config = resolve({ cliFlags: { disabledRules: ['a-rule', 'flag-rule'] } });

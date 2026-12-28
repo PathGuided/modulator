@@ -189,6 +189,7 @@ describe('dsh isolated review', () => {
 
     // The reviewer saw the change and the request, and could not write.
     const [call] = run.calls();
+    assert.equal(call.env.MODULATOR_USER_CONFIG, '', 'an omitted path would load personal profiles in the review');
     assert.equal(call.app, 'limit 11\n');
     assert.match(call.diff, /\+added/);
     assert.match(call.input, /<user_message>\nSet the limit to 10\n<\/user_message>/);

@@ -70,7 +70,7 @@ export function resolveSessionConfig({
   sources.modelProfiles = user.config.model_profiles ? user.path : 'default';
 
   const explicitRole = chosen('role', 'MODULATOR_ROLE');
-  const role = text(explicitRole) || user.config.role || 'chat';
+  const role = text(explicitRole) || user.config.role || (adapterId === 'strix' ? 'build' : 'chat');
   sources.role = text(explicitRole) ? explicitRole.source : user.config.role ? user.path : 'default';
 
   // `discoverPacks` adds the stacks of the project's config itself. Null lets it detect them.

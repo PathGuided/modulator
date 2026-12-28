@@ -278,6 +278,21 @@ test('each headless plugin names the rules it leaves out in one stderr line, unl
   assert.equal(written(out), '', 'stdout can carry JSON');
 });
 
+// node --test --test-name-pattern='explicit stack file' test/cli-adapters.test.mjs
+test('OpenCode and Kilo require the finish gate of an explicit stack file even when the shipped stack is optional', t => {
+  const ws = makeTempWorkspace();
+  t.after(ws.cleanup);
+  const file = join(REPO_ROOT, 'packs', 'stack', 'typescript-node', 'pack.json');
+  for (const adapter of ['opencode', 'kilo']) {
+    const explain = (...flags) => runCliProcess(['explain', '--adapter', adapter, '--repo', ws.repo, '--json', ...flags]);
+    const bundled = explain('--stack', 'typescript-node');
+    assert.equal(bundled.code, 0, bundled.stderr);
+    const explicit = explain('--pack', file);
+    assert.equal(explicit.code, 1, explicit.stderr);
+    assert.ok(JSON.parse(explicit.stdout).issues.some(issue => issue.rule_id === 'ts-typecheck-before-finish' && issue.code === 'UNSUPPORTED_CAPABILITY'));
+  }
+});
+
 test('headless explain checks root policy before applying model conditions', (t) => {
   const ws = makeTempWorkspace();
   t.after(ws.cleanup);

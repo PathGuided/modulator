@@ -11,5 +11,5 @@ const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
 const event = JSON.parse(Buffer.concat(chunks).toString('utf8'));
 const payload = readStrixPayload(event);
-const answer = payload ? toStrixAnswer(event, await handleHook(payload, process.env, STRIX_HOST, 'build')) : {};
+const answer = payload ? toStrixAnswer(event, await handleHook(payload, process.env, STRIX_HOST)) : {};
 process.stdout.write(`${JSON.stringify(answer)}\n`);

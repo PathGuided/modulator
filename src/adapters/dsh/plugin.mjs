@@ -458,7 +458,7 @@ export function attachDshModulator(ctx, options = {}) {
     .map((p) => p.digest);
 
   const engine = createEngine({
-    modelProfiles: loadModelProfiles('dsh', repoRoot, registry, env),
+    modelProfiles: settings.modelProfiles ? loadModelProfiles('dsh', repoRoot, registry, env) : [],
     packs: [...basePackOpts.packs, ...extraLoadedPacks],
     approvedTeamDigests: [...new Set([...basePackOpts.approvedTeamDigests, ...extraApprovedDigests])],
     disabledRules: [...disabledRules, ...resolution.builtInRules],

@@ -68,7 +68,7 @@ function childEnvironment(env, { workspacePath, stateDir, dshHome, mode, userCon
     MODULATOR_MODE: mode,
     MODULATOR_REVIEW_DEPTH: '1', // Also gives the role: the plugin of this run reviews and never builds.
     ...(stateDir ? { MODULATOR_STATE_DIR: stateDir } : {}),
-    ...(userConfig ? { MODULATOR_USER_CONFIG: userConfig } : {}),
+    MODULATOR_USER_CONFIG: userConfig ?? '', // An unset path would load the user's usual configuration.
     ...(dshHome ? { DSH_HOME: dshHome } : {}),
   });
   // A copied virtual environment would otherwise import the checkout's code (see editableCopyPaths).

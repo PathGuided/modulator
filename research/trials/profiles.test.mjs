@@ -1,11 +1,10 @@
 // node --test --test-name-pattern="<case>" research/trials/profiles.test.mjs
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { runPlugin } from '../../test/hermes-sdk.mjs';
 import { handleHook } from '../../src/adapters/claude-code/hook.mjs';
 import { stackFileFacts } from '../../src/adapters/stack-signals.mjs';
 import { createHermesHandler } from '../../src/adapters/hermes/index.mjs';
@@ -282,20 +281,11 @@ test('Claude Code subagent events leave the parent profile available after repla
 
 test('Hermes passes profile settings across the Python bridge', t => {
   const { repo, model, env } = liveProfile(t, 'hermes');
-  const plugin = fileURLToPath(new URL('../../src/adapters/hermes/__init__.py', import.meta.url));
-  const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^MODULATOR_/i.test(name)));
-  const run = spawnSync('python3', ['-I', '-B', '-c', `
-import os, runpy, sys
-from types import SimpleNamespace
-hooks = {}
-ctx = SimpleNamespace(register_hook=hooks.__setitem__, session_cwd=os.getcwd)
-runpy.run_path(sys.argv[1])["register"](ctx)
-print(hooks["pre_llm_call"](session_id="offline", model=sys.argv[2])["context"])
-`, plugin, model], { cwd: repo, encoding: 'utf8', env: { ...baseEnv, ...env, TERMINAL_ENV: 'local',
-    MODULATOR_ROLE: 'build', MODULATOR_MODE: 'active' } });
-  if (run.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
-  assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /If the owning/);
+  runPlugin(t, `
+load()
+[message] = fire("turn.before_start", session_id="offline", model=sys.argv[2], is_first_turn=True)
+assert "If the owning" in message, message
+`, { cwd: repo, args: [model], env: { ...env, TERMINAL_ENV: 'local', MODULATOR_ROLE: 'build', MODULATOR_MODE: 'active' } });
 });
 
 test('Hermes delivers a validated session reminder and preserves its native refusal', async t => {

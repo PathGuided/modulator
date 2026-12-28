@@ -743,7 +743,7 @@ const OPTION_TYPES = Object.freeze({
  * session for this, so its rules count as loaded automatically: those that cannot run are left out and named.
  */
 export const optionalShippedStacks = (packs, packsDir = DEFAULT_BUNDLED_PACKS_DIR) => packsDir === DEFAULT_BUNDLED_PACKS_DIR
-  ? packs.map((loaded) => loaded.pack.layer === 'stack' ? { ...loaded, default_pack: true } : loaded) : packs;
+  ? packs.map((loaded) => loaded.source_kind === 'bundled_stack' ? { ...loaded, default_pack: true } : loaded) : packs;
 
 /**
  * Parse and validate plugin configuration from OpenCode context, explicit options, and env vars.

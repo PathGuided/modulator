@@ -1080,7 +1080,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     root = realpathSync.native(candidate);
     const repoRoot = checkoutRoot(root);
     const settings = resolveSessionConfig({ adapterId: host.id, cwd: repoRoot, env });
-    const cfg = resolveHookConfig(env, host, settings.sources.role === 'default' ? defaultRole : settings.role);
+    const cfg = resolveHookConfig(env, host, settings.sources.role === 'default' && defaultRole ? defaultRole : settings.role);
     const sessionId = normalizeSessionId(payload.session_id);
     const build = readBuildCommand(payload);
     const running = build ?? readSessionState({ stateDir: cfg.stateDir, host, sessionId })?.build;
