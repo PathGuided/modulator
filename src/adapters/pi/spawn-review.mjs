@@ -275,7 +275,9 @@ async function reviewOnce(params) {
   }
   const request = prompt === '[unavailable]' ? null : prompt; // The shipped rule without a build report.
   const input = [
-    'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
+    task
+      ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
+      : 'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
     task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
     REVIEW_AUDIT_GUIDE,
     'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
