@@ -119,6 +119,19 @@ test('the repository review cap stops a second paid review after repair', async 
   assert.equal(warnings.filter(warning => /limit on automatic reviews/.test(warning)).length, 1);
 });
 
+test('without --second-look the harness caps self-reviews at two passes matching Pi', async t => {
+  const repo = setup(t);
+  const script = scripted([
+    fix('*'), text('Done.'), text(REJECT),
+    fix('/'), text('Fixed.'), text(REJECT),
+    fix('+'), text('Fixed again.'), text(PASS),
+  ]);
+  const result = await build(repo, script.complete);
+  assert.equal(result.outcome, 'blocked');
+  assert.equal(script.steps.length, 1, 'third review must not run without --second-look');
+  assert.match(result.reason, /limit on automatic reviews/);
+});
+
 test('a tighter repository spending limit stops the next model request', async t => {
   const repo = setup(t);
   configure(repo, { budgets: { parent_task_limits: { max_spend_usd: 0.01 } } });
