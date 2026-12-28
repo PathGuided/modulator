@@ -8,7 +8,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import vm from 'node:vm';
 import { resolveInsideCheckout } from './observations.mjs';
-import { extractTestFileTargets, npxCommandIndex, parseShellCommand, pytestInvocation } from '../../shell-command.mjs';
+import { normalizeTestFileArg, npxCommandIndex, parseShellCommand, pytestInvocation } from '../../shell-command.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
 const SKIP_DIRS = new Set([
@@ -196,44 +196,53 @@ function testInvocation(tokens) {
 
   const tool = posix.basename(words[0] ?? '');
   const args = words.slice(1);
-  if (tool === 'node') return args.includes('--test') ? { args, node: true } : null;
-  if (['vitest', 'jest', 'mocha'].includes(tool)) return { args };
+  if (tool === 'node') return args.includes('--test') ? { args, tool } : null;
+  if (['vitest', 'jest', 'mocha'].includes(tool)) return { args, tool };
   if (['npm', 'pnpm', 'yarn', 'bun'].includes(tool)) {
     const script = args[0] === 'run' ? 1 : 0;
-    if (/^(?:test\b|vitest$|jest$|mocha$)/.test(args[script])) return { args: args.slice(script + 1) };
+    if (/^(?:test\b|vitest$|jest$|mocha$)/.test(args[script])) return { args: args.slice(script + 1), tool: args[script] };
   }
   if (['deno', 'mix', 'cargo', 'go'].includes(tool) && args[0] === 'test') return { args: args.slice(1) };
   return pytestInvocation(words);
 }
 
-const TEST_FILTER = /^(?:--test-name-pattern|--test-skip-pattern|--test-shard|--test-only|-t|-k|--only|--grep)(?:=|$)/;
+const TEST_FILTER = /^(?:--test-name-pattern|--test-skip-pattern|--test-shard|--test-only|--testNamePattern|-t|-k|--only|--grep)(?:=|$)/;
+const NODE_VALUE_OPTIONS = new Set([
+  '--import', '--require', '-r', '--loader', '--experimental-loader', '--env-file',
+  '--test-reporter', '--test-reporter-destination', '--test-timeout', '--test-concurrency',
+]);
+const VITEST_VALUE_OPTIONS = new Set(['-c', '--config', '--reporter', '--maxWorkers', '--environment']);
 const TEST_PATH = /^([^-].*?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|_test\.go))(?:::.+|:\d+)?$/;
 
 export function classifyVerifiedTestsFromCommand(command) {
   const testPaths = new Set();
   let isTestRun = false;
-  for (const { tokens, raw, masked, expands, dynamicPath } of parseShellCommand(command)?.segments ?? []) {
+  for (const { tokens, masked, expands, dynamicPath } of parseShellCommand(command)?.segments ?? []) {
     if (masked || expands || dynamicPath) continue;
     const run = testInvocation(tokens);
     if (!run) continue;
     isTestRun = true;
-    const { args } = run;
-    let scoped = args.some(arg => TEST_FILTER.test(arg));
-    if (run.node) {
-      // Node accepts arbitrary file names. A directory or glob also limits the run,
-      // even when the parser cannot name individual files.
-      for (const file of extractTestFileTargets(raw)) testPaths.add(file);
-      scoped ||= args.some((arg, i) => !arg.startsWith('-') &&
-        !/^(?:--import|--require|-r|--loader|--test-reporter|--test-reporter-destination)$/.test(args[i - 1]));
-    } else {
-      for (const [i, arg] of args.entries()) {
-        if (TEST_FILTER.test(args[i - 1]) && !args[i - 1].includes('=')) continue;
-        const file = TEST_PATH.exec(arg)?.[1];
-        if (file) {
-          scoped = true;
-          testPaths.add(posix.normalize(file));
-        }
+    const { args, tool } = run;
+    const node = tool === 'node';
+    const vitest = tool === 'vitest';
+    let scoped = false;
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i];
+      if (TEST_FILTER.test(arg)) {
+        scoped = true;
+        if (!arg.includes('=') && arg !== '--test-only') i++;
+        continue;
       }
+      if ((node && NODE_VALUE_OPTIONS.has(arg)) || (vitest && VITEST_VALUE_OPTIONS.has(arg))) {
+        i++;
+        continue;
+      }
+      if (arg.startsWith('-') || (vitest && i === 0 && arg === 'run')) continue;
+      // Node also accepts directories and Vitest accepts filename substrings.
+      // Both narrow the run even when we can't identify individual files.
+      const file = node ? normalizeTestFileArg(arg) : TEST_PATH.exec(arg)?.[1];
+      if (file || node || vitest) scoped = true;
+      if (file) testPaths.add(posix.normalize(file));
     }
     if (!scoped) return { isTestRun: true, isFullSuite: true, testPaths: [] };
   }

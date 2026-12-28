@@ -77,6 +77,23 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
       assert.deepEqual(run, { isTestRun: true, isFullSuite: false, testPaths: ['test/total.mjs'] });
     });
 
+    it('separates Node option values from targets in full and focused runs', () => {
+      const full = classifyVerifiedTestsFromCommand('node --check tax.test.mjs && node --test --test-timeout 5000');
+      assert.equal(full.isFullSuite, true);
+      const focused = classifyVerifiedTestsFromCommand(
+        'node --test --test-concurrency 1 total.test.mjs && node --test --test-skip-pattern tax.test.mjs other.test.mjs',
+      );
+      assert.deepEqual(focused, { isTestRun: true, isFullSuite: false, testPaths: ['total.test.mjs', 'other.test.mjs'] });
+    });
+
+    it('keeps Vitest name and positional filters from granting full-suite credit', () => {
+      for (const filter of ['--testNamePattern=total', '--testNamePattern total.test.ts', 'total']) {
+        const run = classifyVerifiedTestsFromCommand(`vitest run tax.test.ts && pnpm vitest run ${filter}`);
+        assert.deepEqual(run, { isTestRun: true, isFullSuite: false, testPaths: ['tax.test.ts'] }, filter);
+      }
+      assert.equal(classifyVerifiedTestsFromCommand('vitest run tax.test.ts && vitest run').isFullSuite, true);
+    });
+
     it('recognizes focused package scripts and runner shortcuts after a syntax check', () => {
       for (const runner of ['pnpm vitest run', 'yarn jest', 'npm run test:unit --']) {
         const run = classifyVerifiedTestsFromCommand(`node --check tax.test.mjs && ${runner} total.test.mjs`);
