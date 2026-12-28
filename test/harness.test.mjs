@@ -72,18 +72,23 @@ function configure(repo, config) {
   git(repo.cwd, 'commit', '-qm', 'Configure Modulator');
 }
 
-// `inspect-diff` is off by default. A team pack with the same rule turns it on.
-function turnOnInspectDiff(repo) {
+/** Adds a team pack with a changed copy of a bundled rule. */
+function addTeamRule(repo, ruleId, change) {
   const universal = JSON.parse(readFileSync(new URL('../packs/universal/pack.json', import.meta.url), 'utf8'));
-  const { enabled, ...rule } = universal.rules.find(({ id }) => id === 'inspect-diff');
-  assert.equal(enabled, false);
+  const rule = change(universal.rules.find(({ id }) => id === ruleId));
   const { digest, ...pack } = { ...universal, pack_id: 'test-team', layer: 'team', rules: [{ ...rule, pack: 'team' }] };
   mkdirSync(join(repo.cwd, '.modulator'));
   writeFileSync(join(repo.cwd, '.modulator', 'pack.json'), JSON.stringify(pack));
   git(repo.cwd, 'add', '.modulator');
-  git(repo.cwd, 'commit', '-qm', 'Turn on inspect-diff');
+  git(repo.cwd, 'commit', '-qm', `Add ${rule.id}`);
   createTrustStore({ stateDir: join(repo.outer, 'state') }).approve({ repoPath: repo.cwd, pack });
 }
+
+// `inspect-diff` is off by default. A team pack with the same rule turns it on.
+const turnOnInspectDiff = repo => addTeamRule(repo, 'inspect-diff', ({ enabled, ...rule }) => {
+  assert.equal(enabled, false);
+  return rule;
+});
 
 test('a missing diff digest cannot skip an active self-review', async t => {
   const repo = setup(t);
@@ -716,6 +721,8 @@ for (const batch of [false, true]) {
 for (const view of ['preview', 'saved slice', 'stale slice', 'page footer']) {
   test(`Pi state reminders credit only visible ledger methods after a ${view}`, async t => {
     const repo = setup(t);
+    // The bundled rule stores only shell and search output.
+    addTeamRule(repo, 'offload-large-output', rule => ({ ...rule, id: 'offload-reads', when: { ...rule.when, tool: ['read'] } }));
     const path = 'ledger.mjs';
     const rates = Array.from({ length: 150 }, (_, i) => `    [${i}, ${i / 100}],`);
     const source = [
