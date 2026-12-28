@@ -2107,6 +2107,35 @@ test('Pi certification evidence follows silent edits and uses checked shell resu
   assert.deepEqual(evidence().passingCommands, ['npm test', 'node --test']);
 });
 
+// node --test --test-name-pattern='Pi certification evidence' test/pi-adapter.test.mjs
+test('Pi certification evidence keeps recent passing checks when the history fills up', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, scratchDir });
+  const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+  await controller.onSessionStart();
+  const pass = (command, toolName = 'bash') => controller.onToolResult({ toolName, input: { command }, exitCode: 0 });
+  const evidence = () => controller.getState().verificationEvidence;
+
+  await pass('npm test');
+  await pass('npm run check');
+  // Fill the same history without running Bash-specific Git probes on each result.
+  for (let i = 2; i < 200; i++) await pass(`echo ${i}`, 'shell');
+  await pass('npm test');
+  await pass('node --test');
+  for (const commands of [evidence().passingCommands, evidence().passingCommandsSinceLastEdit]) {
+    assert.equal(commands.length, 200);
+    assert.ok(commands.includes('node --test'));
+    assert.ok(commands.includes('npm test'));
+    assert.ok(!commands.includes('npm run check'));
+  }
+
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'src/app.mjs' } });
+  await pass('npm run check');
+  assert.ok(evidence().passingCommands.includes('npm run check'));
+  assert.deepEqual(evidence().passingCommandsSinceLastEdit, ['npm run check']);
+});
+
 // node --test --test-name-pattern='Pi session paths' test/pi-adapter.test.mjs
 test('Pi session paths and transformed arguments are approved before execution', async (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();

@@ -330,6 +330,13 @@ export function boundedCallId(id) {
   return value.length > 128 ? sha256Prefixed(value) : value;
 }
 
+// Refresh reruns so a frequently used check stays in the bounded history.
+function rememberPassingCommand(history, command) {
+  history.delete(command);
+  history.add(command);
+  if (history.size > 200) history.delete(history.values().next().value);
+}
+
 function normalizeUsage(usage) {
   const result = {};
   if (!usage) return result;
@@ -1623,11 +1630,10 @@ export function createPiHookController({
         hasEditedFile = true;
         observedPassingCommandsSinceLastEdit.clear();
       } else if (SHELL_TOOLS.has(toolName) && checked.command && checked.exitCode === 0) {
-        for (const cmd of [rawCommand, checked.command]) {
-          if (typeof cmd === 'string' && cmd.trim()) {
-            if (observedPassingCommands.size < 200) observedPassingCommands.add(cmd.trim());
-            if (observedPassingCommandsSinceLastEdit.size < 200) observedPassingCommandsSinceLastEdit.add(cmd.trim());
-          }
+        for (const cmd of new Set([rawCommand, checked.command])) {
+          if (typeof cmd !== 'string' || !cmd.trim()) continue;
+          rememberPassingCommand(observedPassingCommands, cmd.trim());
+          rememberPassingCommand(observedPassingCommandsSinceLastEdit, cmd.trim());
         }
       }
     }
