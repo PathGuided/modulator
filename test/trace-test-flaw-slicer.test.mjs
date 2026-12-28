@@ -141,10 +141,9 @@ test('buildMyersTraceTestFlawPrompt resolves TypeScript ESM .js imports to .ts m
 test('Pi review finish hook appends covered production call-chain slice on trace-test-flaw refusal', async () => {
   const dir = makeTempProject();
   const scratchDir = mkdtempSync(join(tmpdir(), 'modulator-trace-test-flaw-scratch-'));
-  const prevEnv = process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER;
   try {
     const packs = loadBundledPacks().packs.map((entry) => entry.pack);
-    const makeController = () => {
+    const makeController = (disabledRules = []) => {
       const registry = createDefaultRegistry();
       const adapter = createPiAdapter({
         cwd: dir,
@@ -165,11 +164,11 @@ test('Pi review finish hook appends covered production call-chain slice on trace
         cwd: dir,
         role: 'review',
         mode: 'active',
+        disabledRules,
         reviewBrief: () => '1. clampLimit must cap limits above 100 at exactly 100.',
       });
     };
 
-    delete process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER;
     const controller = makeController();
     const ctx = { cwd: dir };
     await controller.onSessionStart({ sessionId: 'sess-slice-1', cwd: dir, role: 'review', mode: 'active' }, ctx);
@@ -201,9 +200,8 @@ test('Pi review finish hook appends covered production call-chain slice on trace
     assert.match(refusal.reason, /src\/policies\/limits\.mjs/);
     assert.match(refusal.reason, /clampLimit/);
 
-    // Opt-out via env var restores the bare refusal without the slice.
-    process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER = '0';
-    const controller2 = makeController();
+    // With the guard off, the refusal has no slice.
+    const controller2 = makeController(['trace-test-flaw-slicer']);
     await controller2.onSessionStart({ sessionId: 'sess-slice-2', cwd: dir, role: 'review', mode: 'active' }, ctx);
     const bareRefusal = await controller2.onFinishAttempt(
       {
@@ -227,8 +225,6 @@ test('Pi review finish hook appends covered production call-chain slice on trace
     assert.equal(bareRefusal.refused, true);
     assert.doesNotMatch(bareRefusal.reason, /Covered Production Call-Chain Slice/);
   } finally {
-    if (prevEnv === undefined) delete process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER;
-    else process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER = prevEnv;
     rmSync(dir, { recursive: true, force: true });
     rmSync(scratchDir, { recursive: true, force: true });
   }

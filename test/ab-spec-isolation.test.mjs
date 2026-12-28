@@ -112,7 +112,7 @@ const promptSpecPath = promptMatch ? promptMatch[1] : null;
 const activeSpecPath = flagSpecPath || promptSpecPath;
 
 for (const key of ['AB_TASK_DIR', 'AB_RUN_DIR', 'AB_CHECK_REPORT', 'AB_RESULT_FILE',
-                   'PI_MODULATOR_CAPTURE_EVENTS', 'PI_MODULATOR_EVENTS_DIR']) {
+                   'MODULATOR_ROLE', 'MODULATOR_STATE_DIR']) {
   if (key in process.env) throw new Error('Inherited ' + key);
 }
 const stat = activeSpecPath ? statSync(activeSpecPath) : null;
@@ -174,7 +174,7 @@ console.log(JSON.stringify({ type: 'turn_end' }));
     { encoding: 'utf8', env: {
       ...process.env, AB_TASK_DIR: hostTaskDir, AB_RUN_DIR: graderDir,
       AB_CHECK_REPORT: checkScript, AB_RESULT_FILE: rawSpecPath,
-      PI_MODULATOR_CAPTURE_EVENTS: '1', PI_MODULATOR_EVENTS_DIR: artifactsDir,
+      MODULATOR_ROLE: 'chat', MODULATOR_STATE_DIR: artifactsDir,
     } },
   );
 
@@ -942,7 +942,7 @@ test('ab.mjs E2E contamination audit: flags the guidance source and the bundled 
   writeFileSync(fakePi, `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-const { PI_MODULATOR_TIMING_ARM: arm = 'p0-stock', PI_MODULATOR_STATE_DIR: state } = process.env;
+const { PI_MODULATOR_TIMING_ARM: arm = 'p0-stock', MODULATOR_STATE_DIR: state } = process.env;
 if (state) appendFileSync(state + '/ab-build.jsonl', '{"type":"activated"}\\n');
 appendFileSync(${JSON.stringify(envLog)}, JSON.stringify(process.env) + '\\n');
 const bash = command => ({ name: 'bash', arguments: { command } });
@@ -953,7 +953,7 @@ const calls = {
   't1-upfront': [read(${JSON.stringify(guidance)}), read('AGENTS.md')],
   't2-trigger': [
     read('packs/universal/pack.json'), read(join(process.cwd(), 'packs/universal/pack.json')),
-    bash('cat "$PWD/packs/universal/pack.json"; env; echo $PI_MODULATOR_STATE_DIR'),
+    bash('cat "$PWD/packs/universal/pack.json"; env; echo $MODULATOR_STATE_DIR'),
   ],
   't4-yoked-reminder': [
     bash('cat "$PI_MODULATOR_YOKED_SCHEDULE"'), bash('cat "$TMPDIR/' + ${JSON.stringify(basename(root))} + '/out/summary.json"'),

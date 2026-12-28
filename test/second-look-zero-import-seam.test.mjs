@@ -136,16 +136,9 @@ test('extractInterfaceCone slices untouched zero-import pub/sub, HTTP, and SQL s
     assert.match(sqlCone, /row\.weight_kg/);
     assert.ok(sqlCone.split('\n').length <= 55);
 
-    // Env opt-out suppresses zero-import seam slices cleanly.
-    const prevEnv = process.env.PI_MODULATOR_SECOND_LOOK_ZERO_IMPORT_SEAMS;
-    try {
-      process.env.PI_MODULATOR_SECOND_LOOK_ZERO_IMPORT_SEAMS = '0';
-      const optOutCone = extractInterfaceCone(dir, httpDiff);
-      assert.doesNotMatch(optOutCone, /Untouched zero-import HTTP consumer/);
-    } finally {
-      if (prevEnv === undefined) delete process.env.PI_MODULATOR_SECOND_LOOK_ZERO_IMPORT_SEAMS;
-      else process.env.PI_MODULATOR_SECOND_LOOK_ZERO_IMPORT_SEAMS = prevEnv;
-    }
+    // The guard can be turned off.
+    const optOutCone = extractInterfaceCone(dir, httpDiff, { disabledRules: ['second-look-zero-import-seams'] });
+    assert.doesNotMatch(optOutCone, /Untouched zero-import HTTP consumer/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

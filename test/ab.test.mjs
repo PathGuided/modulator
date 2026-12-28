@@ -324,7 +324,7 @@ test('ab.mjs: buildArmPiInvocation generates exact flags & env for vanilla, prof
   assert.equal(shadowReview.args[shadowReview.args.indexOf('--skill') + 1], '/pkg/skills');
   assert.ok(shadowReview.args.includes('--modulator-role'));
   assert.equal(shadowReview.args[shadowReview.args.indexOf('--modulator-role') + 1], 'review');
-  assert.equal(shadowReview.env.MODULATOR_SHADOW, '1');
+  assert.equal(shadowReview.args[shadowReview.args.indexOf('--modulator-mode') + 1], 'silent');
 });
 
 test('ab.mjs: gradeRun passes AB_RUN_DIR & AB_CHECK_REPORT, ingests check-report.json, and handles review verdicts', () => {
@@ -1335,7 +1335,7 @@ function runFixture(t, tasks, arms = 'vanilla') {
 import { readFileSync } from 'node:fs';
 const prompt = process.argv.at(-1);
 const review = prompt.includes('fresh-context code review');
-if (process.env.PI_MODULATOR_OFF || process.env.MODULATOR_SHADOW || process.env.PI_MODULATOR_SPEC) process.exit(7);
+if (process.env.MODULATOR_MODE || process.env.MODULATOR_ROLE || process.env.PI_MODULATOR_SILENT_RULES) process.exit(7);
 if (process.env.SEARCH_API_KEY || !process.env.TEST_API_KEY) process.exit(7);
 // Unset would read personal review models from ~/.config/modulator and could bill for a second look.
 if (process.env.MODULATOR_USER_CONFIG !== '') process.exit(7);
@@ -1358,7 +1358,7 @@ console.log(JSON.stringify({ type: 'message_end', message: {
     '--review-repair', '--timeout-min', '0', '--out', out,
   ], {
     env: {
-      ...process.env, TEST_SPEC: spec, PI_MODULATOR_OFF: '1', MODULATOR_SHADOW: '1', PI_MODULATOR_SPEC: 'wrong',
+      ...process.env, TEST_SPEC: spec, MODULATOR_MODE: 'off', MODULATOR_ROLE: 'chat', PI_MODULATOR_SILENT_RULES: 'wrong',
       MODULATOR_USER_CONFIG: join(root, 'personal.json'),
       TEST_API_KEY: 'provider', SEARCH_API_KEY: 'unrelated', // `--model test`
     },
@@ -1389,11 +1389,11 @@ test('ab.mjs: holds back credentials unless they belong to the model provider or
 // node --test --test-name-pattern='inherited Modulator settings' test/ab.test.mjs
 test('ab.mjs: inherited Modulator settings are named by prefix only', () => {
   const env = {
-    PI_MODULATOR_WITNESS: 'x', MODULATOR_FAMILY_POLICY: 'off', DSH_MODULATOR_MODE: 'x', OPENCODE_MODULATOR_MODE: 'x',
+    PI_MODULATOR_AB_STAGE: 'x', MODULATOR_MODE: 'off',
     TRIAL_MODULATOR_LEVEL: 'low', PATH: '/bin', GH_TOKEN: 'x',
   };
   assert.deepEqual(inheritedModulatorVariables(env),
-    ['DSH_MODULATOR_MODE', 'MODULATOR_FAMILY_POLICY', 'OPENCODE_MODULATOR_MODE', 'PI_MODULATOR_WITNESS']);
+    ['MODULATOR_MODE', 'PI_MODULATOR_AB_STAGE']);
 });
 
 // node --test --test-name-pattern='standalone vanilla' test/ab.test.mjs
@@ -1645,7 +1645,6 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
       arm: timingArm,
       model: 'deepseek/deepseek-flash',
       yokedSchedulePath: '/tmp/yoked.json',
-      yokedSeed: 99,
       prompt: 'Do work',
       extensionPath: '/ext/modulator.ts',
     });
@@ -1655,7 +1654,6 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
     assert.equal(inv.env.PI_MODULATOR_TIMING_ARM, timingArm);
     if (timingArm === 't4-yoked-reminder') {
       assert.equal(inv.env.PI_MODULATOR_YOKED_SCHEDULE, '/tmp/yoked.json');
-      assert.equal(inv.env.PI_MODULATOR_YOKED_SEED, '99');
     }
   }
 
@@ -1663,8 +1661,8 @@ test('ab.mjs v2: buildArmPiInvocation emits exact v2 CLI flags & env across Timi
   const rEn = buildArmPiInvocation({ arm: 'rule-enabled', model: 'm', disableRules: ['use-edit-tools'], prompt: 'p' });
   const rDis = buildArmPiInvocation({ arm: 'rule-disabled', model: 'm', disableRules: ['use-edit-tools'], prompt: 'p' });
   const rSil = buildArmPiInvocation({ arm: 'rule-silent', model: 'm', silentRules: ['use-edit-tools'], prompt: 'p' });
-  assert.equal(rEn.env.PI_MODULATOR_DISABLE_RULES, undefined);
-  assert.equal(rDis.env.PI_MODULATOR_DISABLE_RULES, 'use-edit-tools');
+  assert.equal(rEn.userConfig, null);
+  assert.deepEqual(rDis.userConfig, { disabled_rules: ['use-edit-tools'] });
   assert.equal(rSil.args[rSil.args.indexOf('--modulator-mode') + 1], 'active');
   assert.equal(rSil.env.PI_MODULATOR_SILENT_RULES, 'use-edit-tools');
 });
@@ -1737,7 +1735,7 @@ test('ab.mjs v2 E2E: Timing arms stage upfront AGENTS.md (excluded from patch) a
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 const timingArm = process.env.PI_MODULATOR_TIMING_ARM || 'unknown';
-appendFileSync(process.env.PI_MODULATOR_STATE_DIR + '/ab-build.jsonl', '{"type":"activated"}\\n');
+appendFileSync(process.env.MODULATOR_STATE_DIR + '/ab-build.jsonl', '{"type":"activated"}\\n');
 const hasNoReview = args.includes('--modulator-no-review');
 const mode = args[args.indexOf('--modulator-mode') + 1];
 const tools = args[args.indexOf('--tools') + 1];
@@ -1752,7 +1750,7 @@ appendFileSync(${JSON.stringify(observationsLog)}, JSON.stringify({
   tools,
   hasRepoAgents: agentsText.includes('Keep tests green.'),
   hasStudyGuidance: agentsText.includes('Prefer native edit tools and batch reads.'),
-  yokedSeed: process.env.PI_MODULATOR_YOKED_SEED || null,
+  yokedSeed: yokedSchedule ? String(yokedSchedule.seed) : null,
   yokedScheduledCount: yokedSchedule ? yokedSchedule.total_scheduled : null,
   yokedQueueRule: yokedSchedule?.queue?.[0]?.rule_id ?? null,
 }) + '\\n');
@@ -1873,7 +1871,7 @@ const model = args[args.indexOf('--model') + 1];
 const hasExt = args.includes('-e');
 const noReview = args.includes('--modulator-no-review');
 if (hasExt) {
-  const receipt = process.env.PI_MODULATOR_STATE_DIR + '/ab-build.jsonl';
+  const receipt = process.env.MODULATOR_STATE_DIR + '/ab-build.jsonl';
   appendFileSync(receipt, '{"type":"activated"}\\n');
   if (!noReview) {
     const row = JSON.stringify({ type: 'review', reviewer_session_id: 'review1', verdict: 'needs-fix', usage: { spend_usd: 0.1, input_tokens: 27 } });
@@ -1884,7 +1882,8 @@ const mode = args.includes('--modulator-mode') ? args[args.indexOf('--modulator-
 const stack = args.includes('--modulator-stack') ? args[args.indexOf('--modulator-stack') + 1] : null;
 appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({
   model, hasExt, noReview, mode, stack,
-  disableEnv: process.env.PI_MODULATOR_DISABLE_RULES || null,
+  disabled: process.env.MODULATOR_USER_CONFIG
+    ? JSON.parse(readFileSync(process.env.MODULATOR_USER_CONFIG, 'utf8')).disabled_rules.join(',') : null,
   silentEnv: process.env.PI_MODULATOR_SILENT_RULES || null,
   hasRepoConfig: existsSync('.modulator'),
 }) + '\\n');
@@ -1965,7 +1964,7 @@ console.log(JSON.stringify({ type: 'turn_end' }));
   const ruleCalls = readFileSync(logFile, 'utf8').trim().split('\n').map(l => JSON.parse(l));
   assert.equal(ruleCalls.length, 3); // rule-disabled, rule-silent, rule-enabled
   assert.deepEqual(ruleCalls.map(call => call.hasRepoConfig), [false, false, false]);
-  assert.equal(ruleCalls[0].disableEnv, 'use-edit-tools');
+  assert.equal(ruleCalls[0].disabled, 'use-edit-tools');
   assert.equal(ruleCalls[1].mode, 'active');
   assert.equal(ruleCalls[1].silentEnv, 'use-edit-tools');
   assert.equal(ruleCalls[2].mode, 'active');
@@ -2385,7 +2384,7 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
       }, null, 2));
 
       if (c.arm === 'p2-default-pack') {
-        const recDir = join(runDir, 'v2-records');
+        const recDir = join(runDir, 'v2-state', 'records');
         mkdirSync(recDir, { recursive: true });
         const rec = makeValidV2Record({
           sessionId: `sess-${task}`,
@@ -2615,8 +2614,9 @@ import { buildPiAdapterCapabilities } from ${JSON.stringify(piAdapterUrl)};
 
 const args = process.argv.slice(2);
 const model = args[args.indexOf('--model') + 1];
-const stateDir = process.env.PI_MODULATOR_STATE_DIR || null;
-const disableEnv = process.env.PI_MODULATOR_DISABLE_RULES || null;
+const stateDir = process.env.MODULATOR_STATE_DIR || null;
+const userConfig = process.env.MODULATOR_USER_CONFIG;
+const disableEnv = userConfig ? JSON.parse(readFileSync(userConfig, 'utf8')).disabled_rules.join(',') : null;
 const silentEnv = process.env.PI_MODULATOR_SILENT_RULES || null;
 
 if (stateDir) {
@@ -3218,7 +3218,7 @@ test('ab.mjs private-pack E2E: the candidate pack is hidden from the model in ev
   writeFileSync(fakePi, `#!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, rmSync } from 'node:fs';
-const { PI_MODULATOR_AB_CANDIDATE_PACK: file, PI_MODULATOR_STATE_DIR: state, PI_MODULATOR_AB_STAGE: stage } = process.env;
+const { PI_MODULATOR_AB_CANDIDATE_PACK: file, MODULATOR_STATE_DIR: state, PI_MODULATOR_AB_STAGE: stage } = process.env;
 const loaded = file ? JSON.parse(readFileSync(file, 'utf8')).digest : null;
 if (file) rmSync(file);
 if (state) appendFileSync(state + '/ab-' + stage + '.jsonl', '{"type":"activated"}\\n');
