@@ -74,7 +74,7 @@ function piReviewArgs({ reviewModel, secondLook, witness }, sh) {
 /** What a build may start in active mode. The witness check replaces a review by the build's own model. */
 function describeChecks({ reviewModel, secondLook, witness }) {
   return [
-    (reviewModel || !witness) && 'one review', secondLook && 'one second look',
+    (reviewModel || !witness) && 'up to two reviews per session', secondLook && 'one second look',
     witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : isSelfReference(witness[0]) ? "the build's own model" : witness[0]}`,
   ].filter(Boolean).join(' and ');
 }
@@ -112,7 +112,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
       ],
       note: `${shell === 'posix' ? '' : 'Run these commands in Git Bash or WSL. '}${workflow('/modulator:')}`
         + ' If "$plugins/modulator" already exists, move it aside before installing.'
-        + (active ? ' A build may start one review, billed by your provider.' : ''),
+        + (active ? ' A build may start up to two reviews per session. Your provider bills each one.' : ''),
     };
   }
   if (id === 'dsh') {

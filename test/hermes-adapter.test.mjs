@@ -309,6 +309,19 @@ test('a Hermes build must fix or reject what its review found', async t => {
   assert.equal((await rejected.send('finish')).block, undefined);
 });
 
+// node --test --test-name-pattern='Hermes rejection' test/hermes-adapter.test.mjs
+test('a Hermes rejection only answers a finding from its own review', async t => {
+  const { answer, send, edit } = await openReview(t);
+  await answer({ answer: verdict(wrongValue) });
+  await edit('export const x = 1; // revised\n');
+  await send('review_task', { rejected_findings: [{ finding: 1, requirement: 'Export x as 1' }] });
+  assert.equal((await send('finish')).block, true);
+  await answer({ answer: verdict({ severity: 'blocking', summary: 'Missing validation' }) });
+  const next = await send('finish');
+  assert.equal(next.block, true);
+  assert.match(next.message, /Missing validation/);
+});
+
 // node --test --test-name-pattern='deleted copy' test/hermes-adapter.test.mjs
 test('Hermes findings name project files, not the deleted copy', async t => {
   const ws = workspace(t);

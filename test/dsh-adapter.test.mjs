@@ -2648,6 +2648,7 @@ test(
         bash('git status --short -uall && git diff HEAD'),
         bash('echo overwritten > sample.txt'),
         say({ verdict: 'needs-fix', summary: 's', findings: [{ severity: 'HIGH', file: 'sample.txt', line: 1, summary: 'The limit must be 10' }] }),
+        say({ verdict: 'pass', summary: 'The limit is 10', findings: [] }),
       ],
       'look-model': [say({ requirements: [{ requirement: 'Set the limit to 10', why: 'It was 11' }] })],
     };
@@ -2687,7 +2688,7 @@ test(
 
     // The reviewer read the request and the change, and its write was refused.
     const review = seen['review-model'];
-    assert.equal(review.length, 3, proc.stderr);
+    assert.equal(review.length, 4, proc.stderr);
     assert.ok(review[0].some((text) => /Review the change in this copy[^]*Set the limit to 10 in sample\.txt/.test(text)));
     assert.ok(!review[0].some((text) => text.includes('<spec>')));
     assert.match(review[1].join('\n'), /\+limit 11/);

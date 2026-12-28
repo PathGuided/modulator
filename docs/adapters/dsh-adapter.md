@@ -94,7 +94,7 @@ In the web profile, the last three lines are above the message box. Only the own
 
 ## Cost
 
-When a build with changes finishes, Modulator can start [one review](#self-review-of-a-build) in a second `dsh`. It uses your model, and your provider bills it. To skip it, add `fresh-self-review` to `disabled_rules` in your [user config](../cli-and-configuration.md#your-own-config) or in the [settings form](#settings-form). A held finish also makes the model continue, which your provider bills like any other turn.
+When a build with changes finishes, Modulator can start [up to two reviews per session](#self-review-of-a-build) in a separate `dsh`. Your provider bills each review. To skip it, add `fresh-self-review` to `disabled_rules` in your [user config](../cli-and-configuration.md#your-own-config) or in the [settings form](#settings-form). A held finish also makes the model continue, which your provider bills like any other turn.
 
 ## Build without a spec
 
@@ -217,11 +217,11 @@ The plugin does not ask the model to continue a reply that was cut off at the ou
 
 ### Self-review of a build
 
-In the `build` role and `active` mode, `fresh-self-review` starts one review per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md). It covers commits made during the build and uncommitted changes. The build model reviews by default. To choose another, run `modulator config set review_model <provider/model>`, or set the `review_model` plugin setting. Each provider bills its requests and receives the changes, your messages and any attached spec.
+In the `build` role and `active` mode, `fresh-self-review` starts up to two reviews per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md). It covers commits made during the build and uncommitted changes. The build model reviews by default. To choose another, run `modulator config set review_model <provider/model>`, or set the `review_model` plugin setting. Each provider bills its requests and receives the changes, your messages and any attached spec.
 
 1. The plugin copies the project to `<state_dir>/scratch/` and starts `dsh --profile headless` there.
 2. If the review finds a blocking defect, the plugin sends the findings to the agent, which continues. The agent can leave its code as it is and explain why a finding is wrong.
-3. The next finish with changed files is accepted. The repair is not reviewed again. If nothing changed, the plugin asks once more, then accepts the finish and lists the findings for you on `stderr`.
+3. A repair or a later edit after a pass can trigger the second review. After both reviews, a change is enough to answer the last findings. If nothing changed, the plugin asks once more, then accepts the finish and lists the findings for you on `stderr`.
 
 A review that fails, returns no verdict or takes more than 15 minutes does not stop the build. The plugin writes the reason to `stderr` and records the review as failed, not as passed.
 

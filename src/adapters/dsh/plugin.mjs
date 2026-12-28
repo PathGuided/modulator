@@ -685,7 +685,7 @@ export function attachDshModulator(ctx, options = {}) {
     const rules = resolution.activeRules.filter(({ rule }) => rule.do.review).map(({ rule }) => rule.id);
     if (!rules.length || (!cfg.reviewModel && getWitnessModels().length)) return null;
     const names = rules.join(',');
-    return `Your model provider bills the review. To skip it, turn off ${names} in ${
+    return `Your model provider bills each review. To skip reviews, turn off ${names} in ${
       notices.hasWeb ? 'the settings of this plugin' : '"disabled_rules" of your user config'}`;
   }
 
@@ -726,7 +726,7 @@ export function attachDshModulator(ctx, options = {}) {
     const specPath = command.specPath ?? cfg.specPath;
     if (specPath) st.spec = loadSpec(st.cwd, specPath, st);
     const cost = reviewCost();
-    tellUser(st, activityLine(`build checks are on for this session${cost ? `. A finished build can start one review. ${cost}` : ''}`));
+    tellUser(st, activityLine(`build checks are on for this session${cost ? `. A build can start up to two reviews per session. ${cost}` : ''}`));
     if (cost) st.told.add('review-cost');
   }
 
@@ -938,8 +938,8 @@ export function attachDshModulator(ctx, options = {}) {
   }
 
   /**
-   * Check that the builder acted on the findings. A change clears them, because nothing reviews a
-   * repair again. A builder that changes nothing is asked once, and then the user decides.
+   * When no further review runs, a change clears the findings.
+   * A builder that changes nothing is asked once, and then the user decides.
    */
   function checkRepair(st, git) {
     const { result, revision, reminded } = st.openReview;

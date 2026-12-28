@@ -267,6 +267,7 @@ function newState(sessionId, cfg, root) {
     blocks: 0, // Refused finishes in a row.
     review: null, // The review that runs now: its process and the seq of its finish attempt.
     review_passes: 0,
+    failed_review_revision: null,
     witness: null, // Reproduced witnesses that wait for the repair. The probes are in the folder `dir`.
     witness_run: null, // The search or replay that runs now: its process, and the folder of a search.
     witness_used: [], // Models that already searched in this session.
@@ -451,6 +452,9 @@ function openSession(st, { cfg, active, payload, build, store }) {
       if (!runningReview) return; // The rules changed, and no longer ask for this review.
       const { action, event } = runningReview;
       runningReview = null;
+      if (outcome.status === 'failed') {
+        st.failed_review_revision = event.observations.git?.review_sha256;
+      }
       saveOutcomes(st.entries.find((entry) => entry.event.seq === event.seq),
         [{ record_id: action.record_id, rule_id: action.rule_id, ...outcome }]);
     },
@@ -710,7 +714,10 @@ function observeFinish(session, { cfg, store }) {
     const changed = Boolean(scope?.revision) &&
       (git.head_sha !== st.head_mark.head || (git.diff_sha256 ?? null) !== st.start_diff);
     if (changed) change = scope.revision;
-    else observations.facts = { ...observations.facts, reviews_disabled: true };
+    // Re-entering the stop hook after a failed review must leave the next pass for new work.
+    if (!change || change === st.failed_review_revision) {
+      observations.facts = { ...observations.facts, reviews_disabled: true };
+    }
   }
   const baseline = scope && st.build_baseline
     ? { commit: st.build_baseline.commit, repo: store.baselineDir(st.session_id, st.activation_id) } : null;

@@ -789,6 +789,20 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     }
   });
 
+  // node --test --test-name-pattern='failed review leaves' test/claude-code-adapter.test.mjs
+  it('a failed review leaves the next pass for a changed revision', { skip: NOT_WINDOWS }, async t => {
+    const session = createSession(t, REVIEW);
+    const reviews = installReviewer(session, ['crash', PASS]);
+    await session.start();
+    await session.edit('app.py', 'x = 3\n');
+    await session.stop();
+    await session.stop();
+    assert.equal(reviews().length, 1);
+    await session.edit('app.py', 'x = 4\n');
+    await session.stop();
+    assert.deepEqual(reviews().map(review => review.source), ['x = 3\n', 'x = 4\n']);
+  });
+
   // node --test --test-name-pattern='stops a reviewer at its time limit' test/claude-code-adapter.test.mjs
   it('stops a reviewer at its time limit', { skip: NOT_WINDOWS }, async (t) => {
     const session = createSession(t);

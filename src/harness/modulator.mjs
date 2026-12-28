@@ -19,10 +19,10 @@ const DECIDED_BY_MESSAGES = new Set([
   'path_found', 'path_not_found', 'shell_rewrote_source', 'single_call_streak', 'single_lookup_streak',
   'batched_turn', 'long_shell_output', 'output_over',
 ]);
-// The default single pass would accept a repair that nobody reviewed.
+// Allow an extra review of a repair in unattended builds.
 const REVIEW_PASSES = 3;
 
-// The bundled review rule runs once per session and skips some models by name.
+// The bundled review rule runs at most twice per session and skips some models by name.
 // Nobody watches this session, so review every build and every repair. A team
 // pack is approved by digest and stays as its team wrote it.
 function reviewEveryBuild(loaded) {

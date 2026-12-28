@@ -81,7 +81,7 @@ The lines appear in the terminal UI only. `pi -p`, JSON and RPC output do not ha
 
 ## Cost
 
-When a build with changes finishes, Modulator can start one review in a separate session. It uses your model, and your provider bills it. The review does not run on [frontier models](../roles-and-reviews.md#frontier-model-exclusions). A line tells you about it when the build starts.
+When a build with changes finishes, Modulator can start up to two reviews per build session. Each runs in a separate session with your model by default, and your provider bills each review. The review does not run on [frontier models](../roles-and-reviews.md#frontier-model-exclusions). A line tells you about it when the build starts.
 
 To skip it, use `/modulator review-off` in the session, or start Pi with `--modulator-no-review`. You can also [choose another model for the review](../roles-and-reviews.md#review-by-another-model).
 

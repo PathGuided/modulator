@@ -15,7 +15,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 | An `edit` call misses its target lines | Append the current lines around the place it was aimed at (`edit-mismatch`) so the next turn recovers cleanly. |
 | A tool dumps >16 KiB of console output | Store the captured output outside the checkout and return a compact error-preserving reference (`offload-large-output`). |
 | TypeScript or Elixir files change in a `build` | Refuse completion until a compiler or test check passes on the current revision. |
-| A `build` finishes on a workhorse model | Run one fresh-context review session on an isolated copy of the workspace (`fresh-self-review`). |
+| A `build` finishes on a workhorse model | Run up to two reviews per build session, each on an isolated copy of the workspace (`fresh-self-review`). |
 | A reviewed `build` is about to finish | Ask another model you choose to check it once more ([second look](#review-by-another-model), off by default). |
 | A `build` is about to finish | Let one or two other models try to break it, and pass on only the failures that Modulator reproduced ([witness check](#review-by-another-model), off by default). |
 | You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
@@ -66,7 +66,7 @@ Start `pi` in your project. Write a spec, read and correct it, then build it. Th
 
 One dim line in the chat says each time what Modulator did, such as `Modulator · finish held: typecheck has not passed since the last edit`. The model does not see these lines. `/modulator summary` shows what it did in the whole session.
 
-A build with changes can start one billed self-review on a workhorse model. `/modulator review-off` skips it. **[Modulator for Pi](docs/adapters/pi-adapter.md)** describes the whole workflow, the commands and the cost. For work without a spec, `/modulator build` or `pi --modulator-role build` turns the same checks on.
+A build with changes can start up to two billed self-reviews per session on a workhorse model. Use `/modulator review-off` to skip both. **[Modulator for Pi](docs/adapters/pi-adapter.md)** describes the whole workflow, the commands and the cost. For work without a spec, `/modulator build` or `pi --modulator-role build` turns the same checks on.
 
 ### 4. Run in other coding agents, CI, or headless scripts
 
@@ -130,7 +130,7 @@ To see whether the reminder helps, compare matched runs with [this rule active o
 ### Roles and model billing
 
 - **`chat` (default)** runs only tool-recovery and output-trimming rules, adding zero start-prompt bytes and zero extra sessions.
-- **`build`** adds workspace facts, command time limits, regression and diff-hygiene gates, workhorse edit/batching habits, [detected stack checks](docs/cli-and-configuration.md#automatic-stack-packs), and one isolated `fresh-self-review` session when finishing with changes.
+- **`build`** adds workspace facts, command time limits, regression and diff-hygiene gates, workhorse edit/batching habits, [detected stack checks](docs/cli-and-configuration.md#automatic-stack-packs), and up to two isolated `fresh-self-review` passes per session. A repair or a later edit after a pass can trigger the second review.
   - Self-review makes extra billable requests and is **skipped automatically on frontier model families** (Claude Opus/Sonnet 4+, most GPT-5/GPT-6/o3/o4 models, and Gemini Pro/Argon/Carbon/Neon), while running on workhorse models (including Claude Haiku, Gemini Flash, Gemini 4 Hydrogen, `gpt-5-mini`, `gpt-5-nano`, and `gpt-6-luna`). Disable it anytime with `--modulator-no-review` or `/modulator review-off` in Pi, or add `fresh-self-review` to `disabled_rules` in your own config.
 - **`review`** adds a changed-file brief in Pi, caller-tracing and live-probe reminders, and verdict-consistency checks.
 

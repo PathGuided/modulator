@@ -250,8 +250,8 @@ When the finish checks are resolved and the session changed something, `Stop` co
 
 When `/modulator:build` starts a build in a checkout that already has changes, the review compares against the files as they were when you ran the command. Modulator saves the baseline in private Git objects alongside the session file and deletes it with the session’s other state. If Git can no longer compare against this baseline, such as after the session switches to unrelated history, the hook reports that the review could not run.
 
-- **Findings** block the finish once and go back to Claude, which checks and repairs them. The repair itself is not reviewed again by the same review.
-- **The second look** runs after the first review passed, or after its findings were repaired. Each of the two runs at most once per session.
+- **Findings** hold the finish and go back to Claude, which checks and repairs them. The configured reviewer can run twice per session. A repair or a later edit after a pass can trigger the second review.
+- **The second look** runs at most once per session, after the review passes or the builder repairs the last findings.
 - **A missing program, a timeout or an answer without a verdict** never counts as a pass. The finish is allowed, and a message tells you that the change is not reviewed.
 
 The program decides how the reviewer starts:

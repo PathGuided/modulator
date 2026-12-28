@@ -2321,6 +2321,29 @@ async function buildWithLook(t, {
   return { ws, run, looks: checks.looks(), reviews: checks.reviews(), finishes: run.toolResults.filter(r => r.toolName === 'modulator_complete_build') };
 }
 
+// node --test --test-name-pattern='reverted repair' test/v2-e2e.test.mjs
+test('a reverted repair after a finish check fails leaves the original finding open', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const reviewers = scriptReviewers({ reviews: [
+    { verdict: 'needs-fix', findings: [{ severity: 'blocking', summary: 'Missing handler' }] },
+  ] });
+  const route = "'/metrics',";
+  const broken = "<<<<<<< HEAD\n  '/metrics',";
+  const run = await runV2PiSession({
+    workspace, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a /metrics route'],
+    responses: [
+      addRoute, complete(), editRoute(route, broken), complete(), editRoute(broken, route), complete(), complete(),
+    ],
+  });
+  const [, , , blocked, , reverted, stopped] = run.toolResults;
+  assert.equal(blocked.details.refused, true);
+  assert.equal(reverted.details.refused, true);
+  assert.match(reverted.firstText, /Missing handler/);
+  assert.equal(stopped.details.refused, true);
+  assert.equal(reviewers.reviews().length, 1);
+});
+
 // node --test --test-name-pattern='reserves review' test/v2-e2e.test.mjs
 test('v2 build reserves review until the affected test has run', async t => {
   const ws = makeTempGitRepo({
@@ -2456,6 +2479,19 @@ for (const [name, reviewers, expectedWarnings] of [
     if (reviewers.look.error) assert.match(lookWarnings(run)[0], /invalid api key/);
   });
 }
+
+// node --test --test-name-pattern='second look: the study log' test/v2-e2e.test.mjs
+test('second look: the study log keeps the model and cost of an unusable reply', async t => {
+  const { ws } = await buildWithLook(t, {
+    env: { PI_MODULATOR_AB_STAGE: 'build' }, config: { second_look_model: 'other/extra:high' },
+    reviewers: { look: { reply: 'Looks fine.', spend: 0.03 } }, responses: [addRoute, complete()],
+  });
+  const rows = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const checks = rows.filter(row => row.type === 'extra_check');
+  assert.deepEqual(checks.map(row => [row.check, row.model, row.usage.spend_usd, row.found, row.skipped]), [
+    ['second look', 'other/extra', 0.03, null, 'the reply named no requirements'],
+  ]);
+});
 
 const rejection = { rejected_findings: [{ finding: 1, requirement: 'Add a /metrics route' }] };
 const needsFix = { reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'Remove the /metrics route' }] }] };

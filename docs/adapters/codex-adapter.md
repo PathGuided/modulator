@@ -193,7 +193,7 @@ Both run only in the `build` role. An `openai/` model runs in `codex`, and any o
 
 If you saved `modulator-codex.toml` before Modulator could review in Codex, run the first setup command again and trust the hooks again. The old file stops a finish check after 60 seconds, which is too short for a review.
 
-Reviews work [as in Claude Code](./claude-code-adapter.md#isolated-review-and-second-look): the reviewer gets a copy of the workspace, the diff, your messages and the spec that you named with `$modulator:build`. Findings hold the finish once. A review that gives no verdict never counts as a pass, and a message says so.
+Reviews work [as in Claude Code](./claude-code-adapter.md#isolated-review-and-second-look): the reviewer gets a copy of the workspace, the diff, your messages and the spec that you named with `$modulator:build`. Each review can hold the finish for repairs. The configured reviewer can run twice per session and the second look can run once. A review that gives no verdict never counts as a pass, and a message says so.
 
 `codex` runs as `codex exec` in a read-only sandbox, without hooks, MCP servers, apps, plugins, web search, project instructions or a saved session. It keeps the model provider in your Codex settings. The sandbox stops writes and network access, but its commands can read other files on your computer.
 

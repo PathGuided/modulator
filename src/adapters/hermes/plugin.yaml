@@ -31,7 +31,7 @@ config_schema:
     label: Role
     choices: [chat, build]
     default: chat
-    description: "build adds finish checks and one review to every session. The /modulator:build command does this for one session"
+    description: "build adds finish checks and up to two reviews per session. The /modulator:build command does this for one session"
   notices:
     type: bool
     label: Activity lines

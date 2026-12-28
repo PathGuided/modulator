@@ -36,7 +36,7 @@ If you did not choose a role, Pi shows one notice per session when the agent fir
 
 ## Automatic self-review, cost, and data flow
 
-Finishing a `build` with uncommitted changes or commits made during the build on an [eligible workhorse model](#frontier-model-exclusions) can start **one isolated review session** (`fresh-self-review`), on the build's model by default.
+Finishing a `build` with uncommitted changes or commits made during the build on an [eligible workhorse model](#frontier-model-exclusions) can start **up to two isolated reviews per build session** (`fresh-self-review`), on the build's model by default. A repair or a new edit after a pass can trigger the second review.
 
 The review makes extra billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and any files the reviewer reads to that model's provider. If you set [`--modulator-review-model`](cli-and-configuration.md#cli-flags-and-environment-variables), the other model's provider bills the review and receives this data.
 

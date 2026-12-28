@@ -94,7 +94,7 @@ This is a build in the terminal UI of Pi, with a scripted model, shortened. The 
 [skill] modulator-build
 spec.md
 
-Modulator · this build can run one self-review, billed by your model provider. Use /modulator review-off to skip it
+Modulator · this build can run up to two self-reviews per session. Your model provider bills each one. Use /modulator review-off to skip both
 
 read src/app.ts
 edit src/app.ts

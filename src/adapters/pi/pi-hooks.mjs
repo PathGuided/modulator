@@ -44,7 +44,8 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
-import { reviewFinishFields } from './spawn-review.mjs';
+import { reviewFinishFields, splitThinking } from './spawn-review.mjs';
+import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 
@@ -489,10 +490,12 @@ export function createPiHookController({
   onOutcomes = null, // (outcomes)
   onToolResultActivity = null, // (outcomes, tool with a built-in note or null), after handing off the result or steer.
   onFinishResult = null,
+  onExtraCheck = null, // (name, result) after a second look, witness check or witness replay, also if it was skipped.
   onUserSteer = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   // Null where every repair is reviewed again, so that the builder need not list its fixes.
   fixHelp = 'If you had several findings to answer, list the numbers of the ones you fixed in fixed_findings when you call modulator_complete_build.',
+  secondLookModel = null,
   secondLookRunner = null, // Asks another model once where a reviewed build may still be wrong.
   // Runs executable checks by other models: { models, replacesReview, search(params), replay(found, params) }.
   witness = null,
@@ -1927,13 +1930,14 @@ export function createPiHookController({
       activeRevision !== undefined &&
       activeRevision === lastReviewFailureRevision,
     );
-    const preAnswer = openReview && role === 'build' && currentMode === 'active'
-      ? answerOpenReview(event, git, ctx)
+    // Preview answers to reserve the next pass. A finish gate can still reject this edit.
+    const pendingReview = openReview && role === 'build' && currentMode === 'active'
+      ? structuredClone(openReview) : null;
+    let reviewNotice;
+    const answer = pendingReview
+      ? answerOpenReview(pendingReview, event, git, message => { reviewNotice = message; })
       : null;
-    if (preAnswer && !preAnswer.refused) {
-      openReview = null;
-    }
-    if (sameFailedReview || preAnswer?.refused) {
+    if (sameFailedReview || answer?.refused) {
       observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
     }
 
@@ -2016,6 +2020,12 @@ export function createPiHookController({
       return { accepted: false, refused: true, hold: 'verify', reason: rothermelReason, decision, outcomes };
     }
 
+    if (answer) {
+      openReview = answer.refused ? pendingReview : null;
+      if (reviewNotice) tellUser(ctx, reviewNotice);
+      if (answer.refused) return { ...answer, decision, outcomes };
+    }
+
     if (deliveryCtx.reviewOutcome) {
       const reviewOut = deliveryCtx.reviewOutcome;
       lastReviewFailure = reviewOut.ok
@@ -2057,7 +2067,7 @@ export function createPiHookController({
         await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
-          const reviewAnswer = preAnswer ?? answeredReview;
+          const reviewAnswer = answer ?? answeredReview;
           const rejected = event.rejected_findings?.length || reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
             await takeWitnesses(event, ctx, decision, observations.git);
@@ -2142,9 +2152,6 @@ export function createPiHookController({
       };
     }
 
-    const answer = preAnswer;
-    if (answer?.refused) return { ...answer, decision, outcomes };
-
     if (deliveryCtx.turnTailMessages.length > 0) {
       pendingTurnTailMessages.push(...deliveryCtx.turnTailMessages);
     }
@@ -2187,12 +2194,23 @@ export function createPiHookController({
    * a signal, and resolves to a result or to `{ skipped }`. Returns that, or `{ stop }` with the finish
    * result if the build was cancelled, or `{ ended: true }` if the check no longer applies.
    */
-  async function runExtraCheck(name, event, ctx, git, run) {
+  async function runExtraCheck(name, event, ctx, git, run, reference = null) {
+    // A paid result can be withheld from the builder. Keep its usage and findings in
+    // the study alongside the final skip reason. A null result is a duplicate.
+    function finish(outcome, checked = outcome) {
+      if (checked) onExtraCheck?.(name, {
+        ...checked,
+        model: checked.model ?? (reference ? splitThinking(reference).model : null),
+        skipped: outcome.skipped ?? checked.skipped,
+      });
+      return outcome;
+    }
+
     const limits = caps.budgets?.parent_task_limits ?? {};
     const maxSpendUsd = limits.max_spend_usd ?? Infinity;
     const accounting = adapter.getSessionAccounting(sessionId);
     const spentUsd = accounting.spentUsd + (pendingUsage.spend_usd ?? 0);
-    if (spentUsd >= maxSpendUsd) return { skipped: 'the spending limit was reached' };
+    if (spentUsd >= maxSpendUsd) return finish({ skipped: 'the spending limit was reached' });
 
     const session = sessionId;
     const finishSignal = event.signal ?? ctx.signal ?? null;
@@ -2212,15 +2230,15 @@ export function createPiHookController({
     } finally {
       extraCheckAbort = null;
     }
-    if (sessionId !== session) return { stop: { accepted: false, refused: true, reason: `Session changed during the ${name}` } };
+    if (sessionId !== session) return finish({ stop: { accepted: false, refused: true, reason: `Session changed during the ${name}` } }, result);
     // Charged to the build with its next event.
     if (limits.charge_reviews_and_retries !== false) addUsage(result?.usage);
     if (cancellationRecorded || finishSignal?.aborted) {
-      return { stop: { accepted: false, refused: true, reason: `Cancelled during the ${name}` } };
+      return finish({ stop: { accepted: false, refused: true, reason: `Cancelled during the ${name}` } }, result);
     }
-    if (!result || ownAbort.signal.aborted || adapter.getMode() !== 'active' || role !== 'build') return { ended: true };
-    if (!result.skipped && spentUsd + (result.usage?.spend_usd ?? 0) >= maxSpendUsd) return { skipped: 'it reached the spending limit' };
-    return result;
+    if (!result || ownAbort.signal.aborted || adapter.getMode() !== 'active' || role !== 'build') return finish({ ended: true }, result);
+    if (!result.skipped && spentUsd + (result.usage?.spend_usd ?? 0) >= maxSpendUsd) return finish({ skipped: 'it reached the spending limit' }, result);
+    return finish(result);
   }
 
   function tellCheckSkipped(name, reason, ctx) {
@@ -2235,7 +2253,7 @@ export function createPiHookController({
   async function takeSecondLook(event, ctx, decision, git) {
     if (!secondLookRunner || secondLookUsed || !allowsExtraChecks() || decision.remaining_gaps?.length) return null;
     secondLookUsed = true;
-    const look = await runExtraCheck('second look', event, ctx, git, secondLookRunner);
+    const look = await runExtraCheck('second look', event, ctx, git, secondLookRunner, secondLookModel);
     if (look.stop) return look.stop;
     if (look.ended) return null;
     if (!look.message) {
@@ -2303,7 +2321,7 @@ export function createPiHookController({
       const result = await runExtraCheck('witness check', event, ctx, git, async params => {
         found = await witness.search({ ...params, model: reference });
         return found;
-      });
+      }, resolveWitnessModel(reference, model));
       // A duplicate returns null. It cannot cover a later build after a session reload.
       if (found !== null) witnessSearched = true;
       if (result.witnesses?.length) {
@@ -2341,14 +2359,13 @@ export function createPiHookController({
   }
 
   /**
-   * Check that each finding of the last review was answered. Nothing reviews a
-   * repair here. A changed diff answers the last open finding, but with several
+   * Check that each finding of the last review was answered.
+   * A changed diff answers the last open finding, but with several
    * open it does not show which ones it fixes, so the builder must say. Refuses
    * once, then stops without accepting: a builder that cannot answer must not
    * loop, and must not finish either.
    */
-  function answerOpenReview({ rejected_findings: rejections = [], fixed_findings: fixes = [], requirements = '' }, git, ctx) {
-    const review = openReview;
+  function answerOpenReview(review, { rejected_findings: rejections = [], fixed_findings: fixes = [], requirements = '' }, git, notify) {
     const diffSha256 = currentChange(git);
     const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
@@ -2389,7 +2406,7 @@ export function createPiHookController({
           const reason = r.evidence ? `Factual rejection (unverified): ${r.evidence}` : `Requirement quoted: "${r.requirement}"`;
           return `${describeFinding(result, r.number)}\n${reason}`;
         });
-        tellUser(ctx, `modulator: the build finished without applying these review findings. Check each rejection.\n${details.join('\n')}`);
+        notify(`modulator: the builder rejected these review findings. Check each rejection.\n${details.join('\n')}`);
       }
       return { rejectedFindings: rejected, reportedFixes: review.fixed, changedSinceReview: diffSha256 !== review.reviewedDiff };
     }
@@ -2411,7 +2428,7 @@ export function createPiHookController({
     }
     if (!review.stopped) {
       review.stopped = true;
-      tellUser(ctx, `modulator: the build stopped and was not accepted. These review findings are still open:\n${list}\nTell the agent to fix them, or which ones to skip.`);
+      notify(`modulator: the build stopped and was not accepted. These review findings are still open:\n${list}\nTell the agent to fix them, or which ones to skip.`);
     }
     return {
       accepted: false, refused: true, stopped: true,
