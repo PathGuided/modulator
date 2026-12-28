@@ -17,6 +17,10 @@ const SKIP_DIRS = new Set([
 ]);
 const JS_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx']);
 const SOURCE_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.ex', '.py', '.go', '.rs']);
+// Match one default, namespace or named clause. Searching across statements
+// can attach a package's bindings to the next relative module.
+const LOCAL_FROM =
+  /^[ \t]*(?:import|export)\s+((?:type\s+)?(?:[\p{ID_Continue}$]+\s*,\s*)?(?:[\p{ID_Continue}$]+|\*(?:\s+as\s+[\p{ID_Continue}$]+)?|\{[^{}]*\}))\s+from\s+['"](\.[^'"]+)['"]/gmu;
 const MAX_SCAN_FILES = 360;
 const MAX_FILE_BYTES = 256 * 1024;
 
@@ -293,21 +297,23 @@ export function evaluateRothermelVerifyGate({
   const edges = [];
   for (const [p, src] of jsFiles.entries()) {
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const m of code.matchAll(/(?:^|\n)[ \t]*(?:import|export)[ \t]+([\s\S]*?)[ \t]+from[ \t]+['"](\.[^'"]+)['"]/g)) {
+    for (const m of code.matchAll(LOCAL_FROM)) {
       const target = resolveRelJs(p, m[2].trim(), fileSet);
       if (!target) continue;
       if (!reverseImporters.has(target)) reverseImporters.set(target, new Set());
       reverseImporters.get(target).add(p);
+      // A declaration file can supply types absent from the JS runtime.
+      // Keep the dependency edge, but check only value bindings.
       const clause = m[1].trim();
+      if (/^type\s+\{/.test(clause)) continue;
       const named = [];
       const bIdx = clause.indexOf('{');
       if (!clause.startsWith('*') && bIdx >= 0) {
         const cIdx = clause.indexOf('}', bIdx);
         const inside = cIdx >= 0 ? clause.slice(bIdx + 1, cIdx) : '';
         for (const part of inside.split(',').map((x) => x.trim()).filter(Boolean)) {
-          const clean = part.replace(/^type\s+/, '');
-          const [orig] = clean.split(/\s+as\s+/).map((x) => x.trim());
-          if (orig && orig !== 'default') named.push(orig);
+          const [orig] = part.split(/\s+as\s+/).map((x) => x.trim());
+          if (orig && orig !== 'default' && !/^type\s/.test(orig)) named.push(orig);
         }
       }
       edges.push({ fromFile: p, target, named });
