@@ -2109,6 +2109,23 @@ test('Pi certification evidence follows shell edits even when the same command i
   assert.deepEqual(evidence().passingCommandsSinceLastEdit, []);
 });
 
+// node --test --test-name-pattern='Pi certification evidence expires on PowerShell' test/pi-adapter.test.mjs
+test('Pi certification evidence expires on PowerShell redirects even when the check cannot be verified', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, scratchDir });
+  const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+  await controller.onSessionStart();
+  const run = command => controller.onToolResult({ toolName: 'powershell', input: { command }, exitCode: 0 });
+  await run('npm test');
+  await run(`echo "test('new', () => {})" >> test/store.test.mjs && npm test`);
+
+  const evidence = controller.getState().verificationEvidence;
+  assert.equal(evidence.hasEditedFile, true);
+  assert.deepEqual(evidence.passingCommandsSinceLastEdit, []);
+  assert.deepEqual(evidence.passingCommands, ['npm test']);
+});
+
 // node --test --test-name-pattern='Pi certification evidence' test/pi-adapter.test.mjs
 test('Pi certification evidence follows silent edits and uses checked shell results', async t => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();

@@ -1657,8 +1657,10 @@ export function createPiHookController({
     }
 
     // A rewrite can take effect even if a later command in the list fails.
+    // PowerShell redirects can edit files even when we cannot verify the command's exit status.
     const shellCommand = SHELL_TOOLS.has(toolName) ? checked.command?.trim() : null;
-    const tail = shellCommand ? passingTailAfterEdit(shellCommand, sessionCwd) : null;
+    const editCommand = shellCommand ?? (hostTool === 'powershell' ? rawCommand?.trim() : null);
+    const tail = editCommand ? passingTailAfterEdit(editCommand, sessionCwd) : null;
     const succeeded = !cancelled && !timedOut && !isError;
     if (tail !== null || (succeeded && (toolName === 'edit' || toolName === 'write') && pathVal)) {
       hasEditedFile = true;
