@@ -40,10 +40,14 @@ function stripShellHeredocsAndQuotes(command) {
     .replace(/"(?:\\.|[^"\\])*"/g, '""');
 }
 
-// Only exempt a direct capture followed by an expansion of the same value.
+// Single quotes and backslashes can make a dollar sign literal.
+const visibleArgs = (text) => text.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g,
+  part => part.startsWith('"') ? part.replace(/\\./g, '-') : '-');
+
+// Only exempt a status printed right after the runner, or a direct capture followed by an expansion of the same value.
 // Leave ambiguous shell constructs to the usual masking checks.
 function reportsTestStatus(cmd) {
-  if (!cmd.includes('=$?')) return false;
+  if (!cmd.includes('$?')) return false;
   const parsed = splitShellCommand(cmd);
   if (!parsed || parsed.nested) return false;
   const { commands } = parsed;
@@ -51,6 +55,8 @@ function reportsTestStatus(cmd) {
   if (runner < 0 || ![';', '\n'].includes(commands[runner].operator)) return false;
 
   const capture = commands[runner + 1];
+  if (/^(?:echo|printf)\s/.test(capture?.text) && !['&&', '||', '&', '|'].includes(capture.operator)
+    && /\$\?/.test(visibleArgs(capture.text))) return true;
   const name = /^([A-Za-z_]\w*)=\$\?$/.exec(capture?.text)?.[1];
   if (!name || ![';', '\n'].includes(capture.operator)) return false;
 
@@ -58,10 +64,7 @@ function reportsTestStatus(cmd) {
   const expansion = new RegExp(`\\$(?:${name}\\b|\\{${name}\\})`);
   for (const { text, operator } of commands.slice(runner + 2)) {
     if (/^(?:echo|printf|exit)\s/.test(text)) {
-      // Single quotes and backslashes can make a dollar sign literal.
-      const args = text.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g,
-        part => part.startsWith('"') ? part.replace(/\\./g, '-') : '-');
-      if (expansion.test(args)) return true;
+      if (expansion.test(visibleArgs(text))) return true;
     } else if (overwrite.test(text) || /^unset\s/.test(text)) return false;
     if (/^exit\b/.test(text) || ['&&', '||', '&'].includes(operator)) return false;
   }
