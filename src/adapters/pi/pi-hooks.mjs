@@ -569,7 +569,8 @@ export function createPiHookController({
   // The review whose findings the builder has not answered yet.
   let openReview = null;
   const repairedReviews = new Map();
-  let heldReview = null; // Keep the latest answers and any passing revision across extra checks.
+  let heldAnswer = null;
+  let passedRevision = null; // Reopening findings changes the answers, but the same repair still passed.
   let secondLookUsed = false; // Once per session, whatever came of it.
   let extraCheckAbort = null; // Stops the second look or witness check that is running.
   let nextWitnessModel = 0; // Each model looks for witnesses once per session.
@@ -921,7 +922,8 @@ export function createPiHookController({
     reviewRound = 0;
     openReview = null;
     repairedReviews.clear();
-    heldReview = null;
+    heldAnswer = null;
+    passedRevision = null;
     secondLookUsed = false;
     dropWitnesses();
     nextWitnessModel = 0;
@@ -1958,6 +1960,8 @@ export function createPiHookController({
       if (role === 'build') {
         openReview = null;
         repairedReviews.clear();
+        heldAnswer = null;
+        passedRevision = null;
         dropWitnesses();
       }
       const accepted = recordAndValidateEvent({
@@ -2167,7 +2171,7 @@ export function createPiHookController({
     }
 
     if (answer) {
-      heldReview = null;
+      heldAnswer = null;
       repairedReviews.delete(pendingReview.reviewedDiff);
       openReview = answer.refused ? pendingReview : null;
       if (reviewNotice) tellUser(ctx, reviewNotice);
@@ -2189,7 +2193,7 @@ export function createPiHookController({
       }
     }
 
-    const review = answer ? { answer } : heldReview;
+    const reviewAnswer = answer ?? heldAnswer;
     if (deliveryCtx.reviewOutcome) {
       const reviewOut = deliveryCtx.reviewOutcome;
       lastReviewFailure = reviewOut.ok
@@ -2232,15 +2236,14 @@ export function createPiHookController({
         const { decision: verdictDecision } = await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
-          const reviewAnswer = review?.answer;
           const rejected = reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
             await takeWitnesses(event, ctx, decision, observations.git);
           if (held) {
-            heldReview = review && { ...review, passedRevision: activeRevision };
+            heldAnswer = reviewAnswer;
+            passedRevision = activeRevision;
             return { ...held, reviewResult: rr, decision, outcomes };
           }
-          heldReview = null;
           recordAccepted(observations);
           return {
             accepted: true,
@@ -2253,7 +2256,8 @@ export function createPiHookController({
         }
 
         if (rr.verdict === 'needs-fix') {
-          heldReview = null;
+          heldAnswer = null;
+          if (passedRevision === activeRevision) passedRevision = null;
           openReview = unanswered(rr, currentChange(observations.git));
         }
         // Return to builder for repair (needs-fix, failed, timeout, cancelled NEVER count as pass).
@@ -2336,10 +2340,10 @@ export function createPiHookController({
     const held = (lookDue ? await takeSecondLook(event, ctx, decision, observations.git) : null) ??
       await takeWitnesses(event, ctx, decision, observations.git);
     if (held) {
-      heldReview = review;
+      heldAnswer = reviewAnswer;
       return { ...held, decision, outcomes };
     }
-    heldReview = null;
+    const fixesAlreadyReviewed = reviewAnswer && activeRevision && passedRevision === activeRevision;
 
     // One rule may have hit its own limit while another was still eligible.
     const reviewsDisabled = observations.facts?.reviews_disabled === true && !witnessReplacesReview && !sameFailedReview;
@@ -2357,8 +2361,8 @@ export function createPiHookController({
       refused: false,
       ...(optedOut ? { reviewSkipped: true, reason: REVIEW_OPT_OUT_REASON, reviewResult: null } : {}),
       ...(reviewSkipReason ? { reviewSkipReason } : {}),
-      ...review?.answer,
-      ...(activeRevision && review?.passedRevision === activeRevision ? { fixesAlreadyReviewed: true } : {}),
+      ...reviewAnswer,
+      ...(fixesAlreadyReviewed ? { fixesAlreadyReviewed: true } : {}),
       decision,
       outcomes,
     };
