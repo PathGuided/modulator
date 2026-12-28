@@ -975,6 +975,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				let replies = 0;
 				return runReview({
 					...params,
+					followUp: previousReviewPasses > 0 || params.followUp,
 					onUsage(usage: any) {
 						params.onUsage?.(usage);
 						replies += 1;
