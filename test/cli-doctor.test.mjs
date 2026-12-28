@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
-  appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
+  appendFileSync, chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
+  symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -62,6 +63,20 @@ const claudePlugin = (box, { enabled = true } = {}) => {
   box.write('.claude/settings.json', { enabledPlugins: { 'modulator@market': enabled } });
   return installPath;
 };
+
+test('a Claude Code plugin from a local marketplace fails when its folder is gone', posix, (t) => {
+  const box = sandbox(t, ['claude']);
+  const installPath = claudePlugin(box);
+  const path = join(box.home, 'modulator-plugins');
+  box.write('.claude/plugins/installed_plugins.json', { version: 2, plugins: {
+    'modulator@market': [{ scope: 'user', installPath, entryDeclarations: { relativeSource: './claude-code' } }],
+  } });
+  box.write('.claude/plugins/known_marketplaces.json', { market: { source: { source: 'directory', path } } });
+  const [failure] = box.doctor().failures;
+  assert.ok(failure.fix.includes(path));
+  cpSync(installPath, join(path, 'claude-code'), { recursive: true });
+  assert.deepEqual(box.doctor().failures, []);
+});
 
 test('a clean machine has nothing to fix', posix, (t) => {
   const { doctor } = sandbox(t, ['claude', 'codex']);

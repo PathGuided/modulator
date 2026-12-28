@@ -9,6 +9,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [Cost](#cost)
 - [Commands](#commands)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Remove](#remove)
 - [How the adapter works](#how-the-adapter-works)
 
@@ -28,6 +29,8 @@ Modulator · on. Start with /skill:modulator-spec <goal>
 
 Until you start a build, Modulator only helps after a failed tool call and shortens long command output.
 
+The install and the commands were tried on macOS and Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. Pi reads your code and writes `spec.md`, and is told to change no other file.
@@ -38,7 +41,7 @@ Until you start a build, Modulator only helps after a failed tool call and short
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request. It has numbered requirements, the contracts between the parts, and the commands that verify the result.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the checks on for the session.
 
@@ -99,6 +102,14 @@ To skip it, use `/modulator review-off` in the session, or start Pi with `--modu
 ## Build without a spec
 
 For a small change, `/modulator build` turns the same checks on, and you describe the task yourself. `pi --modulator-role build` starts a session that way.
+
+## Update
+
+```sh
+pi update git:github.com/PathGuided/modulator
+```
+
+Plain `pi update` updates only Pi itself. `pi update --extensions` updates all packages.
 
 ## Remove
 

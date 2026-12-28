@@ -12,6 +12,16 @@ Fixes go to the `main` branch and the next release. Older versions get no fixes.
 
 Modulator runs inside your coding agent, with your user's permissions. It has no server and sends no telemetry.
 
+| | |
+| --- | --- |
+| **Reads** | The files and the Git state of your project, the tool calls and results of the session, and Modulator's own settings. `modulator init` and `modulator doctor` also read the settings of your coding agents, but do not print or store credentials. |
+| **Starts** | Its own Node.js programs, Git, and tools that it asks for their version. It does not run your tests or your build. The agent does that. |
+| **Stores** | What the rules did, the commands of a session with part of their output, review findings, and output that was too long for the model. With a review, also a copy of the project while it runs, and in some agents your prompts. Common kinds of credentials are masked, but others can remain, so keep it private. All of it goes to a [state folder](docs/cli-and-configuration.md#local-storage-and-privacy) outside the project, `~/.local/state/modulator` by default. Your own settings are in `~/.config/modulator`. |
+| **Blocks** | Tool calls that a rule refuses, and the end of a build while a check is open, up to a limit. It never approves a call that your agent would ask you about. |
+| **Sends** | Nothing by itself. Reminders become part of the request that your agent sends to its model. A review, the witness check and `check-spec` make requests to a model provider, as below. |
+
+The parts in detail:
+
 | Part | What it does |
 | --- | --- |
 | Rules | Validated JSON data. A rule cannot contain code. |

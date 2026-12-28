@@ -108,6 +108,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- `modulator doctor` reports a Claude Code plugin whose built folder is gone. Claude Code runs a plugin from a local marketplace in that folder, so without it the checks stopped and `doctor` still said that all was well.
 - dsh: the review, the second look and the witness check start the same `dsh` that runs the build. They no longer fail when `dsh` is not on the `PATH`, for example after `npx @deepseek-ai/dsh`, and they do not switch to another installed version. `DSH_MODULATOR_BIN` still names another program.
 - `modulator summary --follow` ends normally when you press Ctrl+C right after its first line. Before, the signal could stop it before it listened for one.
 - Pi: the isolated self-review and the second look run inside the Pi process and start no `pi` program. Before, they failed where `pi` was not on the `PATH` or a sandbox did not allow a second Pi process. They now use the logins, `--api-key` value and extension providers of your session.
@@ -144,6 +145,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One failed Git call at the start of a build in Pi, `dsh` or Claude Code no longer leaves the commits of that build out of its review.
 
 ### Documentation
+
+- [Write a spec and build it](docs/spec-workflow.md) has an example spec, what to check before a build, and a build from start to end. The guide of each agent shows a session of that agent and how to update the plugin. The Claude Code guide no longer says that you can delete the built folder.
 - Restructured [`README.md`](README.md) with a 5-second problem/behavior overview, Table of Contents, and links to [PathGuided](https://pathguided.com) and the [Workhorses research study](https://pathguided.com/reports/workhorses); added two-track onboarding in [`docs/getting-started.md`](docs/getting-started.md), extracted [`docs/cli-and-configuration.md`](docs/cli-and-configuration.md) and [`docs/v1-compatibility.md`](docs/v1-compatibility.md), linked all pack guides in [`packs/README.md`](packs/README.md), added a new-harness implementation guide to [`docs/adapters/README.md`](docs/adapters/README.md), and marked pre-ship feasibility spikes ([`dsh-spike.md`](docs/adapters/dsh-spike.md), [`opencode-spike.md`](docs/adapters/opencode-spike.md)) as historical records.
 - Documented the PostgreSQL 17 cutoff at 45.0 minutes on turn 368 (exit 143, 26/28 checks). The guided build took 49.5 minutes and the full run took 78.6 minutes (28/28). One attempt per condition with unequal stages and time budgets cannot isolate the effect of guidance.
 - Described the development checklists in the archived v0.1 review prompts and how the report counts completed turns and tool calls.

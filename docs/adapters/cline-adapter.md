@@ -32,6 +32,8 @@ If the `node` on your `PATH` is older than 22.19, set `CLINE_MODULATOR_NODE` to 
 
 Until you start a build, a session has only the safety and recovery rules.
 
+The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
@@ -42,7 +44,7 @@ Until you start a build, a session has only the safety and recovery rules.
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the checks on for the session.
 
@@ -71,9 +73,10 @@ Cline does not run plugin commands there, so the hook adds the skill to your pro
 Cline 3.0.77 gives a plugin no way to show a line that the model does not get, so the chat shows nothing when Modulator acts. To see the lines, run `modulator summary --follow` in a second terminal, in the project folder:
 
 ```text
-Modulator · checks are on. A finish is held until they pass
-Modulator · finish held: typecheck has not passed since the last edit
-Modulator · checks passed, finish allowed
+Modulator · listed nearby files after a wrong path (cline)
+Modulator · reminder: typecheck has not passed since the last edit (cline)
+Modulator · finish held: typecheck has not passed since the last edit (cline)
+Modulator · the checks that held the finish passed (cline)
 ```
 
 `cline plugin install` does not put `modulator` on your `PATH`. From a checkout, run `node <checkout>/src/cli/modulator.mjs summary --follow`.

@@ -167,13 +167,19 @@ function claude({ env, home, projects, root, unreadable }) {
   setups.push(...hookFile(session, 'claude-code', { home, unreadable, kind: 'settings file', session: true }));
 
   const list = readJson(join(config, 'plugins', 'installed_plugins.json'), unreadable)?.plugins ?? {};
+  const markets = readJson(join(config, 'plugins', 'known_marketplaces.json'), unreadable) ?? {};
   for (const [name, entries] of Object.entries(list)) {
     if (!name.startsWith('modulator@') || !Array.isArray(entries)) continue;
     const entry = entries.find(({ projectPath }) => !projectPath || projects.includes(projectPath) || projectPath === root);
     if (!entry?.installPath) continue;
-    setups.push(pluginFolder(entry.installPath, 'claude-code', {
+    // From a marketplace that is a local folder, Claude Code starts the hooks there and not in its own copy.
+    const { source } = markets[name.slice('modulator@'.length)] ?? {};
+    const folder = source?.source === 'directory' && entry.entryDeclarations?.relativeSource
+      ? resolve(source.path, entry.entryDeclarations.relativeSource) : null;
+    setups.push(pluginFolder(folder ?? entry.installPath, 'claude-code', {
       manifest: '.claude-plugin/plugin.json', home, unreadable, key: name, name, active: enabled[name] !== false,
-      reinstall: `Run "claude plugin uninstall ${name}", then install it again.`,
+      reinstall: folder ? `Claude Code runs the plugin from ${source.path}. Build the plugins there again with scripts/build-plugin.mjs.`
+        : `Run "claude plugin uninstall ${name}", then install it again.`,
     }));
   }
   return { setups, notes };

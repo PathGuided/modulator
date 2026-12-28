@@ -9,6 +9,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [Cost](#cost)
 - [Commands](#commands)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Turn off or remove](#turn-off-or-remove)
 - [How the adapter works](#how-the-adapter-works)
 - [Behavior](#behavior)
@@ -38,6 +39,8 @@ Start a new Hermes session in the project you want to work on.
 
 Until you start a build, Modulator can add facts about the project, block a broad search and shorten large results.
 
+The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
@@ -48,7 +51,7 @@ Until you start a build, Modulator can add facts about the project, block a broa
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the checks on for the session. The review at the end gets the spec.
 
@@ -68,11 +71,15 @@ Only you can start these commands. The plugin leaves them out of the model's lis
 
 ## What you see
 
-In a local session, Hermes shows one line each time Modulator acts. There is nothing to confirm, and Hermes does not send the lines to the model.
+In a local session, Hermes shows one line each time Modulator acts. There is nothing to confirm, and Hermes does not send the lines to the model. This is from a session with a scripted model, shortened:
 
 ```text
-Modulator · checks are on. A finish is held until they pass
+Modulator · checks are on. A finish is held until they pass. Before the end, a review runs with your Hermes model and account.
+Modulator · blocked a search outside the project
+Modulator · reminder: typecheck has not passed since the last edit
 Modulator · finish held: typecheck has not passed since the last edit
+Modulator · started a review of the changes
+Modulator · the review found no problem to fix
 Modulator · checks passed, finish allowed
 ```
 
@@ -107,6 +114,18 @@ hermes
 ```
 
 Hermes runs its sessions in a background gateway that reads these settings when it starts. `hermes gateway stop` asks before it interrupts work in progress, and the next `hermes` starts a new gateway. If you installed the gateway as a service, use `hermes gateway restart` instead.
+
+## Update
+
+Close the open sessions first, because they use the files that you replace.
+
+```sh
+git -C modulator pull
+rm -rf ~/modulator-plugins
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
+
+Then delete the `modulator` folder in the `plugins` folder of your Hermes profile, copy the new one as in [Install](#install), and run `hermes gateway stop`. The settings stay, because they are in the Hermes config.
 
 ## Turn off or remove
 

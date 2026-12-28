@@ -4,7 +4,7 @@
 
 Event-driven runtime rules, completion gates, and isolated review for coding agents, built by [PathGuided](https://pathguided.com) and evaluated in the [Workhorses research study](https://pathguided.com/reports/workhorses).
 
-[**Science**](#an-empirical-science-of-coding-agent-intervention) · [**Install**](#install) · [**How It Intervenes**](#how-modulator-intervenes) · [**Roles & Reviews**](#roles-and-model-billing) · [**Supported Agents**](#supported-coding-agents) · [**Docs**](#documentation-map) · [**Support Our Research →**](https://pathguided.com/support)
+[**Install**](#install) · [**How It Intervenes**](#how-modulator-intervenes) · [**Roles & Reviews**](#roles-and-model-billing) · [**Supported Agents**](#supported-coding-agents) · [**Science**](#an-empirical-science-of-coding-agent-intervention) · [**Docs**](#documentation-map) · [**Support Our Research →**](https://pathguided.com/support)
 
 > **Support our research:** Modulator, its rule packs, and our intervention trials (including null results and regressions) are published openly under Apache-2.0. Help fund independent model evaluations and open benchmarks at **[pathguided.com/support](https://pathguided.com/support)**.
 
@@ -21,20 +21,6 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 | You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
 
 Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and through zero-dependency plugins or hooks across **[12 coding agents](#supported-coding-agents)** including DeepSeek Harness (`dsh`), Hermes Agent, OpenCode, Claude Code, Codex, Antigravity CLI, Cursor, Cline, and Strix. New hosts connect through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
-
----
-
-## An empirical science of coding-agent intervention
-
-Our broader ambition is to develop an empirical science of coding-agent intervention. Much of the industry focuses on making individual models more intelligent. Modulator asks a complementary question.
-
-**How much additional capability and reliability can we obtain from an existing model by scientifically designing the conditions under which it works?**
-
-Consider an agent that has already run the right tests. Will a reminder help it recognize that it can stop, or prompt it to repeat the work? What happens if the code has changed since the tests passed?
-
-We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. We [assess each model separately](research/trials/model-profiles.md) and require independent grading on unfamiliar tasks before a set of reminders becomes an opt-in runtime profile.
-
-Read the **[research and case studies overview](research/README.md)** (covering the [Workhorses 28-scenario study](https://pathguided.com/reports/workhorses), [10,000-project `AGENTS.md` mining](research/behavior/README.md), [exception-wording replications](research/trials/stack-replications.md), and the [PostgreSQL 17 C temporal tables archive](examples/pg17-sysver/README.md)), [explore proposed interventions](research/interventions/README.md), [record a trial](research/trials/README.md), or **[support ongoing trials](https://pathguided.com/support)**.
 
 ---
 
@@ -204,6 +190,20 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 - [`modulator-harness`](docs/headless-harness.md) is Modulator's own headless runner. It can hold a finish, review a build, and run the second look and witness check.
 
 See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for [adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter).
+
+---
+
+## An empirical science of coding-agent intervention
+
+Our broader ambition is to develop an empirical science of coding-agent intervention. Much of the industry focuses on making individual models more intelligent. Modulator asks a complementary question.
+
+**How much additional capability and reliability can we obtain from an existing model by scientifically designing the conditions under which it works?**
+
+Consider an agent that has already run the right tests. Will a reminder help it recognize that it can stop, or prompt it to repeat the work? What happens if the code has changed since the tests passed?
+
+We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. We [assess each model separately](research/trials/model-profiles.md) and require independent grading on unfamiliar tasks before a set of reminders becomes an opt-in runtime profile.
+
+Read the **[research and case studies overview](research/README.md)** (covering the [Workhorses 28-scenario study](https://pathguided.com/reports/workhorses), [10,000-project `AGENTS.md` mining](research/behavior/README.md), [exception-wording replications](research/trials/stack-replications.md), and the [PostgreSQL 17 C temporal tables archive](examples/pg17-sysver/README.md)), [explore proposed interventions](research/interventions/README.md), [record a trial](research/trials/README.md), or **[support ongoing trials](https://pathguided.com/support)**.
 
 ---
 

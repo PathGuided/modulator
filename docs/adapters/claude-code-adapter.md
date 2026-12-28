@@ -8,6 +8,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [What you see](#what-you-see)
 - [Cost](#cost)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Turn off or remove](#turn-off-or-remove)
 - [Set up with a settings file](#set-up-with-a-settings-file)
 - [How the adapter works](#how-the-adapter-works)
@@ -38,9 +39,13 @@ claude plugin marketplace add ~/modulator-plugins
 claude plugin install modulator@pathguided
 ```
 
-Claude Code copies the plugin, so you can move or delete both folders afterwards. If you added Modulator's hooks to a settings file earlier, remove them first, or both run.
+**Keep `~/modulator-plugins`.** Claude Code runs the plugin from there. If the folder is gone, the checks stop, and Claude Code does not say so. `modulator doctor` does.
+
+If you added Modulator's hooks to a settings file earlier, remove them first, or both run.
 
 Until you start a build, a session has only the safety and recovery rules, such as help after a failed tool call.
+
+The install and the commands were tried on macOS and Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 
 ## Work from a spec
 
@@ -52,7 +57,7 @@ Until you start a build, a session has only the safety and recovery rules, such 
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the checks on for the session.
 
@@ -70,12 +75,17 @@ Which checks run depends on your project. In a TypeScript project, for example, 
 
 ## What you see
 
-When Modulator does something, one short line in the chat says what. There is nothing to confirm, and the model does not get the lines.
+When Modulator does something, one short line in the chat says what. There is nothing to confirm, and the model does not get the lines. This is from a session with a scripted model, shortened:
 
 ```text
-Modulator · checks are on. A finish is held until they pass
-Modulator · finish held: typecheck has not passed since the last edit
-Modulator · checks passed, finish allowed
+❯ /modulator:build spec.md
+  ⎿  UserPromptSubmit says: Modulator · checks are on. A finish is held until they pass
+● Write(app.py)
+  ⎿  PostToolUse:Write says: Modulator · reminder: the tests have not passed since the last edit
+● done
+  ⎿  Stop says: Modulator · finish held: the tests have not passed since the last edit
+  ⎿  $ pytest
+  ⎿  Stop says: Modulator · checks passed, finish allowed
 ```
 
 To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
@@ -89,6 +99,18 @@ A held finish makes the model continue, which uses your plan or API credit like 
 ## Build without a spec
 
 `modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Claude Code with `CLAUDE_MODULATOR_ROLE=build claude`.
+
+## Update
+
+Close the open sessions first, because they use the files that you replace.
+
+```sh
+git -C modulator pull
+rm -rf ~/modulator-plugins
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
+
+There is no command to run in Claude Code. The next session uses the new files. `claude plugin update` finds nothing to update, because the plugin comes from a local folder.
 
 ## Turn off or remove
 

@@ -8,6 +8,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 - [What you see](#what-you-see)
 - [Cost](#cost)
 - [Build without a spec](#build-without-a-spec)
+- [Update](#update)
 - [Turn off or remove](#turn-off-or-remove)
 - [How the adapter works](#how-the-adapter-works)
 - [Capability manifest and activation](#capability-manifest-and-activation)
@@ -35,9 +36,13 @@ dsh plugin --profile web add ~/modulator-plugins/dsh
 dsh plugin --profile headless add ~/modulator-plugins/dsh
 ```
 
+**Keep `~/modulator-plugins`.** The profiles link to it, and `dsh plugin` stops with an error if it is gone. To delete the folder, [remove the plugin](#turn-off-or-remove) first.
+
 The installer can say that the `skills` of the package wait for approval. The commands work without it.
 
 Until you start a build, a session has only the safety and recovery rules, and long output is shortened.
+
+The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 
 ## Work from a spec
 
@@ -49,7 +54,7 @@ Until you start a build, a session has only the safety and recovery rules, and l
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the checks on for the session. The reviews of the build get the spec.
 
@@ -94,6 +99,18 @@ When a build with changes finishes, Modulator can start [one review](#self-revie
 ## Build without a spec
 
 `modulator config set role build` turns the checks on in every session, also without a build command. For one session, use `MODULATOR_ROLE=build dsh --profile headless "<task>"`.
+
+## Update
+
+Close the open sessions first, because they use the files that you replace.
+
+```sh
+git -C modulator pull
+rm -rf ~/modulator-plugins
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
+
+There is no command to run in `dsh`, because the profiles link to this folder. Restart `dsh`.
 
 ## Turn off or remove
 

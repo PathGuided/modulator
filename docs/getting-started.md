@@ -107,7 +107,7 @@ The build command turns the finish checks, the [stack rules](cli-and-configurati
 
 ### Other coding agents
 
-The workflow is the same everywhere. Install Modulator, write a spec, correct it, and start the build with one command, which turns the checks on for that session. The guide of each agent has the steps, what you see, the cost and how to remove it.
+The workflow is the same everywhere. Install Modulator, write a spec, correct it, and start the build with one command, which turns the checks on for that session. [Write a spec and build it](spec-workflow.md) shows an example. The guide of each agent has the steps, what you see, the cost and how to remove it.
 
 | Agent | Install | Commands |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ The workflow is the same everywhere. Install Modulator, write a spec, correct it
 node scripts/build-plugin.mjs ~/modulator-plugins
 ```
 
-The folder must be new. `modulator init` prints this command and the install commands for the agents that you have.
+The folder must be new. Keep it after the install, because Claude Code and `dsh` run the plugin from there. `modulator init` prints this command and the install commands for the agents that you have.
 
 OpenCode 1.x and Kilo Code cannot hold a finish. If you name a stack with `MODULATOR_STACK` there, activation stops when that stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode guide](./adapters/opencode-adapter.md#compatible-subset-configuration).
 

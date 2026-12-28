@@ -27,6 +27,8 @@ Then restart omp. When the checks cannot run, the extension says so once, and th
 
 Until you start a build, a session has only the safety and recovery rules.
 
+The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
+
 ## Work from a spec
 
 **1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
@@ -37,7 +39,7 @@ Until you start a build, a session has only the safety and recovery rules.
 
 The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
 
-**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build. See [an example, and what to check](../spec-workflow.md).
 
 **3. Build it.** This command turns the checks on for the session.
 
@@ -57,12 +59,19 @@ omp also lists the skills of the Pi package, as `/skill:modulator-spec`, `/skill
 
 ## What you see
 
-In the terminal UI, one line in the chat says each time what Modulator did. There is nothing to confirm, and the model does not get the lines. The status bar shows `modulator: build` during a build.
+In the terminal UI, one line in the chat says each time what Modulator did. There is nothing to confirm, and the model does not get the lines. The status bar shows `modulator: build` during a build. This is from a session with a scripted model, shortened:
 
 ```text
-Modulator · checks are on. A finish is held until they pass
-Modulator · finish held: typecheck has not passed since the last edit
-Modulator · checks passed, finish allowed
+ Modulator · checks are on. A finish is held until they pass
+ ✘ Read ap.py
+ Modulator · listed nearby files after a wrong path
+ ✎ Write: app.py
+ Modulator · reminder: the tests have not passed since the last edit
+ Done.
+ Modulator · finish held: the tests have not passed since the last edit
+ python3 -m pytest -q
+ Done.
+ Modulator · checks passed, finish allowed
 ```
 
 `omp -p`, JSON mode and RPC mode show no lines, and a resumed session does not show the old ones. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
