@@ -46,6 +46,45 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     assert.deepEqual(scoped.testPaths, ['src/a.test.tsx', 'src/b.test.ts']);
   });
 
+  // node --test --test-name-pattern="chained commands" test/rothermel-verify.test.mjs
+  describe('chained commands', () => {
+    it('recognizes a full suite after a syntax check of one test file', () => {
+      const run = classifyVerifiedTestsFromCommand('node --check tax.test.mjs && node --test');
+      assert.deepEqual(run, { isTestRun: true, isFullSuite: true, testPaths: [] });
+    });
+
+    it('credits only the test file selected by the runner', () => {
+      const run = classifyVerifiedTestsFromCommand('node --check tax.test.mjs && node --test total.test.mjs');
+      assert.deepEqual(run, { isTestRun: true, isFullSuite: false, testPaths: ['total.test.mjs'] });
+    });
+
+    it('applies name filters only when they belong to the runner', () => {
+      const full = classifyVerifiedTestsFromCommand('git cat-file -t HEAD && node --test');
+      const filtered = classifyVerifiedTestsFromCommand('git diff --check && node --test --test-name-pattern=tax');
+      assert.equal(full.isFullSuite, true);
+      assert.equal(filtered.isFullSuite, false);
+    });
+
+    it('combines successful runs and ignores a run whose exit status was lost', () => {
+      const run = classifyVerifiedTestsFromCommand(
+        'node --test discount.test.mjs; node --test tax.test.mjs && node --test "total.test.mjs"',
+      );
+      assert.deepEqual(run.testPaths, ['tax.test.mjs', 'total.test.mjs']);
+    });
+
+    it('keeps explicit Node targets scoped when another run selects a shard', () => {
+      const run = classifyVerifiedTestsFromCommand('node --test test/total.mjs && node --test --test-shard=1/2');
+      assert.deepEqual(run, { isTestRun: true, isFullSuite: false, testPaths: ['test/total.mjs'] });
+    });
+
+    it('recognizes focused package scripts and runner shortcuts after a syntax check', () => {
+      for (const runner of ['pnpm vitest run', 'yarn jest', 'npm run test:unit --']) {
+        const run = classifyVerifiedTestsFromCommand(`node --check tax.test.mjs && ${runner} total.test.mjs`);
+        assert.deepEqual(run.testPaths, ['total.test.mjs'], runner);
+      }
+    });
+  });
+
   it('flags broken ESM named imports and unrun downstream RDEPS tests, and stays silent on comment-only edits', () => {
     const dir = mkdtempSync(join(tmpdir(), 'modulator-rothermel-'));
     try {
