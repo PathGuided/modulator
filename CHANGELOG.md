@@ -113,6 +113,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- When a typecheck passes but its projects do not include a changed TypeScript file, such as a test outside `include`, a held finish names the file. Before, it only asked for the typecheck that had just passed.
 - A spec whose failure hypotheses name their requirement, as `/skill:modulator-spec` writes them, no longer gets a "Duplicate requirement ID" warning for each one.
 - A TypeScript check that starts the compiler through Node or Bun, such as `node node_modules/typescript/lib/tsc.js --noEmit`, now counts. Before, the finish check stayed open, and the build finished without its review.
 - Pi: a review that ends on a network or provider failure, such as a dropped connection or an overloaded server, starts again once before the build can finish without it. While a review runs, Pi's events and its screen show that it is still working.

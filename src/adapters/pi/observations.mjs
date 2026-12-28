@@ -2499,6 +2499,12 @@ function* compilerInvocations(segments) {
   }
 }
 
+/** Up to three paths for one line of a message, such as "a.ts, b.ts, c.ts and 2 more". */
+function listFiles(paths) {
+  const shown = paths.slice(0, 3).map((path) => path.replace(/\p{Cc}/gu, '?').slice(0, 200)).join(', ');
+  return paths.length > 3 ? `${shown} and ${paths.length - 3} more` : shown;
+}
+
 function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
   const checkedConfigs = [];
   const explicitFileSet = new Set();
@@ -2544,20 +2550,13 @@ function evaluateTsTypecheckCoverage(root, typecheckSegments, changedFiles) {
       return RE_TS_SOURCE_FILE.test(base) || RE_TSCONFIG_BASENAME.test(base) || base === 'package.json';
     });
 
-  let covers = true;
-  for (const fileRel of changedTsInputs) {
-    // Deleted files do not have to exist on disk; check by path against configs.
-    const coveredByExplicit = explicitFileSet.has(fileRel);
-    const coveredByConfig = checkedConfigs.some((cfg) => tsconfigCoversFile(cfg, fileRel));
-    if (!coveredByExplicit && !coveredByConfig) {
-      covers = false;
-      break;
-    }
-  }
+  // Deleted files do not have to exist on disk; check by path against configs.
+  const uncovered = changedTsInputs.filter((fileRel) => !explicitFileSet.has(fileRel) &&
+    !checkedConfigs.some((cfg) => tsconfigCoversFile(cfg, fileRel)));
 
   const primaryRel = checkedConfigs[0]?.relPath ?? 'explicit';
   const targetLabel = `ts:typecheck:${primaryRel}`.slice(0, 4096);
-  return { covers, targetLabel };
+  return { covers: uncovered.length === 0, targetLabel, uncovered };
 }
 
 // Whether the shell's exit code describes the checks. A failing `grep` can cause a non-zero
@@ -3467,6 +3466,9 @@ export function captureStackObservations({
         if (startDigest) facts.ts_typecheck_start_digest = startDigest;
         facts.ts_typecheck_end_digest = endDigest;
         facts.ts_typecheck_covers_changed_projects = coverage.covers;
+        if (passed && startDigest === endDigest && coverage.uncovered?.length) {
+          facts.ts_typecheck_uncovered_files = listFiles(coverage.uncovered);
+        }
         facts.ts_typecheck_command = cleanTypecheckCmd.slice(0, 4096);
         runCommandForObs = cleanTypecheckCmd;
 

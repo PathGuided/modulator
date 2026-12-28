@@ -1176,6 +1176,34 @@ describe('Stack TypeScript-on-Node Detectors (typescript-node-stack-eval.md cont
     );
   });
 
+  it('explains only the latest typecheck when projects are checked repeatedly', () => {
+    const check = (project, missed) => makeToolResult({
+      observations: {
+        facts: {
+          ts_typecheck_covers_changed_projects: false,
+          ...(missed && { ts_typecheck_uncovered_files: missed }),
+        },
+        test_runs: [{
+          command: `tsc -p ${project}`, target: `ts:typecheck:${project}`,
+          revision_sha256: SHA_A, passed: Boolean(missed), exit_code: missed ? 0 : 1,
+        }],
+      },
+    });
+    const src = check('src', 'test/a.ts');
+    const tests = check('test', 'src/a.ts');
+    const failed = check('test');
+    for (const facts of [{ ts_typecheck_verified: false }, {}]) {
+      const finish = makeFinish({ observations: { facts: { ts_input_digest: SHA_A, ...facts } } });
+      const result = (...history) => run('ts_typecheck_passed_for_head', finish, { history });
+      for (const history of [[src, tests], [src, tests, src], [failed, src]]) {
+        const outcome = result(...history);
+        assert.equal(outcome.matched, false);
+        assert.ok(outcome.note?.includes(history.at(-1) === src ? 'test/a.ts' : 'src/a.ts'));
+      }
+      assert.deepEqual(result(src, failed), { matched: false });
+    }
+  });
+
   // node --test --test-name-pattern="compiler coverage" test/detectors-transforms.test.mjs
   it('requires compiler coverage and stable inputs even for allowlisted commands', () => {
     const check = (facts, test_runs = []) => run('ts_typecheck_passed_for_head',
