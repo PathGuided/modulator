@@ -14,7 +14,7 @@ import { parseModelJson, parseReviewVerdict, splitThinking, THINKING_PREFIX } fr
 import { editableCopyPaths } from '../pi/witness.mjs';
 
 export const DSH_REVIEW_TIMEOUT_MS = 15 * 60_000;
-export const DSH_SECOND_LOOK_TIMEOUT_MS = 3 * 60_000;
+export const DSH_SECOND_LOOK_TIMEOUT_MS = 10 * 60_000;
 // The second look gets everything in one prompt. It is skipped when that is larger than this.
 const SECOND_LOOK_MAX_CHARS = 600_000;
 const MAX_PICKS = 3;

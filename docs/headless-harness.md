@@ -195,7 +195,7 @@ A successful second look runs once per session. With `--second-look`, `continue`
 
 Thinking above `high` (`xhigh`, `max`) is lowered to `high`, so a second look usually costs a cent or two. Its cost counts toward `--budget` and `cost_usd`, but not toward the builder's `usage`. The harness warns when it is the same model as `--model`.
 
-If the request fails, times out (after at most three minutes or the remaining time), reaches the spending limit or names nothing, the build finishes as it would have without it. It is skipped without a request in `silent` and `off` modes, without a passing self-review (as when the builder rejected the findings), when fewer than two builder turns remain for an edit and a report, or when no automatic review remains for another edit. Once the builder receives suggestions, further work can still reach a turn, time or spending limit. The run keeps any edits, including those awaiting review.
+If the request fails, times out (after at most ten minutes or the remaining time), reaches the spending limit or names nothing, the build finishes as it would have without it. It is skipped without a request in `silent` and `off` modes, without a passing self-review (as when the builder rejected the findings), when fewer than two builder turns remain for an edit and a report, or when no automatic review remains for another edit. Once the builder receives suggestions, further work can still reach a turn, time or spending limit. The run keeps any edits, including those awaiting review.
 
 The result and `events.jsonl` (as a `second_look` event) record what happened:
 

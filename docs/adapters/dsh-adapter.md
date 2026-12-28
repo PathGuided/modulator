@@ -245,7 +245,7 @@ Reviews, the second look and the witness check start the same `dsh` that runs th
 
 With a `second_look_model` in your user config, or the `second_look` plugin setting, another model reads the task and the diff once per session, after the review passed or the agent repaired its findings. It names up to three sections of the spec that the change most likely still breaks. For a task without at least three section headings, it names requirements instead.
 
-The agent gets these as places to check, not as findings, and is told: "Leave code that already follows the specification as it is." It can finish without a change. The second look runs in its own read-only copy, for at most three minutes. If it fails, the plugin writes the reason to `stderr` and the build finishes. Without a completed self-review there is no second look, unless the [witness check](#witness-check) replaces the review.
+The agent gets these as places to check, not as findings, and is told: "Leave code that already follows the specification as it is." It can finish without a change. The second look runs in its own read-only copy, for at most ten minutes. If it fails, the plugin writes the reason to `stderr` and the build finishes. Without a completed self-review there is no second look, unless the [witness check](#witness-check) replaces the review.
 
 ```sh
 modulator config set second_look_model provider/other-model
