@@ -37,6 +37,18 @@ test('review test scope permits selected files, named cases, inspection and stan
   ]) assert.equal(reviewTestScopeRefusal(command), null, command);
 });
 
+test('tsd requires explicit test files even after a focused runtime check', () => {
+  for (const command of [
+    'npx ava queue.test.js --match=options && npx tsd 2>&1 | tail -20',
+    './node_modules/.bin/tsd --typings index.d.ts', 'pnpm tsd ./pkg', 'node node_modules/tsd/dist/cli.js',
+    'tsd --files one.test-d.ts -f "test-d/**/*.ts"', 'tsd --files "!excluded.ts"', 'tsd -- -f one.test-d.ts',
+  ]) assert.ok(reviewTestScopeRefusal(command), command);
+  for (const command of [
+    'npx tsd --files index.test-d.ts', 'pnpm exec tsd -t index.d.ts -f first.tsx --files=second.ts',
+    'node node_modules/tsd/dist/cli.js --files test-d/options.ts', 'tsd --help',
+  ]) assert.equal(reviewTestScopeRefusal(command), null, command);
+});
+
 test('review test scope checks what the local script runs before accepting a forwarded selector', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'review-scope-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
