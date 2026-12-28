@@ -327,6 +327,8 @@ async function reviewOnce(params) {
     },
   });
   if (signal?.aborted) return usage ? { ...cancelled, usage } : cancelled;
+  // A JSON reply may still be awaiting reassessment when the next request fails.
+  if (error && !usedTool) verdict = null;
   const result = verdict ?? {
     verdict: 'failed', findings: [],
     error: error ? `Pi review failed: ${error}` : 'Missing valid final review verdict',

@@ -1245,6 +1245,14 @@ export function createEngine({
       return snapshotRecords(observerRecords);
     },
 
+    // Check a finish trigger before recording an attempt or consuming a refusal.
+    matchesFinishRule(ruleId, event) {
+      const session = sessions.get(event.session_id);
+      const resolved = activeRules.find(({ rule }) => rule.id === ruleId);
+      return Boolean(session && resolved && event.type === 'finish' &&
+        evaluateRuleTrigger(resolved, event, session, registry).matched);
+    },
+
     getOpenObligations(sessionId) {
       const session = sessions.get(sessionId);
       if (!session) return [];
@@ -1334,6 +1342,7 @@ export class Engine {
     this.flushRecords = instance.flushRecords.bind(instance);
     this.getRecords = instance.getRecords.bind(instance);
     this.getObserverRecords = instance.getObserverRecords.bind(instance);
+    this.matchesFinishRule = instance.matchesFinishRule.bind(instance);
     this.getOpenObligations = instance.getOpenObligations.bind(instance);
     this.shareTestHistory = instance.shareTestHistory.bind(instance);
     this.adoptOpenChecks = instance.adoptOpenChecks.bind(instance);

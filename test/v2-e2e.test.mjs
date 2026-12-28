@@ -1884,6 +1884,45 @@ test('standalone review adds no request in silent or off mode', async t => {
   }
 });
 
+async function runIsolatedJsonReview(t, reassess) {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const findings = ['Missing handler', 'Missing access check', 'Wrong method', 'Duplicate route'].map(summary => ({
+    severity: 'blocking', path: 'src/routes.mjs', summary,
+  }));
+  const reviewers = scriptReviewers({ reviews: [(_ctx, request) => request.first
+    ? piAi.fauxAssistantMessage(reviewReply('needs-fix', findings))
+    : reassess(findings)] });
+  const run = await runV2PiSession({
+    workspace, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a /metrics route'],
+    responses: [addRoute, complete(), complete(), complete()],
+  });
+  assert.deepEqual(reviewers.requests.map(r => r.first), [true, false]);
+  assert.match(messageText(reviewers.requests[1].messages.at(-1)), /Deduplicate your findings/);
+  return run;
+}
+
+// node --test --test-name-pattern='isolated JSON review' test/v2-e2e.test.mjs
+test('an isolated JSON review reassesses blocking findings once before the builder sees them', async t => {
+  const run = await runIsolatedJsonReview(t, findings =>
+    piAi.fauxAssistantMessage(reviewReply('needs-fix', findings, { summary: 'Reassessed' })));
+  const triage = run.records.filter(r => r.opportunity.rule_id === 'triage-findings');
+  assert.ok(triage.every(r => r.session_id !== run.session.sessionId));
+  const delivered = triage.filter(r => r.delivery.status === 'delivered');
+  assert.deepEqual(delivered.map(r => r.response.status), ['within_window']);
+  const repair = run.toolResults[1];
+  assert.equal(repair.details.reviewResult.summary, 'Reassessed');
+  assert.doesNotMatch(repair.firstText, /triage-findings|Deduplicate your findings/);
+});
+
+test('an isolated JSON review discards the first verdict if reassessment fails', async t => {
+  const run = await runIsolatedJsonReview(t, () =>
+    piAi.fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'Invalid request' }));
+  const result = run.toolResults[1].details.reviewResult;
+  assert.equal(result.verdict, 'failed');
+  assert.deepEqual(result.findings, []);
+});
+
 test('an isolated review leaves its final answer to the build that started it', async t => {
   const events = mkdtempSync(join(tmpdir(), 'pi-v2-reviewer-events-'));
   t.after(() => rmSync(events, { recursive: true, force: true }));
