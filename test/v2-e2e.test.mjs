@@ -2651,19 +2651,28 @@ async function finishAfterRepair(t, ...edits) {
   assert.match(looks[0].prompt, /\/\/ handled/, 'it sees the repaired change');
   assert.equal(finishes[1].details.reviewResult.verdict, 'pass');
   assert.match(finishes[1].firstText, /^\[modulator second-look\]/);
-  assert.equal(finishes[2].details.ok, true, finishes[2].firstText);
-  assert.deepEqual(finishes[2].details.reportedFixes, [1, 2]);
   return finishes[2];
 }
 
 test('second look: repaired findings keep their passing review when the build ends unchanged', async t => {
   const done = await finishAfterRepair(t);
+  assert.equal(done.details.ok, true, done.firstText);
+  assert.deepEqual(done.details.reportedFixes, [1, 2]);
   assert.doesNotMatch(done.firstText, /not reviewed again/);
 });
 
 test('second look: repaired findings need another review after a further edit', async t => {
   const done = await finishAfterRepair(t, editRoute('// handled', '// handled and tested'));
+  assert.equal(done.details.ok, true, done.firstText);
+  assert.deepEqual(done.details.reportedFixes, [1, 2]);
   assert.match(done.firstText, /not reviewed again/);
+});
+
+test('second look: repaired findings reopen when the rejected change is restored', async t => {
+  const reverted = await finishAfterRepair(t, editRoute("'/metrics', // handled", "'/metrics',"));
+  assert.equal(reverted.details.refused, true, reverted.firstText);
+  assert.match(reverted.firstText, /No handler/);
+  assert.match(reverted.firstText, /No test/);
 });
 
 test('second look: asks for sections of a spec with three headings, and for requirements of a shorter one', async t => {
