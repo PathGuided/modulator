@@ -55,6 +55,11 @@ function currentTestRevisions(event) {
   return [observedTestRevision(event), ts, elixir].filter(Boolean);
 }
 
+function retiredTestChecks(event) {
+  const raw = event?.observations?.facts?.retired_test_checks;
+  return new Set(Array.isArray(raw) ? raw.filter((v) => typeof v === 'string' && v.length > 0) : []);
+}
+
 /**
  * Checks that passed earlier and failed in their latest run, for a finish attempt. One failure
  * while working is normal, so nothing reports it before the finish.
@@ -63,11 +68,12 @@ function failedChecksAtFinish(event, state) {
   // A reviewer does not answer for the builder's checks.
   if (event.finish_status !== 'attempt' || event.role !== 'build') return detectorResult(false);
   const held = new Set(state?.openOrigins?.map((origin) => origin.check));
+  const retired = retiredTestChecks(event);
   const current = currentTestRevisions(event);
   const matches = [];
   for (const [check, { command, cases, failing, passedRevision }] of collectTestChecks(event, state)) {
     // The same code also passed, so the test is flaky or the builder undid a trial change.
-    if (!failing || held.has(check) || current.includes(passedRevision)) continue;
+    if (!failing || held.has(check) || retired.has(check) || current.includes(passedRevision)) continue;
     const regressed = [...cases].filter(([name, { count }]) => name !== null && count > 0);
     matches.push({
       facts: { regressed: regressed.map(([name]) => name).sort().join(', ') || command, regressed_check: command },
@@ -615,6 +621,11 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (hasMissingObservation(event, ['test_runs'])) return unknownResult();
 
       const origin = extractOrigin(state, paramsOrOrigin);
+      const originCheck = origin?.check ?? (origin?.command && testCheckKey(origin.command));
+      // An ephemeral scratch test file created and deleted during the build cannot rerun.
+      if (event.type === 'finish' && originCheck && retiredTestChecks(event).has(originCheck)) {
+        return detectorResult(true);
+      }
       // A retry after a refused finish has the same exceptions as the first attempt.
       // A repeated failure replaces this origin and still requires its own command.
       if (origin?.finish_only && event.type === 'finish' && event.finish_status === 'attempt') {

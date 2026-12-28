@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createPiAdapter, createPiHookController } from '../src/adapters/pi/index.mjs';
+import { isolateGitEnv } from '../src/adapters/env.mjs';
 import * as dsh from '../src/adapters/dsh/observations.mjs';
 import * as opencode from '../src/adapters/opencode/observations.mjs';
 import * as pi from '../src/adapters/pi/observations.mjs';
@@ -14,9 +15,9 @@ import { recordTestRun } from '../src/detectors/helpers.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
-import { exitCodeProves, powerShellToPosix, readPowerShellResult, testCheckKey } from '../src/shell-command.mjs';
+import { exitCodeProves, extractTestFileTargets, powerShellToPosix, readPowerShellResult, testCheckKey } from '../src/shell-command.mjs';
 
-const { analyzeVerificationCommand, extractTestRunObservation } = pi;
+const { analyzeVerificationCommand, extractTestRunObservation, findRetiredScratchTestChecks } = pi;
 const PASSED = '✔ a (1ms)\nℹ pass 1\nℹ fail 0\nℹ cancelled 0';
 
 function repo(t, scripts) {
@@ -1876,4 +1877,158 @@ test('a Pi command satisfies its rule after another extension replaced the outpu
   assert.equal(open(), 1);
   await bash('make docs');
   assert.equal(open(), 0);
+});
+
+// node --test --test-name-pattern='extractTestFileTargets|green-checkpoint' test/test-runs.test.mjs
+test('extractTestFileTargets parses explicit file targets and rejects whole-suite or mixed commands', () => {
+  assert.deepEqual(extractTestFileTargets('node --test tmp.test.mjs'), ['tmp.test.mjs']);
+  assert.deepEqual(extractTestFileTargets('node --test --test-name-pattern=foo test/tmp.test.mjs'), ['test/tmp.test.mjs']);
+  assert.deepEqual(extractTestFileTargets('pytest tests/tmp_test.py::test_case'), ['tests/tmp_test.py']);
+  assert.deepEqual(extractTestFileTargets('uv run pytest -k foo tests/tmp_test.py'), ['tests/tmp_test.py']);
+  assert.deepEqual(extractTestFileTargets('uv run --directory sub pytest tmp_test.py'), ['sub/tmp_test.py']);
+  assert.deepEqual(extractTestFileTargets('uv run --project sub pytest tmp_test.py'), ['tmp_test.py']);
+  assert.deepEqual(extractTestFileTargets('jest --runTestsByPath tmp.test.js'), ['tmp.test.js']);
+  assert.deepEqual(extractTestFileTargets('go test -run TestFoo ./pkg/tmp_test.go'), ['pkg/tmp_test.go']);
+  assert.deepEqual(extractTestFileTargets('npx vitest run -c vitest.config.ts src/tmp.test.ts'), ['src/tmp.test.ts']);
+  assert.deepEqual(extractTestFileTargets('mix test test/tmp_test.exs:12'), ['test/tmp_test.exs']);
+  assert.deepEqual(extractTestFileTargets('cd app && pytest test_tmp.py'), ['app/test_tmp.py']);
+
+  // Whole-suite, directory, package, or mixed commands must return [] (fail closed).
+  for (const cmd of [
+    'npm test',
+    'node --test',
+    'pytest',
+    'pytest -k foo',
+    'pytest tests/',
+    'pytest tests/ tmp_test.py',
+    'go test ./...',
+    'go test ./pkg',
+    'cargo test',
+    'mix test',
+    'node --test test/*.test.mjs',
+    'node --test "$DIR/tracked.test.mjs"',
+    'node --test scratch.test.mjs | mix test',
+    'npm test -- scratch.test.mjs',
+    'pnpm run jest scratch.test.js',
+    'jest login.test.js',
+  ]) {
+    assert.deepEqual(extractTestFileTargets(cmd), [], cmd);
+  }
+});
+
+// node --test --test-name-pattern='green-checkpoint protects' test/test-runs.test.mjs
+test('green-checkpoint protects tests tracked at either end of a build in an isolated Git environment', t => {
+  const cwd = repo(t, {});
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  writeFileSync(join(cwd, 'old.test.mjs'), '');
+  git('add', '.');
+  git('commit', '-qm', 'initial');
+  const baseRef = git('rev-parse', 'HEAD');
+  rmSync(join(cwd, 'old.test.mjs'));
+  writeFileSync(join(cwd, 'new.test.mjs'), '');
+  git('add', '-A');
+  git('commit', '-qm', 'replace test');
+  rmSync(join(cwd, 'new.test.mjs'));
+  t.after(isolateGitEnv(cwd, { ...process.env }));
+  const scratch = 'node --test scratch.test.mjs';
+  const commands = ['node --test old.test.mjs', 'node --test new.test.mjs', scratch, scratch + ' new.test.mjs'];
+  assert.deepEqual(findRetiredScratchTestChecks({ cwd, commands, baseRef }), [testCheckKey(scratch)]);
+  assert.deepEqual(findRetiredScratchTestChecks({ cwd, commands, baseRef: 'missing-ref' }), []);
+});
+
+// node --test --test-name-pattern='green-checkpoint retires' test/test-runs.test.mjs
+test('green-checkpoint retires deleted ephemeral scratch tests but keeps deleted tracked tests held', async (t) => {
+  const cwd = repo(t, { test: 'node --test' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd });
+  writeFileSync(join(cwd, 'src.mjs'), 'export const x = 1;\n');
+  writeFileSync(join(cwd, 'tracked.test.mjs'), "import test from 'node:test';\ntest('tracked', () => {});\n");
+  execFileSync('git', ['add', '.'], { cwd });
+  execFileSync('git', ['commit', '-qm', 'init'], { cwd });
+
+  // Unit check of findRetiredScratchTestChecks before/after deletion.
+  writeFileSync(join(cwd, 'scratch.test.mjs'), "import test from 'node:test';\ntest('scratch', () => {});\n");
+  assert.deepEqual(
+    findRetiredScratchTestChecks({ cwd, commands: ['node --test scratch.test.mjs', 'node --test tracked.test.mjs'] }),
+    [],
+    'existing files are never retired',
+  );
+  rmSync(join(cwd, 'scratch.test.mjs'));
+  rmSync(join(cwd, 'tracked.test.mjs'));
+  assert.deepEqual(
+    findRetiredScratchTestChecks({ cwd, commands: ['node --test scratch.test.mjs', 'node --test tracked.test.mjs', 'node --test'] }),
+    [testCheckKey('node --test scratch.test.mjs')],
+    'only the deleted untracked scratch test is retired, never a tracked HEAD test or whole suite',
+  );
+
+  // Restore tracked.test.mjs and verify full green-checkpoint lifecycle through createPiHookController.
+  execFileSync('git', ['checkout', '--', 'tracked.test.mjs'], { cwd });
+
+  const registry = createDefaultRegistry();
+  const packs = loadBundledPacks({ registry }).packs.map(({ pack }) => pack);
+  let revision = 1;
+  const runScenario = async ({ fileName, failCount, deleteFile, command = `node --test ${fileName}` }) => {
+    const adapter = createPiAdapter({
+      cwd,
+      registry,
+      allowReviewCalls: false,
+      reviewRunner: async () => ({ verdict: 'pass', findings: [], summary: 'ok' }),
+      mode: 'active',
+    });
+    const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active' });
+    const controller = createPiHookController({ adapter, engine, cwd, role: 'build', disabledRules: ['rothermel-verify'] });
+    await controller.onSessionStart({ session_id: `s-${fileName}-${failCount}`, role: 'build', mode: 'active', model: 'deepseek/deepseek-v4.1-flash' }, { cwd });
+
+    let seq = 0;
+    const bash = async (passed) => {
+      const event = { toolCallId: `c${++seq}`, toolName: 'bash', input: { command } };
+      await controller.onToolCall(event);
+      await controller.onToolResult({
+        ...event,
+        isError: !passed,
+        details: { exitCode: passed ? 0 : 1 },
+        content: [{ type: 'text', text: passed ? '✔ case1 (1ms)\nℹ pass 1\nℹ fail 0' : '✖ case1 (1ms)\nℹ pass 0\nℹ fail 1' }],
+      });
+    };
+
+    await bash(true);
+    // Modify production file so failure is on a new revision.
+    writeFileSync(join(cwd, 'src.mjs'), `export const x = ${++revision};\n`);
+    for (let i = 0; i < failCount; i += 1) await bash(false);
+    if (deleteFile) rmSync(join(cwd, fileName), { force: true });
+
+    const finish = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+    return finish;
+  };
+
+  // 1) Ephemeral scratch test fails once, then is deleted -> green-checkpoint retires it (no refusal!).
+  writeFileSync(join(cwd, 'tmp_repro.test.mjs'), "import test from 'node:test';\ntest('case1', () => {});\n");
+  const singleFailScratch = await runScenario({ fileName: 'tmp_repro.test.mjs', failCount: 1, deleteFile: true });
+  assert.equal(singleFailScratch.refused, false, singleFailScratch.reason);
+
+  // 2) Ephemeral scratch test fails twice (arming an open obligation), then is deleted -> retired cleanly!
+  writeFileSync(join(cwd, 'tmp_repro2.test.mjs'), "import test from 'node:test';\ntest('case1', () => {});\n");
+  const doubleFailScratch = await runScenario({ fileName: 'tmp_repro2.test.mjs', failCount: 2, deleteFile: true });
+  assert.equal(doubleFailScratch.refused, false, doubleFailScratch.reason);
+
+  // A filename filter can match a tracked test even when no literal target exists,
+  // or when a scratch file with the same name is also selected.
+  mkdirSync(join(cwd, 'tests'));
+  writeFileSync(join(cwd, 'tests', 'login.test.ts'), '');
+  execFileSync('git', ['add', 'tests/login.test.ts'], { cwd });
+  execFileSync('git', ['commit', '-qm', 'add login test'], { cwd });
+  for (const deleteFile of [false, true]) {
+    if (deleteFile) writeFileSync(join(cwd, 'login.test.ts'), '');
+    const filtered = await runScenario({
+      fileName: 'login.test.ts', command: 'npx vitest run login.test.ts', failCount: 2, deleteFile,
+    });
+    assert.ok(filtered.ruleIds.includes('green-checkpoint'), filtered.reason);
+  }
+
+  // 3) Pre-existing tracked test from HEAD fails, then is deleted -> MUST STILL REFUSE!
+  const deletedTracked = await runScenario({ fileName: 'tracked.test.mjs', failCount: 1, deleteFile: true });
+  assert.equal(deletedTracked.refused, true, 'deleting a tracked test must never bypass green-checkpoint');
+  assert.match(deletedTracked.reason, /tracked\.test\.mjs/);
 });

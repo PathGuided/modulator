@@ -27,9 +27,9 @@ import {
 } from '../../detectors/helpers.mjs';
 import { collectCheckoutInventory, commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
+  extractTestFileTargets, filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
-  pytestInvocation, pythonToolInvocation, testCaseName, unwrapCommand, withoutToolExtension,
+  pytestInvocation, pythonToolInvocation, testCaseName, testCheckKey, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
@@ -2692,6 +2692,97 @@ export function extractTestRunObservation({
     ...(passedCases.length > 0 && passed !== null ? { passed_cases: boundedPassingCases(passedCases, failedCases) } : {}),
     ...(casesOmitted ? { cases_omitted: true } : {}),
   };
+}
+
+// A missing path at finish is evidence of deletion only if the failed run named
+// a real file. For example, Vitest can select src/login.test.ts by basename.
+export function hasTestFileTargets(cwd, command) {
+  const targets = extractTestFileTargets(command);
+  if (!targets.length) return false;
+  try {
+    const root = checkoutRoot(cwd);
+    const paths = new Set();
+    for (const target of targets) {
+      const path = resolve(cwd, target);
+      const checked = resolveInsideCheckout(root, path, { literal: true });
+      if (!checked.ok || !lstatSync(path).isFile()) return false;
+      paths.add(checked.relPath);
+    }
+    // These runners also match substrings. A scratch file and a tracked test
+    // in another folder can both match the same argument.
+    if (/\b(?:vitest|bun)\b/i.test(command)) {
+      const patterns = targets.map(target => `:(icase)*${posix.basename(target)}*`);
+      const matches = runGit(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...patterns]);
+      if (matches.split('\0').some(path => path && !paths.has(path))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Recheck files observed at failure against disk, the build start and current HEAD. */
+export function findRetiredScratchTestChecks({
+  cwd,
+  commands = [],
+  baseRef = 'HEAD',
+  gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
+} = {}) {
+  if (!cwd || !Array.isArray(commands) || commands.length === 0) return [];
+  const root = checkoutRoot(cwd);
+  const candidates = [];
+  const uniquePaths = new Set();
+
+  for (const command of commands) {
+    if (typeof command !== 'string' || !command.trim()) continue;
+    const targets = extractTestFileTargets(command);
+    if (targets.length === 0) continue;
+    const relPaths = [];
+    let allDeleted = true;
+    for (const rel of targets) {
+      const checked = resolveInsideCheckout(root, resolve(cwd, rel), { literal: true });
+      if (!checked?.ok || !checked.relPath || checked.relPath === '.') {
+        allDeleted = false;
+        break;
+      }
+      if (existsSync(checked.absPath)) {
+        allDeleted = false;
+        break;
+      }
+      relPaths.push(checked.relPath);
+    }
+    if (!allDeleted || relPaths.length === 0) continue;
+    const key = testCheckKey(command);
+    if (!key || key.length > 1024) continue;
+    candidates.push({ key, relPaths });
+    for (const p of relPaths) uniquePaths.add(p);
+  }
+
+  if (candidates.length === 0) return [];
+
+  // A deletion may already have been committed, or a new commit may have
+  // introduced the test during the build. Either revision protects it.
+  const tracked = new Set();
+  try {
+    for (const ref of new Set([baseRef, 'HEAD'])) {
+      const out = runGit(root, ['--literal-pathspecs', 'ls-tree', '-z', '--name-only', ref, '--', ...uniquePaths], gitTimeoutMs);
+      for (const path of out.split('\0')) if (path) tracked.add(path);
+    }
+  } catch {
+    return [];
+  }
+
+  const retired = [];
+  const seen = new Set();
+  for (const { key, relPaths } of candidates) {
+    if (seen.has(key)) continue;
+    if (relPaths.every((p) => !tracked.has(p))) {
+      seen.add(key);
+      retired.push(key);
+      if (retired.length >= 50) break;
+    }
+  }
+  return retired;
 }
 
 // ---------------- Node ESM Import-Error & Clean-Fix Observations ----------------
