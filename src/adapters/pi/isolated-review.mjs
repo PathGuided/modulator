@@ -36,6 +36,8 @@ import {
 // together, so that a stuck Git does not hold the agent for minutes.
 const COPY_TIMEOUT_MS = 60_000;
 const STATUS_TIMEOUT_MS = 10_000;
+export const DEFAULT_REVIEW_TIMEOUT_MS = 15 * 60_000;
+export const DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
 export const REVIEW_OPT_OUT_REASON = 'Additional review calls disabled by configuration';
 
@@ -686,7 +688,7 @@ export async function runIsolatedReview({
   budgetLimits = {},
   spentMs = 0,
   spentUsd = 0,
-  reviewTimeoutMs = null,
+  reviewTimeoutMs = undefined,
   signal = null,
   preferWorktree = true,
   clock = () => Date.now(),
@@ -834,7 +836,11 @@ export async function runIsolatedReview({
   }
 
   const setupMs = elapsed();
-  const effectiveTimeoutMs = [remainingBudgetMs === null ? null : Math.max(0, remainingBudgetMs - setupMs), reviewTimeoutMs]
+  const defaultReviewTimeoutMs = currentReviewPasses > 0
+    ? DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS
+    : DEFAULT_REVIEW_TIMEOUT_MS;
+  const resolvedReviewTimeoutMs = reviewTimeoutMs === undefined ? defaultReviewTimeoutMs : reviewTimeoutMs;
+  const effectiveTimeoutMs = [remainingBudgetMs === null ? null : Math.max(0, remainingBudgetMs - setupMs), resolvedReviewTimeoutMs]
     .filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)
     .reduce((acc, v) => (acc === null ? v : Math.min(acc, v)), null);
 

@@ -120,10 +120,14 @@ export async function runSession({
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
-  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs }) {
+    const parentRemainingMs = Math.max(0, remainingMs());
+    const reviewWindowMs = typeof maxElapsedMs === 'number' && Number.isFinite(maxElapsedMs) && maxElapsedMs > 0
+      ? Math.min(maxElapsedMs, parentRemainingMs)
+      : parentRemainingMs;
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, stateDir, spend,
-      startedAt, minutes, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth,
+      startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth,
       runDir: join(runDir, `review-${++reviews}`),
       task: [task, reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`].filter(Boolean).join('\n\n'),
     });
