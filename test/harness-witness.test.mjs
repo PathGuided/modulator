@@ -355,12 +355,13 @@ test('a builder that rejected the review and then keeps its code still finishes'
 });
 
 test('no witness check runs when no review is left for a repair', { skip }, async t => {
-  const reviewer = scripted([text(REJECT), text(REJECT), text(PASS)]);
+  const reviewer = scripted([text(REJECT), text(PASS)]);
   const { result, launches, checks } = await build(t, {
     replacesReview: false, reviewer: { complete: reviewer.complete, model: 'mock/reviewer' },
-    steps: [write(BUGGY), text('Done.'), write(PARTIAL), text('Fixed.'), write(FIXED), text('Fixed again.')],
+    steps: [write(BUGGY), text('Done.'), write(FIXED), text('Fixed.')],
   });
   assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(reviewer.contexts.length, 2);
   assert.equal(launches.length, 0);
   assert.match(checks[0].reason, /review limit/);
 });
