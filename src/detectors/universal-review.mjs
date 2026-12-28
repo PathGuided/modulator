@@ -32,9 +32,11 @@ function isForwardedVerdict(event, state) {
     typeof reviewer === 'string' && reviewer !== event.session_id;
 }
 
-function outsideDiff(path, changedSet) {
+function outsideDiff(path, changedSet, folder) {
   const p = normalizePath(path);
-  return Boolean(p) && !/^(?:\/|[A-Za-z]:|(?:\.{1,2}|~|\.git)(?:\/|$))/.test(p) && !changedSet.has(p);
+  if (!p || /^(?:\/|[A-Za-z]:|(?:\.{1,2}|~|\.git)(?:\/|$))/.test(p)) return false;
+  // Pi reads are relative to the review folder. Git lists paths from the repository root.
+  return !changedSet.has(folder ? normalizePath(`${folder}/${p}`) : p);
 }
 
 export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
@@ -80,12 +82,13 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
       for (const ev of eventsToCheck) {
         if (!ev || isCancelledOrTimedOut(ev)) continue;
         if (ev.type === 'tool_result' && ev.tool === 'read' && ev.is_error === false) {
-          if (outsideDiff(gitPath(ev), changedSet)) return detectorResult(true);
+          if (outsideDiff(gitPath(ev), changedSet, state?.reviewFolder)) return detectorResult(true);
         }
         const excerpts = ev.observations?.file_excerpts;
         if (Array.isArray(excerpts)) {
           for (const ex of excerpts) {
-            if (outsideDiff(ex?.path === ev.path ? gitPath(ev) : ex?.path, changedSet)) return detectorResult(true);
+            const path = ex?.path === ev.path ? gitPath(ev) : ex?.path;
+            if (outsideDiff(path, changedSet, state?.reviewFolder)) return detectorResult(true);
           }
         }
       }

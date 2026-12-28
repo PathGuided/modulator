@@ -772,6 +772,24 @@ describe('Universal Review & Finish Detectors', () => {
     );
   });
 
+  // node --test --test-name-pattern='isolated review subfolder' test/detectors-transforms.test.mjs
+  it('compares isolated review subfolder reads with Git paths at finish', () => {
+    const review = { role: 'review', phase: 'isolated-review' };
+    const session = createSessionState('sess-test-1');
+    const git = { changed_files: ['src/app.mjs'], untracked_files: ['src/new.mjs'] };
+    updateSessionFromEvent(session, {
+      ...review, type: 'start', seq: 0, turn: 0, start: { review_depth: 1 },
+      observations: { git, facts: { session_folder: 'src' } },
+    });
+    updateSessionFromEvent(session, makeToolResult({ ...review, seq: 1, tool: 'grep' }));
+    updateSessionFromEvent(session, makeToolResult({ ...review, seq: 2, tool: 'read', path: 'app.mjs' }));
+    updateSessionFromEvent(session, makeToolResult({ ...review, seq: 3, tool: 'read', path: 'new.mjs' }));
+    const finish = makeFinish({ ...review, seq: 4, observations: { git } });
+    updateSessionFromEvent(session, finish);
+    const state = createDetectorStateView(session, finish, { origin: { seq: 1 } });
+    assert.deepEqual(run('read_outside_diff', finish, state), { matched: false });
+  });
+
   // node --test --test-name-pattern='isolated review snapshot' test/detectors-transforms.test.mjs
   it('uses the isolated review snapshot without counting earlier reads or reviving stale paths', () => {
     const review = { role: 'review', phase: 'isolated-review' };

@@ -56,6 +56,7 @@ export function createSessionState(sessionId) {
     lastHeadSha: null,
     lastChangedFiles: null,
     reviewChangedFiles: null,
+    reviewFolder: null,
     lastReviewDiffSha256: null,
     pendingReview: null,
     chargedReviews: new Set(),
@@ -193,6 +194,8 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
     session.taskId = event.start?.task_id ?? null;
     session.parentSessionId = event.start?.parent_session_id ?? null;
     session.reviewDepth = event.start?.review_depth ?? 0;
+    const folder = event.observations?.facts?.session_folder;
+    session.reviewFolder = typeof folder === 'string' ? folder : null;
     if (event.start?.mode) {
       session.modeOverride = event.start.mode;
     }
@@ -377,7 +380,10 @@ export function createDetectorStateView(session, event, options = {}) {
     totalCalls: session.totalCalls,
     turnCallCount: Math.max(event.turn_call_count ?? 0, session.turnCallIds.get(event.turn)?.size ?? 0),
     editedPaths: Object.freeze([...session.editedPaths]),
-    ...(event.role === 'review' && session.reviewDepth > 0 ? { changedFiles: session.reviewChangedFiles } : {}),
+    ...(event.role === 'review' && session.reviewDepth > 0 ? {
+      changedFiles: session.reviewChangedFiles,
+      reviewFolder: session.reviewFolder,
+    } : {}),
     currentDiffSha256: session.lastDiffSha256,
     reviewedDiffSha256: session.lastReviewDiffSha256,
     lastDiffSha256: session.lastDiffSha256,

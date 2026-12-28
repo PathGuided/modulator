@@ -153,20 +153,25 @@ function makeTempGitRepo(extraFiles = {}) {
 
 // node --test --test-name-pattern='isolated reviewer reads' test/pi-adapter.test.mjs
 test('isolated reviewer reads satisfy the caller reminder only outside the diff', async t => {
-  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo({
+  const { repoDir, scratchDir, cleanup } = makeTempGitRepo({
     'src/caller.mjs': "import { greet } from './app.mjs';\ngreet('world');\n",
   });
   t.after(cleanup);
-  writeFileSync(join(cwd, 'src/app.mjs'), 'export const greet = name => name;\n');
-  writeFileSync(join(cwd, 'src/new.mjs'), 'export const value = 1;\n');
+  writeFileSync(join(repoDir, 'src/app.mjs'), 'export const greet = name => name;\n');
+  writeFileSync(join(repoDir, 'src/new.mjs'), 'export const value = 1;\n');
+  writeFileSync(join(repoDir, 'caller.mjs'), 'export const other = 2;\n');
   const registry = createDefaultRegistry();
   const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
   const rules = pack.rules.filter(rule => rule.expect?.detector === 'read_outside_diff');
-  for (const [path, expected] of [
-    ['src/caller.mjs', 'within_window'],
-    ['src/app.mjs', 'incomplete'],
-    ['src/new.mjs', 'incomplete'],
+  for (const [folder, path, expected] of [
+    ['.', 'src/caller.mjs', 'within_window'],
+    ['.', 'src/app.mjs', 'incomplete'],
+    ['.', 'src/new.mjs', 'incomplete'],
+    ['src', 'caller.mjs', 'within_window'],
+    ['src', 'app.mjs', 'incomplete'],
+    ['src', 'new.mjs', 'incomplete'],
   ]) {
+    const cwd = join(repoDir, folder);
     const adapter = createPiAdapter({ cwd, scratchDir, registry });
     const engine = createEngine({
       packs: [makePack('review', 'universal', rules)], registry, capabilities: adapter.getCapabilities(),

@@ -964,6 +964,10 @@ export function createPiHookController({
     return result;
   }
 
+  function sessionFolder() {
+    return resolveInsideCheckout(checkoutRoot(sessionCwd), sessionCwd, { literal: true }).relPath;
+  }
+
   // The v2 event contract carries mode only on start. Re-entering a mode
   // keeps the session ID, sequence, accounting and original review depth.
   async function emitStart(currentMode, ctx, { facts = null, delivery = {} } = {}) {
@@ -982,7 +986,9 @@ export function createPiHookController({
       role,
       elapsedMs: elapsedMs(),
       maxElapsedMs,
-      extraFacts: facts,
+      extraFacts: role === 'review' && startMetadata.review_depth > 0
+        ? { ...facts, session_folder: sessionFolder() }
+        : facts,
       // A role switch has already started watching the stack inputs.
       ...(delivery.startAsMessage ? { tsContext: null, elixirContext: null, fileChecks: [] } : stackSession.contexts()),
     });
@@ -1957,7 +1963,7 @@ export function createPiHookController({
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
         ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || rothermelReason ? { reviews_disabled: true } : {}),
         ...(retiredTestChecks.length > 0 ? { retired_test_checks: retiredTestChecks } : {}),
-        session_folder: resolveInsideCheckout(checkoutRoot(sessionCwd), sessionCwd, { literal: true }).relPath,
+        session_folder: sessionFolder(),
         ...shellFact(),
       },
       ...stackSession.contexts(),
