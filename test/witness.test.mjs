@@ -1,5 +1,5 @@
-// The witness check in Pi, with a stand-in for `pi` as the witness models. Reviews and second looks run
-// in the session's process, so its scripted provider answers them. No request leaves this machine.
+// The witness check in Pi. A local model server stands in for the witness models. Reviews and second looks
+// run in the session's process, so its scripted providers answer them. No request leaves this machine.
 // One case: node --test --test-name-pattern='<name>' test/witness.test.mjs
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
@@ -10,16 +10,25 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, parse } from 'node:path';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
+import { createUsageCounter } from '../src/adapters/pi/in-process-session.mjs';
 import {
-  classifyProbe, findWitnesses, isolatedEnv, parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile,
+  classifyProbe, findWitnesses, isolatedEnv, parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile, searchShell,
 } from '../src/adapters/pi/witness.mjs';
+import { startStub } from './model-stub.mjs';
+import { answerNpmRoot } from './npm-root.mjs';
 
 const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
 const { piAgent, piAi } = await loadHostPi();
 process.env.MODULATOR_USER_CONFIG = '';
 const skip = process.platform === 'win32' && 'the stand-in is a POSIX script';
+const TOOLS = ['read', 'bash', 'write', 'grep', 'find', 'ls'];
+// The providers and models of the local server.
+const PROVIDERS = {
+  other: ['one', 'extra'], third: ['two'], mine: ['one', 'two'], shared: ['one'], pi: ['one'], evil: ['one'],
+};
 
 const TASK = 'Write total(items). It returns the sum, and 0 for an empty list. A missing list throws a RangeError.';
 const ORIGINAL = 'export const total = () => 0;\n';
@@ -59,42 +68,49 @@ function makeProject(t) {
 }
 
 /**
- * Put a stand-in for `pi` on a PATH. Each witness search takes the next of `searches`: it saves the
- * probes and names them, or gives `reply`, `exit` or `hang`.
+ * Script the other model. Each search takes the next of `searches`: it runs `commands`, then saves the
+ * probes and names them, or gives `reply`, `fail` or `hang`. `launches` holds what each search was given.
  */
-function installPi(ws, searches = []) {
-  const log = join(ws.outer, 'launches.jsonl');
-  writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
-const fs = require('node:fs');
-const path = require('node:path');
-const args = process.argv.slice(2);
-const prompt = fs.readFileSync(0, 'utf8');
-const earlier = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n') : [];
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
-  args, prompt, cwd: process.cwd(), env: process.env, model: args[args.indexOf('--model') + 1],
-  thinking: args[args.indexOf('--thinking') + 1], source: fs.readFileSync('src/total.mjs', 'utf8'),
-  files: fs.readdirSync('.'),
-}) + '\\n');
-const searches = ${JSON.stringify(searches)};
-const result = searches[Math.min(earlier.length, searches.length - 1)] ?? {};
-const dir = JSON.parse(/Save it in ("[^"]+")/.exec(prompt)[1]);
-const fill = text => text.replaceAll('{repo}', process.cwd()).replaceAll('{witness}', dir);
-const reply = result.reply ?? { witnesses: (result.probes ?? []).map(({ code, saveIn = '{witness}', ...probe }) => {
-  if (code !== undefined) {
-    const file = path.join(fill(saveIn), probe.file);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, fill(code));
+function scriptSearches(searches) {
+  const launches = [];
+  function answer(request) {
+    if (!request.results.length) {
+      const cwd = /<cwd>\n(.*)\n<\/cwd>/.exec(request.system)?.[1];
+      launches.push({ ...request, cwd, source: cwd && readFileSync(join(cwd, 'src/total.mjs'), 'utf8') });
+    }
+    const launch = launches.at(-1);
+    launch.results = request.results;
+    const result = searches[Math.min(launches.length - 1, searches.length - 1)] ?? {};
+    const command = result.commands?.[request.results.length];
+    if (command) return { tool: 'bash', args: typeof command === 'string' ? { command } : command, tokens: 0 };
+    if (result.hang) return { hang: true };
+    if (result.fail) return { error: result.fail };
+    let reply = result.reply;
+    if (reply === undefined) {
+      const dir = JSON.parse(/Save it in ("[^"]+")/.exec(request.prompt)[1]);
+      const fill = text => text.replaceAll('{repo}', launch.cwd).replaceAll('{witness}', dir);
+      reply = { witnesses: (result.probes ?? []).map(({ code, saveIn = '{witness}', ...probe }) => {
+        if (code !== undefined) {
+          const file = join(fill(saveIn), probe.file);
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file, fill(code));
+        }
+        return { ...probe, file: fill(probe.file), run_cmd: fill(probe.run_cmd) };
+      }) };
+    }
+    return { text: typeof reply === 'string' ? reply : JSON.stringify(reply), tokens: (result.spend ?? 0.01) * 1000 };
   }
-  return { ...probe, file: fill(probe.file), run_cmd: fill(probe.run_cmd) };
-}) };
-const text = typeof reply === 'string' ? reply : JSON.stringify(reply);
-console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop',
-  usage: { input: 10, output: 5, cost: { total: result.spend ?? 0.01 } }, content: [{ type: 'text', text }] } }));
-process.exitCode = result.exit ?? 0;
-if (result.hang) setTimeout(() => {}, 30_000);
-`, { mode: 0o755 });
-  const launches = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [];
-  return { PATH: ws.outer + delimiter + process.env.PATH, searches: launches };
+  return { launches, answer };
+}
+
+/** A local server for the searches, named in the `models.json` of a new agent folder. */
+async function installStub(t, ws, searches, apiKey) {
+  const script = scriptSearches(searches);
+  const stub = await startStub(script.answer);
+  t.after(() => stub.close());
+  const agentDir = join(ws.outer, 'agent');
+  stub.writeModels(agentDir, PROVIDERS, apiKey);
+  return { ...script, agentDir };
 }
 
 /** Run `run` with these variables. `undefined` removes one. */
@@ -113,14 +129,14 @@ async function withEnv(env, run) {
 }
 
 /** Search once, without a Pi session. */
-async function search(t, probes, { change = BUGGY, setup, env, ...options } = {}) {
+async function search(t, probes, { change = BUGGY, setup, env, commands, hang, apiKey, ...options } = {}) {
   const ws = makeProject(t);
   ws.write('src/total.mjs', change);
   setup?.(ws);
-  const pi = installPi(ws, [{ probes }]);
+  const stub = await installStub(t, ws, [{ probes, commands, hang }], apiKey);
   const params = { root: ws.dir, scratchDir: ws.scratch, model: 'other/extra', task: TASK, ...options };
-  const found = await withEnv({ PATH: pi.PATH, ...env }, () => findWitnesses(params));
-  return { ws, pi, params, found, replay: () => withEnv({ PATH: pi.PATH }, () => replayWitnesses(found, params)) };
+  const found = await withEnv({ PI_CODING_AGENT_DIR: stub.agentDir, ...env }, () => findWitnesses(params));
+  return { ws, launches: stub.launches, params, found, replay: () => replayWitnesses(found, params) };
 }
 
 const filesIn = dir => existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => !entry.isDirectory()).map(entry => entry.name) : [];
@@ -298,8 +314,12 @@ test('only the selected provider gets its own credentials and probes get none', 
 test('copies hold the changes and dependencies but no ignored secrets, and the checkout and its index stay as they were', { skip }, async t => {
   const usesDependency = { ...EMPTY, code: `import 'dep';\n${EMPTY.code}` };
   let index;
-  const { ws, pi, found } = await search(t, [usesDependency], {
-    env: { OTHER_API_KEY: 'needed', UNRELATED_TOKEN: 'hidden', DATABASE_URL: 'postgres://u:hidden@h/db', MODULATOR_WITNESS: 'a/b', GIT_AUTHOR_NAME: 'x' },
+  const { ws, launches, found } = await search(t, [usesDependency], {
+    commands: ['env; echo ---; ls -A'], apiKey: '$OTHER_API_KEY',
+    env: {
+      OTHER_API_KEY: 'needed', UNRELATED_TOKEN: 'hidden', DATABASE_URL: 'postgres://u:hidden@h/db', MODULATOR_WITNESS: 'a/b',
+      PI_MODULATOR_ROLE: 'build', GIT_AUTHOR_NAME: 'x',
+    },
     setup(project) {
       project.write('node_modules/dep/index.js', 'export default 1;\n');
       project.write('node_modules/dep/package.json', '{ "type": "module" }\n');
@@ -310,19 +330,137 @@ test('copies hold the changes and dependencies but no ignored secrets, and the c
     },
   });
   assert.equal(found.witnesses.length, 1);
-  const [launch] = pi.searches();
-  assert.ok(launch.cwd.startsWith(ws.scratch) && launch.env.PWD === launch.cwd);
+  const [launch] = launches;
+  const [variables, listed] = launch.results[0].split('\n---\n');
+  const commandEnv = Object.fromEntries(variables.split('\n').map(line => [line.split('=', 1)[0], line.slice(line.indexOf('=') + 1)]));
+  assert.ok(launch.cwd.startsWith(ws.scratch) && commandEnv.PWD === launch.cwd);
   assert.equal(launch.source, BUGGY);
-  assert.ok(launch.files.includes('node_modules') && launch.files.includes('new file.txt') && !launch.files.includes('.env'));
-  assert.equal(launch.env.PI_MODULATOR_REVIEW_DEPTH, '1');
-  assert.equal(launch.env.MODULATOR_REVIEW_DEPTH, '1');
-  assert.equal(launch.env.OTHER_API_KEY, 'needed');
-  for (const name of ['UNRELATED_TOKEN', 'DATABASE_URL', 'MODULATOR_WITNESS', 'GIT_AUTHOR_NAME']) assert.equal(launch.env[name], undefined, name);
+  const files = listed.split('\n');
+  assert.ok(files.includes('node_modules') && files.includes('new file.txt') && !files.includes('.env'));
+  assert.equal(commandEnv.PI_MODULATOR_REVIEW_DEPTH, '1');
+  assert.equal(commandEnv.MODULATOR_REVIEW_DEPTH, '1');
+  // The request carries the credential of the provider, and no command does.
+  assert.equal(launch.authorization, 'Bearer needed');
+  for (const name of ['OTHER_API_KEY', 'UNRELATED_TOKEN', 'DATABASE_URL', 'MODULATOR_WITNESS', 'PI_MODULATOR_ROLE', 'GIT_AUTHOR_NAME']) {
+    assert.equal(commandEnv[name], undefined, name);
+  }
   assert.equal(isolatedEnv({ OTHER_API_KEY: 'x' }, '/copy').OTHER_API_KEY, undefined, 'a probe gets no credentials at all');
   assert.ok(index.equals(readFileSync(join(ws.dir, '.git/index'))));
   assert.equal(ws.git('status', '--porcelain'), ' M src/total.mjs\n?? "new file.txt"\n');
   assert.deepEqual(filesIn(join(ws.scratch, 'witness')), ['empty.mjs'], 'only the frozen probe stays');
   found.dispose();
+});
+
+// ---------------- Commands of a search ----------------
+
+const alive = pid => {
+  try { return process.kill(pid, 0); } catch { return false; }
+};
+/** Wait for a killed process to be gone from the table. */
+async function ended(pid) {
+  for (let i = 0; i < 100 && alive(pid); i += 1) await sleep(20);
+  return !alive(pid);
+}
+const pidIn = (text, name) => Number(new RegExp(`${name} (\\d+)`).exec(text)[1]);
+// One process stays in the group of its shell, one leaves it, and one keeps the output of its command open.
+// The one that leaves is found by its environment, which macOS does not show for its own programs such as `sleep`.
+const SERVERS = `sleep 60 > /dev/null 2>&1 & echo $! > group.pid; echo GROUP $!
+node -e "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { detached: true, stdio: 'ignore' }); child.unref(); console.log('APART', child.pid)"`;
+const HELD = 'sleep 60 & echo HELD $!';
+
+// node --test --test-name-pattern='live shell' test/witness.test.mjs
+test('a live shell keeps background jobs reachable after reporting the command status', async t => {
+  const { dir } = makeProject(t);
+  // Exercise the Windows shell protocol on POSIX too. Use native PIDs even in Git Bash.
+  const shell = searchShell(piAgent, dir, isolatedEnv(process.env, dir), { waitForJobs: true });
+  t.after(() => shell.stop());
+  const command = `node -e "require('fs').writeFileSync('server.pid', process.pid + ' ' + process.ppid); setTimeout(() => {}, 30000)" >/dev/null 2>&1 &
+echo started >&2
+exit 3`;
+  const result = await shell.tool.execute('start', { command, timeout: 5 });
+  assert.match(result.content[0].text, /started[^]*exited with code 3/);
+  const file = join(dir, 'server.pid');
+  for (let i = 0; i < 100 && !existsSync(file); i++) await sleep(20);
+  const [server, parent] = readFileSync(file, 'utf8').split(' ').map(Number);
+  assert.ok(parent > 1 && alive(server) && alive(parent));
+  shell.stop();
+  assert.ok(await ended(server));
+});
+
+// node --test --test-name-pattern='background processes' test/witness.test.mjs
+test('background processes live from one command to the next and are gone when the search ends', { skip }, async t => {
+  const { launches, found } = await search(t, [], {
+    commands: [SERVERS, HELD, 'kill -0 "$(cat group.pid)" && echo STILL', { command: 'echo begun; sleep 60', timeout: 1 }, 'exit 3'],
+  });
+  assert.equal(found.skipped, undefined);
+  const [servers, held, still, late, failed] = launches[0].results;
+  assert.match(still, /STILL/);
+  assert.match(late, /begun[^]*timed out after 1 seconds/);
+  assert.match(failed, /exited with code 3/);
+  for (const [text, name] of [[servers, 'GROUP'], [servers, 'APART'], [held, 'HELD']]) assert.ok(await ended(pidIn(text, name)), name);
+});
+
+test('an abort stops what the search started', { skip }, async t => {
+  const ws = makeProject(t);
+  ws.write('src/total.mjs', BUGGY);
+  const stub = await installStub(t, ws, [{ commands: [SERVERS, 'sleep 60 & echo $! > running; wait'] }]);
+  const cancel = new AbortController();
+  let running = 0; // Abort while a command runs.
+  const timer = setInterval(() => {
+    const file = join(stub.launches[0]?.cwd ?? ws.outer, 'running');
+    if (!existsSync(file)) return;
+    running = Number(readFileSync(file, 'utf8'));
+    if (running) cancel.abort();
+  }, 20);
+  t.after(() => clearInterval(timer));
+  const found = await withEnv({ PI_CODING_AGENT_DIR: stub.agentDir }, () => findWitnesses({
+    root: ws.dir, scratchDir: ws.scratch, model: 'other/extra', task: TASK, signal: cancel.signal,
+  }));
+  assert.equal(found.skipped, 'it was cancelled');
+  const [servers] = stub.launches[0].results;
+  for (const pid of [pidIn(servers, 'GROUP'), pidIn(servers, 'APART'), running]) assert.ok(await ended(pid));
+  assert.deepEqual(filesIn(ws.scratch), []);
+});
+
+/** A folder with only these programs, so that a PATH can leave the others out. */
+function programs(ws, names) {
+  const bin = join(ws.outer, 'bin');
+  mkdirSync(bin);
+  for (const name of names) {
+    const path = name === 'node' ? process.execPath : execFileSync('which', [name], { encoding: 'utf8' }).trim();
+    symlinkSync(path, join(bin, name));
+  }
+  return bin;
+}
+
+// A macOS sandbox refuses `ps`, and a benchmark runs in one without `pi` on its PATH.
+test('a search needs no `pi` on PATH, and stops a background command where `ps` cannot run', { skip }, async t => {
+  const ws = makeProject(t);
+  ws.write('src/total.mjs', BUGGY);
+  const PATH = programs(ws, ['git', 'bash', 'sleep', 'node']);
+  answerNpmRoot(PATH, piAgent);
+  const stub = await installStub(t, ws, [{ commands: ['command -v pi || echo NONE', 'sleep 60 > /dev/null 2>&1 & echo GROUP $!'], probes: [EMPTY] }]);
+  const found = await withEnv({ PI_CODING_AGENT_DIR: stub.agentDir, PATH }, () => findWitnesses({
+    root: ws.dir, scratchDir: ws.scratch, model: 'other/extra', task: TASK,
+  }));
+  assert.equal(found.witnesses.length, 1, found.skipped);
+  const [none, server] = stub.launches[0].results;
+  assert.match(none, /NONE/);
+  assert.ok(await ended(pidIn(server, 'GROUP')));
+  found.dispose();
+});
+
+test('a search offers no tool that could start a file of the copy', { skip }, async t => {
+  const { launches } = await search(t, []);
+  assert.deepEqual(launches[0].tools, TOOLS);
+  const relative = await search(t, [], { env: { PATH: `.${delimiter}${process.env.PATH}` } });
+  assert.deepEqual(relative.launches[0].tools, ['read', 'bash', 'write', 'ls']);
+});
+
+test('a message without a price leaves the cost of a search unknown', () => {
+  const usage = createUsageCounter();
+  assert.equal(usage.add({ usage: { input: 1, cost: { total: 0.5 } } }).spend_usd, 0.5);
+  assert.equal(usage.add({ usage: { input: 1 } }).spend_usd, null);
 });
 
 test('a search that cannot run gives a reason and leaves no files', { skip }, async t => {
@@ -359,14 +497,13 @@ const say = text => () => piAi.fauxAssistantMessage(text);
 async function build(t, { searches, reviews = [{ verdict: 'pass', findings: [] }], responses, prompts = [TASK], env = {}, files = {}, argv = [], switchTo } = {}) {
   const ws = makeProject(t);
   for (const [path, text] of Object.entries(files)) ws.write(path, text);
-  const pi = installPi(ws, searches);
-  const agentDir = join(ws.outer, 'agent');
-  mkdirSync(agentDir);
+  const stub = await installStub(t, ws, searches ?? []);
+  const { agentDir } = stub;
   const processArgv = process.argv;
   process.argv = [...processArgv, ...argv];
   try {
     return await withEnv({
-      PATH: pi.PATH, PI_CODING_AGENT_DIR: agentDir, PI_MODULATOR_STATE_DIR: join(ws.outer, 'state'),
+      PI_CODING_AGENT_DIR: agentDir, PI_MODULATOR_STATE_DIR: join(ws.outer, 'state'),
       PI_MODULATOR_ROLE: 'build', PI_MODULATOR_WITNESS: 'other/one', ...(typeof env === 'function' ? env(ws) : env),
     }, async () => {
       const ids = ['deepseek/deepseek-v3.2', switchTo].filter(Boolean);
@@ -374,12 +511,20 @@ async function build(t, { searches, reviews = [{ verdict: 'pass', findings: [] }
       const contexts = [];
       const checks = { reviews: [], looks: [] };
       let builder = null;
-      // Requests of another session are a review, or a second look, which has no tools.
-      const answer = (context, options) => {
+      // Requests of another session are a search by the build's own model, a review, or a second look,
+      // which has no tools.
+      const answer = (context, options, state, model) => {
         if (options.sessionId === builder.sessionId) {
           const respond = responses[contexts.push(structuredClone(context)) - 1];
           if (!respond) throw new Error('No more faux responses queued');
           return respond(context);
+        }
+        const { content } = context.messages.find(message => message.role === 'user');
+        const prompt = typeof content === 'string' ? content : content.map(block => block.text ?? '').join('');
+        if (prompt.includes('adversarial verification engineer')) {
+          return piAi.fauxAssistantMessage(stub.answer({
+            model: `${model.provider}/${model.id}`, thinking: options.reasoning, prompt, system: '', results: [],
+          }).text);
         }
         const kind = context.messages.some(message => message.toolsAdded?.length) ? 'reviews' : 'looks';
         checks[kind].push(context);
@@ -387,11 +532,13 @@ async function build(t, { searches, reviews = [{ verdict: 'pass', findings: [] }
           : reviews[Math.min(checks.reviews.length, reviews.length) - 1];
         return piAi.fauxAssistantMessage(JSON.stringify(reply));
       };
-      const others = [['own', 'review'], ['other', 'look']]
+      const others = [['own', 'review'], ['looker', 'look']]
         .map(([provider, id]) => piAi.fauxProvider({ provider, models: [{ id, reasoning: true }] }));
-      const modelRuntime = await piAgent.ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: null, allowModelNetwork: false });
+      const modelRuntime = await piAgent.ModelRuntime.create({
+        authPath: join(agentDir, 'auth.json'), modelsPath: join(agentDir, 'models.json'), allowModelNetwork: false,
+      });
       for (const each of [faux, ...others]) {
-        each.setResponses(Array(30).fill(answer));
+        each.setResponses(Array(40).fill(answer));
         modelRuntime.registerNativeProvider(each.provider);
       }
       const resourceLoader = new piAgent.DefaultResourceLoader({
@@ -417,8 +564,8 @@ async function build(t, { searches, reviews = [{ verdict: 'pass', findings: [] }
         else if (message.toolName === 'read') reads.push(result.text);
       });
       for (const prompt of prompts) await session.prompt(prompt);
-      const left = () => filesIn(join(agentDir, 'modulator-v2-scratch')).filter(name => name.endsWith('.mjs'));
-      return { ws, contexts, finishes, reads, notices, left, searches: pi.searches(), ...checks, status: ws.git('status', '--porcelain') };
+      const probes = () => filesIn(join(agentDir, 'modulator-v2-scratch')).filter(name => name.endsWith('.mjs'));
+      return { ws, contexts, finishes, reads, notices, left: probes, searches: stub.launches, ...checks, status: ws.git('status', '--porcelain') };
     });
   } finally {
     process.argv = processArgv;
@@ -443,7 +590,7 @@ test('a confirmed witness holds the build once, and the build ends when the froz
   assert.deepEqual([run.searches.length, run.reviews.length], [1, 0], 'it replaces the review by the same model');
   const [launch] = run.searches;
   assert.deepEqual([launch.model, launch.thinking], ['other/one', 'high']);
-  assert.ok(launch.args.includes('--no-extensions') && launch.args.includes('--no-session'));
+  assert.deepEqual(launch.tools, TOOLS, 'no extension adds its own');
   assert.ok(launch.prompt.includes(TASK), 'without a spec it gets the user\'s messages');
 
   const [held, done] = run.finishes;
@@ -523,19 +670,19 @@ test('a second model checks the repaired change without seeing the first model\'
 });
 
 test('the second model still checks after the first one finds nothing or fails', { skip }, async t => {
-  for (const first of [{ probes: [] }, { exit: 3 }]) {
+  for (const first of [{ probes: [] }, { fail: 'no access' }]) {
     const run = await build(t, {
       env: { PI_MODULATOR_WITNESS: 'other/one,third/two' }, searches: [first, { probes: [EMPTY] }],
       responses: [edit(BUGGY), complete(), edit(FIXED), complete()],
     });
     assert.match(run.finishes[0].text, /third\/two/);
     assert.equal(run.finishes[1].details.ok, true);
-    assert.equal(run.notices.length, first.exit ? 1 : 0);
+    assert.equal(run.notices.length, first.fail ? 1 : 0);
   }
 });
 
 for (const [name, search, env, reason] of [
-  ['exits with an error', { exit: 3 }, {}, /exited \(3\)/],
+  ['refuses the request', { fail: 'no access' }, {}, /could not run the search: .*no access/],
   ['answers with prose', { reply: 'Looks fine.' }, {}, /no list of witnesses/],
   ['takes too long', { hang: true }, { PI_MODULATOR_WITNESS_TIMEOUT_MS: '1500' }, /more than 1500 ms/],
 ]) {
@@ -577,7 +724,7 @@ test('with its own review model the review runs first, and the witness check fol
 
 test('a second look still runs, before the witness check, when that check replaces the review', { skip }, async t => {
   const run = await build(t, {
-    env: { PI_MODULATOR_SECOND_LOOK: 'other/look' }, searches: [{ probes: [EMPTY] }],
+    env: { PI_MODULATOR_SECOND_LOOK: 'looker/look' }, searches: [{ probes: [EMPTY] }],
     responses: [edit(BUGGY), complete(), complete(), edit(FIXED), complete()],
   });
   assert.deepEqual([run.reviews.length, run.looks.length, run.searches.length], [0, 1, 1]);
@@ -648,7 +795,7 @@ test('self is the build\'s own model, searches once and gives no warning', { ski
     });
     assert.equal(run.reviews.length, 0, 'it replaces the self-review');
     assert.equal(run.finishes[0].details.ok, true, run.finishes[0].text);
-    return { ...run, models: run.searches.map(launch => [launch.model, launch.thinking]) };
+    return { ...run, models: run.searches.map(launch => [launch.model, launch.thinking ?? 'off']) };
   };
   const plain = await used('self');
   assert.deepEqual([plain.models, plain.notices], [[[own, 'off']], []]);

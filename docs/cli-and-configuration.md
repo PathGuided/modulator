@@ -61,11 +61,13 @@ modulator check-spec spec.md --model provider/build-model --json > /tmp/items.js
 modulator check-spec spec.md --items /tmp/items.json --answers /tmp/answers.json --out spec.settled.md
 ```
 
-- `--model <provider/model[:thinking]|auto>`: model to inspect the spec (recommended: the build model; default: `auto`). Runs Pi with `--no-tools` in an empty temporary directory with foreign credentials scrubbed.
+- `--model <provider/model[:thinking]|auto>`: model to inspect the spec (recommended: the build model; default: `auto`). Modulator sends one request without tools through Pi's library, with the credential that Pi has for that provider.
 - `--max-items <1..12>`: maximum two-way ambiguities to list (default: `12`).
 - `--items <path>`: reuse saved `--json` output from an earlier run offline without another model call.
 - `--answers <path>` requires the `--items` file you reviewed. A new inspection can change the order of the items or swap A and B. Map item numbers to `"A"`, `"B"`, `"skip"`, or custom text.
 - `--out <path>` writes a spec copy with the selected readings prepended under `## Settled readings`. It requires `--answers` and only overwrites an existing file with `--force`.
+
+**Behind a proxy,** the command uses `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, or the `httpProxy` setting of Pi, as `pi` does. This also applies to [`modulator witness`](#standalone-witness-check-modulator-witness) and `modulator-harness`.
 
 ## Standalone witness check (`modulator witness`)
 
@@ -98,7 +100,7 @@ modulator witness --spec spec.md --save-probes /tmp/probes         # keep the fa
 
 **On a branch**, use the merge base as in the example. With `--base main`, commits that `main` got later look like changes that the branch removed. In CI, fetch enough history for the merge base, for example with `fetch-depth: 0` in `actions/checkout`.
 
-The command needs `pi` on `PATH`, because Pi runs the models. The [cost, limits and safety notes](#witness-check-in-pi) of the check in Pi apply: each provider bills several requests and receives the task and the files that its model reads, and the copies are not a sandbox. In CI, do not run it on changes from people you do not trust. The checkout and its Git index stay as they are. The failing probes are evidence to compare with the specification, and a pass does not prove that the change is correct.
+The command needs Pi installed, because it uses Pi's library to run the models. It does not start a `pi` program. The [cost, limits and safety notes](#witness-check-in-pi) of the check in Pi apply: each provider bills several requests and receives the task and the files that its model reads, and the copies are not a sandbox. In CI, do not run it on changes from people you do not trust. The checkout and its Git index stay as they are. The failing probes are evidence to compare with the specification, and a pass does not prove that the change is correct.
 
 ## Authoring and validating `.modulator/` rule packs
 
@@ -413,7 +415,7 @@ The agent gets the failing probes with their output as observations, and is told
 - **Limits:** ten minutes for each model, 90 seconds for each probe run, and 600,000 characters for the task and diff together. A probe that does not end in time counts as a failure. `xhigh` and `max` thinking are lowered to `high`.
 - **If it fails**, or a limit is reached, you get a warning and the build finishes normally, without a self-review.
 
-The model can run shell commands on your computer, and so can its probes. The copies keep their edits out of your project, but they are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies, such as `node_modules`, but no other files that Git ignores. Environment variables that look like credentials are removed, except those of the model's provider, which the probes do not get either. Use models that you would also let run as an agent.
+The model can run shell commands on your computer, and so can its probes. The copies keep their edits out of your project, but they are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies, such as `node_modules`, but no other files that Git ignores. Environment variables that look like credentials are removed from these commands and probes. Where a separate `pi` program runs the model, as in `dsh` and Claude Code, the model's commands keep those of its provider. Use models that you would also let run as an agent.
 
 Choose models other than the build's, best of another family. Modulator warns if you name the same one. If you have only one model, `self` or `self:<thinking>` uses the session's current model on purpose, without that warning.
 

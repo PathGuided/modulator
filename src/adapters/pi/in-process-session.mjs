@@ -46,7 +46,7 @@ export function createUsageCounter() {
 /** Model settings and logins as a new `pi` process would read them. The caller must dispose the runtime. */
 export function createModelRuntime(piAgent, agentDir = piAgent.getAgentDir()) {
   return piAgent.ModelRuntime.create({
-    authPath: join(agentDir, 'auth.json'), modelsPath: join(agentDir, 'models.json'), refreshOnCreate: false,
+    authPath: join(agentDir, 'auth.json'), modelsPath: join(agentDir, 'models.json'),
   });
 }
 

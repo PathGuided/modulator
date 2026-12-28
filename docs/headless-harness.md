@@ -218,7 +218,7 @@ modulator-harness build ../spec.md --witness provider/other-model
 modulator-harness build ../spec.md --witness provider/model-a,other-provider/model-b:high
 ```
 
-> **The model and its probes run shell commands with your permissions.** They work in disposable copies, which keep ordinary edits out of your checkout but are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies but no other files that Git ignores. Environment variables that look like credentials are removed, except that the model keeps those of its own provider. Use a container for specs and models you do not trust.
+> **The model and its probes run shell commands with your permissions.** They work in disposable copies, which keep ordinary edits out of your checkout but are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies but no other files that Git ignores. Environment variables that look like credentials are removed from their commands. Use a container for specs and models you do not trust.
 
 1. After all finish checks pass in `active` mode, the model reads the spec and the change in a copy of the project and writes up to three small probes.
 2. The harness runs each probe again in a fresh copy. A probe that passes, or that does not compile or load, is dropped. If none is left, the build finishes without an interruption.

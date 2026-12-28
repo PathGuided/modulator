@@ -146,7 +146,7 @@ Capability flags come from headless runtime verification on OpenCode `1.18.31` (
 modulator witness --spec spec.md --model provider/model
 ```
 
-Another model then tries to break the uncommitted changes, and you get only the failures that Modulator reproduced. It needs Pi on `PATH`, and the provider bills the requests. See [options and exit codes](../cli-and-configuration.md#standalone-witness-check-modulator-witness).
+Another model then tries to break the uncommitted changes, and you get only the failures that Modulator reproduced. It needs Pi installed, and the provider bills the requests. See [options and exit codes](../cli-and-configuration.md#standalone-witness-check-modulator-witness).
 
 ## After a compaction
 

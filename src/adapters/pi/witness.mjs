@@ -6,10 +6,14 @@
 import { execFile } from 'node:child_process';
 import { constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { constants as osConstants } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
+import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
+import { loadHostPi } from './host-pi.mjs';
+import { openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { clipText, createIsolatedWorkspace, resolveExternalBaseDir } from './isolated-review.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import { extraCheckModel, hasChange, runPiOnce } from './spawn-review.mjs';
@@ -328,6 +332,170 @@ async function runProbe(probe, { root, baseSha, baseline, scratchDir, signal, en
   }
 }
 
+// ---------------- Running a search ----------------
+
+// Both ways take the same request: send `prompt` to `model` in the copy `cwd`, pass each finished message
+// to `onMessage`, and end every process that the search started. Commands get `env` without the checkout,
+// and `marks`. They resolve to `{ error, usage }`.
+
+// Pi reads more output of a command that ended while something in the background keeps it open, until it is quiet this long.
+const OUTPUT_GRACE_MS = 100;
+
+/**
+ * Pi's `bash` tool, running its commands with `env` alone. What a command leaves in the background lives
+ * until `stop`, so that a server started by one command can be used by the next.
+ */
+export function searchShell(piAgent, cwd, env, { waitForJobs = !POSIX } = {}) {
+  const children = new Set();
+  const groups = new Set(); // Of shells that ended and left processes behind.
+  let stopped = false;
+
+  // The `env` that Pi passes here is this process's whole environment, credentials included, so it is not used.
+  function exec(command, dir, { onData, signal, timeout }) {
+    return new Promise((resolvePromise, reject) => {
+      if (stopped || signal?.aborted) return reject(new Error('aborted'));
+      // Windows taskkill /T needs a live parent. Report the command status before waiting for
+      // background jobs. Bash combines command output on stdout and keeps the original stderr
+      // for the status, so commands may still redirect their own stdout and stderr.
+      const script = waitForJobs ? `exec 9>&2 2>&1
+trap 'printf "%d\\n" "$?" >&9; wait' EXIT
+${command}` : command;
+      const child = spawnPi('bash', ['-c', script], { cwd: dir, env, detached: POSIX, stdio: ['ignore', 'pipe', 'pipe'] });
+      children.add(child);
+      let ended = false;
+      let timedOut = false;
+      let grace = null;
+      let status;
+      let settled = false;
+      const end = () => {
+        ended = true;
+        stopPi(child);
+      };
+      const timer = timeout > 0 && setTimeout(() => {
+        timedOut = true;
+        end();
+      }, Math.min(timeout * 1000, 2 ** 31 - 1));
+      signal?.addEventListener('abort', end, { once: true });
+      const settle = () => {
+        settled = true;
+        clearTimeout(timer);
+        clearTimeout(grace);
+        signal?.removeEventListener('abort', end);
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      };
+      const finish = () => {
+        if (settled) return;
+        settle();
+        if (signal?.aborted) reject(new Error('aborted'));
+        else if (timedOut) reject(new Error(`timeout:${timeout}`)); // Pi's tool reads the seconds from this.
+        else resolvePromise({ exitCode: status ?? child.exitCode ?? 128 + (osConstants.signals[child.signalCode] ?? 0) });
+      };
+      if (waitForJobs && child.stderr) {
+        createInterface({ input: child.stderr }).on('line', line => {
+          if (settled) return;
+          if (!/^\d+$/.test(line)) return onData(Buffer.from(line + '\n'));
+          status = Number(line);
+          grace ??= setTimeout(finish, OUTPUT_GRACE_MS);
+        });
+      }
+      for (const stream of waitForJobs ? [child.stdout] : [child.stdout, child.stderr]) {
+        stream?.on('data', chunk => {
+          onData(chunk);
+          if (!ended) grace?.refresh();
+        });
+      }
+      child.once('error', error => {
+        settle();
+        reject(error);
+      });
+      child.once('exit', () => {
+        if (!settled) grace ??= setTimeout(finish, OUTPUT_GRACE_MS);
+        // Windows can reuse the PID of an ended shell, and finds nothing that the shell left.
+        if (!POSIX) return children.delete(child);
+        try {
+          process.kill(-child.pid, 0);
+          groups.add(child.pid);
+        } catch { /* Nothing is left in its group. */ }
+      });
+      child.once('close', finish);
+    });
+  }
+
+  return {
+    tool: piAgent.createBashToolDefinition(cwd, { operations: { exec }, exposeSessionEnvironment: false }),
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      if (stopPi(...children)) return;
+      // No process table. If the exited shell's PID is occupied again, the group number may
+      // belong to a new launch. Only signal the group when the old leader is still absent.
+      for (const group of groups) {
+        try { process.kill(group, 0); } catch (error) {
+          if (error.code !== 'ESRCH') continue;
+          try { process.kill(-group, 'SIGKILL'); } catch { /* Already gone. */ }
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Pi runs `rg` and `fd` for `grep` and `find` with this process's whole environment. Where a file in the copy
+ * could start in their place, through a relative folder on PATH or because Windows looks in the current
+ * folder first, the search does without these two tools.
+ */
+function searchTools() {
+  const safe = POSIX && (process.env.PATH ?? '').split(delimiter).every(dir => isAbsolute(dir));
+  return ['read', 'bash', 'write', ...(safe ? ['grep', 'find'] : []), 'ls'];
+}
+
+/**
+ * The default way to run a search: a Pi conversation inside this process. The model request is made
+ * here, so the commands of the search get no credential at all. An extension passes its own `piAgent`,
+ * `modelRegistry` and model. Other callers use the installed Pi and the logins that it has saved.
+ */
+export function searchInSession({ piAgent = null, modelRegistry = null, currentModel = null } = {}) {
+  return async ({ model, thinking, cwd, env, marks, prompt, signal, onMessage }) => {
+    const pi = piAgent ?? (await loadHostPi()).piAgent;
+    const { modelRuntime, close } = await openModelRuntime(pi, modelRegistry);
+    let shell = null;
+    try {
+      const resolved = resolveSessionModel({ piAgent: pi, modelRuntime, reference: model, current: currentModel });
+      let result = resolved;
+      if (!resolved.error) {
+        shell = searchShell(pi, cwd, { ...isolatedEnv(env, cwd), ...marks });
+        result = await runInProcessSession({
+          piAgent: pi, modelRuntime, cwd, model: resolved.model, thinking,
+          tools: searchTools(), customTools: [shell.tool], input: prompt, signal, onMessage,
+        });
+      }
+      const { error, usage } = result;
+      return { error: error && `Pi could not run the search: ${error}`, usage };
+    } finally {
+      shell?.stop();
+      await close();
+    }
+  };
+}
+
+/**
+ * The other way: start the program named `pi` on PATH. dsh uses it so as not to load Pi into itself, and
+ * Claude Code puts its own program of that name there. The program gets the credential of its provider.
+ */
+export async function searchWithPiProgram({ model, thinking, cwd, env, marks, prompt, signal, onMessage }) {
+  const { launchError, code, reason, stderr, usage } = await runPiOnce([
+    '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '--no-mcp', '--no-skills',
+    '--no-prompt-templates', '--no-themes', '--no-context-files', '--tools', 'read,bash,write,grep,find,ls',
+    // Pi can treat a qualified name alone as a model ID on another signed-in provider.
+    ...(model.includes('/') ? ['--provider', model.split('/', 1)[0]] : []),
+    '--model', model, ...(thinking ? ['--thinking', thinking] : []), '-p',
+  ], { cwd, env: { ...isolatedEnv(env, cwd, model), ...marks }, input: prompt, signal, onMessage });
+  const error = launchError !== undefined ? `Pi did not start: ${launchError}`
+    : code !== 0 ? `Pi exited (${code ?? reason}) ${stderr}`.trim() : null;
+  return { error, usage };
+}
+
 // ---------------- Search ----------------
 
 /** What the other model is asked to do. A host that runs the search itself uses this too. */
@@ -417,10 +585,12 @@ function limitTo(remainingMs, signal) {
  * Let `model` look for counterexamples to the change in `root`. Resolves to `{ model, witnesses, dispose }`
  * with the probes that also failed here, or to `{ skipped }` with the reason, both with `usage` if a
  * request was made. The caller must call `dispose` when it no longer needs the probes. Never rejects.
+ * `runSearch` is how the other model runs, see "Running a search".
  */
 export async function findWitnesses({
   root, baseSha = null, baseline = null, scratchDir = null, model: reference, thinking: buildThinking = null, task = '',
   reviewDepth = 0, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
+  runSearch = searchInSession(),
 }) {
   const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness', env });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
@@ -445,19 +615,13 @@ export async function findWitnesses({
 
     const timeoutMs = searchTimeoutMs(env);
     const searchTimeout = AbortSignal.timeout(timeoutMs);
-    // A Modulator in the other model's own Pi sessions must not start more reviews.
+    // A Modulator that the other model starts must not start more reviews.
     const depth = String(reviewDepth + 1);
     let listed = null;
-    const { launchError, code, reason, stderr, usage } = await runPiOnce([
-      '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '--no-mcp', '--no-skills',
-      '--no-prompt-templates', '--no-themes', '--no-context-files', '--tools', 'read,bash,write,grep,find,ls',
-      // Pi can treat a qualified name alone as a model ID on another signed-in provider.
-      ...(model.includes('/') ? ['--provider', model.split('/', 1)[0]] : []),
-      '--model', model, ...(thinking ? ['--thinking', thinking] : []), '-p',
-    ], {
-      cwd: adversary.path, input: searchPrompt({ task, witnessDir }), signal: AbortSignal.any([limit, searchTimeout]),
-      env: { ...isolatedEnv(env, adversary.path, model), MODULATOR_REVIEW_DEPTH: depth, PI_MODULATOR_REVIEW_DEPTH: depth },
-      stopLeftovers: true,
+    const { error, usage } = await runSearch({
+      model, thinking, cwd: adversary.path, env, prompt: searchPrompt({ task, witnessDir }),
+      marks: { MODULATOR_REVIEW_DEPTH: depth, PI_MODULATOR_REVIEW_DEPTH: depth },
+      signal: AbortSignal.any([limit, searchTimeout]),
       onMessage(message) {
         if (message?.role === 'assistant') listed = parseWitnessReply(message);
       },
@@ -465,8 +629,7 @@ export async function findWitnesses({
     if (usage) spent = { usage };
     limit.throwIfAborted();
     if (searchTimeout.aborted) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
-    if (launchError !== undefined) return { skipped: `Pi did not start: ${launchError}`, ...spent };
-    if (code !== 0) return { skipped: `Pi exited (${code ?? reason}) ${stderr}`.trim(), ...spent };
+    if (error) return { skipped: error, ...spent };
     if (!listed) return { skipped: 'the reply had no list of witnesses', ...spent };
 
     const witnesses = [];

@@ -1,4 +1,4 @@
-// Lets Claude Code look for witnesses in place of Pi. `findWitnesses` starts a program named `pi`, sends it
+// Lets Claude Code look for witnesses in place of Pi. `searchWithPiProgram` starts a program named `pi`, sends it
 // the prompt on stdin and reads Pi's event lines from its stdout. `witness.mjs` puts a small script with that
 // name on the PATH of one search. The script starts this file, which runs `claude -p` and translates its answer.
 // Usage: node witness-runner.mjs <script folder> <folder for probes> <model> [effort]

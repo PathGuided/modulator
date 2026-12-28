@@ -1,9 +1,14 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import {
   buildAmbiguityPrompt,
   cmdCheckSpec,
@@ -14,11 +19,40 @@ import {
   resolveSettledAnswers,
 } from '../src/cli/check-spec.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
+import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
+import { startStub } from './model-stub.mjs';
+import { answerNpmRoot } from './npm-root.mjs';
+
+const { piAgent } = await loadHostPi();
 
 function makeTempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), 'modulator-check-spec-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
+}
+
+function setEnv(t, variables) {
+  for (const [name, value] of Object.entries(variables)) {
+    const before = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (before === undefined) delete process.env[name];
+      else process.env[name] = before;
+    });
+  }
+}
+
+/** A local model server named in Pi's `models.json`, with no `pi` on PATH. Returns what it was asked. */
+async function installModels(t, dir, answer, providers, apiKey) {
+  const stub = await startStub(answer);
+  t.after(() => stub.close());
+  stub.writeModels(join(dir, 'agent'), providers, apiKey);
+  mkdirSync(join(dir, 'bin'));
+  answerNpmRoot(join(dir, 'bin'), piAgent);
+  // No `pi` to start. Windows keeps its PATH, which it needs to find Pi's library at all.
+  const path = process.platform === 'win32' ? {} : { PATH: `${join(dir, 'bin')}:/usr/bin:/bin` };
+  setEnv(t, { PI_CODING_AGENT_DIR: join(dir, 'agent'), ...path });
+  return stub.requests;
 }
 
 test('parseAmbiguityList handles fenced JSON, thinking prefixes, deduplication, and maxItems cap', () => {
@@ -140,60 +174,27 @@ test('check-spec preserves a dangling output symlink unless forced', { skip: pro
   assert.equal(readFileSync(flags.out, 'utf8'), 'Retry up to three times.');
 });
 
-test('modulator check-spec CLI runs --no-tools Pi with scrubbed credentials and writes settled spec offline', async (t) => {
+test('modulator check-spec asks the named provider once without tools and writes settled spec offline', async (t) => {
   const dir = makeTempDir(t);
   const specPath = join(dir, 'spec.md');
   writeFileSync(specPath, '# Outbox Spec\n\nCopy correlation_id from the event.\n');
 
-  const bin = join(dir, 'bin');
-  mkdirSync(bin);
-  const capture = join(dir, 'pi-capture.json');
-  writeFileSync(join(bin, 'pi'), `#!/usr/bin/env node
-const fs = require('node:fs');
-fs.writeFileSync(${JSON.stringify(capture)}, JSON.stringify({
-  argv: process.argv.slice(2),
-  stdin: fs.readFileSync(0, 'utf8'),
-  foreignKey: process.env.ANTHROPIC_API_KEY ?? null,
-  modelKey: process.env.OPENAI_API_KEY ?? null,
-}));
-const reply = JSON.stringify({
-  items: [{
-    quote: 'Copy correlation_id from the event.',
-    situation: 'Input has top-level correlation_id and payload.correlation_id.',
-    reading_a: 'Read top-level input.correlation_id.',
-    reading_b: 'Read nested input.payload.correlation_id.',
-    model_default: 'A',
-  }],
-});
-console.log(JSON.stringify({
-  type: 'message_end',
-  message: {
-    role: 'assistant',
-    stopReason: 'stop',
-    usage: { cost: { total: 0.0042 } },
-    content: [{ type: 'text', text: reply }],
-  },
-}));
-`, { mode: 0o755 });
-
-  const prev = {
-    PATH: process.env.PATH,
-    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
-    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  };
-  t.after(() => {
-    for (const [k, v] of Object.entries(prev)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
+  const reply = JSON.stringify({
+    items: [{
+      quote: 'Copy correlation_id from the event.',
+      situation: 'Input has top-level correlation_id and payload.correlation_id.',
+      reading_a: 'Read top-level input.correlation_id.',
+      reading_b: 'Read nested input.payload.correlation_id.',
+      model_default: 'A',
+    }],
   });
-  process.env.PATH = bin + delimiter + prev.PATH;
-  process.env.ANTHROPIC_API_KEY = 'should-be-stripped';
-  process.env.OPENAI_API_KEY = 'openai-ok';
+  setEnv(t, { CHECK_SPEC_KEY: 'the-key-of-own' });
+  // A literal ID matching the capped thinking suffix must not divert the request.
+  const requests = await installModels(t, dir, () => ({ text: reply, tokens: 4 }), { own: ['gpt', 'gpt:high'] }, '$CHECK_SPEC_KEY');
 
   let stdout = '';
   let stderr = '';
-  const code = await runCli(['check-spec', specPath, '--model', 'openai/gpt-5', '--json'], {
+  const code = await runCli(['check-spec', specPath, '--model', 'own/gpt:max', '--json'], {
     stdout: (s) => { stdout += s; },
     stderr: (s) => { stderr += s; },
   });
@@ -201,15 +202,14 @@ console.log(JSON.stringify({
   const res = JSON.parse(stdout);
   assert.equal(res.ok, true);
   assert.equal(res.items.length, 1);
-  assert.equal(res.cost_usd, 0.0042);
+  assert.equal(res.cost_usd, 0.004);
 
-  const seen = JSON.parse(readFileSync(capture, 'utf8'));
-  assert.ok(seen.argv.includes('--no-tools'));
-  assert.equal(seen.argv[seen.argv.indexOf('--provider') + 1], 'openai');
-  assert.equal(seen.foreignKey, null);
-  assert.equal(seen.modelKey, 'openai-ok');
+  assert.equal(requests.length, 1);
+  assert.deepEqual([requests[0].model, requests[0].tools, requests[0].thinking], ['own/gpt', [], 'high'], 'max is lowered');
+  assert.equal(requests[0].authorization, 'Bearer the-key-of-own');
+  assert.match(requests[0].prompt, /Copy correlation_id from the event\./);
 
-  // Offline settlement pass: apply --items + --answers -> --out without calling Pi again.
+  // Offline settlement pass: apply --items + --answers -> --out without calling a model again.
   const itemsPath = join(dir, 'items.json');
   const answersPath = join(dir, 'answers.json');
   const outPath = join(dir, 'settled-spec.md');
@@ -244,6 +244,62 @@ console.log(JSON.stringify({
     cmdCheckSpec([specPath], {}, { stdout: () => {}, stderr: () => {} }, { env: { MODULATOR_REVIEW_DEPTH: '1' } }),
     /cannot start check-spec/,
   );
+});
+
+// node --test --test-name-pattern='model failure' test/check-spec.test.mjs
+test('check-spec reports a timeout, a model failure and a model of another provider', async (t) => {
+  const dir = makeTempDir(t);
+  const spec = join(dir, 'spec.md');
+  writeFileSync(spec, 'Retry up to three times.');
+  const requests = await installModels(t, dir, ({ model }) => model === 'own/slow' ? { hang: true } : { error: 'no access' },
+    { own: ['slow', 'refused'], gateway: ['acme/demo'] });
+  const error = async (...flags) => {
+    let output = '';
+    assert.equal(await runCli(['check-spec', spec, '--cwd', dir, '--json', ...flags], { stdout: text => { output += text; } }), 1);
+    return JSON.parse(output).error;
+  };
+  assert.equal(await error('--model', 'own/slow', '--timeout-ms', '1500'), 'Spec check timed out after 1500ms.');
+  assert.match(await error('--model', 'own/refused'), /no access/);
+  const asked = requests.length;
+  assert.match(await error('--model', 'acme/demo'), /acme/);
+  assert.equal(requests.length, asked, 'another provider with a model of that name is not asked');
+});
+
+for (const source of ['HTTP_PROXY', 'the httpProxy setting of Pi']) test(`check-spec sends its request through the proxy that ${source} names`, async (t) => {
+  const dir = makeTempDir(t);
+  const spec = join(dir, 'spec.md');
+  writeFileSync(spec, 'Retry up to three times.');
+  const stub = await startStub(() => ({ text: '{"items":[]}' }));
+  t.after(() => stub.close());
+  // The host name never resolves, so only the proxy can deliver the request.
+  stub.writeModels(join(dir, 'agent'), { own: ['model'] }, 'stub-key', 'http://model.invalid');
+
+  const proxy = createServer();
+  const tunnels = [];
+  proxy.on('connect', (request, socket) => {
+    tunnels.push(request.url);
+    const server = connect(Number(new URL(stub.url).port), '127.0.0.1', () => {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      server.pipe(socket).pipe(server);
+    });
+    server.on('error', () => socket.destroy());
+    socket.on('error', () => server.destroy());
+    t.after(() => socket.destroy());
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  t.after(() => proxy.close());
+  const url = `http://127.0.0.1:${proxy.address().port}`;
+  const fromEnv = source === 'HTTP_PROXY';
+  if (!fromEnv) writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ httpProxy: url }));
+
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url)), 'check-spec', spec, '--model', 'own/model', '--cwd', dir, '--json',
+  ], { env: {
+    HOME: dir, PATH: process.env.PATH, PI_CODING_AGENT_DIR: join(dir, 'agent'),
+    ...(fromEnv ? { HTTP_PROXY: url } : {}),
+  } });
+  assert.equal(JSON.parse(stdout).ok, true);
+  assert.deepEqual(tunnels, ['model.invalid:80']);
 });
 
 test('extractRepositoryContracts grounds check-spec prompts in existing repository exports and conventions', async (t) => {
