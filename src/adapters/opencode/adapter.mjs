@@ -31,7 +31,6 @@ import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRol
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import { formatModulatorNotes } from '../reminder-format.mjs';
 import { ruleDescriptions } from '../activity-line.mjs';
-import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
 import { transformOutput } from '../dsh/adapter.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { createEngine } from '../../core/index.mjs';
@@ -83,7 +82,6 @@ export const OPENCODE_BUILT_IN_RULES = Object.freeze({
 /** What differs between the hosts. `plugin-v2.mjs` holds the values of OpenCode 2.x, and `../kilo/` those of Kilo Code. */
 const OPENCODE_1_HOST = Object.freeze({
   name: 'OpenCode',
-  envPrefix: 'OPENCODE_MODULATOR',
   adapter_id: 'opencode',
   display_name: 'OpenCode Adapter',
   capabilities: OPENCODE_VERIFIED_CAPABILITIES,
@@ -741,12 +739,18 @@ const OPTION_TYPES = Object.freeze({
 });
 
 /**
+ * The host cannot run every check of the shipped stack packs. A stack that the project names must not stop the
+ * session for this, so its rules count as loaded automatically: those that cannot run are left out and named.
+ */
+export const optionalShippedStacks = (packs, packsDir = DEFAULT_BUNDLED_PACKS_DIR) => packsDir === DEFAULT_BUNDLED_PACKS_DIR
+  ? packs.map((loaded) => loaded.pack.layer === 'stack' ? { ...loaded, default_pack: true } : loaded) : packs;
+
+/**
  * Parse and validate plugin configuration from OpenCode context, explicit options, and env vars.
  * Fails closed on invalid role or mode values.
  */
-export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = process.env, host = OPENCODE_1_HOST) {
-  const readEnv = (name) => pickEnv(env, `${host.envPrefix}_${name}`, `MODULATOR_${name}`);
-  const sourceOf = (option, name) => options[option] != null ? `plugin option "${option}"` : `${host.envPrefix}_${name}`;
+export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = process.env) {
+  const sourceOf = (option, name) => options[option] != null ? `plugin option "${option}"` : name;
   const cwd = resolve(options.cwd ?? ctx?.directory ?? ctx?.worktree ?? process.cwd());
   for (const [option, [isValid, expected]] of Object.entries(OPTION_TYPES)) {
     if (options[option] != null && !isValid(options[option])) {
@@ -754,35 +758,23 @@ export function resolveOpenCodePluginConfig(ctx = {}, options = {}, env = proces
     }
   }
 
-  const rawRole = options.role ?? readEnv('ROLE') ?? 'chat';
+  const rawRole = options.role ?? env.MODULATOR_ROLE ?? 'chat';
   if (!ROLE_SET.has(rawRole)) {
     throw new Error(
-      `Invalid ${sourceOf('role', 'ROLE')} "${rawRole}": expected chat, build, or review`,
+      `Invalid ${sourceOf('role', 'MODULATOR_ROLE')} "${rawRole}": expected chat, build, or review`,
     );
   }
 
-  const rawMode = options.mode ?? readEnv('MODE') ?? null;
+  const rawMode = options.mode ?? env.MODULATOR_MODE ?? null;
   if (rawMode !== null && !RUN_MODE_SET.has(rawMode)) {
     throw new Error(
-      `Invalid ${sourceOf('mode', 'MODE')} "${rawMode}": expected active, silent, or off`,
+      `Invalid ${sourceOf('mode', 'MODULATOR_MODE')} "${rawMode}": expected active, silent, or off`,
     );
   }
 
-  const envStacks = parseStackChoice(readEnv('STACK'));
-  const optStacks = Array.isArray(options.stacks) ? options.stacks : null;
-  const stacks = optStacks || envStacks ? [...new Set([...(optStacks ?? []), ...(envStacks ?? [])])] : null;
-
-  const envDisabled = parseCommaList(readEnv('DISABLE_RULES'));
-  const optDisabled = Array.isArray(options.disabledRules) ? options.disabledRules : [];
-  const disabledRules = [...new Set([...optDisabled, ...envDisabled])];
-
-  const rawStateEnv = readEnv('STATE_DIR');
-  const stateDir = resolve(
-    options.stateDir ??
-      (typeof rawStateEnv === 'string' && rawStateEnv.trim()
-        ? rawStateEnv.trim()
-        : defaultStateDir()),
-  );
+  const stacks = Array.isArray(options.stacks) ? [...new Set(options.stacks)] : null;
+  const disabledRules = Array.isArray(options.disabledRules) ? [...new Set(options.disabledRules)] : [];
+  const stateDir = resolve(options.stateDir ?? (env.MODULATOR_STATE_DIR?.trim() || defaultStateDir()));
 
   const packsDir = options.packsDir ? resolve(options.packsDir) : DEFAULT_BUNDLED_PACKS_DIR;
   const includeUniversal = options.includeUniversal;
@@ -1614,7 +1606,7 @@ export function createOpenCodeHookController({
  * Fails closed on invalid config, unsupported capabilities (Guarantee 2), or broken packs.
  */
 export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = process.env, host = OPENCODE_1_HOST) {
-  const config = resolveOpenCodePluginConfig(ctx, options, env, host);
+  const config = resolveOpenCodePluginConfig(ctx, options, env);
 
   // Visible off switch: return no-op hooks without activating rules or mutating anything.
   if (config.mode === 'off') {
@@ -1688,7 +1680,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
       localOnly: discovery.config?.local_only !== false,
     });
 
-  const resolution = resolvePacks(discovery.packs, {
+  const resolution = resolvePacks(optionalShippedStacks(discovery.packs, config.packsDir), {
     registry,
     capabilities: baseCapabilities,
     trustStore,
@@ -1710,10 +1702,9 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     const unsupported = resolution.issues
       .filter((i) => i.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY)
       .map((i) => i.rule_id);
-    // The variable replaces the current list, so the suggestion keeps the rules that are already in it.
     const hint = unsupported.length === 0 ? '' :
-      `\n\nTo run the other rules on ${host.name}, disable or replace these rules:\n` +
-      `  ${host.envPrefix}_DISABLE_RULES=${[...new Set([...config.disabledRules, ...unsupported])].sort().join(',')}`;
+      `\n\nTo run the other rules on ${host.name}, replace these rules or add them to "disabled_rules" in ` +
+      `.modulator/config.json: ${[...new Set(unsupported)].sort().join(', ')}`;
     throw new Error(
       `${host.name} modulator activation failed closed:\n- ${resolution.errors.join('\n- ')}${hint}`,
     );
