@@ -24,6 +24,7 @@ import {
   createEngine,
   mergeTraceIncompleteReasons,
 } from '../src/core/index.mjs';
+import { computeScorecard } from '../src/eval/scorecard.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = resolve(HERE, 'fixtures');
@@ -407,6 +408,18 @@ describe('Golden scenarios from test/fixtures/scenarios.replay-obligations.json'
     assert.equal(updatedOrig.response.observed_at_turn, 15);
     assert.equal(updatedOrig.response.turns_after_delivery, 13);
     assert.equal(updatedOrig.response.cleared_finish_gate, true);
+
+    const refusal = allRecs.find((r) => r.record_id === finBefore.decision.actions[0].record_id);
+    assert.equal(refusal.delivery.status, 'delivered');
+    assert.equal(refusal.response.status, 'late_pass');
+    assert.equal(refusal.response.deadline_turn, 12);
+    assert.equal(computeScorecard([updatedOrig, refusal]).overall.response_rates.mean_turns_after_delivery, 10);
+    assert.equal(refusal.response.turns_after_delivery, 10);
+
+    // Older records measured the refusal from the original trigger.
+    const earlier = structuredClone(refusal);
+    earlier.response.turns_after_delivery = 13;
+    assert.equal(computeScorecard([earlier]).overall.response_rates.mean_turns_after_delivery, 10);
 
     // Turn 16 finish attempt: migration gate is now cleared (no refusal!)
     const finAfter = runWithAdapter(engine, adapter, makeEvent({
