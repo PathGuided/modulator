@@ -4,6 +4,8 @@
 //   2. Explicit vacuous 0-test runs (`ℹ tests 0`, `0 tests, 0 failures`, `collected 0 items`,
 //      `running 0 tests`, `[no test files]`, `testing: warning: no tests to run`, `No tests found`).
 
+import { splitShellCommand } from '../../shell-command.mjs';
+
 const RE_TEST_COMMAND =
   /(?:^|[\s;&|])(?:node\s+--test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+test|vitest\b|jest\b|mocha\b|pytest\b|python3?\s+-m\s+(?:pytest|unittest)|uv\s+run\s+(?:--\S+\s+)*pytest\b|mix\s+test\b|cargo\s+test\b|go\s+test\b)/;
 
@@ -38,6 +40,34 @@ function stripShellHeredocsAndQuotes(command) {
     .replace(/"(?:\\.|[^"\\])*"/g, '""');
 }
 
+// Only exempt a direct capture followed by an expansion of the same value.
+// Leave ambiguous shell constructs to the usual masking checks.
+function reportsTestStatus(cmd) {
+  if (!cmd.includes('=$?')) return false;
+  const parsed = splitShellCommand(cmd);
+  if (!parsed || parsed.nested) return false;
+  const { commands } = parsed;
+  const runner = commands.findLastIndex(({ text }) => RE_TEST_COMMAND.test(stripShellHeredocsAndQuotes(text)));
+  if (runner < 0 || ![';', '\n'].includes(commands[runner].operator)) return false;
+
+  const capture = commands[runner + 1];
+  const name = /^([A-Za-z_]\w*)=\$\?$/.exec(capture?.text)?.[1];
+  if (!name || ![';', '\n'].includes(capture.operator)) return false;
+
+  const overwrite = new RegExp(`(?:^|\\s)${name}\\+?=`);
+  const expansion = new RegExp(`\\$(?:${name}\\b|\\{${name}\\})`);
+  for (const { text, operator } of commands.slice(runner + 2)) {
+    if (/^(?:echo|printf|exit)\s/.test(text)) {
+      // Single quotes and backslashes can make a dollar sign literal.
+      const args = text.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g,
+        part => part.startsWith('"') ? part.replace(/\\./g, '-') : '-');
+      if (expansion.test(args)) return true;
+    } else if (overwrite.test(text) || /^unset\s/.test(text)) return false;
+    if (/^exit\b/.test(text) || ['&&', '||', '&'].includes(operator)) return false;
+  }
+  return false;
+}
+
 export function analyzeTestCommandMasking(command) {
   const cmd = String(command ?? '').trim();
   if (!cmd) {
@@ -52,8 +82,11 @@ export function analyzeTestCommandMasking(command) {
   const hasPipefail = /\bset\s+-o\s+pipefail\b/.test(shellOnly);
   const stripped = shellOnly.replace(/^set\s+-o\s+pipefail\s*&&\s*/, '');
   const lastTestMatch = testMatches[testMatches.length - 1];
-  const fromFirstTest = shellOnly.slice(testMatches[0].index);
-  const fromLastTest = shellOnly.slice(lastTestMatch.index);
+  // Filters used to display a log after capture cannot mask the saved status.
+  const runnerEnd = lastTestMatch.index + lastTestMatch[0].length;
+  const end = reportsTestStatus(cmd) ? runnerEnd : shellOnly.length;
+  const fromFirstTest = shellOnly.slice(testMatches[0].index, end);
+  const fromLastTest = shellOnly.slice(runnerEnd, end);
 
   if (/\|\|\s*(?:true|:)\s*$/.test(stripped)) {
     return { isTestCommand: true, masked: true, reason: 'trailing `|| true`' };
@@ -67,6 +100,9 @@ export function analyzeTestCommandMasking(command) {
     .replace(/;\s*(?:do|then|done|fi|else|elif)\b/g, ' ');
   if (/;\s*[^#\s]/.test(afterTestNoLoops)) {
     return { isTestCommand: true, masked: true, reason: 'trailing `; <command>` overwriting `$?`' };
+  }
+  if (/\n\s*[A-Za-z_]\w*=\$\?/.test(fromLastTest)) {
+    return { isTestCommand: true, masked: true, reason: 'saved test status may be lost' };
   }
 
   if (!hasPipefail && /\|\s*(?:head|tail|grep|egrep|fgrep|cat|awk|sed|wc)\b/.test(fromFirstTest)) {
