@@ -168,6 +168,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (!RE_PATH_NOT_FOUND.test(event.output_excerpt)) {
         return detectorResult(false);
       }
+      if (event.observations?.facts?.missing_path_unknown === true) return detectorResult(false);
       const nearby = extractNearbyFact(event);
       return detectorResult(true, nearby ? { facts: { nearby } } : {});
     },

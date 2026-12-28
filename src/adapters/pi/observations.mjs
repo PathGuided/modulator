@@ -3245,6 +3245,8 @@ export function captureObservationsForEvent({
         missing.push(cap.missing);
       }
     }
+    // The words can come from a failing test, or name a path outside the project.
+    if (isError && tool === 'bash' && !facts.nearby && RE_PATH_NOT_FOUND.test(outputExcerpt)) facts.missing_path_unknown = true;
   }
 
   captureStackObservations({
