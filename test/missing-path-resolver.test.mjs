@@ -120,6 +120,37 @@ describe('missing-path alias & morphological stem resolver', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  // node --test --test-name-pattern='optional shell hint' test/missing-path-resolver.test.mjs
+  it('keeps observations complete when an optional shell hint points outside the checkout', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'modulator-missing-path-'));
+    try {
+      const obs = captureObservationsForEvent({
+        cwd: dir, eventType: 'tool_result', tool: 'bash', command: 'ls ../report', isError: true,
+        outputExcerpt: "ls: cannot access '../report': No such file or directory",
+      });
+      assert.equal(obs.facts?.nearby, undefined);
+      assert.deepEqual(obs.missing_observations ?? [], []);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // node --test --test-name-pattern='shell command names a missing path' test/missing-path-resolver.test.mjs
+  it('lists nearby files when a shell command names a missing path', () => {
+    const dir = makeMonorepo();
+    try {
+      const nearby = (outputExcerpt) => captureObservationsForEvent({
+        cwd: dir, eventType: 'tool_result', tool: 'bash', command: 'grep -n seat x', isError: true, outputExcerpt,
+      }).facts?.nearby;
+      for (const output of [
+        'grep: dist/seat-prorate.js: No such file or directory\n\nCommand exited with code 2',
+        "src/a.go:1: ok\nls: cannot access 'dist/seat-prorate.js': No such file or directory",
+      ]) assert.equal(nearby(output)?.[0], 'packages/billing/src/seat-prorate.mjs', output);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('isTestFilePath', () => {
