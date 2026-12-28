@@ -27,9 +27,9 @@ import {
 } from '../../detectors/helpers.mjs';
 import { collectCheckoutInventory, commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
-  filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
+  extractTestFileTargets, filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
-  pytestInvocation, pythonToolInvocation, testCaseName, unwrapCommand, withoutToolExtension,
+  pytestInvocation, pythonToolInvocation, testCaseName, testCheckKey, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
 import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
@@ -2692,6 +2692,83 @@ export function extractTestRunObservation({
     ...(passedCases.length > 0 && passed !== null ? { passed_cases: boundedPassingCases(passedCases, failedCases) } : {}),
     ...(casesOmitted ? { cases_omitted: true } : {}),
   };
+}
+
+/**
+ * Identify test check keys whose explicit file target(s) no longer exist on disk AND did not
+ * exist at `baseRef` (default `HEAD`). Fails closed on git errors or tracked files so deleting
+ * a pre-existing repository test can never retire a green-checkpoint obligation.
+ */
+export function findRetiredScratchTestChecks({
+  cwd,
+  commands = [],
+  baseRef = 'HEAD',
+  gitTimeoutMs = DEFAULT_GIT_TIMEOUT_MS,
+} = {}) {
+  if (!cwd || !Array.isArray(commands) || commands.length === 0) return [];
+  const root = checkoutRoot(cwd);
+  const candidates = [];
+  const uniquePaths = new Set();
+
+  for (const command of commands) {
+    if (typeof command !== 'string' || !command.trim()) continue;
+    const targets = extractTestFileTargets(command);
+    if (targets.length === 0) continue;
+    const relPaths = [];
+    let allDeleted = true;
+    for (const rel of targets) {
+      const checked = resolveInsideCheckout(root, resolve(cwd, rel), { literal: true });
+      if (!checked?.ok || !checked.relPath || checked.relPath === '.') {
+        allDeleted = false;
+        break;
+      }
+      if (existsSync(checked.absPath)) {
+        allDeleted = false;
+        break;
+      }
+      relPaths.push(checked.relPath);
+    }
+    if (!allDeleted || relPaths.length === 0) continue;
+    const key = testCheckKey(command);
+    if (!key || key.length > 1024) continue;
+    candidates.push({ key, relPaths });
+    for (const p of relPaths) uniquePaths.add(p);
+  }
+
+  if (candidates.length === 0) return [];
+
+  // Single git call to confirm none of the deleted targets existed at `baseRef`.
+  // Fails closed if Git fails or `baseRef` is unborn/missing.
+  let trackedAtBase;
+  try {
+    const out = execFileSync(
+      'git',
+      ['ls-tree', '-z', '--name-only', baseRef, '--', ...uniquePaths],
+      {
+        cwd: root,
+        env: gitEnv(),
+        encoding: 'utf8',
+        timeout: gitTimeoutMs,
+        maxBuffer: DEFAULT_GIT_MAX_BUFFER,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+    trackedAtBase = new Set(out.split('\0').filter(Boolean));
+  } catch {
+    return [];
+  }
+
+  const retired = [];
+  const seen = new Set();
+  for (const { key, relPaths } of candidates) {
+    if (seen.has(key)) continue;
+    if (relPaths.every((p) => !trackedAtBase.has(p))) {
+      seen.add(key);
+      retired.push(key);
+      if (retired.length >= 50) break;
+    }
+  }
+  return retired;
 }
 
 // ---------------- Node ESM Import-Error & Clean-Fix Observations ----------------

@@ -37,6 +37,7 @@ import {
   captureOutputSummary,
   captureStackObservations,
   checkoutRoot,
+  findRetiredScratchTestChecks,
   isGitDiffCommand,
   isPathOutsideCheckout,
   projectPath,
@@ -602,6 +603,8 @@ export function createPiHookController({
   const observedPassingCommands = new Set();
   const observedPassingCommandsSinceLastEdit = new Set();
   let hasEditedFile = false;
+  // Failing test commands observed in this build, checked at finish for deleted ephemeral scratch files.
+  const observedFailedTestCommands = new Set();
 
   const guardOn = (id) => isGuardEnabled(id, { model, disabledRules });
 
@@ -930,6 +933,7 @@ export function createPiHookController({
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     hasEditedFile = false;
+    observedFailedTestCommands.clear();
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1561,6 +1565,14 @@ export function createPiHookController({
 
     const { decision, outcomes } = await evaluateAndDeliver(v2Event, deliveryCtx, false);
 
+    if (!cancelled && !timedOut && Array.isArray(observations.test_runs)) {
+      for (const tr of observations.test_runs) {
+        if (tr?.passed === false && typeof tr.command === 'string' && tr.command.trim() && observedFailedTestCommands.size < 200) {
+          observedFailedTestCommands.add(tr.command.trim());
+        }
+      }
+    }
+
     if (!cancelled && !timedOut && !isError) {
       if ((toolName === 'edit' || toolName === 'write') && pathVal) {
         hasEditedFile = true;
@@ -1915,6 +1927,15 @@ export function createPiHookController({
       });
     }
 
+    const retiredTestChecks =
+      role === 'build' && observedFailedTestCommands.size > 0
+        ? findRetiredScratchTestChecks({
+            cwd: sessionCwd,
+            commands: [...observedFailedTestCommands],
+            baseRef: buildStart?.head || 'HEAD',
+          })
+        : [];
+
     // Witnesses come from another model and from running code, so a review by the build's own model adds little.
     const witnessReplacesReview = Boolean(witness?.replacesReview) && allowsExtraChecks();
     const observations = captureObservationsForEvent({
@@ -1928,6 +1949,7 @@ export function createPiHookController({
       extraFacts: {
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
         ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || rothermelReason ? { reviews_disabled: true } : {}),
+        ...(retiredTestChecks.length > 0 ? { retired_test_checks: retiredTestChecks } : {}),
         session_folder: resolveInsideCheckout(checkoutRoot(sessionCwd), sessionCwd, { literal: true }).relPath,
         ...shellFact(),
       },
