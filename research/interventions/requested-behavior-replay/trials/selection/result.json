@@ -1,0 +1,21 @@
+{
+  "planHash": "1e9a7c8d960edcdf0dda978899c1e3cf3c0f28614cce9058f411fec30697a114",
+  "date": "2026-12-28",
+  "scores": [
+    {
+      "model": "offline/selection",
+      "arm": "direct",
+      "marks": "PPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/selection",
+      "arm": "pairs",
+      "marks": "PPPPPPPPF",
+      "usd": 0
+    }
+  ],
+  "decision": "retire",
+  "finding": "Both authors found the same additional disagreement outside the three targeted behaviors. Neither isolated the three known failures. The wording change gained no decisions.",
+  "next": "Retire the wording change here. Preserve the new counterexample and distinguish newly found failures from coverage of the original request."
+}

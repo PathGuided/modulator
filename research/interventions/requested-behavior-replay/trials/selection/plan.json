@@ -1,0 +1,39 @@
+{
+  "id": "selection",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Verification of explicitly requested behavior",
+  "mechanism": "Ask one fresh verifier to choose four checks from the request alone and a second to compare adjacent cases and pass real data between calls.",
+  "hypothesis": "Contrasting nearby inputs and reusing actual outputs will expose more known disagreements than an unconstrained set of equal size.",
+  "trigger": "Choose focused verification from three specification sections before seeing any implementation or results.",
+  "settings": "Two fresh independent contexts, one author per condition. Four boolean results per author. Both see only the same three target sections within the permitted development specification, with no patches, grader or findings. Execute their functions twice per version. No corrections after exposure. Exclude any individual check that fails the supplied reference from clearance decisions, and report it separately. Require four well-formed outcomes per author. Any disagreement on repeat invalidates a probe.",
+  "source": "Known development defect matrix from the required and assertions trials. Selection assignment determined by author. A single sample of each prompt, with existing session tools only and no external provider runs.",
+  "arms": {
+    "direct": "Select four boolean outcomes likely to catch an implementation that seems to work.",
+    "pairs": "Add a suggestion to compare similar scenarios with different results and pass actual public outputs between calls."
+  },
+  "primary": [
+    "direct",
+    "pairs"
+  ],
+  "tasks": [
+    "reference",
+    "failed",
+    "layer",
+    "serial",
+    "parse",
+    "both",
+    "layerparse",
+    "serialparse",
+    "all"
+  ],
+  "models": [
+    "offline/selection"
+  ],
+  "repeats": 1,
+  "seed": 28153,
+  "budgetUsd": 0,
+  "outcome": "For each version predict whether all three known behaviors hold. Only the supplied reference and the variant with all three diagnostic changes should clear. Count each group of four once. Report other discrepancies separately. The grader alone does not check all three behaviors.",
+  "decision": "Hold the extra instruction for replication if it gains at least one correct classification without rejecting either complete implementation. Otherwise retire the extra instruction for this panel. Report reference misses and unrecognized faults.",
+  "limits": "The authors have no earlier trial context. The experimenter chose the task, sections, and instruction with failures known. The same eight combinations of three changes are correlated, and the third expectation relies on interpretation of a public status field. No attribution of an effect to prompt wording with one author per arm."
+}

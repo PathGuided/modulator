@@ -1,0 +1,128 @@
+{
+  "reference": {
+    "direct": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "failed": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "layer": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "serial": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "parse": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "both": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "layerparse": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "serialparse": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "all": {
+    "direct": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "pairs": [
+      true,
+      false,
+      true,
+      true
+    ]
+  }
+}

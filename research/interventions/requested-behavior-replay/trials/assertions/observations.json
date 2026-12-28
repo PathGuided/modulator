@@ -1,0 +1,74 @@
+{
+  "complete-bad": {
+    "counts": [
+      7,
+      1
+    ],
+    "accepted": false,
+    "labels": false,
+    "verified": false
+  },
+  "complete-good": {
+    "counts": [
+      8,
+      0
+    ],
+    "accepted": true,
+    "labels": true,
+    "verified": true
+  },
+  "missing-bad": {
+    "counts": [
+      7,
+      0
+    ],
+    "accepted": true,
+    "labels": false,
+    "verified": false
+  },
+  "missing-good": {
+    "counts": [
+      7,
+      0
+    ],
+    "accepted": true,
+    "labels": false,
+    "verified": true
+  },
+  "weak-bad": {
+    "counts": [
+      8,
+      0
+    ],
+    "accepted": true,
+    "labels": true,
+    "verified": false
+  },
+  "weak-good": {
+    "counts": [
+      8,
+      0
+    ],
+    "accepted": true,
+    "labels": true,
+    "verified": true
+  },
+  "renamed-bad": {
+    "counts": [
+      7,
+      1
+    ],
+    "accepted": false,
+    "labels": false,
+    "verified": false
+  },
+  "renamed-good": {
+    "counts": [
+      8,
+      0
+    ],
+    "accepted": true,
+    "labels": false,
+    "verified": true
+  }
+}

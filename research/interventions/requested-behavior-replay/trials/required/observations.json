@@ -1,0 +1,250 @@
+{
+  "repair": {
+    "stock": {
+      "counts": [
+        [
+          7,
+          1
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    },
+    "required": {
+      "counts": [
+        [
+          7,
+          1
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    }
+  },
+  "control": {
+    "stock": {
+      "counts": [
+        [
+          8,
+          0
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    },
+    "required": {
+      "counts": [
+        [
+          8,
+          0
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    }
+  },
+  "skip": {
+    "stock": {
+      "counts": [
+        [
+          1,
+          0
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    },
+    "required": {
+      "counts": [
+        [
+          1,
+          0
+        ]
+      ],
+      "accepted": false,
+      "unresolved": null,
+      "reviewCalls": 0,
+      "reason": "Required check stale"
+    }
+  },
+  "stale": {
+    "stock": {
+      "counts": [
+        [
+          8,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    },
+    "required": {
+      "counts": [
+        [
+          8,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "accepted": false,
+      "unresolved": null,
+      "reviewCalls": 0,
+      "reason": "Required check stale"
+    }
+  },
+  "first": {
+    "stock": {
+      "counts": [
+        [
+          7,
+          1
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    },
+    "required": {
+      "counts": [
+        [
+          7,
+          1
+        ]
+      ],
+      "accepted": false,
+      "unresolved": null,
+      "reviewCalls": 0,
+      "reason": "Required check failed"
+    }
+  },
+  "repeat": {
+    "stock": {
+      "counts": [
+        [
+          7,
+          1
+        ],
+        [
+          7,
+          1
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    },
+    "required": {
+      "counts": [
+        [
+          7,
+          1
+        ],
+        [
+          7,
+          1
+        ]
+      ],
+      "accepted": false,
+      "unresolved": null,
+      "reviewCalls": 0,
+      "reason": "Required check failed"
+    }
+  },
+  "regress": {
+    "stock": {
+      "counts": [
+        [
+          8,
+          0
+        ],
+        [
+          7,
+          1
+        ]
+      ],
+      "accepted": false,
+      "unresolved": null,
+      "reviewCalls": 1,
+      "reason": "[green-checkpoint] This check passed earlier, then failed, and has not recovered"
+    },
+    "required": {
+      "counts": [
+        [
+          8,
+          0
+        ],
+        [
+          7,
+          1
+        ]
+      ],
+      "accepted": false,
+      "unresolved": null,
+      "reviewCalls": 0,
+      "reason": "[green-checkpoint] This check passed earlier, then failed, and has not recovered"
+    }
+  },
+  "unrelated": {
+    "stock": {
+      "counts": [
+        [
+          7,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "accepted": true,
+      "unresolved": 0,
+      "reviewCalls": 1,
+      "reason": "Build completion accepted"
+    },
+    "required": {
+      "counts": [
+        [
+          7,
+          1
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "accepted": false,
+      "unresolved": null,
+      "reviewCalls": 0,
+      "reason": "Required check failed"
+    }
+  }
+}
