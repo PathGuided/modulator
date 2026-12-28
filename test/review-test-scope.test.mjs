@@ -73,6 +73,16 @@ test('review test scope checks what the local script runs before accepting a for
   save();
   assert.match(reviewTestScopeRefusal('npm test', cwd), /tsd --files/);
   assert.equal(reviewTestScopeRefusal('npm test -- --files index.test-d.ts', cwd), null);
+  scripts.posttest = 'jest';
+  save();
+  assert.match(reviewTestScopeRefusal('npm test', cwd), /tsd --files/);
+  assert.doesNotMatch(reviewTestScopeRefusal('npm test -- --files index.test-d.ts', cwd), /tsd --files/);
+  scripts.test = 'jest';
+  scripts.posttest = 'tsd';
+  save();
+  assert.doesNotMatch(reviewTestScopeRefusal('npm test', cwd), /tsd --files/);
+  assert.match(reviewTestScopeRefusal(focused, cwd), /tsd --files/);
+  delete scripts.posttest;
   scripts.test = 'node custom-runner.js';
   save();
   assert.ok(reviewTestScopeRefusal(focused, cwd));

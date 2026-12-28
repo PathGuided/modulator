@@ -127,16 +127,18 @@ function invocation(words, cwd, depth) {
     if (!scripts || typeof scripts[key] !== 'string') return SCRIPT.test(name) ? true : null;
     // Resolve a single manifest only. A cyclic chain must not repeatedly
     // parse an untrusted package.json or read scripts in a different project.
-    for (const prefix of ['pre', 'post']) {
+    const hookRefusal = prefix => {
       const hook = scripts[prefix + key];
-      const refusal = typeof hook === 'string' && broadCommand(hook, null, depth + 1);
-      if (refusal) return refusal;
-    }
+      return typeof hook === 'string' && broadCommand(hook, null, depth + 1);
+    };
+    const pre = hookRefusal('pre');
+    if (pre) return pre;
     const extra = args.slice(i + 1);
     const forwarded = tool === 'npm'
       ? parseNpmArgs(extra)?.forwarded ?? []
       : extra[0] === '--' ? extra.slice(1) : extra;
-    return broadCommand(scripts[key], null, depth + 1, forwarded) ?? SCRIPT.test(name);
+    const main = broadCommand(scripts[key], null, depth + 1, forwarded) ?? SCRIPT.test(name);
+    return main || hookRefusal('post') || false;
   }
   if (tool === 'node' || tool === 'nodejs' || tool === 'tsx') {
     const index = args.indexOf('--test');
