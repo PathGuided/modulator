@@ -88,7 +88,7 @@ When Modulator does something, one short line in the chat says what. There is no
   ⎿  Stop says: Modulator · checks passed, finish allowed
 ```
 
-To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
+To hide the lines, run `modulator config set notices off`. The checks stay on.
 
 `modulator summary` lists what Modulator did in the last session.
 
@@ -98,7 +98,7 @@ A held finish makes the model continue, which uses your plan or API credit like 
 
 ## Build without a spec
 
-`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Claude Code with `CLAUDE_MODULATOR_ROLE=build claude`.
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Claude Code with `MODULATOR_ROLE=build claude`.
 
 ## Update
 
@@ -128,7 +128,7 @@ Without the plugin, the hooks can come from a settings file, for example in CI. 
 
 ```json
 {
-  "env": { "CLAUDE_MODULATOR_ROLE": "build" },
+  "env": { "MODULATOR_ROLE": "build" },
   "hooks": {
     "SessionStart": [
       { "hooks": [{ "type": "command", "command": "node", "args": ["/path/to/modulator/src/adapters/claude-code/hook.mjs"], "timeout": 60 }] }
@@ -160,7 +160,7 @@ import { buildClaudeSettingsSnippet } from './src/adapters/claude-code/index.mjs
 console.log(JSON.stringify(buildClaudeSettingsSnippet({ role: 'build' }), null, 2));"
 ```
 
-`buildClaudeSettingsSnippet({ hookPath, role, secondLook })` takes an absolute `hookPath`, `role` as `chat` or `build`, and the model of the [second look](#isolated-review-and-second-look).
+`buildClaudeSettingsSnippet({ hookPath, role })` takes an absolute `hookPath` and `role` as `chat` or `build`.
 
 Register all six events. Without `PostToolUseFailure`, Modulator never sees a failing command, because Claude Code sends every nonzero exit code there.
 
@@ -215,52 +215,43 @@ Claude Code does not tell hooks which messages remain, so the adapter treats all
 
 ## Configuration
 
-A `CLAUDE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them in the `env` block of the settings file or in your shell.
+Your own settings for every project are in the user config, which `modulator config set <name> <value>` writes. Settings of one project are in its [`.modulator/config.json`](../cli-and-configuration.md).
 
-| Variable | Values | Default | Effect |
-| --- | --- | --- | --- |
-| `CLAUDE_MODULATOR_ROLE` / `MODULATOR_ROLE` | `chat`, `build` | `chat` | `chat` keeps only safety and recovery rules, and never reviews. `build` adds the finish checks |
-| `CLAUDE_MODULATOR_AUTO_BUILD` | `1` | off | Changes a `chat` session to `build` at its first successful edit inside the project |
-| `CLAUDE_MODULATOR_MODE` / `MODULATOR_MODE` | `active`, `silent`, `off` | `.modulator/config.json`, else `active` | `silent` records what the rules would do and changes nothing. `off` does nothing |
-| `CLAUDE_MODULATOR_STACK` / `MODULATOR_STACK` | Stack names, or `none` | detected | Loads the named stack packs |
-| `CLAUDE_MODULATOR_OPINIONS` / `MODULATOR_OPINIONS` | Opinion pack names | none | Loads the named [opinion packs](../../packs/opinion/README.md) |
-| `CLAUDE_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Rule IDs | none | Turns rules off, together with those in `.modulator/config.json` |
-| `CLAUDE_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | A folder outside the checkout | `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator` | Holds sessions, records and approvals |
-| `CLAUDE_MODULATOR_MAX_FINISH_REFUSALS` | `0` to `8` | `3` | Most refused finishes in a row, and most finish checks that can refuse per session. `0` turns refusals and reviews off |
-| `CLAUDE_MODULATOR_REVIEW_CMD` | A program, without arguments | none | Turns on the review with `claude`, `codex`, `pi` or your own program |
-| `CLAUDE_MODULATOR_REVIEW_MODEL` | A model name | the session's model for `claude` | Turns on the review with this model |
-| `CLAUDE_MODULATOR_SECOND_LOOK` | `<model>`, `claude:<model>`, `codex:<model>`, `pi:<model>` | none | Turns on the second look with this model |
-| `CLAUDE_MODULATOR_SPEC` | A file, relative to the project | none | Gives reviewers the spec |
-| `CLAUDE_MODULATOR_REVIEW_TIMEOUT_SECONDS` | `1` to `3600` | `240` | Time limit of each review |
-| `CLAUDE_MODULATOR_WITNESS` / `MODULATOR_WITNESS` | One or two models, separated by a comma. `self` is the session's own model | `witness_models` in [your own config](#choose-the-models), else none | Turns on the [witness check](#witness-check). An empty value turns it off |
-| `CLAUDE_MODULATOR_WITNESS_RUNNER` | `auto`, `pi`, `claude` | `auto` | The program that runs the witness models. `auto` uses Pi for `provider/model` names and `claude` for others |
-| `CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS` / `MODULATOR_WITNESS_TIMEOUT_MS` | Milliseconds | `600000` | Time limit for each witness model, within the time that the `Stop` hook has left |
-| `CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS` | `60` to `86400` | `600` | Tells the witness check the `timeout` of your `Stop` hook |
+| Setting | Where | Effect |
+| --- | --- | --- |
+| `role` | User config | `chat` keeps only safety and recovery rules, and never reviews. `build` adds the finish checks. The default is `chat`, and `/modulator:build` starts a build |
+| `mode` | Either file | `active`, `silent` or `off`. `silent` records what the rules would do and changes nothing. `off` does nothing |
+| `review_model` | User config | Turns on the [review](#isolated-review-and-second-look) with this model |
+| `second_look_model` | User config | Turns on the [second look](#isolated-review-and-second-look) with this model |
+| `witness_models` | User config | Turns on the [witness check](#witness-check) with one or two models |
+| `opinions` | User config | Loads the named [opinion packs](../../packs/opinion/README.md) |
+| `notices` | User config | `off` hides the lines about what Modulator does |
+| `disabled_rules` | Either file | Turns rules off |
+| `stacks` | Project config | Loads these [stack packs](../cli-and-configuration.md#automatic-stack-packs) in place of the detected ones |
 
-If you raise the review time limit, also raise the `timeout` of the `Stop` hook. It must cover both reviews and the witness check. Set `CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS` to the same number.
+Four variables are optional. `MODULATOR_ROLE` and `MODULATOR_MODE` set the role and the mode of one session. `MODULATOR_STATE_DIR` moves the [state folder](#storage), and `MODULATOR_USER_CONFIG` names another user config, for example in CI. Set them in the `env` block of the settings file or in your shell.
 
-`modulator explain --adapter claude-code` shows the rules that apply with the variables in your shell. It does not read the `env` block of a Claude Code settings file.
+A finish is refused at most 3 times in a row, and each review has 4 minutes.
+
+`modulator explain --adapter claude-code` shows the rules that apply. It does not read the `env` block of a Claude Code settings file.
 
 ## Isolated review and second look
 
 Reviews are off by default because each one starts a model and costs money or quota. To review each build with a second model as well:
 
-```json
-{
-  "env": {
-    "CLAUDE_MODULATOR_ROLE": "build",
-    "CLAUDE_MODULATOR_REVIEW_MODEL": "sonnet",
-    "CLAUDE_MODULATOR_SECOND_LOOK": "opus"
-  }
-}
+```sh
+modulator config set review_model anthropic/sonnet
+modulator config set second_look_model anthropic/opus
 ```
 
-When the finish checks are resolved and the session changed something, `Stop` copies the workspace to a folder outside the checkout and starts the reviewer there. The copy starts at the commit where the session began, so commits made during the session are reviewed too. The reviewer gets the diff, the spec if you set one, and your messages from this session. Without a spec it judges the change against those messages. Files are never changed in your checkout, and the copy is deleted afterwards.
+Both run only in the `build` role. An `anthropic/` model runs in `claude`, and any other in Pi.
+
+When the finish checks are resolved and the session changed something, `Stop` copies the workspace to a folder outside the checkout and starts the reviewer there. The copy starts at the commit where the session began, so commits made during the session are reviewed too. The reviewer gets the diff, the spec that you named with `/modulator:build`, and your messages from this session. Without a spec it judges the change against those messages. Files are never changed in your checkout, and the copy is deleted afterwards.
 
 When `/modulator:build` starts a build in a checkout that already has changes, the review compares against the files as they were when you ran the command. Modulator saves the baseline in private Git objects alongside the session file and deletes it with the session’s other state. If Git can no longer compare against this baseline, such as after the session switches to unrelated history, the hook reports that the review could not run.
 
 - **Findings** block the finish once and go back to Claude, which checks and repairs them. The repair itself is not reviewed again by the same review.
-- **The second look** runs after the first review passed, or after its findings were repaired. If a [witness check](#witness-check) replaces that review, the second look runs before the witness check. Each of the two runs at most once per session.
+- **The second look** runs after the first review passed, or after its findings were repaired. Each of the two runs at most once per session.
 - **A missing program, a timeout or an answer without a verdict** never counts as a pass. The finish is allowed, and a message tells you that the change is not reviewed.
 
 The program decides how the reviewer starts:
@@ -270,7 +261,8 @@ The program decides how the reviewer starts:
 | `claude` | `claude -p` with only `Read`, `Grep` and `Glob`, and without hooks, MCP servers, project settings or a saved session |
 | `codex` | `codex exec` in a read-only sandbox, and without hooks, MCP servers, apps, plugins, web search, project instructions or a saved session |
 | `pi` | `pi --mode json -p` with only `read`, `grep`, `find` and `ls`, and without extensions or a saved session |
-| Any other | Without arguments, in the copy. It reads the prompt from stdin, gets the model in `CLAUDE_MODULATOR_REVIEW_MODEL` and prints the verdict as JSON. You decide what it can access |
+
+Each one answers with a verdict as JSON:
 
 ```json
 {"verdict": "needs-fix", "findings": [{"severity": "blocking", "summary": "What is wrong", "file": "src/app.py", "line": 12, "evidence": "Why"}], "summary": "One sentence"}
@@ -284,13 +276,8 @@ Reviews need a Git repository with at least one commit. If Git cannot read the c
 
 One or two other models try to break the finished build. Each one works in a disposable copy of the project and writes up to three small probes. Modulator runs every probe again in a fresh copy and keeps only those that fail there. A probe that passes, or does not compile or load, is dropped. If none is left, Claude finishes without an interruption.
 
-```json
-{
-  "env": {
-    "CLAUDE_MODULATOR_ROLE": "build",
-    "CLAUDE_MODULATOR_WITNESS": "openai/gpt-5,opus"
-  }
-}
+```sh
+modulator config set witness_models openai/gpt-5,anthropic/opus
 ```
 
 The check runs in the `build` role and `active` mode, after the finish checks and any review, if the session changed something:
@@ -301,18 +288,18 @@ The check runs in the `build` role and `active` mode, after the finish checks an
 
 A model that fails, times out or gives no usable answer never blocks. The finish is allowed, and a message gives the reason. No search starts with less than three minutes left in the `Stop` hook.
 
-The witness check replaces a `claude`, `codex` or `pi` review for which you set no `CLAUDE_MODULATOR_REVIEW_MODEL`. A review with its own model, your own review program and the second look still run first.
+The review and the second look run before the witness check.
 
 ### Choose the models
 
-The first of these that is set applies: `CLAUDE_MODULATOR_WITNESS`, `MODULATOR_WITNESS`, `witness_models` in `~/.config/modulator/config.json`. That file takes only `provider/model` names, or `self` for the session's own model. The file's `review_model` and `second_look_model` turn on the [review and the second look](#isolated-review-and-second-look) in `build`, unless a `CLAUDE_MODULATOR_*` variable names a reviewer. An `anthropic/` model runs in `claude`, and any other in Pi. A model can end with a thinking level, such as `openai/gpt-5:high`. `xhigh` and `max` are lowered to `high`.
+`witness_models` in your user config takes `provider/model` names, which run in Pi, or `self` for the session's own model, which runs in `claude`. A model can end with a thinking level, such as `openai/gpt-5:high`. `xhigh` and `max` are lowered to `high`. [`review_model` and `second_look_model`](#isolated-review-and-second-look) in the same file turn on the other checks.
 
 The models cost money and receive your code, so Modulator never reads them from `.modulator/config.json` or `.env`. An unusable setting turns the check off, with a message at the session start.
 
 | Runner | How it runs |
 | --- | --- |
-| `pi` | `pi --mode json -p` with file tools and a shell, and without extensions or a saved session. Needs a `provider/model` name and a sign-in in Pi |
-| `claude` | `claude -p` with `Bash`, `Read`, `Write`, `Grep` and `Glob`, and without hooks, MCP servers, project settings or a saved session. Drops an `anthropic/` prefix. Not on Windows |
+| `pi` | `pi --mode json -p` with file tools and a shell, and without extensions or a saved session. Needs a sign-in in Pi |
+| `claude` | `claude -p` with `Bash`, `Read`, `Write`, `Grep` and `Glob`, and without hooks, MCP servers, project settings or a saved session. Not on Windows |
 
 Choose models other than the one that does the work, best of another family. The check warns you if you name the same one. If you have only one model, `self` uses the session's own model on purpose, without that warning.
 
@@ -321,17 +308,17 @@ Choose models other than the one that does the work, best of another family. The
 - **The copies are not a sandbox.** The models and their probes run shell commands on your computer without asking. The copies keep ordinary edits out of your checkout, but a command can still reach other files and the network. Use models that you would also let run as an agent.
 - **Credentials:** environment variables that look like credentials are removed, except those of the model's provider. The probes get none.
 - **What each provider receives:** the spec, your messages, and the files and output that its model reads.
-- **Repositories you do not trust:** Claude Code can load `env` and hooks from a project's `.claude/settings.json` once you trust the folder. Read that file first, because it can also name witness models.
+- **Repositories you do not trust:** Claude Code can load `env` and hooks from a project's `.claude/settings.json` once you trust the folder. Read that file first, because its `env` block can name another user config, and with it other models.
 
 ## Loop safety
 
 A wrong check must not trap a session. Several limits apply, and the first one that is reached lets Claude finish:
 
 - An unchanged state is refused once. A second attempt without a change ends the turn, and a message names the checks that are still open.
-- At most `CLAUDE_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked, counting refusals, review findings and failing probes. The count is saved between hook processes and starts again when `stop_hook_active` is `false`.
+- At most 3 finishes in a row are blocked, counting refusals, review findings and failing probes. The count is saved between hook processes and starts again when `stop_hook_active` is `false`.
 - If `stop_hook_active` is `true` and no saved session exists, the finish is allowed, because nothing would count the refusals.
 - The hook blocks only after it saved the refusal. If saving fails, the finish is allowed.
-- A reviewer runs with `MODULATOR_CLAUDE_REVIEW_DEPTH` set, and a witness model with `MODULATOR_REVIEW_DEPTH`. The hook answers `{}` at once when it sees either variable, so a review cannot start another review.
+- A reviewer and a witness model run with `MODULATOR_REVIEW_DEPTH` set. The hook answers `{}` at once when it sees it, so a review cannot start another review.
 - A probe can block a finish at most twice: when it is found, and once after a repair.
 
 The hook always exits 0. It answers `{}` to malformed input, unknown events and internal errors, and writes the reason to stderr.

@@ -22,7 +22,8 @@ export const WITNESS_MARK = '[modulator witness]';
 export const WITNESS_REPLAY_MARK = '[modulator witness: replay]';
 const CLOSING = 'Verify each observation against the specification, fix any genuine defect, and leave code that already follows the specification as it is. Do not modify the witness files.';
 
-const DEFAULT_SEARCH_TIMEOUT_MS = 10 * 60_000;
+/** How long each other model may search. */
+export const WITNESS_TIMEOUT_MS = 10 * 60_000;
 const PROBE_TIMEOUT_MS = 90_000;
 const MAX_WITNESSES = 3;
 const MAX_PROBE_BYTES = 256 * 1024;
@@ -116,7 +117,7 @@ export function isolatedEnv(env, cwd, model = null) {
   const provider = model?.split('/', 1)[0].toLowerCase();
   const allowed = provider ? credentialNames(provider) : [];
   const kept = Object.entries(env).filter(([name, value]) =>
-    !/^(?:GIT_|(?:PI_|DSH_|OPENCODE_|CLAUDE_)?MODULATOR_)|^(?:OLDPWD|INIT_CWD)$/.test(name) &&
+    !/^(?:GIT_|(?:PI_)?MODULATOR_)|^(?:OLDPWD|INIT_CWD)$/.test(name) &&
     !URL_WITH_PASSWORD.test(value ?? '') && (!CREDENTIAL_NAME.test(name) || allowed.includes(name)));
   const result = Object.fromEntries(kept);
   // An editable Python install names folders of the checkout. The copy's own folders come first, and
@@ -569,11 +570,6 @@ async function freezeProbe(witness, index, { witnessDir, advRepo }) {
   };
 }
 
-function searchTimeoutMs(env) {
-  const value = Number(env.PI_MODULATOR_WITNESS_TIMEOUT_MS ?? env.MODULATOR_WITNESS_TIMEOUT_MS);
-  return Number.isFinite(value) && value > 0 ? value : DEFAULT_SEARCH_TIMEOUT_MS;
-}
-
 /** Abort with the caller's signal or at the end of the build's time. `why` says which it was. */
 function limitTo(remainingMs, signal) {
   const signals = [signal, remainingMs < 2 ** 31 && AbortSignal.timeout(Math.max(0, Math.floor(remainingMs)))].filter(Boolean);
@@ -590,9 +586,9 @@ function limitTo(remainingMs, signal) {
 export async function findWitnesses({
   root, baseSha = null, baseline = null, scratchDir = null, model: reference, thinking: buildThinking = null, task = '',
   reviewDepth = 0, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
-  runSearch = searchInSession(),
+  timeoutMs = WITNESS_TIMEOUT_MS, runSearch = searchInSession(),
 }) {
-  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness', env });
+  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness' });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
   const { limit, why } = limitTo(remainingMs, signal);
   let container = null;
@@ -613,14 +609,13 @@ export async function findWitnesses({
     const project = { root, baseSha, baseline, scratchDir: container, signal: limit };
     adversary = await copyProject(project);
 
-    const timeoutMs = searchTimeoutMs(env);
     const searchTimeout = AbortSignal.timeout(timeoutMs);
     // A Modulator that the other model starts must not start more reviews.
     const depth = String(reviewDepth + 1);
     let listed = null;
     const { error, usage } = await runSearch({
       model, thinking, cwd: adversary.path, env, prompt: searchPrompt({ task, witnessDir }),
-      marks: { MODULATOR_REVIEW_DEPTH: depth, PI_MODULATOR_REVIEW_DEPTH: depth },
+      marks: { MODULATOR_REVIEW_DEPTH: depth },
       signal: AbortSignal.any([limit, searchTimeout]),
       onMessage(message) {
         if (message?.role === 'assistant') listed = parseWitnessReply(message);

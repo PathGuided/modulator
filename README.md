@@ -131,7 +131,7 @@ To see whether the reminder helps, compare matched runs with [this rule active o
 
 - **`chat` (default)** runs only tool-recovery and output-trimming rules, adding zero start-prompt bytes and zero extra sessions.
 - **`build`** adds workspace facts, command time limits, regression and diff-hygiene gates, workhorse edit/batching habits, [detected stack checks](docs/cli-and-configuration.md#automatic-stack-packs), and one isolated `fresh-self-review` session when finishing with changes.
-  - Self-review makes extra billable requests and is **skipped automatically on frontier model families** (Claude Opus/Sonnet 4+, most GPT-5/GPT-6/o3/o4 models, and Gemini Pro/Argon/Carbon/Neon), while running on workhorse models (including Claude Haiku, Gemini Flash, Gemini 4 Hydrogen, `gpt-5-mini`, `gpt-5-nano`, and `gpt-6-luna`). Disable it anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1`, `/modulator review-off`, or `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`.
+  - Self-review makes extra billable requests and is **skipped automatically on frontier model families** (Claude Opus/Sonnet 4+, most GPT-5/GPT-6/o3/o4 models, and Gemini Pro/Argon/Carbon/Neon), while running on workhorse models (including Claude Haiku, Gemini Flash, Gemini 4 Hydrogen, `gpt-5-mini`, `gpt-5-nano`, and `gpt-6-luna`). Disable it anytime with `--modulator-no-review` or `/modulator review-off` in Pi, or add `fresh-self-review` to `disabled_rules` in your own config.
 - **`review`** adds a changed-file brief in Pi, caller-tracing and live-probe reminders, and verdict-consistency checks.
 
 See **[Roles, Model Billing, and Cross-Model Verification](docs/roles-and-reviews.md)** for the full frontier exclusion rules, provider data flow, role-switch behavior, and output-limit continuation retries.
@@ -214,7 +214,7 @@ Read the **[research and case studies overview](research/README.md)** (covering 
 | **[Getting Started](docs/getting-started.md)** | `modulator init` and `modulator summary`, 2-minute agent quickstarts, and a `$0` disposable `/tmp` sandbox walkthrough. |
 | **[Roles, Model Billing & Reviews](docs/roles-and-reviews.md)** | `chat` / `build` / `review` roles, frontier model exclusions, automatic self-review, witness checks, second look, and per-agent review settings. |
 | **[Team Rules, Trust & Measurement](docs/team-rules.md)** | `.modulator/pack.json` SHA-256 trust model, rule anatomy, CLI scaffolding, transcript distillation, silent trials, and paired A/B evaluation. |
-| **[CLI, Configuration & Privacy](docs/cli-and-configuration.md)** | `modulator` CLI commands, `MODULATOR_*` env vars, `/modulator` slash commands, `npm run ab`, and local storage/redaction. |
+| **[CLI, Configuration & Privacy](docs/cli-and-configuration.md)** | `modulator` CLI commands, settings, `/modulator` slash commands, `npm run ab`, and local storage/redaction. |
 | **[Rule Packs Catalog](packs/README.md)** | Precedence, zero-hint policy, and guides for [Universal](packs/universal/README.md) and 30 bundled language, framework, and tooling stack packs. |
 | **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, individual adapter guides, and adding new harness adapters. |
 | **[Headless Harness (experimental)](docs/headless-harness.md)** | Set up `modulator-harness`, build from a spec or review a pull request unattended, and read the results. |

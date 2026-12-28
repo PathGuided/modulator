@@ -16,7 +16,7 @@ const FINISH_TOOL = 'submit_and_exit';
 /** Run the hook program with one payload. Rejects when it gives no answer before `deadline`. */
 function runHook(payload, deadline) {
   return new Promise((done, fail) => {
-    const child = spawn(process.env.CLINE_MODULATOR_NODE?.trim() || 'node', [HOOK_PATH], {
+    const child = spawn('node', [HOOK_PATH], {
       stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
     });
     // The `timeout` option of `spawn` keeps its timer when the program cannot start, which delays the exit.
@@ -80,7 +80,7 @@ export function createClinePlugin() {
       if (failed) return {};
       failed = true;
       const warning = `modulator: a check did not run, so its rules are not in force (${error.message}). Tell the user. ` +
-        'Modulator needs Node.js 22.19 or newer. CLINE_MODULATOR_NODE can hold its path if `node` is another version.';
+        'Modulator needs Node.js 22.19 or later on PATH.';
       // At finish there may be no later call to carry the warning.
       if (name === 'Stop') return { block: warning };
       waiting.push(warning);

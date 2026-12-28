@@ -11,13 +11,12 @@ const javaScript = {
 };
 
 /**
- * For each shell: `quote` makes one argument of a text, `env` sets variables for a command, `home` and `cwd` give a
- * path below that folder, and `js.string` and `js.quote` write a URL in a program for `node -e` and quote the program.
+ * For each shell: `quote` makes one argument of a text, `home` and `cwd` give a path below that folder, and
+ * `js.string` and `js.quote` write a URL in a program for `node -e` and quote the program.
  */
 export const SHELLS = Object.freeze({
   posix: {
     quote: quoteUnless(/^[\w./:@+,-]+$/, (text) => `'${text.replaceAll("'", `'\\''`)}'`),
-    env: (values) => Object.entries(values).map(([name, value]) => `${name}=${SHELLS.posix.quote(value)} `).join(''),
     home: (file) => `"$HOME/${file}"`,
     cwd: (file) => file ? `"$PWD/${file}"` : '"$PWD"',
     js: { string: JSON.stringify, quote: (code) => SHELLS.posix.quote(code) },
@@ -25,14 +24,12 @@ export const SHELLS = Object.freeze({
   powershell: {
     // A comma makes a list there, so it needs quotes.
     quote: quoteUnless(/^[\w.\/\\:+-]+$/, (text) => `'${text.replaceAll("'", "''")}'`),
-    env: (values) => Object.entries(values).map(([name, value]) => `$env:${name}='${value.replaceAll("'", "''")}'; `).join(''),
     home: (file) => `"$HOME/${file}"`,
     cwd: (file) => file ? `"$PWD/${file}"` : '"$PWD"',
     js: javaScript,
   },
   cmd: {
     quote: quoteUnless(/^[\w.\/\\:@+-]+$/, doubleQuote),
-    env: (values) => Object.entries(values).map(([name, value]) => `set "${name}=${value}" && `).join(''),
     home: (file) => `"%USERPROFILE%\\${file.replaceAll('/', '\\')}"`,
     cwd: (file) => file ? `"%CD%\\${file.replaceAll('/', '\\')}"` : '"%CD%"',
     js: javaScript,

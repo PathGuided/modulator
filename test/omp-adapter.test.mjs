@@ -36,7 +36,7 @@ function createSession(t, { files = FILES, env = {}, mode = 'tui' } = {}) {
   git('add', '-A');
   git('commit', '-qm', 'base');
 
-  const settings = { MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', OMP_MODULATOR_ROLE: 'build', OMP_MODULATOR_NODE: process.execPath, ...env };
+  const settings = { MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', ...env };
   const before = Object.fromEntries(Object.keys(settings).map((name) => [name, process.env[name]]));
   Object.assign(process.env, settings);
   t.after(() => {
@@ -144,7 +144,7 @@ describe('omp extension', () => {
   });
 
   it('turns the checks on with the build command, without a role setting', async (t) => {
-    const session = createSession(t, { env: { OMP_MODULATOR_ROLE: '' } });
+    const session = createSession(t, { env: { MODULATOR_ROLE: '' } });
     await session.emit('session_start');
     await session.command('modulator-build', 'docs/spec.md');
     assert.match(session.prompts[0], /\n\nUser: docs\/spec\.md$/);
@@ -205,17 +205,17 @@ describe('omp extension', () => {
   });
 
   it('refuses every call while a setting is wrong, and says why', async (t) => {
-    const session = createSession(t, { env: { OMP_MODULATOR_ROLE: 'nurse' } });
+    const session = createSession(t, { env: { MODULATOR_ROLE: 'nurse' } });
     await session.emit('session_start');
-    assert.match(session.shown.join(), /Invalid OMP_MODULATOR_ROLE "nurse"/);
+    assert.match(session.shown.join(), /Invalid MODULATOR_ROLE "nurse"/);
     assert.equal((await session.run('ls', 0)).block, true);
   });
 
   it('says once that the rules are not in force when the hook program cannot run', async (t) => {
-    const session = createSession(t, { env: { OMP_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
+    const session = createSession(t, { env: { PATH: join(tmpdir(), 'no-such-folder') } });
     await session.emit('session_start');
     assert.equal(await session.run('ls', 0), undefined);
     assert.equal(session.shown.length, 1);
-    assert.match(session.shown[0], /not in force.*OMP_MODULATOR_NODE/);
+    assert.match(session.shown[0], /not in force.*Node\.js 22\.19 or later on PATH/);
   });
 });

@@ -112,14 +112,18 @@ function pickScoreboardContrast(armSummaries) {
   return null;
 }
 
+// Below the run's state folder. Runs that were saved before have `v2-records` instead.
+export const V2_RECORD_DIRS = Object.freeze(['v2-state/records', 'v2-records']);
+
 /**
  * Load all v2 InterventionRecord objects persisted inside a run directory
- * (`<runDir>/v2-records/*.jsonl` and/or `<runDir>/records.jsonl`).
+ * (`<runDir>/v2-state/records/*.jsonl` and/or `<runDir>/records.jsonl`).
  */
 export function readRunV2Records(runDir) {
   const all = [];
-  const recordsDir = join(runDir, 'v2-records');
-  if (existsSync(recordsDir)) {
+  for (const records of V2_RECORD_DIRS) {
+    const recordsDir = join(runDir, records);
+    if (!existsSync(recordsDir)) continue;
     try {
       for (const file of readdirSync(recordsDir).filter(f => f.endsWith('.jsonl')).sort()) {
         const full = join(recordsDir, file);

@@ -26,7 +26,6 @@ export const AGY_BUILT_IN_RULES = Object.freeze({
 export const AGY_HOST = Object.freeze({
   id: 'agy',
   name: 'Antigravity CLI',
-  envPrefix: 'AGY_MODULATOR',
   modelChecks: false,
   disabledAutomaticRules: AGY_BUILT_IN_RULES,
   projectDir: () => null, // The `cwd` of every event is the project.

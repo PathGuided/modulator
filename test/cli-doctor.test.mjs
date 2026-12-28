@@ -243,11 +243,11 @@ test('old Node.js on PATH, a state folder in the project and broken configs fail
 
 test('neither command prints what else is in a host file', posix, (t) => {
   const box = sandbox(t, ['claude', 'codex']);
-  box.write('.claude/settings.json', claudeSettings(hookOf('claude-code'), { env: { ANTHROPIC_API_KEY: 'sk-secret-1', CUSTOM_MODULATOR_API_KEY: 'sk-secret-3', CLAUDE_MODULATOR_ROLE: 'build' } }));
+  box.write('.claude/settings.json', claudeSettings(hookOf('claude-code'), { env: { ANTHROPIC_API_KEY: 'sk-secret-1', CUSTOM_MODULATOR_API_KEY: 'sk-secret-3', MODULATOR_ROLE: 'build' } }));
   box.write('.codex/config.toml', 'api_key = "sk-secret-2\n[broken');
   const output = box.doctor().output + box.run('status', '--json').stdout + box.run('status').stdout + box.run('doctor').stdout;
   assert.ok(!output.includes('sk-secret'));
-  assert.ok(output.includes('CLAUDE_MODULATOR_ROLE=build'));
+  assert.ok(output.includes('MODULATOR_ROLE=build'));
 });
 
 // ---------------- Records ----------------
@@ -378,11 +378,11 @@ test('status shows the last session of this project only', posix, (t) => {
   const { storeFor } = records(box);
   storeFor(box.project).write(record('1', { session: 'mine' }));
   storeFor(join(box.base, 'other')).write(record('2', { session: 'theirs' }));
-  box.env.MODULATOR_NOTICES = 'off';
+  const userConfig = box.write('.config/modulator/config.json', { notices: 'off' });
   const status = JSON.parse(box.run('status', '--json').stdout);
   assert.equal(status.last_session.session_id, 'mine');
   assert.equal(status.settings.role.value, 'chat');
-  assert.deepEqual(status.settings.notices, { value: 'off', source: 'MODULATOR_NOTICES' });
+  assert.deepEqual(status.settings.notices, { value: 'off', source: userConfig });
 });
 
 test('follow ends on Ctrl+C', posix, async (t) => {

@@ -28,7 +28,7 @@ test('blind pilot separates missed behavior, losses and gains, including costs o
     writeFileSync(stub, `#!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 if (process.argv.includes('--version')) { console.log('test'); process.exit(); }
-const state = process.env.PI_MODULATOR_STATE_DIR;
+const state = process.env.MODULATOR_STATE_DIR;
 if (state) writeFileSync(state + '/ab-build.jsonl', '{"type":"activated"}\\n');
 const staticOnly = existsSync('AGENTS.md') && readFileSync('AGENTS.md','utf8').includes(${JSON.stringify(guidance)});
 const first = readFileSync('index.mjs','utf8').includes('pending');

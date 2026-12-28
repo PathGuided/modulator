@@ -1,8 +1,8 @@
 # CLI, Configuration & Local Storage Reference
 
-[Optional v2 model profiles](../research/trials/model-profiles.md#activate-a-reviewed-export) use `MODULATOR_MODEL_PROFILES` and `MODULATOR_PROFILE_CONTEXT`. The file supplies bounded reminders for an exact model, role, host and provider configuration. These settings are separate from archived v1 profiles.
+[Optional v2 model profiles](../research/trials/model-profiles.md#activate-a-reviewed-export) use the `model_profiles` setting of your own config. The file supplies bounded reminders for an exact model, role, host and provider configuration. It is separate from archived v1 profiles.
 
-Reference for the `modulator` CLI, your own config, `.modulator/config.json`, environment variables across Pi, DeepSeek Harness (`dsh`), Hermes Agent and OpenCode, in-session `/modulator` commands, local A/B runs, and local record storage.
+Reference for the `modulator` CLI, your own config, `.modulator/config.json`, CLI flags and environment variables, in-session `/modulator` commands, local A/B runs, and local record storage.
 
 **Contents**
 - [Local CLI (`modulator`)](#local-cli-modulator)
@@ -13,7 +13,7 @@ Reference for the `modulator` CLI, your own config, `.modulator/config.json`, en
 - [Managing pack approvals](#managing-pack-approvals)
 - [Your own config](#your-own-config)
 - [Repository `.modulator/config.json`](#repository-modulatorconfigjson)
-- [Environment variables and CLI flags](#environment-variables-and-cli-flags)
+- [CLI flags and environment variables](#cli-flags-and-environment-variables)
 - [Second look in Pi](#second-look-in-pi)
 - [Witness check in Pi](#witness-check-in-pi)
 - [In-session `/modulator` commands (Pi)](#in-session-modulator-commands-pi)
@@ -86,11 +86,11 @@ modulator witness --spec spec.md --save-probes /tmp/probes         # keep the fa
 | `--model <model[,model]\|auto>` | One or two `provider/model[:thinking]` names. Each checks the same change. |
 | `--base <git-ref>` | Check everything that differs from this commit, committed or not. The default is `HEAD`, so only uncommitted changes count. |
 | `--cwd <dir>` | A directory in the checkout. The check always covers the whole repository. `--spec` and `--save-probes` stay relative to the current directory. |
-| `--timeout-ms <ms>` | Time limit for the whole check. Without it, each model's search has [the usual limit](#cross-harness-settings) of ten minutes. |
+| `--timeout-ms <ms>` | Time limit for the whole check. Without it, each model's search has ten minutes. |
 | `--save-probes <dir>` | Keep the failing probes in this directory, which must be outside the checkout. Existing files stay. If the report names a path in the repository for a probe, copy it there before you run its command. |
 | `--json` | Print one JSON object on stdout: `ok`, `status` (`pass`, `fail`, `no-change` or `error`), `root`, `base_sha`, `models`, `checks`, `witnesses`, `cost_usd` and `elapsed_ms`, with `saved_probes` and `error` if they apply. `cost_usd` is `null` if a cost is not known. Wrong option names are reported on stderr only. Save the output outside the checkout or in a file that Git ignores. The shell creates the file before the check starts, so a new file in the checkout counts as a change and can start a billed check. |
 
-**Models.** The first of these that is set decides: `--model`, `MODULATOR_WITNESS`, `witness_models` in [your own config](#your-own-config), then `auto`. `auto` takes a model from a provider that has a credential in Pi's configuration or the environment, and prints its name. It does not know which model made the change, so name one of another family if you can. `self` is an error, because there is no build model.
+**Models.** The first of these that is set decides: `--model`, `witness_models` in [your own config](#your-own-config), then `auto`. `auto` takes a model from a provider that has a credential in Pi's configuration or the environment, and prints its name. It does not know which model made the change, so name one of another family if you can. `self` is an error, because there is no build model.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -228,28 +228,29 @@ All settings are optional:
 | `review_model` | Another model for the review of a build | Pi, `dsh`, Claude Code, Codex |
 | `second_look_model` | A model that looks for remaining mistakes after the review | Pi, `dsh`, Claude Code, Codex |
 | `witness_models` | One or two models that test a finished build. `self` is the build's own model. | Pi, `dsh`, Claude Code, [`modulator witness`](#standalone-witness-check-modulator-witness) |
+| `capture_events` | `on` saves [raw replay logs](#local-storage-and-privacy). The default is `off`. | Every harness that records them |
+| `model_profiles` | `{"file": "/absolute/path", "context": "name"}` loads [model profiles](../research/trials/model-profiles.md#activate-a-reviewed-export). | Every harness that uses them |
 
 **A saved model runs in every `build` of those harnesses, and its provider bills you.** `modulator-harness` reads this file only with `--use-user-config`.
 
 The first of these that is set decides:
 
 1. A command-line flag or plugin option
-2. The variable of one harness, such as `PI_MODULATOR_WITNESS`
-3. The shared variable, such as `MODULATOR_WITNESS`
-4. Your own config. For `mode`, the project's config comes before yours.
-5. The project's `.modulator/config.json`
-6. Automatic detection and defaults
+2. `MODULATOR_ROLE` and `MODULATOR_MODE`
+3. Your own config. For `mode`, the project's config comes before yours.
+4. The project's `.modulator/config.json`
+5. Automatic detection and defaults
 
-An empty variable means no model, so you can turn a check off for one session:
+The lists of `disabled_rules` add up. An empty flag or plugin option means no model, so you can turn a check off for one session:
 
 ```sh
-MODULATOR_WITNESS="" pi --modulator-role build
-MODULATOR_REVIEW_MODEL="" MODULATOR_SECOND_LOOK="" pi --modulator-role build
+pi --modulator-role build --modulator-witness ""
+pi --modulator-role build --modulator-review-model "" --modulator-second-look ""
 ```
 
 A project's `.modulator/config.json` cannot set models or opinions. Modulator warns and ignores your own config if it is inside the project. It also warns and skips any setting or value that it does not recognize.
 
-Before you trust a folder in Claude Code, [check the project's `.claude/settings.json`](adapters/claude-code-adapter.md#security). Once you trust the folder, Claude Code can load witness settings from `env` in that file. The selected providers can receive your code and bill you for requests.
+Before you trust a folder in Claude Code, [check the project's `.claude/settings.json`](adapters/claude-code-adapter.md#security). Once you trust the folder, Claude Code can load `env` from that file, which can name another config of yours. The providers that it selects can receive your code and bill you for requests.
 
 ## Repository `.modulator/config.json`
 
@@ -278,7 +279,7 @@ The list covers one finish. Once a finish ends, its open checks are closed, and 
 
 ## Automatic stack packs
 
-With no explicit stack selection, discovery uses local markers to choose [bundled packs](../packs/README.md#bundled-packs). An explicit list replaces discovery. Include every stack you want, for example `MODULATOR_STACK=go,git` or `MODULATOR_STACK=flutter,flutter-strict`. The [`git`](../packs/stack/git/README.md) and [`flutter-strict`](../packs/stack/flutter-strict/README.md) packs are opt-in.
+With no explicit stack selection, discovery uses local markers to choose [bundled packs](../packs/README.md#bundled-packs). An explicit list replaces discovery. Include every stack you want, for example `"stacks": ["go", "git"]` in `.modulator/config.json` or `--modulator-stack flutter,flutter-strict`. The [`git`](../packs/stack/git/README.md) and [`flutter-strict`](../packs/stack/flutter-strict/README.md) packs are opt-in.
 
 [OpenCode](adapters/opencode-adapter.md#bundled-pack-compatibility) can keep compatible reminders when it detects a stack automatically. For an explicit selection, disable any unsupported finish check.
 
@@ -314,7 +315,7 @@ In the table, a JavaScript dependency means an entry in `dependencies` or `devDe
 | `pubspec.yaml` with a direct Flutter SDK dependency | [`flutter`](mobile-signals.md) |
 
 - **Where it looks:** the folder where Pi started, or the checkout root in DSH, OpenCode, Claude Code, Codex and the Antigravity CLI, and files tracked by Git up to four folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
-- Detection normally checks root markers first, then up to 200 tracked candidates per name or marker group, ordered by depth and path. Terraform configuration filenames come from the Git index even at the root. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
+- Detection normally checks root markers first, then up to 200 tracked candidates per name or marker group, ordered by depth and path. Terraform configuration filenames come from the Git index even at the root. If your project falls outside that range, list the stacks in `.modulator/config.json` or use `modulator explain --stack typescript-node` to inspect a specific stack.
 - Discovery also skips `package.json`, `tsconfig.json` and Valdi Bazel markers in `__tests__`, `dist`, `.next` and `.expo`. A link to one of these files cannot establish ownership. A tracked target in an eligible workspace package still counts at its own path.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
 - **Cost:** in `build`, Modulator hashes the files of each loaded stack with a finish check after each edit and shell command. In a test project with 2,000 TypeScript files this added about 0.3 seconds each time. The [Next.js and Expo reminders](behavior-context.md) only inspect package metadata for file tools.
@@ -323,11 +324,11 @@ In the table, a JavaScript dependency means an entry in `dependencies` or `devDe
 - **Rust, Go and Python projects without the tool:** the check is off when its command is not installed, could not start or found no tests. It applies again once the command has worked.
 - Use [`modulator explain --file PATH`](stack-explain.md) to check the file, operation and project evidence for each applicable stack reminder. Add `--operation edit` or `--operation write` to inspect that operation against the current contents.
 - **See what was loaded:** `modulator explain`, `/modulator explain` and `/modulator status` name the file that caused each pack to load.
-- **Turn it off:** set `"stacks": []` in `.modulator/config.json`, or use `none` as the value of `MODULATOR_STACK`, `--modulator-stack` or `/modulator stack`.
+- **Turn it off:** set `"stacks": []` in `.modulator/config.json`, or use `none` as the value of `--modulator-stack` or `/modulator stack`.
 
 In a repository with several languages, each language with a marker loads its pack. Detection runs at every session start, so a `Cargo.toml` added in `services/worker` loads the Rust pack in the next session.
 
-Any choice of stacks replaces detection: a `stacks` list in the config (even an empty one), the variable, the flag, or a stack pack passed by path. `extra_stacks` does not. A config file made by an earlier `modulator init` or `modulator rule init` contains a `stacks` list; remove that line to use detection.
+Any choice of stacks replaces detection: a `stacks` list in the config (even an empty one), a flag or plugin option, or a stack pack passed by path. `extra_stacks` does not. A config file made by an earlier `modulator init` or `modulator rule init` contains a `stacks` list; remove that line to use detection.
 
 `modulator replay`, `distill trial`, `scripts/ab.mjs`, the [headless harness](headless-harness.md) and Pi's isolated reviewer never detect stacks.
 
@@ -337,51 +338,33 @@ Beside the rules in packs, Modulator has built-in guards, for example one that n
 
 `modulator explain` lists each guard, its ID and whether it is on. Use the ID in `disabled_rules` to turn a guard off.
 
-## Environment variables and CLI flags
+## CLI flags and environment variables
 
-Most settings belong in [your own config](#your-own-config) or the [project's config](#repository-modulatorconfigjson). Use a variable for one session or in CI. The shared `MODULATOR_*` variables work in every harness that has the feature.
+Settings belong in [your own config](#your-own-config), the [project's config](#repository-modulatorconfigjson), or a command-line flag or plugin option for one session.
 
-**Multi-host override:** to use another value in one harness, put its name before the variable: `PI_`, `DSH_`, `HERMES_`, `OPENCODE_` (1.x and 2.x), `CLAUDE_`, `CODEX_`, `AGY_`, `KILO_`, `OMP_`, `CURSOR_`, `CLINE_` or `STRIX_`. For example, `DSH_MODULATOR_WITNESS` replaces `MODULATOR_WITNESS` in `dsh`, even when it is empty. The exception is `DISABLE_RULES`, where both lists apply.
+| Pi CLI flag | Default | Purpose |
+| --- | --- | --- |
+| `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. [A notice](#notice-in-the-default-role) says so if you did not choose a role. |
+| `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
+| `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
+| `--modulator-witness <model[,model]>` | `witness_models` in your own config, otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the witness check](#witness-check-in-pi). |
+| `--modulator-no-review` | off | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
+| `--modulator-review-model <provider/model[:thinking]>` | the build's model | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
+| `--modulator-second-look <provider/model[:thinking]>` | none | Ask another model once where a `build` may still be wrong. Runs after the review, or without one if a witness check replaces it. See [second look in Pi](#second-look-in-pi). |
+| `--modulator-spec <path>` | none | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
+No environment variable is needed. Four are optional:
 
-The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
+| Variable | Use it when |
+| --- | --- |
+| `MODULATOR_ROLE` | another program owns the command line and one session needs a role |
+| `MODULATOR_MODE` | another program owns the command line and one session needs a mode |
+| `MODULATOR_STATE_DIR` | a sandbox, CI job or test must keep its state apart. The default is `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator`, or an existing `pi-modulator` folder there. The folder holds `trust-store.json`, `records/`, `events/` and `scratch/`, and must be outside the checkout. |
+| `MODULATOR_USER_CONFIG` | a sandbox, CI job or test must use another file for your own config. An empty value uses none. |
 
-To target DSH or OpenCode even when those overrides are set, replace `<state_dir>` with the adapter's actual state folder. Use `--trust-store <state_dir>/trust-store.json` for approvals and `--records-dir <state_dir>/records` for records and scorecards. Check the paths with `modulator trust list --json` and `modulator records data-flow --json` using the same flags before changing data.
+The `trust`, `records` and `scorecard` commands use the same state folder. `--state-dir` names another one, and `--trust-store` and `--records-dir` name the two paths separately.
 
-### Cross-harness settings
-
-| Shared variable | Pi CLI flag | Default | Purpose |
-| --- | --- | --- | --- |
-| `MODULATOR_ROLE` | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. In Pi, [a notice](#notice-in-the-default-role) says so if you did not choose a role. |
-| `MODULATOR_MODE` | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
-| `MODULATOR_STACK` | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
-| `MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json` and the user config. The lists of the shared variable and the variable of a harness add up. |
-| `MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
-| `MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-config), otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. [`modulator witness`](#standalone-witness-check-modulator-witness) reads the shared variable and your own config, and does not accept `self`. |
-| `MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
-| `MODULATOR_NOTICES` | *(env only)* | `notices` in [your own config](#your-own-config) | `off` hides the lines in the chat about what Modulator does. The checks stay on. |
-| `MODULATOR_OPINIONS` | *(env only)* | `opinions` in [your own config](#your-own-config) | Turn on comma-separated [style preferences](../packs/opinion/README.md). An empty value turns them off. |
-| `MODULATOR_USER_CONFIG` | *(env only)* | [depends on the system](#your-own-config) | Use another file for your own config. An empty value uses none. |
-| `MODULATOR_FAMILY_POLICY` | *(env only)* | `on` | Set to `off` to disable automatic per-family runtime policies and per-workload reasoning bounds (inspect active policies with `modulator explain --model <provider/model>`). |
-| `MODULATOR_<WORKLOAD>_THINKING` | *(env only)* | *(automatic per family)* | Override thinking level (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) for one workload in Pi and `modulator-harness`, where `<WORKLOAD>` is `BUILD`, `REVIEW`, `WITNESS`, `SECOND_LOOK`, or `REPAIR`. Explicit `:thinking` suffixes on model flags still take precedence. |
-| `MODULATOR_SHADOW=1` | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` mode). |
-
-### Pi-specific and storage overrides
-
-| Pi CLI flag | Environment variable | Default | Purpose |
-| --- | --- | --- | --- |
-| `--modulator-no-review` | `MODULATOR_NO_REVIEW=1` / `PI_MODULATOR_NO_REVIEW=1` | `0` | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
-| `--modulator-review-model <provider/model[:thinking]>` | `MODULATOR_REVIEW_MODEL` / `PI_MODULATOR_REVIEW_MODEL` | *(the build's model)* | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
-| `--modulator-second-look <provider/model[:thinking]>` | `MODULATOR_SECOND_LOOK` / `PI_MODULATOR_SECOND_LOOK` | *(none)* | Ask another model once where a `build` may still be wrong. Runs after the review, or without one if a witness check replaces it. See [second look in Pi](#second-look-in-pi). |
-| `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
-| *(env only)* | `PI_MODULATOR_INLINE_FAILURES` | `0` | When `modulator-harness` truncates a failed Bash command, the stored file can include up to eight earlier diagnostic excerpts. The preview points to their line range. Set to `1` to also show the first excerpt when it fits without removing compacted text or flagged landmarks. |
-| *(env only)* | `PI_MODULATOR_REMINDER_CHANNEL` | `steer` | Deliver mid-session reminders in Pi and `modulator-harness` as standalone `[Modulator]` steering turns at `turn_end`. Set to `tool_result` to append them to the end of tool results instead. |
-| *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
-| *(env only)* | `MODULATOR_TRUST_STORE` / `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override the SHA-256 trust store file path. |
-| *(env only)* | `MODULATOR_RECORDS_DIR` / `PI_MODULATOR_RECORDS_DIR` | `<stateDir>/records` | Override the local JSONL intervention records directory. |
-| *(env only)* | `MODULATOR_CAPTURE_EVENTS=1` / `PI_MODULATOR_CAPTURE_EVENTS=1` | `0` | Persist [raw v2 replay logs](#local-storage-and-privacy) under `<stateDir>/events`. |
-| *(env only)* | `MODULATOR_EVENTS_DIR` / `PI_MODULATOR_EVENTS_DIR` | *(unset)* | Enable raw event capture in a private directory outside the checkout. |
+In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` shows the rules of the named harness. `--stack` adds to `stacks` in `.modulator/config.json`. Without either of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
 ## Second look in Pi
 
@@ -398,7 +381,7 @@ Choose a model other than the build's. Modulator warns if they are the same.
 
 ## Witness check in Pi
 
-This section describes Pi. The check works the same way in [`dsh`](adapters/dsh-adapter.md#witness-check) (`DSH_MODULATOR_WITNESS`), [Claude Code](adapters/claude-code-adapter.md#witness-check) (`CLAUDE_MODULATOR_WITNESS`) and [`modulator-harness`](headless-harness.md#witness-check) (`--witness`). Their guides describe what differs, such as the program that runs the models.
+This section describes Pi. The check works the same way in [`dsh`](adapters/dsh-adapter.md#witness-check) (the `witness` plugin option), [Claude Code](adapters/claude-code-adapter.md#witness-check) (`witness_models`) and [`modulator-harness`](headless-harness.md#witness-check) (`--witness`). Their guides describe what differs, such as the program that runs the models.
 
 With `--modulator-witness`, another model tries to break a finished build. It works in a disposable copy of the project, where it reads the task and the change and writes up to three small probes in the project's own language. Modulator then runs each probe again in a fresh copy. A probe that passes, or that does not compile or load, is dropped. If none is left, the build finishes without an interruption.
 
@@ -410,7 +393,7 @@ pi --modulator-role build --modulator-witness provider/model-a,other-provider/mo
 The agent gets the failing probes with their output as observations, and is told to check them against the specification and to leave code that already follows it as it is. When it finishes again after a change, Modulator runs the same probes on the new code. Those that still fail hold the build once more, and only once. When that check ends, a notice names any probes that still fail. With two models, the second one then checks the repaired change without seeing the probes of the first.
 
 - **When it runs:** only in `active` mode and the `build` role, for a change in a Git repository, after all finish checks pass. Each model runs once per session. `--modulator-no-review` and `/modulator review-off` turn it off too.
-- **Self-review:** the witness check replaces the self-review by the build's own model. If you set a [review model](#pi-specific-and-storage-overrides), that review still runs first. A [second look](#second-look-in-pi) runs before the witness check.
+- **Self-review:** the witness check replaces the self-review by the build's own model. If you set a [review model](#cli-flags-and-environment-variables), that review still runs first. A [second look](#second-look-in-pi) runs before the witness check.
 - **Cost:** each provider bills a session with several requests, and receives the spec, your messages, and the files and output that its model reads. This counts toward `max_spend_usd` and `max_elapsed_ms`. Running the probes again costs nothing.
 - **Limits:** ten minutes for each model, 90 seconds for each probe run, and 600,000 characters for the task and diff together. A probe that does not end in time counts as a failure. `xhigh` and `max` thinking are lowered to `high`.
 - **If it fails**, or a limit is reached, you get a warning and the build finishes normally, without a self-review.
@@ -454,7 +437,7 @@ Modulator · checks passed, finish allowed
 - If the tool of a check is not installed, a line says once that the finish was not checked, and why.
 - When a build starts that can run a billed [self-review](../README.md#roles-and-model-billing), a line says so once per session. Use `/modulator review-off` to skip the review.
 - There are no lines in `silent` or `off` mode, with `pi -p`, or in JSON and RPC mode. The archived v1 engine has none either.
-- Use `modulator config set notices off` to hide the lines across sessions, or `MODULATOR_NOTICES=off` for one launch. Warnings and `/modulator summary` still appear.
+- Use `modulator config set notices off` to hide the lines across sessions. Warnings and `/modulator summary` still appear.
 
 The footer shows the role and the checks that would hold a finish now, for example `modulator: build · 1 check open`.
 
@@ -479,7 +462,7 @@ When a Pi session starts in `build` or `review`, the rules for the `start` event
 
 [OpenCode](adapters/opencode-adapter.md#after-a-compaction) also repeats reminders after a compaction. This section describes Pi.
 
-When Pi compacts a conversation, the model loses the messages that the summary replaces, including mid-session `[Modulator]` steering reminders (and tool-result reminders when `PI_MODULATOR_REMINDER_CHANNEL=tool_result` is set). A rule with a `limit` or a cooldown can then send its reminder again the next time it applies.
+When Pi compacts a conversation, the model loses the messages that the summary replaces, including mid-session `[Modulator]` steering reminders. A rule with a `limit` or a cooldown can then send its reminder again the next time it applies.
 
 - The compaction itself sends nothing, and a rule waits as long as any copy of its reminder is still in the context.
 - A repeated reminder counts toward the limits for one turn, like any other.
@@ -525,7 +508,7 @@ When you start a review in Pi, with `--modulator-role review`, `/modulator revie
 
 The message says that you decide what to review, so you can still ask for a pull request or a single file. It does not contain the diff. It is at most 2,048 bytes; if files do not fit, it gives their number and a command that lists them. If Git cannot determine something within 3 seconds, for example because a shallow clone lacks the merge base, the message says so.
 
-You get one brief per conversation, and it is not updated. Only if a [compaction](#reminders-after-a-compaction) removes it, your next prompt carries a new one. If you change the code or attach a spec afterwards, tell the model or start a new session. To turn the brief off, [disable the rule](#environment-variables-and-cli-flags) `review-brief`. The isolated reviewer of a `build` and `modulator-harness review` do not use it.
+You get one brief per conversation, and it is not updated. Only if a [compaction](#reminders-after-a-compaction) removes it, your next prompt carries a new one. If you change the code or attach a spec afterwards, tell the model or start a new session. To turn the brief off, [disable the rule](#cli-flags-and-environment-variables) `review-brief`. The isolated reviewer of a `build` and `modulator-harness review` do not use it.
 
 ### Verdicts in a review
 
@@ -608,7 +591,7 @@ For a review task graded by `expected_verdict`, every arm is asked for the same 
 All adapters and the `modulator` CLI write local records outside your repository checkout (default `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator`, automatically reusing `~/.local/state/pi-modulator` when already present on disk). Run `modulator records data-flow --repo .` to inspect exact local paths and what active messages can reach your configured model provider during inference.
 
 - **Folder that cannot be written:** A records folder that is read-only, full or left locked does not stop the rules. You get one warning with the folder and the reason, and no more records are saved.
-  - **Pi** warns once per session, on stderr in `--print` runs. Saving starts again when you reload the rule packs, for example with `/modulator stack`. `/modulator status` shows whether records are being saved. Set `MODULATOR_RECORDS_DIR` to a writable folder outside the checkout to keep them.
+  - **Pi** warns once per session, on stderr in `--print` runs. Saving starts again when you reload the rule packs, for example with `/modulator stack`. `/modulator status` shows whether records are being saved. Set `MODULATOR_STATE_DIR` to a writable folder outside the checkout and restart to keep them.
   - **DSH and OpenCode** warn on stderr once each time the plugin loads, also when it serves several sessions or subagents. To keep records, set `MODULATOR_STATE_DIR` to a writable folder outside the checkout and restart.
 - **Folder inside the project:** Pi does not save records or events in a folder inside the project. The build shows a warning and continues, and its isolated review saves nothing there either.
 - **Scope of prune and export:** All repositories sharing a `stateDir` share its `records/` store. For `records prune` and `records export`, `--repo` verifies that storage lies outside that checkout; pruning and export still operate across the shared store unless filtered by `--session`.
@@ -620,4 +603,4 @@ All adapters and the `modulator` CLI write local records outside your repository
   ```sh
   modulator records prune --max-age-days 30 --max-records 5000
   ```
-- **Raw event capture (off by default):** Setting `MODULATOR_CAPTURE_EVENTS=1` (or `PI_MODULATOR_CAPTURE_EVENTS=1`) or `MODULATOR_EVENTS_DIR=<private-dir>` writes full v2 event streams (`0700` directory, `0600` files on Unix) in `active` and `silent` modes (`off` writes nothing). Raw event logs can contain commands, tool arguments, file excerpts, outputs, and credentials, and are **not** touched by `records export` or `records prune`—delete them manually once you finish replaying or screening a session.
+- **Raw event capture (off by default):** `modulator config set capture_events on` writes full v2 event streams below `<state folder>/events` (`0700` directory, `0600` files on Unix) in `active` and `silent` modes (`off` writes nothing). Raw event logs can contain commands, tool arguments, file excerpts, outputs, and credentials, and are **not** touched by `records export` or `records prune`—delete them manually once you finish replaying or screening a session.

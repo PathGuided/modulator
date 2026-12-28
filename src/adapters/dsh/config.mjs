@@ -5,7 +5,7 @@
 
 const z = await import('@deepseek-ai/schemastery').then((library) => library.default, () => null);
 
-// A field has no default here: a default would hide the environment variable of the same setting.
+// A field has no default here: a default would hide the same setting in the user config.
 // Each field also accepts any text, because Modulator reports a wrong value itself and the session continues.
 const choice = (options, about) => z.union([
   ...Object.entries(options).map(([value, label]) => z.const(value).description(label)),

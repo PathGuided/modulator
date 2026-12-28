@@ -79,12 +79,11 @@ test('a session with its own env reviews its own folder, whatever the build proc
   mkdirSync(reviewState);
   const reviewEnv = {
     ...process.env, PI_CODING_AGENT_DIR: join(outer, 'agent'), MODULATOR_USER_CONFIG: '',
-    PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_ROLE: 'review', PI_MODULATOR_NO_REVIEW: '1',
-    PI_MODULATOR_REVIEW_DEPTH: '1', PI_MODULATOR_STATE_DIR: reviewState, PI_MODULATOR_EVENTS_DIR: events,
+    MODULATOR_ROLE: 'review', MODULATOR_REVIEW_DEPTH: '1',
   };
   setParent(t, {
-    PI_CODING_AGENT_DIR: join(outer, 'agent'), PI_MODULATOR_STATE_DIR: buildState,
-    PI_MODULATOR_AB_STAGE: 'build', MODULATOR_SHADOW: '1', PI_MODULATOR_ROLE: 'build',
+    PI_CODING_AGENT_DIR: join(outer, 'agent'), MODULATOR_STATE_DIR: buildState,
+    PI_MODULATOR_AB_STAGE: 'build', MODULATOR_MODE: 'silent', MODULATOR_ROLE: 'build',
     GIT_DIR: join(builders, '.git'), GIT_WORK_TREE: builders, GIT_INDEX_FILE: join(builders, '.git', 'index'),
   }, ['--modulator-role', 'build', '--modulator-mode', 'off']);
   const parent = { ...process.env };
@@ -92,7 +91,8 @@ test('a session with its own env reviews its own folder, whatever the build proc
   const messages = [];
   const result = await runInProcessSession({
     ...session, cwd, tools: REVIEW_TOOLS, input: 'Review the change',
-    extensionFactories: [createModulatorExtension({ env: reviewEnv })], onMessage: message => messages.push(message),
+    extensionFactories: [createModulatorExtension({ env: reviewEnv, noReview: true, stateDir: reviewState, eventsDir: events })],
+    onMessage: message => messages.push(message),
   });
 
   assert.equal(result.error, undefined);
@@ -130,7 +130,7 @@ test('a session with its own env ignores the thinking level on the build command
   await runInProcessSession({
     ...session, cwd: dir, thinking: 'high', tools: ['read'], input: 'Build it',
     extensionFactories: [createModulatorExtension({
-      env: { ...process.env, PI_MODULATOR_ROLE: 'build', PI_MODULATOR_STATE_DIR: join(outer, 'state') },
+      env: { ...process.env, MODULATOR_ROLE: 'build' }, stateDir: join(outer, 'state'),
     })],
   });
 

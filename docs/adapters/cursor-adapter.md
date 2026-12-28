@@ -89,7 +89,7 @@ A held finish makes the model continue, which uses your plan like any other turn
 
 ## Build without a spec
 
-The checks run in every session. For only the safety and recovery rules, run `modulator config set role chat`. A role variable takes precedence over the saved setting.
+The checks run in every session. For only the safety and recovery rules, run `modulator config set role chat`. `MODULATOR_ROLE` takes precedence over the saved setting.
 
 ## Update
 
@@ -145,9 +145,9 @@ The adapter turns these bundled rules off itself:
 
 ## Configuration
 
-A `CURSOR_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. The [variables of the Antigravity CLI adapter](./agy-adapter.md#configuration) all exist with this prefix and mean the same, except that the role in `hooks.json` applies when neither an environment variable nor your user config sets it. For settings that do not depend on your shell, use [`.modulator/config.json`](../cli-and-configuration.md). `modulator explain --adapter cursor` shows the rules that apply.
+The settings and the optional variables are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration), except that the role in `hooks.json` applies when neither `MODULATOR_ROLE` nor your user config sets it. `modulator explain --adapter cursor` shows the rules that apply.
 
-An unchanged state is refused once, and a second attempt without a change ends the turn. At most `CURSOR_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked (default `3`). A turn that failed or that you stopped is not held. The hook always exits 0, and answers malformed input and internal errors with `{}`, which changes nothing.
+An unchanged state is refused once, and a second attempt without a change ends the turn. At most 3 finishes in a row are blocked. A turn that failed or that you stopped is not held. The hook always exits 0, and answers malformed input and internal errors with `{}`, which changes nothing.
 
 `cursor-sessions/` in the state folder holds one private JSON file per conversation. [What it contains](./claude-code-adapter.md#storage) is the same as for Claude Code. Cursor sends your email address with every event. The adapter does not read or store it.
 

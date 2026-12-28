@@ -11,7 +11,6 @@ import {
   DEFAULT_FAMILY_POLICIES,
   DEFAULT_WORKLOAD_THINKING_POLICIES,
   META_UV_EXPLICIT_POLICY_TELL,
-  isFamilyPolicyEnabled,
   resolveFamilyPolicy,
   resolveWorkloadThinking,
 } from '../src/config/family-policy.mjs';
@@ -27,7 +26,6 @@ const SAMPLE_REGISTRY = Object.freeze([
     families: ['Hy', 'DeepSeek'],
     setting: 'review_diff_walkthrough',
     value: true,
-    envOverride: ['PI_MODULATOR_REVIEW_WALKTHROUGH', 'MODULATOR_REVIEW_WALKTHROUGH'],
     summary: 'Require a concise pre-verdict diff walkthrough before JSON verdict.',
     evidence: 'PR #438',
   },
@@ -36,7 +34,6 @@ const SAMPLE_REGISTRY = Object.freeze([
     families: ['Meta'],
     setting: 'witness_daubert_gate',
     value: true,
-    envOverride: ['PI_MODULATOR_WITNESS_DAUBERT'],
     summary: 'Filter witness probes through a C0-blinded spec admissibility gate.',
     evidence: 'PR #426',
   },
@@ -53,43 +50,18 @@ test('modelFamily classifies all four pinned OpenRouter routes and standard prov
   assert.equal(modelFamily(null), null);
 });
 
-test('resolveFamilyPolicy activates matching family policies automatically and respects opt-outs and env overrides', () => {
-  const hy = resolveFamilyPolicy('openrouter-tencent/tencent/hy4.1-flash', { env: {}, registry: SAMPLE_REGISTRY });
+test('resolveFamilyPolicy activates matching family policies automatically', () => {
+  const hy = resolveFamilyPolicy('openrouter-tencent/tencent/hy4.1-flash', { registry: SAMPLE_REGISTRY });
   assert.equal(hy.family, 'Hy');
-  assert.equal(hy.enabled, true);
   assert.deepEqual(hy.settings, { review_diff_walkthrough: true });
   assert.equal(hy.active.length, 1);
   assert.equal(hy.active[0].source, 'family:Hy');
 
   // Non-matching family receives nothing from Hy/DeepSeek/Meta policies.
-  const mistral = resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano', { env: {}, registry: SAMPLE_REGISTRY });
+  const mistral = resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano', { registry: SAMPLE_REGISTRY });
   assert.equal(mistral.family, 'Mistral');
   assert.deepEqual(mistral.settings, {});
   assert.deepEqual(mistral.active, []);
-
-  // Global opt-out turns off automatic family policies.
-  assert.equal(isFamilyPolicyEnabled({ MODULATOR_FAMILY_POLICY: 'off' }), false);
-  const off = resolveFamilyPolicy('openrouter-tencent/tencent/hy4.1-flash', {
-    env: { MODULATOR_FAMILY_POLICY: 'off' },
-    registry: SAMPLE_REGISTRY,
-  });
-  assert.equal(off.enabled, false);
-  assert.deepEqual(off.settings, {});
-
-  // Explicit per-feature env overrides take precedence over both family defaults and global opt-out.
-  const forcedOff = resolveFamilyPolicy('openrouter-tencent/tencent/hy4.1-flash', {
-    env: { PI_MODULATOR_REVIEW_WALKTHROUGH: '0' },
-    registry: SAMPLE_REGISTRY,
-  });
-  assert.equal(forcedOff.settings.review_diff_walkthrough, false);
-  assert.equal(forcedOff.active.length, 0);
-
-  const forcedOn = resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano', {
-    env: { MODULATOR_FAMILY_POLICY: 'off', PI_MODULATOR_REVIEW_WALKTHROUGH: '1' },
-    registry: SAMPLE_REGISTRY,
-  });
-  assert.equal(forcedOn.settings.review_diff_walkthrough, true);
-  assert.equal(forcedOn.active[0].source, 'env:PI_MODULATOR_REVIEW_WALKTHROUGH');
 });
 
 test('modulator explain --model reports resolved family policy in JSON and text output', async () => {
@@ -102,7 +74,6 @@ test('modulator explain --model reports resolved family policy in JSON and text 
   assert.equal(code, 0, stderr);
   const parsed = JSON.parse(stdout);
   assert.equal(parsed.family_policy.family, 'Hy');
-  assert.equal(parsed.family_policy.enabled, true);
   assert.ok(Array.isArray(parsed.family_policy.workload_thinking));
   assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'build' && p.rule === 'min=high'));
   assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
@@ -147,7 +118,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
   assert.match(stdout, /Model family policy \(Qwen\): none/);
 });
 
-async function ledgerSession(t, model = 'mistralai/mistral-5-nano') {
+async function ledgerSession(t, model = 'mistralai/mistral-5-nano', disabledRules = []) {
   const cwd = mkdtempSync(join(tmpdir(), 'tabu-policy-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   writeFileSync(join(cwd, 'app.mjs'), 'export const x = 1;\n');
@@ -166,6 +137,7 @@ async function ledgerSession(t, model = 'mistralai/mistral-5-nano') {
     adapter,
     cwd,
     role: 'build',
+    disabledRules,
     onUserSteer: (content) => steers.push(content),
   });
   let seq = 0;
@@ -248,12 +220,12 @@ for (const [command, error] of [['go run .', 'panic: boom'], ['cargo check', 'er
 
 test('stuck-repair-tabu-ledger activates automatically for Mistral and DeepSeek on oscillation/stuck cycles and respects opt-outs', async (t) => {
   assert.ok(DEFAULT_FAMILY_POLICIES.some((p) => p.id === 'stuck-repair-tabu-ledger'));
-  assert.equal(resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano', { env: {} }).settings.stuck_repair_tabu_ledger, true);
-  assert.equal(resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', { env: {} }).settings.stuck_repair_tabu_ledger, true);
-  assert.equal(resolveFamilyPolicy('openrouter-meta/meta/muse-ember-1.1', { env: {} }).settings.stuck_repair_tabu_ledger, undefined);
+  assert.equal(resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano').settings.stuck_repair_tabu_ledger, true);
+  assert.equal(resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214').settings.stuck_repair_tabu_ledger, true);
+  assert.equal(resolveFamilyPolicy('openrouter-meta/meta/muse-ember-1.1').settings.stuck_repair_tabu_ledger, undefined);
 
-  const runOscillation = async (model) => {
-    const session = await ledgerSession(t, model);
+  const runOscillation = async (model, disabledRules) => {
+    const session = await ledgerSession(t, model, disabledRules);
     await session.begin();
     await session.check('✔ case B (1ms)\n✖ case A (2ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n');
     session.end();
@@ -274,18 +246,11 @@ test('stuck-repair-tabu-ledger activates automatically for Mistral and DeepSeek 
   const emberSteers = await runOscillation('openrouter-meta/meta/muse-ember-1.1');
   assert.equal(emberSteers.length, 0);
 
-  const prevOff = process.env.MODULATOR_TABU_LEDGER;
-  try {
-    process.env.MODULATOR_TABU_LEDGER = '0';
-    const disabledSteers = await runOscillation('openrouter-mistral-contributor/mistralai/mistral-5-nano');
-    assert.equal(disabledSteers.length, 0);
-  } finally {
-    if (prevOff === undefined) delete process.env.MODULATOR_TABU_LEDGER;
-    else process.env.MODULATOR_TABU_LEDGER = prevOff;
-  }
+  const disabledSteers = await runOscillation('openrouter-mistral-contributor/mistralai/mistral-5-nano', ['stuck-repair-tabu-ledger']);
+  assert.equal(disabledSteers.length, 0);
 });
 
-test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Meta while preserving overrides and opt-outs', () => {
+test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Meta while preserving overrides', () => {
   assert.ok(DEFAULT_FAMILY_POLICIES.some((p) => p.id === 'meta-uv-explicit-policy'));
 
   const uvPack = JSON.parse(readFileSync(join(process.cwd(), 'packs/stack/uv/pack.json'), 'utf8'));
@@ -300,7 +265,6 @@ test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Me
       disabledRules: engineOptions.disabledRules ?? [],
       registry,
       capabilities,
-      familyPolicyEnv: engineOptions.env ?? {},
     });
     engine.evaluate({
       schema_version: 'pathguided-modulator-event/v2',
@@ -345,20 +309,6 @@ test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Me
   assert.equal(dsRes.actions.length, 1);
   assert.equal(dsRes.actions[0].message, shippedTell);
 
-  // Explicit opt-outs revert Ember to shipped wording; explicit env opt-in applies to other families.
-  assert.equal(
-    runUvRead('openrouter-meta/meta/muse-ember-1.1', { env: { MODULATOR_FAMILY_POLICY: 'off' } }).actions[0].message,
-    shippedTell,
-  );
-  assert.equal(
-    runUvRead('openrouter-meta/meta/muse-ember-1.1', { env: { MODULATOR_UV_EXPLICIT_POLICY: '0' } }).actions[0].message,
-    shippedTell,
-  );
-  assert.equal(
-    runUvRead('openrouter-tencent/tencent/hy4.1-flash', { env: { MODULATOR_UV_EXPLICIT_POLICY: '1' } }).actions[0].message,
-    META_UV_EXPLICIT_POLICY_TELL,
-  );
-
   // Disabling python-env disables it on Ember too (single canonical rule ID preserved).
   assert.equal(
     runUvRead('openrouter-meta/meta/muse-ember-1.1', { disabledRules: ['python-env'] }).actions.length,
@@ -399,97 +349,77 @@ test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Me
   assert.equal(teamRes.actions[0].message, 'Use repo-specific uv check command.');
 });
 
-test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors while respecting explicit and env overrides', () => {
+test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors while respecting explicit levels', () => {
   assert.ok(DEFAULT_WORKLOAD_THINKING_POLICIES.length >= 2);
 
   // DeepSeek review/second_look lift from off -> low (PR #445: 12/12 at low vs 1/12 at none).
-  const dsReviewOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'off', { env: {} });
+  const dsReviewOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'off');
   assert.equal(dsReviewOff.thinking, 'low');
   assert.equal(dsReviewOff.changed, true);
   assert.equal(dsReviewOff.source, 'family:DeepSeek');
   assert.equal(dsReviewOff.policyId, 'deepseek-review-min-low');
 
   // Already >= low stays untouched.
-  const dsReviewHigh = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'high', { env: {} });
+  const dsReviewHigh = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'high');
   assert.equal(dsReviewHigh.thinking, 'high');
   assert.equal(dsReviewHigh.changed, false);
 
   // Build workload on DeepSeek lifts from off -> low (M39 6-repo build curve), while high stays untouched and explicit :off wins.
-  const dsBuildOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'off', { env: {} });
+  const dsBuildOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'off');
   assert.equal(dsBuildOff.thinking, 'low');
   assert.equal(dsBuildOff.changed, true);
   assert.equal(dsBuildOff.source, 'family:DeepSeek');
   assert.equal(dsBuildOff.policyId, 'deepseek-build-min-low');
-  const dsBuildHigh = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'high', { env: {} });
+  const dsBuildHigh = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'high');
   assert.equal(dsBuildHigh.thinking, 'high');
   assert.equal(dsBuildHigh.changed, false);
   const dsBuildExplicitOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'off', {
-    env: {},
     explicitThinking: 'off',
   });
   assert.equal(dsBuildExplicitOff.thinking, 'off');
   assert.equal(dsBuildExplicitOff.source, 'explicit');
 
   // Hy build lifts from low/medium/off -> high (M36 6-repo build curve), while explicit :off wins.
-  const hyBuildLow = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'low', { env: {} });
+  const hyBuildLow = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'low');
   assert.equal(hyBuildLow.thinking, 'high');
   assert.equal(hyBuildLow.changed, true);
   assert.equal(hyBuildLow.policyId, 'hy-build-min-high');
   const hyBuildExplicitOff = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'low', {
-    env: {},
     explicitThinking: 'off',
   });
   assert.equal(hyBuildExplicitOff.thinking, 'off');
   assert.equal(hyBuildExplicitOff.source, 'explicit');
 
   // Mistral build caps high/medium -> low (M40 6-repo build curve), keeps minimal/low untouched, and explicit :high wins.
-  const mistralBuildHigh = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'high', { env: {} });
+  const mistralBuildHigh = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'high');
   assert.equal(mistralBuildHigh.thinking, 'low');
   assert.equal(mistralBuildHigh.changed, true);
   assert.equal(mistralBuildHigh.source, 'family:Mistral');
   assert.equal(mistralBuildHigh.policyId, 'mistral-build-max-low');
-  const mistralBuildMinimal = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'minimal', { env: {} });
+  const mistralBuildMinimal = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'minimal');
   assert.equal(mistralBuildMinimal.thinking, 'minimal');
   assert.equal(mistralBuildMinimal.changed, false);
   const mistralBuildExplicitHigh = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'high', {
-    env: {},
     explicitThinking: 'high',
   });
   assert.equal(mistralBuildExplicitHigh.thinking, 'high');
   assert.equal(mistralBuildExplicitHigh.source, 'explicit');
 
   // Hy review/second_look lift from off -> low (PR #445: 11/12 at low vs 5/12 at none).
-  const hySecondLookOff = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'second_look', 'off', { env: {} });
+  const hySecondLookOff = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'second_look', 'off');
   assert.equal(hySecondLookOff.thinking, 'low');
   assert.equal(hySecondLookOff.changed, true);
   assert.equal(hySecondLookOff.policyId, 'hy-review-min-low');
 
   // Explicit :off suffix always wins over family floor.
   const explicitOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'off', {
-    env: {},
     explicitThinking: 'off',
   });
   assert.equal(explicitOff.thinking, 'off');
   assert.equal(explicitOff.source, 'explicit');
 
-  // Workload env override always wins over family defaults and global opt-out.
-  const envRepair = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'repair', 'high', {
-    env: { MODULATOR_FAMILY_POLICY: 'off', MODULATOR_REPAIR_THINKING: 'off' },
-  });
-  assert.equal(envRepair.thinking, 'off');
-  assert.equal(envRepair.changed, true);
-  assert.equal(envRepair.source, 'env:MODULATOR_REPAIR_THINKING');
-
-  // Global opt-out disables automatic family workload thinking.
-  const disabled = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'off', {
-    env: { MODULATOR_FAMILY_POLICY: 'off' },
-  });
-  assert.equal(disabled.thinking, 'off');
-  assert.equal(disabled.changed, false);
-  assert.equal(disabled.source, 'disabled');
-
   // Missing currentThinking is not synthesized by min/max bounds (only by explicit target).
-  const nullCurrent = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', null, { env: {} });
+  const nullCurrent = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', null);
   assert.equal(nullCurrent.thinking, null);
   assert.equal(nullCurrent.changed, false);
 
@@ -499,57 +429,40 @@ test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors whi
     { id: 'hy-repair-off', families: ['Hy'], workloads: ['repair'], target: 'off', summary: 'Hy repair off', evidence: 'test' },
   ];
   assert.equal(
-    resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'high', { env: {}, registry: custom }).thinking,
+    resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'high', { registry: custom }).thinking,
     'low',
   );
   assert.equal(
-    resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'off', { env: {}, registry: custom }).thinking,
+    resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'off', { registry: custom }).thinking,
     'off',
   );
   assert.equal(
-    resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'repair', null, { env: {}, registry: custom }).thinking,
+    resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'repair', null, { registry: custom }).thinking,
     'off',
   );
 });
 
 test('extraCheckModel applies workload reasoning policies without exceeding high cap', () => {
   assert.deepEqual(
-    extraCheckModel('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'off', { workload: 'second_look', env: {} }),
+    extraCheckModel('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'off', { workload: 'second_look' }),
     { model: 'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', thinking: 'low' },
   );
   assert.deepEqual(
-    extraCheckModel('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214:off', 'high', { workload: 'second_look', env: {} }),
+    extraCheckModel('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214:off', 'high', { workload: 'second_look' }),
     { model: 'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', thinking: 'off' },
   );
   assert.deepEqual(
-    extraCheckModel('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'max', { workload: 'second_look', env: {} }),
+    extraCheckModel('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'max', { workload: 'second_look' }),
     { model: 'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', thinking: 'high' },
-  );
-  assert.deepEqual(
-    extraCheckModel('openrouter-tencent/tencent/hy4.1-flash', 'high', {
-      workload: 'witness',
-      env: { MODULATOR_WITNESS_THINKING: 'low' },
-    }),
-    { model: 'openrouter-tencent/tencent/hy4.1-flash', thinking: 'low' },
   );
 });
 
 test('resolveWorkloadThinking handles all supported workloads and unknown workloads safely', () => {
-  const unknown = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'other', 'off', { env: {} });
+  const unknown = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'other', 'off');
   assert.equal(unknown.thinking, 'off');
   assert.equal(unknown.changed, false);
   assert.equal(unknown.source, 'inherited');
 
-  const reviewEnv = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'off', {
-    env: { PI_MODULATOR_REVIEW_THINKING: 'high' },
-  });
-  assert.equal(reviewEnv.thinking, 'high');
-  assert.equal(reviewEnv.changed, true);
-  assert.equal(reviewEnv.source, 'env:PI_MODULATOR_REVIEW_THINKING');
-
-  const explainWithEnv = resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', {
-    env: { MODULATOR_REPAIR_THINKING: 'off' },
-  });
-  assert.ok(explainWithEnv.workload_thinking.some((p) => p.workload === 'repair' && p.rule === 'target=off' && p.source === 'env:MODULATOR_REPAIR_THINKING'));
-  assert.ok(explainWithEnv.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
+  const explained = resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214');
+  assert.ok(explained.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
 });

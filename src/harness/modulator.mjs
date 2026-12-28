@@ -1,7 +1,6 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
 import { loadModelProfiles } from '../config/model-profiles.mjs';
-import { parseCommaList } from '../adapters/env.mjs';
 import { createPiAdapter, createPiHookController, buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { computePackDigest } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
@@ -52,6 +51,7 @@ function reviewEveryBuild(loaded) {
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
+  useUserConfig = false,
 }) {
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, opinions, registry, includeFailedTeamPacks: true });
@@ -60,7 +60,6 @@ export async function startModulator({
     ...NOT_APPLICABLE,
     ...(fileTools ? [] : NEEDS_FILE_TOOLS),
     ...(discovered.config?.disabled_rules ?? []),
-    ...parseCommaList(process.env.MODULATOR_DISABLE_RULES),
     ...extraDisabledRules,
   ])];
   const resolution = resolvePacks(discovered.packs, {
@@ -84,7 +83,7 @@ export async function startModulator({
   const budgets = resolution.effectiveBudgets.effective;
   const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview, createReviewWorkspace });
   const engine = createEngine({
-    modelProfiles: loadModelProfiles('harness', repoPath, registry, process.env, onWarning),
+    modelProfiles: useUserConfig ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],
     ...enginePackOptions(discovered, resolution),
     disabledRules,
     registry,

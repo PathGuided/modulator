@@ -81,7 +81,7 @@ Modulator · finish held: typecheck has not passed since the last edit
 
 They do not appear in `opencode run` or in `silent` mode. OpenCode shows one notification at a time, so a new one repeats the lines that are still new. On 2.x, a small terminal UI part (`./tui` in the package) shows the lines, and OpenCode loads it with the plugin.
 
-To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on. The list of rules that are off still appears.
+To hide the lines, run `modulator config set notices off`. The checks stay on. The list of rules that are off still appears.
 
 ## Cost
 
@@ -167,27 +167,27 @@ Load [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs
 
 To use one config for both OpenCode versions, name the folder instead: `"plugin": ["/path/to/modulator/src/adapters/opencode"]`.
 
-### Environment variables
+### Settings
 
-Shared `MODULATOR_*` variables work across harnesses; `OPENCODE_MODULATOR_*` overrides them for OpenCode when set:
+Plugin options are `role`, `mode`, `stacks`, `disabledRules`, `stateDir`, `packsDir` and `includeUniversal`. Invalid values fail closed on plugin load, and the error names the option or the variable. The [user config and the project config](../cli-and-configuration.md) apply too.
 
-| Variable (`OPENCODE_` override / shared) | Values | Default | Effect |
+| Option | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `OPENCODE_MODULATOR_ROLE` / `MODULATOR_ROLE` | `chat`, `build`, `review` | `chat` | Controls role-gated rules. `chat` applies low-cost safety and recovery rules; `build` and `review` enable build- or review-scoped rules. |
-| `OPENCODE_MODULATOR_MODE` / `MODULATOR_MODE` | `active`, `silent`, `off` | `.modulator/config.json` `mode`, else `active` | `active` delivers actions; `silent` evaluates and records (`delivery.status = "proposed"`, `injected_bytes = 0`) with zero prompt or tool mutation; `off` returns empty no-op hooks. |
-| `OPENCODE_MODULATOR_STACK` / `MODULATOR_STACK` | Comma-separated stack names, or `none` | [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>` (for example, `typescript-node` or `elixir`), merged with `.modulator/config.json` `stacks`. |
-| `OPENCODE_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Comma-separated rule IDs | `""` | Explicitly disables rule IDs after pack layering, merged with `.modulator/config.json` `disabled_rules`. |
-| `OPENCODE_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | Absolute directory outside repo checkout | `$XDG_STATE_HOME/modulator` or `"$HOME/.local/state/modulator"` *(reuses existing `pi-modulator`)* | Location for the SHA-256 repository trust store (`trust-store.json`) and local JSONL records (`records/`). Fails closed if placed inside the repository checkout. |
+| `role` | `chat`, `build`, `review` | `chat` | Controls role-gated rules. `chat` applies low-cost safety and recovery rules; `build` and `review` enable build- or review-scoped rules. |
+| `mode` | `active`, `silent`, `off` | `.modulator/config.json` `mode`, else `active` | `active` delivers actions; `silent` evaluates and records (`delivery.status = "proposed"`, `injected_bytes = 0`) with zero prompt or tool mutation; `off` returns empty no-op hooks. |
+| `stacks` | List of stack names | [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>` (for example, `typescript-node` or `elixir`), merged with `.modulator/config.json` `stacks`. |
+| `disabledRules` | List of rule IDs | none | Disables rule IDs after pack layering, merged with `.modulator/config.json` `disabled_rules`. |
+| `stateDir` | Absolute directory outside the repository checkout | `$XDG_STATE_HOME/modulator` or `"$HOME/.local/state/modulator"` *(reuses existing `pi-modulator`)* | Location of the SHA-256 repository trust store (`trust-store.json`) and local JSONL records (`records/`). Fails closed if placed inside the repository checkout. |
 
-You can also set `role`, `mode`, `stacks`, `disabledRules`, `stateDir`, `packsDir` and `includeUniversal` as plugin options. Invalid values fail closed on plugin load, and the error names the option or the variable.
+`MODULATOR_ROLE`, `MODULATOR_MODE` and `MODULATOR_STATE_DIR` set the role, the mode and the state folder of one session, and `MODULATOR_USER_CONFIG` names another user config. All four are optional.
 
 ## Compatible subset configuration
 
 The bundled universal pack ([packs/universal/pack.json](../../packs/universal/pack.json)) loads without configuration. The plugin [leaves out and names](./README.md#bundled-rules-the-host-cannot-run) its rules that require `change_output`, `refuse_finish`, or `isolated_review`. A refusal, transform, or review rule never silently downgrades to advice.
 
-Activation [fails closed](./README.md#how-activation-fails-closed) with an `UNSUPPORTED_CAPABILITY` error if a team rule or a stack you name requires an unsupported flag. The error gives an `OPENCODE_MODULATOR_DISABLE_RULES` value that turns those rules off. Because OpenCode `1.18.31` catches and swallows exceptions thrown during plugin initialization, `PiModulatorPlugin` writes the activation failure to `stderr` and registers fail-closed barrier hooks (`chat.message`, `chat.params`, `chat.headers`, `command.execute.before`, `experimental.chat.system.transform`, `experimental.chat.messages.transform`, and `tool.execute.before`) so `opencode run` exits nonzero with zero model requests instead of continuing unmodulated. Programmatic callers of `createOpenCodePluginRuntime()` receive the thrown error directly.
+Activation [fails closed](./README.md#how-activation-fails-closed) with an `UNSUPPORTED_CAPABILITY` error if a team rule, or a rule of your own packs folder, requires an unsupported flag. The error names those rules, so that you can replace them or add them to `disabled_rules` in `.modulator/config.json`. Because OpenCode `1.18.31` catches and swallows exceptions thrown during plugin initialization, `PiModulatorPlugin` writes the activation failure to `stderr` and registers fail-closed barrier hooks (`chat.message`, `chat.params`, `chat.headers`, `command.execute.before`, `experimental.chat.system.transform`, `experimental.chat.messages.transform`, and `tool.execute.before`) so `opencode run` exits nonzero with zero model requests instead of continuing unmodulated. Programmatic callers of `createOpenCodePluginRuntime()` receive the thrown error directly.
 
-When a stack loads automatically, the plugin names and skips unsupported finish checks and keeps the other compatible rules. Naming that stack explicitly requires you to disable its unsupported check. The separate strict Flutter profile has only a finish check. Select the [advisory Flutter pack](../mobile-signals.md) instead.
+For a shipped stack, loaded automatically or named by you, the plugin names and skips unsupported finish checks and keeps the other compatible rules. The separate strict Flutter profile has only a finish check. Select the [advisory Flutter pack](../mobile-signals.md) instead.
 
 Use `computeOpenCodeCompatibleDisables(packs)` to inspect any combination of universal, stack, and team packs:
 
@@ -222,15 +222,7 @@ This table is for 1.x. On 2.x, only `fresh-self-review` cannot run.
 
 The other [bundled stack packs](../../packs/README.md#bundled-packs) use advisory rules that OpenCode can load. A loaded rule still needs a matching event and enough evidence from the host.
 
-For example, to select TypeScript explicitly and keep its editing guidance, disable the finish check for this host.
-
-```sh
-export MODULATOR_ROLE=build
-export MODULATOR_STACK=typescript-node
-export OPENCODE_MODULATOR_DISABLE_RULES=ts-typecheck-before-finish
-```
-
-Alternatively, place the rule ID in `.modulator/config.json` under `disabled_rules`. Disabling a rule deliberately removes its enforcement; to retain a reminder without finish refusal (for example, after TypeScript edits), replace the rule in an approved `.modulator/pack.json` with a `tool_result` rule that uses only `do.tell`.
+Disabling a rule deliberately removes its enforcement; to retain a reminder without finish refusal (for example, after TypeScript edits), replace the rule in an approved `.modulator/pack.json` with a `tool_result` rule that uses only `do.tell`.
 
 ## OpenCode 2.x
 
@@ -244,7 +236,7 @@ OpenCode 2.x loads a local plugin only from a folder. Name the folder, not `plug
 
 In 2.x the model can move a session to another folder. OpenCode then loads the plugins of that folder's config. If only the project's `opencode.json` names Modulator, the moved session continues without it and without a message. The global config prevents this.
 
-The environment variables, role, mode, packs, trust and records work as on 1.x. Check a pack with `modulator explain --adapter opencode2` or `modulator rule validate <pack> --adapter opencode2`.
+The settings, role, mode, packs, trust and records work as on 1.x. Check a pack with `modulator explain --adapter opencode2` or `modulator rule validate <pack> --adapter opencode2`.
 
 | Flag | Value on 2.x | Behavior |
 | --- | --- | --- |
@@ -275,11 +267,11 @@ Limits:
 
 ## Repository `.modulator/` trust and local records
 
-Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are checked against the out-of-repo SHA-256 trust store (`trust-store.json` in `OPENCODE_MODULATOR_STATE_DIR`) in non-interactive mode. Use `modulator trust` with `--trust-store <state_dir>/trust-store.json`, replacing `<state_dir>` with the OpenCode state directory. This selects the OpenCode store even when the shell sets a different trust store for Pi.
+Repository packs in `.modulator/pack.json` and `.modulator/rules.json` are checked against the out-of-repo SHA-256 trust store (`trust-store.json` in the state folder) in non-interactive mode. `modulator trust` uses the same store. If you set the `stateDir` option, pass `--state-dir` with the same folder.
 
 - Unapproved, revoked, or modified repository packs are skipped fail-closed and recorded in local JSONL storage with `decision.suppression_reason = "unapproved_pack"`.
 - Packs cannot expand tool permissions, authorize spending, or override reserved adapter safety/ceiling rule IDs.
-- Intervention records stay local in `OPENCODE_MODULATOR_STATE_DIR/records/` by default; messages, file excerpts, and refusal reasons delivered in `active` mode reach the configured model provider.
+- Intervention records stay local in `records/` in the state folder by default; messages, file excerpts, and refusal reasons delivered in `active` mode reach the configured model provider.
 - If a record cannot be saved, the plugin writes one warning to `stderr` and the rules keep running without saving more records. Activation still fails closed if the records folder is inside the checkout or if the plugin cannot check where the folder leads.
 
 When launched in a Git subdirectory, the plugin discovers packs and checks the state directory against the checkout root. Relative tool paths still use the session working directory. Historical errors are eligible for new observations only when the controller tracked the original call.
@@ -306,4 +298,4 @@ For OpenCode 2.x, the offline tests and the live check are in one file. Without 
 OPENCODE2_LIVE_ADAPTER=1 OPENCODE2_BIN=/path/to/opencode node --test test/opencode-v2-adapter.test.mjs
 ```
 
-The 1.x live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying fail-closed rejection (nonzero exit, `stderr` diagnostic, and zero model requests when a named stack needs an unsupported rule), start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.
+The 1.x live suite loads `src/adapters/opencode/plugin.mjs` directly inside headless `opencode run` against a `127.0.0.1` mock OpenAI SSE server, verifying fail-closed rejection (nonzero exit, `stderr` diagnostic, and zero model requests when a team rule needs an unsupported action), start-prefix stability, turn-tail `tell` delivery on both returned and thrown tool results, `refuse_call` side-effect prevention across parent and `task` child sessions, local JSONL persistence, and byte-identical silent-mode requests compared to `opencode run --pure`.

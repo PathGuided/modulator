@@ -267,15 +267,30 @@ test('each headless plugin names the rules it leaves out in one stderr line, unl
     err.mock.resetCalls();
     await start[adapter]();
     const notice = written(err);
-    setEnv('MODULATOR_DISABLE_RULES', list.join(','));
+    writeRepoConfig(ws.repo, { disabled_rules: list });
     err.mock.resetCalls();
     await start[adapter]();
     const withList = written(err);
-    setEnv('MODULATOR_DISABLE_RULES', undefined);
+    rmSync(join(ws.repo, '.modulator'), { recursive: true });
     assert.match(notice, line);
     assert.equal(withList, '', adapter);
   }
   assert.equal(written(out), '', 'stdout can carry JSON');
+});
+
+// node --test --test-name-pattern='explicit stack file' test/cli-adapters.test.mjs
+test('OpenCode and Kilo require the finish gate of an explicit stack file even when the shipped stack is optional', t => {
+  const ws = makeTempWorkspace();
+  t.after(ws.cleanup);
+  const file = join(REPO_ROOT, 'packs', 'stack', 'typescript-node', 'pack.json');
+  for (const adapter of ['opencode', 'kilo']) {
+    const explain = (...flags) => runCliProcess(['explain', '--adapter', adapter, '--repo', ws.repo, '--json', ...flags]);
+    const bundled = explain('--stack', 'typescript-node');
+    assert.equal(bundled.code, 0, bundled.stderr);
+    const explicit = explain('--pack', file);
+    assert.equal(explicit.code, 1, explicit.stderr);
+    assert.ok(JSON.parse(explicit.stdout).issues.some(issue => issue.rule_id === 'ts-typecheck-before-finish' && issue.code === 'UNSUPPORTED_CAPABILITY'));
+  }
 });
 
 test('headless explain checks root policy before applying model conditions', (t) => {
@@ -433,12 +448,19 @@ test('pi-modulator rule validate enforces adapter capability profiles for pi, ds
     assert.equal(JSON.parse(accepted.stdout).ok, true);
   }
 
-  // A witness replaces the default Claude reviewer in an active build.
-  const witness = runCliProcess(['rule', 'validate', isolatedReviewPackPath, '--adapter', 'claude-code', '--repo', ws.repo, '--json'], {
-    env: { CLAUDE_MODULATOR_ROLE: 'build', CLAUDE_MODULATOR_REVIEW_CMD: 'claude', CLAUDE_MODULATOR_WITNESS: 'self', CLAUDE_MODULATOR_WITNESS_RUNNER: 'pi' },
-  });
-  assert.equal(witness.code, 1, witness.stderr);
-  assert.deepEqual(JSON.parse(witness.stdout).rule_diagnostics[0].missing_capabilities, ['isolated_review']);
+  // Claude Code reviews only in a build for which the user config names a reviewer.
+  const claude = (userConfig) => {
+    const file = join(ws.outer, 'claude-user.json');
+    writeFileSync(file, JSON.stringify(userConfig));
+    return runCliProcess(['rule', 'validate', isolatedReviewPackPath, '--adapter', 'claude-code', '--repo', ws.repo, '--json'], {
+      env: { MODULATOR_USER_CONFIG: file },
+    });
+  };
+  const unreviewed = claude({ role: 'build', witness_models: ['self'] });
+  assert.equal(unreviewed.code, 1, unreviewed.stderr);
+  assert.deepEqual(JSON.parse(unreviewed.stdout).rule_diagnostics[0].missing_capabilities, ['isolated_review']);
+  const reviewed = claude({ role: 'build', review_model: 'anthropic/sonnet' });
+  assert.equal(reviewed.code, 0, reviewed.stdout);
 
   // Rejected on opencode
   for (const adapter of ['opencode']) {
@@ -513,8 +535,10 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
 test('explain --adapter claude-code turns the review on only with a reviewer', (t) => {
   const ws = makeTempWorkspace('modulator-explain-claude-');
   t.after(ws.cleanup);
-  const explain = (env, ...args) => {
-    const res = runCliProcess(['explain', '--adapter', 'claude-code', ...args, '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], { env });
+  const explain = (userConfig, ...args) => {
+    const file = join(ws.outer, 'user.json');
+    writeFileSync(file, JSON.stringify({ role: 'build', ...userConfig }));
+    const res = runCliProcess(['explain', '--adapter', 'claude-code', ...args, '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], { env: { MODULATOR_USER_CONFIG: file } });
     assert.equal(res.code, 0, res.stderr);
     const { adapter, explain: { grouped } } = JSON.parse(res.stdout);
     return { review: adapter.capabilities.isolated_review, active: grouped.active.map((r) => r.rule_id) };
@@ -522,25 +546,10 @@ test('explain --adapter claude-code turns the review on only with a reviewer', (
   const plain = explain({});
   assert.equal(plain.review, false);
   assert.ok(plain.active.includes('green-checkpoint') && !plain.active.includes('fresh-self-review') && !plain.active.includes('batch-calls'));
-  assert.ok(explain({ CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }).active.includes('fresh-self-review'));
-  assert.ok(explain({ CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }, '--model', 'claude-opus-4-6').active.includes('fresh-self-review'));
-  const second = explain({ CLAUDE_MODULATOR_SECOND_LOOK: 'opus' });
+  assert.ok(explain({ review_model: 'anthropic/sonnet' }).active.includes('fresh-self-review'));
+  assert.ok(explain({ review_model: 'anthropic/sonnet' }, '--model', 'claude-opus-4-6').active.includes('fresh-self-review'));
+  const second = explain({ second_look_model: 'anthropic/opus' });
   assert.ok(second.active.includes('second-look') && !second.active.includes('fresh-self-review'));
-});
-
-test('explain reports the host reviewer command that overrides the saved model', (t) => {
-  const ws = makeTempWorkspace('modulator-explain-review-command-');
-  t.after(ws.cleanup);
-  const userConfig = join(ws.stateDir, 'user.json');
-  mkdirSync(ws.stateDir, { recursive: true });
-  writeFileSync(userConfig, JSON.stringify({ review_model: 'anthropic/sonnet' }));
-  const res = runCliProcess(['explain', '--adapter', 'claude-code', '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], {
-    env: { MODULATOR_ROLE: 'build', MODULATOR_USER_CONFIG: userConfig, CLAUDE_MODULATOR_REVIEW_CMD: 'custom-review' },
-  });
-  assert.equal(res.code, 0, res.stderr);
-  const { settings } = JSON.parse(res.stdout);
-  assert.equal(settings.models.review, 'custom-review');
-  assert.equal(settings.sources.models.review, 'CLAUDE_MODULATOR_REVIEW_CMD');
 });
 
 // node --test --test-name-pattern='explain --adapter codex' test/cli-adapters.test.mjs
@@ -570,48 +579,29 @@ test('harness-neutral MODULATOR_* environment variables and defaultStateDir lega
   const ws = makeTempWorkspace('modulator-neutral-env-');
   t.after(ws.cleanup);
 
-  const sharedEnv = {
-    MODULATOR_ROLE: 'build',
-    MODULATOR_MODE: 'silent',
-    MODULATOR_STACK: 'typescript-node',
-    MODULATOR_DISABLE_RULES: 'fresh-self-review',
-    MODULATOR_STATE_DIR: ws.stateDir,
-  };
+  const sharedEnv = { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent', MODULATOR_STATE_DIR: ws.stateDir };
+  const options = { cwd: ws.repo, stacks: ['typescript-node'], disabledRules: ['fresh-self-review'] };
 
-  const dshCfg = dshPluginModule.resolveDshPluginConfig({ cwd: ws.repo }, sharedEnv);
+  const dshCfg = dshPluginModule.resolveDshPluginConfig(options, sharedEnv);
   assert.equal(dshCfg.role, 'build');
   assert.equal(dshCfg.explicitMode, 'silent');
   assert.deepEqual(dshCfg.stacks, ['typescript-node']);
   assert.deepEqual(dshCfg.disabledRules, ['fresh-self-review']);
   assert.equal(dshCfg.stateDir, ws.stateDir);
 
-  // Harness-specific DSH_MODULATOR_* overrides shared MODULATOR_*
-  const dshOverride = dshPluginModule.resolveDshPluginConfig(
-    { cwd: ws.repo },
-    { ...sharedEnv, DSH_MODULATOR_ROLE: 'review' },
-  );
-  assert.equal(dshOverride.role, 'review');
-
-  const ocCfg = opencodeIndexModule.resolveOpenCodePluginConfig({ directory: ws.repo }, {}, sharedEnv);
+  const ocCfg = opencodeIndexModule.resolveOpenCodePluginConfig({ directory: ws.repo }, options, sharedEnv);
   assert.equal(ocCfg.role, 'build');
   assert.equal(ocCfg.mode, 'silent');
   assert.deepEqual(ocCfg.stacks, ['typescript-node']);
   assert.deepEqual(ocCfg.disabledRules, ['fresh-self-review']);
   assert.equal(ocCfg.stateDir, ws.stateDir);
 
-  const ocOverride = opencodeIndexModule.resolveOpenCodePluginConfig(
-    { directory: ws.repo },
-    {},
-    { ...sharedEnv, OPENCODE_MODULATOR_ROLE: 'review' },
-  );
-  assert.equal(ocOverride.role, 'review');
-
   // CLI honors MODULATOR_STATE_DIR and fresh XDG_STATE_HOME defaults to `<xdg>/modulator`
   // while falling back to an existing `<xdg>/pi-modulator` directory when `<xdg>/modulator` is absent.
   const xdgFresh = join(ws.outer, 'xdg-fresh');
   mkdirSync(xdgFresh, { recursive: true });
   const freshFlow = runCliProcess(['records', 'data-flow', '--repo', ws.repo, '--json'], {
-    env: { XDG_STATE_HOME: xdgFresh, MODULATOR_STATE_DIR: '', PI_MODULATOR_STATE_DIR: '' },
+    env: { XDG_STATE_HOME: xdgFresh, MODULATOR_STATE_DIR: '' },
   });
   assert.equal(freshFlow.code, 0, freshFlow.stderr);
   assert.equal(JSON.parse(freshFlow.stdout).local_storage.state_dir, join(xdgFresh, 'modulator'));
@@ -619,92 +609,70 @@ test('harness-neutral MODULATOR_* environment variables and defaultStateDir lega
   const xdgLegacy = join(ws.outer, 'xdg-legacy');
   mkdirSync(join(xdgLegacy, 'pi-modulator'), { recursive: true });
   const legacyFlow = runCliProcess(['records', 'data-flow', '--repo', ws.repo, '--json'], {
-    env: { XDG_STATE_HOME: xdgLegacy, MODULATOR_STATE_DIR: '', PI_MODULATOR_STATE_DIR: '' },
+    env: { XDG_STATE_HOME: xdgLegacy, MODULATOR_STATE_DIR: '' },
   });
   assert.equal(legacyFlow.code, 0, legacyFlow.stderr);
   assert.equal(JSON.parse(legacyFlow.stdout).local_storage.state_dir, join(xdgLegacy, 'pi-modulator'));
 });
 
-// node --test --test-name-pattern='same storage as Pi' test/cli-adapters.test.mjs
-test('trust and records commands use the same storage as Pi when both variables are set', (t) => {
+// node --test --test-name-pattern='keep their files in the state folder' test/cli-adapters.test.mjs
+test('trust and records commands keep their files in the state folder, unless a flag names another', (t) => {
   const ws = makeTempWorkspace('modulator-cli-storage-');
   t.after(ws.cleanup);
   mkdirSync(join(ws.repo, '.modulator'));
   writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(makeSignedTeamPack('team-pack', [])));
   const at = (name) => join(ws.outer, name);
-  const storage = (env, ...flags) => {
-    const flow = runCliProcess(['records', 'data-flow', '--repo', ws.repo, '--json', ...flags], { env });
-    const trust = runCliProcess(['trust', 'check', '--repo', ws.repo, '--json', ...flags], { env });
-    const { state_dir, records_dir } = JSON.parse(flow.stdout).local_storage;
-    return [state_dir, records_dir, JSON.parse(trust.stdout).store_path];
+  const storage = (env, flow = [], trust = []) => {
+    const data = runCliProcess(['records', 'data-flow', '--repo', ws.repo, '--json', ...flow], { env });
+    const check = runCliProcess(['trust', 'check', '--repo', ws.repo, '--json', ...trust], { env });
+    const { state_dir, records_dir } = JSON.parse(data.stdout).local_storage;
+    return [state_dir, records_dir, JSON.parse(check.stdout).store_path];
   };
-  const shared = {
-    MODULATOR_STATE_DIR: at('shared'), MODULATOR_RECORDS_DIR: at('shared-records'), MODULATOR_TRUST_STORE: at('shared.json'),
-  };
-  const pi = {
-    PI_MODULATOR_STATE_DIR: at('pi'), PI_MODULATOR_RECORDS_DIR: at('pi-records'), PI_MODULATOR_TRUST_STORE: at('pi.json'),
-  };
-  const piPaths = [at('pi'), at('pi-records'), at('pi.json')];
+  const env = { MODULATOR_STATE_DIR: at('shared') };
 
-  assert.deepEqual(storage({ ...shared, ...pi }), piPaths);
-  assert.deepEqual(storage(pi), piPaths);
-  assert.deepEqual(storage(shared), [at('shared'), at('shared-records'), at('shared.json')]);
-  assert.equal(storage({ ...shared, ...pi }, '--state-dir', at('flag'))[0], at('flag'));
-  // Pi treats an empty variable of its own as a request for the default folder.
+  assert.deepEqual(storage(env), [at('shared'), at('shared/records'), at('shared/trust-store.json')]);
   assert.deepEqual(
-    storage({ ...shared, PI_MODULATOR_STATE_DIR: '', PI_MODULATOR_RECORDS_DIR: '', PI_MODULATOR_TRUST_STORE: '', XDG_STATE_HOME: at('xdg') }),
+    storage(env, ['--state-dir', at('flag'), '--records-dir', at('records')], ['--trust-store', at('trust.json')]),
+    [at('flag'), at('records'), at('trust.json')],
+  );
+  assert.deepEqual(
+    storage({ MODULATOR_STATE_DIR: '', XDG_STATE_HOME: at('xdg') }),
     [at('xdg/modulator'), at('xdg/modulator/records'), at('xdg/modulator/trust-store.json')],
   );
 });
 
-// node --test --test-name-pattern='variables of its adapter' test/cli-adapters.test.mjs
-test('explain reads the variables of its adapter for stacks, disabled rules and approvals', (t) => {
-  const ws = makeTempWorkspace('modulator-cli-explain-env-');
+// node --test --test-name-pattern='of the config files' test/cli-adapters.test.mjs
+test('explain takes the stacks and disabled rules of the config files for each adapter', (t) => {
+  const ws = makeTempWorkspace('modulator-cli-explain-config-');
   t.after(ws.cleanup);
-  // The harness list keeps every adapter able to activate; the variables add to it.
+  // The harness list keeps every adapter able to activate; the user config adds to it.
   // Lists written while `inspect-diff` was on by default still name it.
-  writeRepoConfig(ws.repo, { disabled_rules: [...OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES, 'inspect-diff'] });
+  writeRepoConfig(ws.repo, { stacks: ['elixir'], disabled_rules: [...OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES, 'inspect-diff'] });
   writeFileSync(join(ws.repo, '.modulator', 'pack.json'), JSON.stringify(makeSignedTeamPack('team-pack', [])));
-  const stores = { shared: join(ws.outer, 'shared'), pi: join(ws.outer, 'pi') };
-  const approve = runCliProcess(['trust', 'approve', '--repo', ws.repo, '--state-dir', stores.shared]);
+  const userConfig = join(ws.outer, 'user.json');
+  writeFileSync(userConfig, JSON.stringify({ disabled_rules: ['missing-path'] }));
+  const approve = runCliProcess(['trust', 'approve', '--repo', ws.repo, '--state-dir', join(ws.outer, 'approved')]);
   assert.equal(approve.code, 0, approve.stderr);
-  assert.ok(approve.stdout.includes(join(stores.shared, 'trust-store.json')), 'approve names the file it changed');
+  assert.ok(approve.stdout.includes(join(ws.outer, 'approved', 'trust-store.json')), 'approve names the file it changed');
 
-  const explain = (adapter, env, ...flags) => {
+  const explain = (adapter, state, ...flags) => {
+    const env = { MODULATOR_USER_CONFIG: userConfig, MODULATOR_STATE_DIR: join(ws.outer, state) };
     const res = runCliProcess(['explain', '--adapter', adapter, '--repo', ws.repo, '--json', ...flags], { env });
     const { grouped, packs } = JSON.parse(res.stdout).explain;
     return {
       stacks: packs.filter((p) => p.layer === 'stack').map((p) => p.pack_id.replace('pathguided-stack-', '')),
-      disabled: Object.fromEntries(grouped.disabled.map((r) => [r.rule_id, r.disabled_by])),
+      disabled: grouped.disabled.map((r) => r.rule_id),
       approved: packs.find((p) => p.pack_id === 'team-pack')?.status,
     };
   };
 
   for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2', 'hermes', 'claude-code', 'codex', 'agy', 'kilo', 'omp', 'cursor', 'cline', 'strix']) {
-    const own = `${{ opencode2: 'OPENCODE', 'claude-code': 'CLAUDE' }[adapter] ?? adapter.toUpperCase()}_MODULATOR`;
-    const shared = { MODULATOR_STACK: 'elixir', MODULATOR_DISABLE_RULES: 'missing-path', MODULATOR_STATE_DIR: stores.shared };
-    const other = {
-      ...(adapter === 'pi' ? {} : { PI_MODULATOR_STACK: 'typescript-node', PI_MODULATOR_STATE_DIR: stores.pi, PI_MODULATOR_TRUST_STORE: stores.pi }),
-      DSH_MODULATOR_DISABLE_RULES: 'edit-mismatch', OPENCODE_MODULATOR_DISABLE_RULES: 'edit-mismatch',
-    };
-    delete other[`${own}_DISABLE_RULES`];
-
-    const fromShared = explain(adapter, { ...shared, ...other });
-    assert.deepEqual(fromShared.stacks, ['elixir'], adapter);
-    assert.equal(fromShared.disabled['missing-path'], 'MODULATOR_DISABLE_RULES');
-    assert.equal(fromShared.disabled['edit-mismatch'], undefined, 'another harness variable does not apply');
-    assert.equal(fromShared.disabled['inspect-diff'], '.modulator/config.json');
-    assert.equal(fromShared.approved, 'loaded');
-
-    const fromOwn = explain(adapter, {
-      ...shared, [`${own}_STACK`]: 'typescript-node', [`${own}_DISABLE_RULES`]: 'edit-mismatch', [`${own}_STATE_DIR`]: stores.pi,
-    });
-    assert.deepEqual(fromOwn.stacks, ['typescript-node'], adapter);
-    assert.equal(fromOwn.disabled['edit-mismatch'], `${own}_DISABLE_RULES`);
-    assert.equal(fromOwn.disabled['missing-path'], 'MODULATOR_DISABLE_RULES', 'the shared list still applies');
-    assert.equal(fromOwn.approved, 'skipped_unapproved');
-
-    assert.deepEqual(explain(adapter, shared, '--stack', 'typescript-node').stacks, ['typescript-node'], 'the flag replaces the variable');
+    const found = explain(adapter, 'approved');
+    assert.deepEqual(found.stacks, ['elixir'], adapter);
+    assert.ok(found.disabled.includes('missing-path') && found.disabled.includes('inspect-diff'), adapter);
+    assert.equal(found.approved, 'loaded');
+    assert.equal(explain(adapter, 'other').approved, 'skipped_unapproved');
+    assert.deepEqual(explain(adapter, 'approved', '--stack', 'typescript-node').stacks, ['elixir', 'typescript-node'], 'the flag adds a stack');
   }
 });
 
@@ -718,28 +686,27 @@ test('each adapter loads the packs that match the project and stays strict about
   const stackPacks = (resolution) => resolution.packs.filter((p) => p.layer === 'stack').map((p) => p.pack_id).sort();
   const activeIds = (resolution) => resolution.activeRules.map(({ rule }) => rule.id);
 
-  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: ws.stateDir, MODULATOR_DISABLE_RULES: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.join(',') };
-  const openCode = (extra = {}, options = {}) =>
-    opencodeIndexModule.createOpenCodePluginRuntime({ directory: ws.repo }, options, { ...env, ...extra });
+  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: ws.stateDir };
+  const openCode = (options = {}) => opencodeIndexModule.createOpenCodePluginRuntime({ directory: ws.repo }, options, env);
   const oc = (await openCode()).resolution;
   assert.deepEqual(stackPacks(oc), both);
   assert.ok(activeIds(oc).includes('elixir-mix-exunit-guidance') && activeIds(oc).includes('ts-node-esm-import-extension'));
   assert.ok(!activeIds(oc).includes('ts-typecheck-before-finish') && !activeIds(oc).includes('elixir-compile-and-test-before-finish'));
-  await assert.rejects(openCode({ MODULATOR_STACK: 'elixir' }), /elixir-compile-and-test-before-finish.*refuse_finish/);
-  assert.deepEqual(stackPacks((await openCode({ MODULATOR_STACK: 'none' })).resolution), []);
-  assert.deepEqual(stackPacks((await openCode({}, { stacks: [] })).resolution), []);
+  const named = (await openCode({ stacks: ['elixir'] })).resolution;
+  assert.deepEqual(stackPacks(named), ['pathguided-stack-elixir']);
+  assert.ok(named.unsupportedRules.includes('elixir-compile-and-test-before-finish'));
+  assert.deepEqual(stackPacks((await openCode({ stacks: [] })).resolution), []);
 
-  const dsh = (extra = {}, options = {}) => {
-    const attached = dshPluginModule.attachDshModulator({ on: () => () => {}, effect() {} }, { cwd: ws.repo, env: { ...env, ...extra }, ...options });
+  const dsh = (options = {}) => {
+    const attached = dshPluginModule.attachDshModulator({ on: () => () => {}, effect() {} }, { cwd: ws.repo, env, ...options });
     t.after(() => attached.dispose());
     return attached.resolution;
   };
   assert.deepEqual(stackPacks(dsh()), both);
   assert.ok(activeIds(dsh()).includes('ts-typecheck-before-finish'));
-  assert.deepEqual(stackPacks(dsh({ MODULATOR_STACK: 'none' })), []);
-  assert.deepEqual(stackPacks(dsh({}, { stacks: [] })), []);
+  assert.deepEqual(stackPacks(dsh({ stacks: [] })), []);
   const elixir = JSON.parse(readFileSync(join(REPO_ROOT, 'packs', 'stack', 'elixir', 'pack.json'), 'utf8'));
-  assert.deepEqual(stackPacks(dsh({}, { extraPacks: [elixir] })), ['pathguided-stack-elixir']);
+  assert.deepEqual(stackPacks(dsh({ extraPacks: [elixir] })), ['pathguided-stack-elixir']);
 
   for (const adapter of ['pi', 'dsh', 'opencode']) {
     const explain = (...flags) => runCliProcess(['explain', '--adapter', adapter, '--repo', ws.repo, ...flags], { env });

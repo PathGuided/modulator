@@ -466,8 +466,7 @@ function formatTextReport(result, savedItems) {
 }
 
 export async function cmdCheckSpec(positionals, flags, io, { env = process.env, runModel = null } = {}) {
-  const depths = [env.MODULATOR_REVIEW_DEPTH, env.PI_MODULATOR_REVIEW_DEPTH, env.DSH_MODULATOR_REVIEW_DEPTH, env.MODULATOR_CLAUDE_REVIEW_DEPTH];
-  if (depths.some((depth) => Number(depth) > 0)) {
+  if (Number(env.MODULATOR_REVIEW_DEPTH) > 0) {
     throw new Error('A witness check or review cannot start check-spec.');
   }
   const specArg = flags.spec ?? positionals[0];

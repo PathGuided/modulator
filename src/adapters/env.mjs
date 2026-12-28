@@ -1,22 +1,19 @@
-// Environment variable rules shared by the Pi, DSH and OpenCode adapters and the `modulator` CLI.
+// The environment variables of Modulator, shared by every adapter and the CLI. Nobody has to set one. A setting
+// belongs in the user config, the project's config or an option of a command. A variable is right only where
+// another program owns the command line, or where a sandbox or test must keep apart from the user's files:
+// - `MODULATOR_ROLE` and `MODULATOR_MODE` choose for one session.
+// - `MODULATOR_STATE_DIR` and `MODULATOR_USER_CONFIG` name another folder or file. An empty config means none.
+// `MODULATOR_REVIEW_DEPTH` is not a setting: Modulator sets it for the agents that it starts itself, so that a
+// review never starts another one.
 import { realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-
-/** Name the variable that applies. A harness variable replaces the shared one, even when it is empty. */
-function pickEnvName(env, primary, shared) {
-  return env && Object.hasOwn(env, primary) ? primary : shared;
-}
-
-export function pickEnv(env, primary, shared) {
-  return env?.[pickEnvName(env, primary, shared)];
-}
 
 export function parseCommaList(raw) {
   if (typeof raw !== 'string') return [];
   return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
 }
 
-/** Read a stack flag or variable. `none` loads no stack; an empty value makes no choice, so detection applies. */
+/** Read a stack flag or option. `none` loads no stack; an empty value makes no choice, so detection applies. */
 export function parseStackChoice(raw) {
   const names = parseCommaList(raw);
   if (names.length === 0) return null;

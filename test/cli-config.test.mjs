@@ -92,14 +92,16 @@ test('show names the source of each setting, and validate reports problems of bo
     user: { mode: 'silent', opinions: ['test-first'], review_model: 'acme/one', disabled_rules: ['batch-calls', 'gone-rule-of-old'] },
     project: { mode: 'active', stacks: ['go'], disabled_rules: ['edit-mismatch'] },
   });
-  const { settings } = run(['show'], { env: { MODULATOR_REVIEW_MODEL: 'acme/two' } });
+  const { settings } = run(['show']);
   const project = '.modulator/config.json';
   assert.deepEqual(settings, {
     mode: { value: 'active', source: project },
     role: { value: 'chat', source: 'default' },
     notices: { value: 'on', source: 'default' },
+    capture_events: { value: 'off', source: 'default' },
+    model_profiles: { value: null, source: 'default' },
     opinions: { value: ['test-first'], source: path },
-    review_model: { value: 'acme/two', source: 'MODULATOR_REVIEW_MODEL' },
+    review_model: { value: 'acme/one', source: path },
     second_look_model: { value: null },
     witness_models: { value: [] },
     disabled_rules: { value: ['edit-mismatch', 'batch-calls', 'gone-rule-of-old'], source: { 'edit-mismatch': project, 'batch-calls': path, 'gone-rule-of-old': path } },
@@ -114,6 +116,16 @@ test('show names the source of each setting, and validate reports problems of bo
   const bad = run(['validate']);
   assert.equal(bad.code, 1);
   for (const problem of [/"opinions"/, /"extra"/, /mode/]) assert.ok(bad.problems.some((text) => problem.test(text)), String(problem));
+});
+
+test('set saves event capture and model profiles, and refuses a value that a session would ignore', (t) => {
+  const { run, read } = workspace(t);
+  run(['set', 'capture_events', 'on']);
+  run(['set', 'model_profiles', '{"file": "/private/profiles.json", "context": "exact"}']);
+  assert.deepEqual(read(), { capture_events: 'on', model_profiles: { file: '/private/profiles.json', context: 'exact' } });
+  for (const [key, value] of [['capture_events', '1'], ['model_profiles', '/private/profiles.json'], ['model_profiles', '{"file": "profiles.json", "context": "exact"}']]) {
+    assert.throws(() => run(['set', key, value]), new RegExp(key));
+  }
 });
 
 test('init writes settings that load without a warning and leaves an existing file alone', (t) => {

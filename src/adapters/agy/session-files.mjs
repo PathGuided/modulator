@@ -7,10 +7,8 @@ import { readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { isAbsolute, join, resolve } from 'node:path';
 import { defaultStateDir } from '../../packs/trust-store.mjs';
 import { sessionFileName } from '../claude-code/adapter.mjs';
-import { pickEnv } from '../env.mjs';
 
-export const stateFolder = (env) =>
-  resolve(pickEnv(env, 'AGY_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR')?.trim() || defaultStateDir());
+export const stateFolder = (env) => resolve(env.MODULATOR_STATE_DIR?.trim() || defaultStateDir());
 
 /** The `mode` and `notices` that apply in a folder now. Both can change after a hook wrote a file. */
 async function readSettings(cwd, env) {

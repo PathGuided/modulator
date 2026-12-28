@@ -9,7 +9,7 @@
 // Arms:
 //   vanilla    stock Pi (--no-extensions --no-skills) with matched discovery tools
 //   profiled   Pi with extensions/modulator.ts + --skill <skills> + --modulator-profile <profile>
-//   shadow     same as profiled with MODULATOR_SHADOW=1 (zero injected bytes, telemetry only)
+//   shadow     same as profiled with --modulator-mode silent (zero injected bytes, telemetry only)
 //
 // Task roles in tasks.json:
 //   role: "build" (default)
@@ -98,6 +98,7 @@ import {
   extractTurnTimeline,
   generateAbHtmlReport,
   readRunV2Records,
+  V2_RECORD_DIRS,
 } from './visualize-ab.mjs';
 
 export const EXTENSION_PATH = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
@@ -1015,8 +1016,6 @@ export function buildArmPiInvocation({
   silentRules = [],
   noReview = false,
   yokedSchedulePath = null,
-  yokedSeed = 0,
-  recordsDir = null,
   stateDir = null,
   candidatePackPath = null,
   thinking = null,
@@ -1032,6 +1031,7 @@ export function buildArmPiInvocation({
   const toolsFlag = normalizeToolsOption(tools);
   const args = ['--mode', 'json', '--no-session', '--no-extensions'];
   const env = {};
+  let userConfig = null; // Settings that have no flag. The caller saves them and names the file.
 
   if (toolsFlag) {
     args.push('--tools', toolsFlag);
@@ -1065,7 +1065,7 @@ export function buildArmPiInvocation({
     // Keep the CLI tool selection intact when the extension activates its contract tools.
     if (toolsFlag) env.PI_MODULATOR_PRESERVE_TOOLS = '1';
     if (normalizedArm === 'shadow') {
-      env.MODULATOR_SHADOW = '1';
+      args.push('--modulator-mode', 'silent');
     }
   } else {
     // v2 modulator-enabled arm (Timing, Product-vs-Frontier p1/p2, or Step 4 single-rule A/B)
@@ -1090,14 +1090,13 @@ export function buildArmPiInvocation({
     }
 
     if (toolsFlag) env.PI_MODULATOR_PRESERVE_TOOLS = '1';
-    if (recordsDir) env.PI_MODULATOR_RECORDS_DIR = recordsDir;
     if (stateDir) {
-      env.PI_MODULATOR_STATE_DIR = stateDir;
+      env.MODULATOR_STATE_DIR = stateDir;
       env.PI_MODULATOR_AB_STAGE = role;
     }
     if (candidatePackPath) env.PI_MODULATOR_AB_CANDIDATE_PACK = candidatePackPath;
     if (overrides.disabledRules.length > 0) {
-      env.PI_MODULATOR_DISABLE_RULES = overrides.disabledRules.join(',');
+      userConfig = { disabled_rules: overrides.disabledRules };
     }
     if (overrides.silentRules.length > 0) {
       env.PI_MODULATOR_SILENT_RULES = overrides.silentRules.join(',');
@@ -1107,14 +1106,13 @@ export function buildArmPiInvocation({
     }
     if (normalizedArm === 't4-yoked-reminder') {
       if (yokedSchedulePath) env.PI_MODULATOR_YOKED_SCHEDULE = yokedSchedulePath;
-      env.PI_MODULATOR_YOKED_SEED = String(yokedSeed ?? 0);
     }
   }
 
   args.push('--model', effectiveModel);
   if (thinking) args.push('--thinking', thinking);
   args.push(prompt);
-  return { args, env, model: effectiveModel };
+  return { args, env, userConfig, model: effectiveModel };
 }
 
 const CREDENTIAL_NAME = /(?:^|_)(?:API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?|PAT|DSN|COOKIE)(?:_|$)|^SSH_AUTH_SOCK$/i;
@@ -1138,7 +1136,7 @@ export function credentialsToHoldBack(env, model, passEnv = []) {
   }).sort();
 }
 
-const MODULATOR_ENV_PREFIXES = ['PI_MODULATOR_', 'MODULATOR_', 'DSH_MODULATOR_', 'OPENCODE_MODULATOR_'];
+const MODULATOR_ENV_PREFIXES = ['PI_MODULATOR_', 'MODULATOR_'];
 
 /**
  * Inherited Modulator settings that runPi removes, so that every arm starts with only the
@@ -3175,10 +3173,12 @@ export function createProofBundle(outDir, zipPath = join(resolve(outDir), 'proof
           relFiles.push(`${taskEntry}/${runEntry}/${fileName}`);
         }
       }
-      const v2RecordsDir = join(runDir, 'v2-records');
-      if (existsSync(v2RecordsDir) && statSync(v2RecordsDir).isDirectory()) {
-        for (const recFile of readdirSync(v2RecordsDir).filter(f => f.endsWith('.jsonl')).sort()) {
-          relFiles.push(`${taskEntry}/${runEntry}/v2-records/${recFile}`);
+      for (const records of V2_RECORD_DIRS) {
+        const recordsDir = join(runDir, records);
+        if (existsSync(recordsDir) && statSync(recordsDir).isDirectory()) {
+          for (const recFile of readdirSync(recordsDir).filter(f => f.endsWith('.jsonl')).sort()) {
+            relFiles.push(`${taskEntry}/${runEntry}/${records}/${recFile}`);
+          }
         }
       }
     }
@@ -3255,7 +3255,7 @@ function chargeReviews(metrics, observations) {
 
 async function runStages({
   opts, task, arm, work, dir, baseSha, stagedSpec,
-  yokedSchedulePath = null, recordsDir = null, stateDir = null,
+  yokedSchedulePath = null, stateDir = null,
   candidatePack = null, sandboxProfile = null,
 }) {
   const specPath = stagedSpec?.stagedPath ?? null;
@@ -3307,8 +3307,6 @@ async function runStages({
       silentRules: opts.silentRules,
       noReview: opts.noReview,
       yokedSchedulePath,
-      yokedSeed: opts.yokedSeed,
-      recordsDir,
       stateDir,
       candidatePackPath: candidatePack?.packPath,
       thinking: opts.thinking,
@@ -3317,6 +3315,10 @@ async function runStages({
     effectiveModel = invocation.model;
     const { args, env } = invocation;
     if (stateDir) env.PI_MODULATOR_AB_STAGE = stage;
+    if (invocation.userConfig) {
+      env.MODULATOR_USER_CONFIG = join(dir, 'user-config.json');
+      writeFileSync(env.MODULATOR_USER_CONFIG, `${JSON.stringify(invocation.userConfig)}\n`, 'utf8');
+    }
     Object.assign(runnerEnv, env);
     const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');
     const budget = remaining();
@@ -3544,16 +3546,13 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
   let stagedRuleOverrides = { disabledRules: [], silentRules: [] };
   let yokedScheduleSummary = null;
   let yokedSchedulePath = null;
-  let recordsDir = null;
   let stateDir = null;
   let trustStore = null;
   let ruleInventory = { activeRuleIds: null, otherRulesSignature: null };
 
   if (opts.engine === 'v2') {
     if (!isStockArm(arm)) {
-      recordsDir = join(dir, 'v2-records');
       stateDir = join(dir, 'v2-state');
-      mkdirSync(recordsDir, { recursive: true });
       mkdirSync(stateDir, { recursive: true });
       trustStore = createTrustStore({ stateDir });
 
@@ -3647,7 +3646,6 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       baseSha,
       stagedSpec,
       yokedSchedulePath,
-      recordsDir,
       stateDir,
       candidatePack: stagedCandidatePack,
       sandboxProfile,
@@ -3968,7 +3966,7 @@ function blindArtifact(item, submissionId) {
 
 function assertBlindContent(text, runs) {
   const tokens = new Set([
-    UPFRONT_GUIDANCE_MARKER, '--modulator-', 'PI_MODULATOR_', 'MODULATOR_', 'DSH_MODULATOR_', 'OPENCODE_MODULATOR_', '.modulator/', 'yoked-schedule.json',
+    UPFRONT_GUIDANCE_MARKER, '--modulator-', 'PI_MODULATOR_', 'MODULATOR_', '.modulator/', 'yoked-schedule.json',
     '--frontier-model', '--disable-rule', '--silent-rule', '--candidate-pack', '--candidate-digest',
     '--upfront-guidance', '--yoked-seed',
   ]);

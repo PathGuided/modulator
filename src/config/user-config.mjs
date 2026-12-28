@@ -21,7 +21,7 @@ const MAX_WITNESS_MODELS = 2;
 const MAX_DISABLED_RULES = 200;
 export const MAX_USER_CONFIG_BYTES = 64 * 1024;
 export const USER_CONFIG_SCHEMA_VERSION = 'pathguided-modulator-user-config/v2';
-export const USER_SETTINGS = Object.freeze(['mode', 'role', 'notices', 'opinions', ...USER_MODEL_KEYS, WITNESS_KEY, 'disabled_rules']);
+export const USER_SETTINGS = Object.freeze(['mode', 'role', 'notices', 'opinions', ...USER_MODEL_KEYS, WITNESS_KEY, 'disabled_rules', 'capture_events', 'model_profiles']);
 const RE_SLUG = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const OPINIONS_DIR = fileURLToPath(new URL('../../packs/opinion/', import.meta.url));
 
@@ -120,7 +120,12 @@ export function readUserSetting(key, raw) {
   if (key === 'mode') return RUN_MODE_SET.has(raw) ? { value: raw } : { problem: 'is not active, silent or off' };
   // A saved `review` would turn every session into a review, so only the command or a variable starts one.
   if (key === 'role') return ['chat', 'build'].includes(raw) ? { value: raw } : { problem: 'is not chat or build' };
-  if (key === 'notices') return ['on', 'off'].includes(raw) ? { value: raw } : { problem: 'is not on or off' };
+  if (key === 'notices' || key === 'capture_events') return ['on', 'off'].includes(raw) ? { value: raw } : { problem: 'is not on or off' };
+  if (key === 'model_profiles') {
+    const { file, context } = raw ?? {};
+    return typeof file === 'string' && nodePath.isAbsolute(file) && typeof context === 'string' && context
+      ? { value: { file, context } } : { problem: 'is not {"file": "/absolute/path", "context": "name"}' };
+  }
   if (key === 'opinions') {
     const known = listOpinions();
     return readNames(raw, (name) => known.includes(name), `the opinion packs are ${known.join(', ')}`);
@@ -181,12 +186,7 @@ export function loadUserConfig({ checkout, env = process.env }) {
   return result;
 }
 
-/**
- * Whether the user wants the lines about what Modulator does, as `{ value, source }`. `MODULATOR_NOTICES`
- * comes before `user`, the result of `loadUserConfig`. An empty variable makes no choice.
- */
-export function resolveNotices(env, user) {
-  const choice = env.MODULATOR_NOTICES?.trim();
-  if (choice) return { value: /^(?:off|0|false|no)$/i.test(choice) ? 'off' : 'on', source: 'MODULATOR_NOTICES' };
+/** Whether the user wants the lines about what Modulator does, as `{ value, source }`. `user` comes from `loadUserConfig`. */
+export function resolveNotices(user) {
   return user.config.notices ? { value: user.config.notices, source: user.path } : { value: 'on', source: 'default' };
 }

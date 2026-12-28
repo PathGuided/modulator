@@ -83,8 +83,8 @@ Without `--spec`, the reviewer judges the change by the pull request's descripti
 | `--protocol` | Off | [Require evidence for medium and hard builds](behavior-protocol.md), with planning and diff inspection on hard tasks. Pass again on `continue`. |
 | `--pi-tools` | Off | Give the model Pi's `read`, `edit` and `write` tools as well as `bash`. |
 | `--second-look <provider/model[:thinking]>` | Off | Ask this model once which parts of the spec to check again. Runs after the self-review passes, or without one if a witness check replaces it. See [Second look](#second-look). Build and continue only. |
-| `--use-user-config` | Off | Also use the models, opinions, disabled rules and mode of [your own config](cli-and-configuration.md#your-own-config) and the `MODULATOR_*` variables. Options come first. |
-| `--witness <provider/model[:thinking][,model2]>` | `MODULATOR_WITNESS` or off | Let one or two other models, or the build model with `self`, prove remaining defects with probes that run on your computer. See [Witness check](#witness-check). Build and continue only. |
+| `--use-user-config` | Off | Also use the models, opinions, disabled rules, mode and model profiles of [your own config](cli-and-configuration.md#your-own-config). Options come first. |
+| `--witness <provider/model[:thinking][,model2]>` | Off | Let one or two other models, or the build model with `self`, prove remaining defects with probes that run on your computer. See [Witness check](#witness-check). Build and continue only. |
 
 ## Continue a session
 
@@ -227,7 +227,7 @@ modulator-harness build ../spec.md --witness provider/model-a,other-provider/mod
 5. A second model then checks the result in the same way, without seeing the first model's probes.
 
 - **Self-review:** the witness check replaces the self-review by the build's own model, so `reviewed` is `false` and `review_model` is `null`. With `--review-model`, that review runs first, and each repair is reviewed again. A second look runs before the witness check.
-- **Limits:** each model searches once per run, also with `continue`, for at most ten minutes (`MODULATOR_WITNESS_TIMEOUT_MS`). Each probe run has 90 seconds, and one that does not end in time counts as a failure. Thinking above `high` is lowered to `high`.
+- **Limits:** each model searches once per run, also with `continue`, for at most ten minutes. Each probe run has 90 seconds, and one that does not end in time counts as a failure. Thinking above `high` is lowered to `high`.
 - **Cost:** a search is a session with several requests. It counts toward `--budget` and `cost_usd`, but not toward the builder's `usage`. The budget is checked before and after each search, not during it, so a search can exceed it. Running probes again costs nothing.
 - **When it is skipped:** if fewer than two builder turns, less than a minute, no budget, or no review for another edit is left, the passing build finishes as it is. An error or timeout does the same. As with a second look, a repair that has started can still reach a limit.
 - **Setup:** the `pi` command must be on your `PATH`. Use the full model ID registered with the provider in Pi, including any nested path. The run stops before any request if the setting is invalid, the provider lacks credentials or the model is missing from that provider's list. Choose models other than `--model`. The harness warns if one is the same.

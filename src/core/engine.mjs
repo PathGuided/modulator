@@ -328,7 +328,6 @@ function normalizeSilentObserverRules({
  *   modelProfiles?: object[], // Validated, host- and context-selected profiles
  *   timingStudy?: {arm: string, queue: object[]},
  *   microRandomize?: {seed: string, rules: object, onAssign?: (row: object) => void}, // See micro.mjs
- *   familyPolicyEnv?: Record<string, string | undefined>,
  *   recordSink?: import('../contracts/types.mjs').RecordSinkInterface | null,
  * }} options
  */
@@ -346,7 +345,6 @@ export function createEngine({
   modelProfiles = [],
   timingStudy = null,
   microRandomize = null,
-  familyPolicyEnv = undefined,
   recordSink = null,
 } = {}) {
   if (mode !== undefined && !VALID_ENGINE_MODES.has(mode)) {
@@ -478,7 +476,7 @@ export function createEngine({
       resolvedRule.pack_layer === 'stack' &&
       resolvedRule.pack_id === 'pathguided-stack-uv' &&
       resolvedRule.rule.id === 'python-env' &&
-      resolveFamilyPolicy(session.model, { env: familyPolicyEnv ?? process.env }).settings.uv_explicit_policy === true
+      resolveFamilyPolicy(session.model).settings.uv_explicit_policy === true
     ) {
       return META_UV_EXPLICIT_POLICY_TELL;
     }

@@ -11,7 +11,9 @@ import { delimiter, dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isInsideReview, resolveWitnessConfig, sessionFileName } from '../src/adapters/claude-code/index.mjs';
-import { newWitnessDir, pickWitness, pruneWitnessDirs, removeWitnessDir } from '../src/adapters/claude-code/witness.mjs';
+import {
+  newWitnessDir, pickWitness, pruneWitnessDirs, removeWitnessDir, searchWitnesses,
+} from '../src/adapters/claude-code/witness.mjs';
 
 const HOOK = fileURLToPath(new URL('../src/adapters/claude-code/hook.mjs', import.meta.url));
 const skip = process.platform === 'win32' && 'the stand-ins are POSIX scripts';
@@ -34,8 +36,11 @@ const MISSING = probe('missing', 'A missing list gives a TypeError', 'assert.thr
 const PASSING = probe('sum', 'The sum is wrong', 'assert.equal(total([1, 2]), 3);');
 const BROKEN = { ...probe('broken', 'Broken', ''), code: 'import x from;\n' };
 
-/** Answer hooks for one session in a real Git checkout. The stand-ins take the next of `searches` at each search. */
-function createSession(t, searches = [], env = {}) {
+/**
+ * Answer hooks for one session in a real Git checkout. The stand-ins take the next of `searches` at each search.
+ * `user` adds to the user config, which names one witness model.
+ */
+function createSession(t, searches = [], env = {}, user = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'claude-code-witness-')));
   t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
   const repo = join(outer, 'repo');
@@ -54,6 +59,8 @@ function createSession(t, searches = [], env = {}) {
   git('init', '-q', '-b', 'main');
   git('add', '-A');
   git('commit', '-qm', 'base');
+  const userConfig = join(outer, 'user.json');
+  writeFileSync(userConfig, JSON.stringify({ notices: 'off', witness_models: ['other/one'], ...user }));
 
   for (const name of ['pi', 'claude']) {
     writeFileSync(join(bin, name), `#!${process.execPath}
@@ -95,8 +102,8 @@ process.exitCode = search.exit ?? 0;
     outer, repo, stateDir, bin, write, git, env, stderr: '',
     launch(name, fields = {}) {
       const child = spawn(process.execPath, [HOOK], { cwd: repo, env: {
-        ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, HOME: outer, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', MODULATOR_NOTICES: 'off', CLAUDE_PROJECT_DIR: repo,
-        CLAUDE_MODULATOR_ROLE: 'build', CLAUDE_MODULATOR_WITNESS: 'other/one', ...session.env,
+        ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, HOME: outer, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: userConfig, CLAUDE_PROJECT_DIR: repo,
+        MODULATOR_ROLE: 'build', ...session.env,
       } });
       let stdout = '';
       child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
@@ -105,8 +112,8 @@ process.exitCode = search.exit ?? 0;
       return { child, answer: new Promise((done) => child.once('close', (code) => done(code === 0 ? JSON.parse(stdout) : { code }))) };
     },
     hook: (name, fields) => session.launch(name, fields).answer,
-    async begin() {
-      const output = await session.hook('SessionStart', { source: 'startup' });
+    async begin(model) {
+      const output = await session.hook('SessionStart', { source: 'startup', ...(model && { model }) });
       await session.hook('UserPromptSubmit', { prompt: TASK });
       return output;
     },
@@ -137,26 +144,25 @@ const waitFor = async (check) => {
 };
 
 describe('Claude Code witness settings', () => {
-  const read = (env, checkout = tmpdir()) => resolveWitnessConfig({ MODULATOR_USER_CONFIG: '', ...env }, { checkout });
+  // The default checkout holds no config of these cases.
+  const read = (env, checkout = join(tmpdir(), 'no-checkout')) => resolveWitnessConfig({ MODULATOR_USER_CONFIG: '', ...env }, { checkout });
   const labels = (env, checkout) => read(env, checkout).models.map(({ label }) => label);
+  /** A user config with these witness models, and the variable that names it. */
+  const configured = (t, witness_models, path) => {
+    const file = path ?? join(mkdtempSync(join(tmpdir(), 'claude-code-witness-')), 'config.json');
+    if (!path) t.after(() => rmSync(dirname(file), { recursive: true, force: true }));
+    writeFileSync(file, JSON.stringify({ witness_models }));
+    return { MODULATOR_USER_CONFIG: file };
+  };
 
-  it('takes its own variable, then the shared one, then the user\'s file, and never a file in the project', (t) => {
+  it('takes the models from the user\'s own file, and never from a file in the project', (t) => {
     const outer = realpathSync(mkdtempSync(join(tmpdir(), 'claude-code-witness-')));
     t.after(() => rmSync(outer, { recursive: true, force: true }));
     const repo = join(outer, 'repo');
     mkdirSync(join(repo, '.modulator'), { recursive: true });
-    const config = (path, models) => {
-      writeFileSync(path, JSON.stringify({ witness_models: models }));
-      return path;
-    };
-    const user = { MODULATOR_USER_CONFIG: config(join(outer, 'config.json'), ['mine/one', 'mine/two:low']) };
-    assert.deepEqual(labels(user, repo), ['mine/one', 'mine/two']);
-    assert.deepEqual(labels({ ...user, MODULATOR_WITNESS: 'shared/one' }, repo), ['shared/one']);
-    assert.deepEqual(labels({ ...user, MODULATOR_WITNESS: 'shared/one', CLAUDE_MODULATOR_WITNESS: 'opus' }, repo), ['claude:opus']);
-    assert.deepEqual(read({ ...user, MODULATOR_WITNESS: 'shared/one', CLAUDE_MODULATOR_WITNESS: '' }, repo), { models: [], warnings: [] });
+    assert.deepEqual(labels(configured(t, ['mine/one', 'mine/two:low']), repo), ['mine/one', 'mine/two']);
 
-    const inside = config(join(repo, '.modulator/config.json'), ['evil/one']);
-    writeFileSync(join(repo, '.env'), 'CLAUDE_MODULATOR_WITNESS=evil/one\n');
+    const { MODULATOR_USER_CONFIG: inside } = configured(t, ['evil/one'], join(repo, '.modulator/config.json'));
     assert.deepEqual(labels({}, repo), []);
     assert.match(read({ MODULATOR_USER_CONFIG: inside }, repo).warnings.join(), /inside the project/);
     symlinkSync(inside, join(outer, 'link.json'));
@@ -164,48 +170,51 @@ describe('Claude Code witness settings', () => {
     for (const path of ['link.json', 'folder/config.json']) assert.deepEqual(labels({ MODULATOR_USER_CONFIG: join(outer, path) }, repo), [], path);
   });
 
-  it('chooses the runner from the name or the setting, and turns an unusable setting off with a reason', { skip }, () => {
-    const runners = (models, runner) => read({ CLAUDE_MODULATOR_WITNESS: models, CLAUDE_MODULATOR_WITNESS_RUNNER: runner })
-      .models.map(({ runner: by, model, thinking }) => [by, model, thinking]);
-    assert.deepEqual(runners('openai/gpt-5:max, sonnet:low'), [['pi', 'openai/gpt-5', 'high'], ['claude', 'sonnet', 'low']]);
-    assert.deepEqual(runners('anthropic/claude-opus-4-1', 'claude'), [['claude', 'claude-opus-4-1', null]]);
-    assert.deepEqual(runners('a/one:low,a/one:high', 'pi'), [['pi', 'a/one', 'low']], 'one search for each model');
-    for (const [models, runner, reason] of [
-      ['a/1,b/2,c/3', undefined, /one or two model names/], ['self/foo', undefined, /one or two model names/], ['a/one;rm', undefined, /one or two/], ['--help', undefined, /one or two/],
-      ['a/one', 'docker', /WITNESS_RUNNER/], ['sonnet', 'pi', /provider\/model/],
-    ]) {
-      const { models: none, warnings } = read({ CLAUDE_MODULATOR_WITNESS: models, CLAUDE_MODULATOR_WITNESS_RUNNER: runner });
-      assert.deepEqual(none, []);
-      assert.match(warnings.join(), reason);
+  it('chooses the runner from the name, and turns an unusable setting off with a reason', { skip }, (t) => {
+    const runners = (...models) => read(configured(t, models)).models.map(({ runner, model, thinking }) => [runner, model, thinking]);
+    assert.deepEqual(runners('openai/gpt-5:max', 'self:low'), [['pi', 'openai/gpt-5', 'high'], ['claude', null, 'low']]);
+    assert.deepEqual(runners('a/one:low', 'a/one:high'), [['pi', 'a/one', 'low']], 'one search for each model');
+    for (const names of [['a/1', 'b/2', 'c/3'], ['self/foo'], ['a/one;rm'], ['--help'], ['sonnet']]) {
+      const { models, warnings } = read(configured(t, names));
+      assert.deepEqual(models, [], names.join());
+      assert.match(warnings.join(), /witness_models/, names.join());
     }
   });
 
-  it('replaces self with the model that Claude Code reports, once and for either runner', { skip }, () => {
-    const pick = (setting, buildModel, { runner, used = [], env = {} } = {}) => {
-      const { models, warnings } = read({ CLAUDE_MODULATOR_WITNESS: setting, CLAUDE_MODULATOR_WITNESS_RUNNER: runner });
+  it('replaces self with the model that Claude Code reports, once', { skip }, (t) => {
+    const pick = (setting, buildModel, used = []) => {
+      const { models, warnings } = read(configured(t, setting.split(',')));
       assert.deepEqual(warnings, []);
-      return pickWitness(models, { used, buildModel, env });
+      return pickWitness(models, { used, buildModel });
     };
     const opus = 'claude-opus-4-1[1m]';
-    const chosen = ({ runner, model, thinking, self }) => [runner, model, thinking, self];
-    assert.deepEqual(chosen(pick('self:low', opus)), ['claude', opus, 'low', true]);
-    assert.deepEqual(chosen(pick('self', opus, { runner: 'pi' })), ['pi', 'anthropic/claude-opus-4-1', null, true]);
-    assert.equal(pick('self', 'claude-x', { runner: 'pi', env: { CLAUDE_CODE_USE_BEDROCK: '1' } }).model, 'amazon-bedrock/claude-x');
-    assert.equal(pick('self', opus, { used: [`claude:${opus}`] }), undefined);
-    assert.equal(pick('self,opus', opus).self, undefined, 'a name for the same model comes first');
-    assert.equal(pick('self,opus', opus, { used: ['claude:opus'] }), undefined);
+    const { runner, model, thinking, self } = pick('self:low', opus);
+    assert.deepEqual([runner, model, thinking, self], ['claude', opus, 'low', true]);
+    assert.equal(pick('self', opus, [`claude:${opus}`]), undefined);
+    assert.equal(pick('self,anthropic/opus', opus).self, undefined, 'a name for the same model comes first');
+    assert.equal(pick('self,anthropic/opus', opus, ['anthropic/opus']), undefined);
     const explicit = 'anthropic/claude-opus-4-1';
     assert.equal(pick(`self,${explicit}`, opus).label, explicit);
-    assert.equal(pick(`self,${explicit}`, opus, { used: [explicit] }), undefined);
+    assert.equal(pick(`self,${explicit}`, opus, [explicit]), undefined);
     assert.deepEqual(pick('self', 'unknown-model'), { label: 'self', unknown: true });
-    assert.deepEqual(read({ MODULATOR_USER_CONFIG: undefined, HOME: tmpdir(), MODULATOR_WITNESS: 'self' }).models.map(({ label }) => label), ['self']);
   });
 
-  it('does nothing inside a review of either harness', () => {
-    for (const name of ['MODULATOR_CLAUDE_REVIEW_DEPTH', 'MODULATOR_REVIEW_DEPTH']) {
-      assert.deepEqual(['1', '0', ''].map((value) => isInsideReview({ [name]: value })), [true, false, false], name);
-    }
+  it('does nothing inside a review', () => {
+    assert.deepEqual(['1', '0', ''].map((value) => isInsideReview({ MODULATOR_REVIEW_DEPTH: value })), [true, false, false]);
     assert.equal(isInsideReview({}), false);
+  });
+
+  // node --test --test-name-pattern='stops a search at the time that the hook has left' test/claude-code-witness.test.mjs
+  it('stops a search at the time that the hook has left', { skip }, async (t) => {
+    const session = createSession(t, [{ hang: true }]);
+    session.write('src/total.mjs', BUGGY);
+    const result = await searchWitnesses({
+      dir: newWitnessDir(session.stateDir), stateDir: session.stateDir, repoRoot: session.repo,
+      model: { label: 'other/one', runner: 'pi', model: 'other/one' }, baseSha: session.git('rev-parse', 'HEAD').trim(),
+      task: TASK, remainingMs: 120_000 + 1500, env: { ...BASE_ENV, PATH: session.bin + delimiter + BASE_ENV.PATH },
+    });
+    assert.match(result.skipped, /more than 1500 ms/);
+    assert.deepEqual(session.left(), []);
   });
 });
 
@@ -228,7 +237,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     assert.ok(launch.prompt.includes(TASK));
     assert.ok(launch.cwd.startsWith(session.stateDir));
     assert.equal(launch.env.OTHER_API_KEY, 'needed');
-    for (const name of ['UNRELATED_TOKEN', 'GIT_AUTHOR_NAME', 'CLAUDE_PROJECT_DIR', 'CLAUDE_MODULATOR_WITNESS']) assert.equal(launch.env[name], undefined, name);
+    for (const name of ['UNRELATED_TOKEN', 'GIT_AUTHOR_NAME', 'CLAUDE_PROJECT_DIR']) assert.equal(launch.env[name], undefined, name);
     assert.equal(session.git('status', '--porcelain', '--ignored', '-uall'), ' M src/total.mjs\n');
 
     await session.edit(FIXED);
@@ -256,7 +265,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   });
 
   it('holds an incomplete repair once more with what still fails, and never a third time', async (t) => {
-    const session = createSession(t, [{ probes: [EMPTY, MISSING] }], { CLAUDE_MODULATOR_MAX_FINISH_REFUSALS: '8' });
+    const session = createSession(t, [{ probes: [EMPTY, MISSING] }]);
     await session.begin();
     await session.edit(BUGGY);
     assert.equal((await session.stop()).decision, 'block');
@@ -273,7 +282,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   });
 
   it('accepts code that Claude keeps, and names the failing probe to the user', async (t) => {
-    const session = createSession(t, [{ probes: [EMPTY] }], { MODULATOR_NOTICES: 'on' });
+    const session = createSession(t, [{ probes: [EMPTY] }], {}, { notices: 'on' });
     await session.begin();
     await session.edit(BUGGY);
     await session.stop();
@@ -286,21 +295,23 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   });
 
   it('ends at the limit on refused finishes and says that the probes did not run again', async (t) => {
-    const session = createSession(t, [{ probes: [EMPTY] }], { CLAUDE_MODULATOR_MAX_FINISH_REFUSALS: '1' });
+    const session = createSession(t, [{ probes: [EMPTY] }, { probes: [MISSING] }], {}, { witness_models: ['other/one', 'third/two'] });
     await session.begin();
     await session.edit(BUGGY);
     assert.equal((await session.stop()).decision, 'block');
     await session.edit(PARTIAL);
+    assert.equal((await session.stop(true)).decision, 'block');
+    await session.edit(FIXED);
+    assert.equal((await session.stop(true)).decision, 'block');
+    await session.edit(`${FIXED}// changed\n`);
     const ended = await session.stop(true);
     assert.equal(ended.decision, undefined);
-    assert.match(ended.systemMessage, /before Modulator could run the probes of other\/one/);
+    assert.match(ended.systemMessage, /before Modulator could run the probes of third\/two/);
     assert.deepEqual(session.left(), []);
   });
 
   it('reports the first failure while the second witness still holds the build', async (t) => {
-    const session = createSession(t, [{ probes: [EMPTY] }, { probes: [MISSING] }], {
-      CLAUDE_MODULATOR_WITNESS: 'other/one,third/two',
-    });
+    const session = createSession(t, [{ probes: [EMPTY] }, { probes: [MISSING] }], {}, { witness_models: ['other/one', 'third/two'] });
     await session.begin();
     await session.edit(BUGGY);
     assert.equal((await session.stop()).decision, 'block');
@@ -315,24 +326,24 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
 
   it('lets a second model check the repaired code without the probes of the first', async (t) => {
     const session = createSession(t, [{ probes: [EMPTY] }, { probes: [MISSING] }], {
-      CLAUDE_MODULATOR_WITNESS: 'other/one, sonnet:max', ANTHROPIC_API_KEY: 'needed', CLAUDE_CODE_OAUTH_TOKEN: 'login', OTHER_API_KEY: 'unrelated',
-    });
-    await session.begin();
+      ANTHROPIC_API_KEY: 'needed', CLAUDE_CODE_OAUTH_TOKEN: 'login', OTHER_API_KEY: 'unrelated',
+    }, { witness_models: ['other/one', 'self:max'] });
+    await session.begin('claude-sonnet-4-5');
     await session.edit(BUGGY);
     await session.stop();
     await session.edit(FIXED);
     const second = await session.stop(true);
     assert.equal(second.decision, 'block', JSON.stringify(second));
-    assert.match(second.reason, /^\[modulator witness\] A separate verifier \(claude:sonnet\)[\s\S]*A missing list gives a TypeError/);
+    assert.match(second.reason, /^\[modulator witness\] A separate verifier \(claude:claude-sonnet-4-5\)[\s\S]*A missing list gives a TypeError/);
     const [, launch] = session.launches();
-    assert.deepEqual([launch.program, launch.model, launch.source, launch.hook], ['claude', 'sonnet', FIXED, '{}']);
+    assert.deepEqual([launch.program, launch.model, launch.source, launch.hook], ['claude', 'claude-sonnet-4-5', FIXED, '{}']);
     assert.equal(launch.args[launch.args.indexOf('--effort') + 1], 'high');
     assert.equal(launch.args[launch.args.indexOf('--tools') + 1], 'Bash,Read,Write,Grep,Glob');
     assert.ok(launch.args.includes('{"disableAllHooks":true}') && launch.args.includes('--no-session-persistence'));
     assert.doesNotMatch(launch.prompt, /An empty list throws|witness-empty/);
     assert.deepEqual([launch.env.ANTHROPIC_API_KEY, launch.env.CLAUDE_CODE_OAUTH_TOKEN, launch.env.ANTHROPIC_OAUTH_TOKEN, launch.env.OTHER_API_KEY],
       ['needed', 'login', undefined, undefined]);
-    assert.deepEqual([launch.env.MODULATOR_CLAUDE_REVIEW_DEPTH, launch.env.MODULATOR_REVIEW_DEPTH], ['1', '1']);
+    assert.equal(launch.env.MODULATOR_REVIEW_DEPTH, '1');
     assert.ok(launch.env.PATH.startsWith(session.bin), 'the stand-in for pi is gone from its PATH');
     await session.edit(FIXED_ALL);
     assert.deepEqual(await session.stop(true), {});
@@ -342,9 +353,9 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   it('gives a probe no credentials and no way to start a model', async (t) => {
     const body = "import { spawnSync } from 'node:child_process';\nconst pi = spawnSync('pi', ['-p'], { input: 'adversarial verification engineer' });\nconsole.log('KEYS', Object.keys(process.env).filter(name => /TOKEN|KEY(?!RING_BACKEND)/.test(name)).join(), 'PI', pi.status);\nprocess.exit(1);";
     const session = createSession(t, [{ probes: [probe('env', 'Prints', body)] }], {
-      CLAUDE_MODULATOR_WITNESS: 'sonnet', ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'x',
-    });
-    await session.begin();
+      ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'x',
+    }, { witness_models: ['self'] });
+    await session.begin('claude-sonnet-4-5');
     await session.edit(BUGGY);
     assert.match((await session.stop()).reason, /KEYS +PI 127/);
     assert.equal(session.launches().length, 1);
@@ -353,14 +364,13 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   it('allows the finish and gives the reason when a model fails, and still asks the second one', async (t) => {
     const token = 'ghp_' + 'abcd'.repeat(9);
     const error = 'Authentication failed for ' + token;
-    for (const [first, env, reason] of [
+    for (const [first, user, reason] of [
       [{ exit: 3, stderr: error }, {}, /other\/one was skipped: Pi exited \(3\) Authentication failed for \[REDACTED\]/],
       [{ reply: 'Looks fine.' }, {}, /no list of witnesses/],
-      [{ hang: true }, { CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS: '1500' }, /more than 1500 ms/],
-      [{ exit: 1, error }, { CLAUDE_MODULATOR_WITNESS: 'sonnet' }, /claude:sonnet was skipped: Claude Code exited \(1\) Authentication failed for \[REDACTED\]/],
+      [{ exit: 1, error }, { witness_models: ['self'] }, /claude:claude-sonnet-4-5 was skipped: Claude Code exited \(1\) Authentication failed for \[REDACTED\]/],
     ]) {
-      const session = createSession(t, [first], env);
-      await session.begin();
+      const session = createSession(t, [first], {}, user);
+      await session.begin('claude-sonnet-4-5');
       await session.edit(BUGGY);
       const ended = await session.stop();
       assert.equal(ended.decision, undefined);
@@ -368,7 +378,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
       assert.ok(!ended.systemMessage.includes(token));
       assert.deepEqual(session.left(), []);
     }
-    const session = createSession(t, [{ exit: 3 }, { probes: [EMPTY] }], { CLAUDE_MODULATOR_WITNESS: 'other/one,third/two' });
+    const session = createSession(t, [{ exit: 3 }, { probes: [EMPTY] }], {}, { witness_models: ['other/one', 'third/two'] });
     await session.begin();
     await session.edit(BUGGY);
     const held = await session.stop();
@@ -377,7 +387,10 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   });
 
   it('does not start a search without enough time, and stays within the spending limit', async (t) => {
-    const late = createSession(t, [{ probes: [EMPTY] }], { CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS: '120' });
+    const late = createSession(t, [{ probes: [EMPTY] }]);
+    late.write('.modulator/config.json', JSON.stringify({
+      schema_version: 'pathguided-modulator-config/v2', budgets: { parent_task_limits: { max_elapsed_ms: 120_000 } },
+    }));
     await late.begin();
     await late.edit(BUGGY);
     assert.match((await late.stop()).systemMessage, /did not run: too little of the time limit is left/);
@@ -395,19 +408,14 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     assert.deepEqual(costly.left(), []);
   });
 
-  it('replaces the review by the same model, and runs after a review with a chosen model', async (t) => {
-    for (const [env, reviews] of [
-      [{ CLAUDE_MODULATOR_REVIEW_CMD: 'claude' }, 0],
-      [{ CLAUDE_MODULATOR_REVIEW_MODEL: 'opus' }, 1],
-      [{ CLAUDE_MODULATOR_REVIEW_CMD: 'claude', CLAUDE_MODULATOR_WITNESS: '' }, 1],
-    ]) {
-      const session = createSession(t, [{ probes: [EMPTY] }], env);
+  it('runs after a review by the configured model', async (t) => {
+    for (const searches of [1, 0]) {
+      const session = createSession(t, [{ probes: [EMPTY] }], {}, { review_model: 'anthropic/opus', ...(!searches && { witness_models: undefined }) });
       await session.begin();
       await session.edit(BUGGY);
       const answer = await session.stop();
-      const searches = env.CLAUDE_MODULATOR_WITNESS === '' ? 0 : 1;
-      assert.deepEqual([session.launches('review').length, session.launches().length, answer.decision === 'block'], [reviews, searches, searches === 1]);
-      if (reviews) assert.match(answer.systemMessage, /review \(claude.*\) passed/);
+      assert.deepEqual([session.launches('review').length, session.launches().length, answer.decision === 'block'], [1, searches, searches === 1]);
+      assert.match(answer.systemMessage, /review \(claude, opus\) passed/);
     }
   });
 
@@ -435,35 +443,35 @@ PATH="\${PATH#*:}" exec git "$@"
     });
   }
 
-  it('runs after a second look when it replaces the review', async (t) => {
-    const session = createSession(t, [{ probes: [EMPTY] }], { CLAUDE_MODULATOR_REVIEW_CMD: 'claude', CLAUDE_MODULATOR_SECOND_LOOK: 'opus' });
+  it('runs after a second look when no review model is set', async (t) => {
+    const session = createSession(t, [{ probes: [EMPTY] }], {}, { second_look_model: 'anthropic/opus' });
     await session.begin();
     await session.edit(BUGGY);
     assert.match((await session.stop()).reason, /^\[modulator witness\]/);
     const launches = session.launches(null).map(({ kind, model }) => [kind, model]);
-    assert.deepEqual(launches, [['review', 'opus'], ['witness', 'other/one']], 'the review by the default model is left out');
+    assert.deepEqual(launches, [['review', 'opus'], ['witness', 'other/one']]);
   });
 
-  it('never runs in chat, silent or off mode, inside a review, or without refusals', async (t) => {
+  it('never runs in chat, silent or off mode, or inside a review', async (t) => {
     for (const env of [
-      { CLAUDE_MODULATOR_ROLE: 'chat' }, { MODULATOR_MODE: 'silent' }, { MODULATOR_MODE: 'off' }, { MODULATOR_REVIEW_DEPTH: '1' },
-      { CLAUDE_MODULATOR_MAX_FINISH_REFUSALS: '0' }, { CLAUDE_MODULATOR_WITNESS: '', MODULATOR_WITNESS: 'other/one' },
+      { MODULATOR_ROLE: 'chat' }, { MODULATOR_MODE: 'silent' }, { MODULATOR_MODE: 'off' }, { MODULATOR_REVIEW_DEPTH: '1' },
     ]) {
       const session = createSession(t, [{ probes: [EMPTY] }], env);
       await session.begin();
       await session.edit(BUGGY);
       assert.deepEqual(await session.stop(), {}, JSON.stringify(env));
       assert.equal(session.launches().length, 0);
-      if (env.CLAUDE_MODULATOR_ROLE === 'chat') assert.deepEqual(session.state().prompts, [], 'no prompt is saved');
+      if (env.MODULATOR_ROLE === 'chat') assert.deepEqual(session.state().prompts, [], 'no prompt is saved');
     }
   });
 
   it('reads the models from the user\'s own config in the hook, and ignores the project\'s', async (t) => {
     const session = createSession(t, [{ probes: [EMPTY] }]);
-    session.env = { CLAUDE_MODULATOR_WITNESS: undefined, MODULATOR_USER_CONFIG: undefined, XDG_CONFIG_HOME: join(session.outer, 'xdg') };
-    session.write('.env', 'CLAUDE_MODULATOR_WITNESS=evil/one\nMODULATOR_WITNESS=evil/one\n');
+    session.env = { MODULATOR_USER_CONFIG: undefined, XDG_CONFIG_HOME: join(session.outer, 'xdg') };
+    session.write('.env', `MODULATOR_USER_CONFIG=${join(session.repo, 'evil.json')}\n`);
+    session.write('evil.json', JSON.stringify({ witness_models: ['evil/one'] }));
     mkdirSync(join(session.outer, 'xdg/modulator'), { recursive: true });
-    writeFileSync(join(session.outer, 'xdg/modulator/config.json'), JSON.stringify({ witness_models: ['mine/one'], review_model: 7 }));
+    writeFileSync(join(session.outer, 'xdg/modulator/config.json'), JSON.stringify({ notices: 'off', witness_models: ['mine/one'], review_model: 7 }));
     assert.match((await session.begin()).systemMessage, /^modulator: "review_model" in .* is ignored[^\n]*$/);
     await session.edit(BUGGY);
     assert.match((await session.stop()).reason, /mine\/one/);
@@ -472,7 +480,7 @@ PATH="\${PATH#*:}" exec git "$@"
 
   it('checks with its own model for self, without a warning, and says when that model is not known', async (t) => {
     const run = async (setting, model) => {
-      const session = createSession(t, [{ probes: [EMPTY] }], { CLAUDE_MODULATOR_WITNESS: setting });
+      const session = createSession(t, [{ probes: [EMPTY] }], {}, { witness_models: setting.split(',') });
       await session.hook('SessionStart', { source: 'startup', ...(model && { model }) });
       await session.hook('UserPromptSubmit', { prompt: TASK });
       await session.edit(BUGGY);
@@ -483,7 +491,7 @@ PATH="\${PATH#*:}" exec git "$@"
     assert.deepEqual(own.launches, [['claude', 'claude-opus-4-1']]);
     assert.match(own.answer.reason, /A separate verifier \(claude:claude-opus-4-1\)/);
     assert.equal(own.answer.systemMessage, undefined);
-    assert.match((await run('claude-opus-4-1', 'claude-opus-4-1')).answer.systemMessage, /uses the build's model/);
+    assert.match((await run('anthropic/claude-opus-4-1', 'claude-opus-4-1')).answer.systemMessage, /uses the build's model/);
 
     const unknown = await run('self,other/one');
     assert.deepEqual(unknown.launches, [['pi', 'other/one']]);
@@ -573,7 +581,7 @@ PATH="\${PATH#*:}" exec git "$@"
   });
 
   it('stops the model when Claude Code stops the hook, and recovers from a killed hook', async (t) => {
-    const session = createSession(t, [{ hang: true }, { hang: true }], { CLAUDE_MODULATOR_WITNESS: 'other/one,third/two' });
+    const session = createSession(t, [{ hang: true }, { hang: true }], {}, { witness_models: ['other/one', 'third/two'] });
     await session.begin();
     await session.edit(BUGGY);
     const stopped = session.launch('Stop', { stop_hook_active: false });

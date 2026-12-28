@@ -100,8 +100,7 @@ The generator makes no network calls. It refuses an empty export or an existing 
 
 ```sh
 node research/trials/profiles.mjs --export "$PROFILE_FILE"
-export MODULATOR_MODEL_PROFILES="$PROFILE_FILE"
-export MODULATOR_PROFILE_CONTEXT="$PROVIDER/$REVISION/$REASONING"
+modulator config set model_profiles "{\"file\": \"$PROFILE_FILE\", \"context\": \"$PROVIDER/$REVISION/$REASONING\"}"
 node src/cli/modulator.mjs explain --adapter pi --model "$MODEL" --json
 ```
 
@@ -109,4 +108,4 @@ Use an absolute path to a regular file up to 1 MiB, with no linked file or check
 
 Supported host labels are `pi`, `harness`, `dsh`, `opencode`, `opencode2`, `hermes` and `claude-code`. Use `explain` on hosts supported by that command to see conditional reminder IDs and digests. The engine records each selection using the profile digest. Ordinary rules resolve first on each event. Profile reminders share remaining message budgets and cooldowns. Timing studies and Pi A/B runs ignore personal profiles.
 
-No file is loaded by default. Unset `MODULATOR_MODEL_PROFILES` to disable this layer. Start a new session to pick up changes. Expiry is checked at activation. Re-export after evidence changes. Existing exports do not consult the live registry, and revalidation never launches a paid trial automatically.
+No file is loaded by default. Run `modulator config unset model_profiles` to disable this layer. Start a new session to pick up changes. Expiry is checked at activation. Re-export after evidence changes. Existing exports do not consult the live registry, and revalidation never launches a paid trial automatically.

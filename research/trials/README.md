@@ -30,7 +30,7 @@ The [Casework build trials](casework-builds.md) report what happened when agents
 
 ## Measure a reminder at the moment it fires
 
-A paired comparison scores whole sessions. To learn whether one reminder changes the agent's next few turns, randomize each firing instead. [Micro-randomized trials for reminders](micro-randomized.md) describes the plan, the Pi study variable and the offline scorer.
+A paired comparison scores whole sessions. To learn whether one reminder changes the agent's next few turns, randomize each firing instead. [Micro-randomized trials for reminders](micro-randomized.md) describes the plan, the engine option and the offline scorer.
 
 ## Handoff for another agent
 

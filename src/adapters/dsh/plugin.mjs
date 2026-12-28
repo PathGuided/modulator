@@ -17,7 +17,7 @@ import {
   validateEvent,
 } from '../../contracts/index.mjs';
 import { activityLine, ruleDescriptions } from '../activity-line.mjs';
-import { parseStackChoice, pickEnv } from '../env.mjs';
+import { parseStackChoice } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { createActivityLog } from '../pi/activity-log.mjs';
 import {
@@ -112,7 +112,7 @@ function parseRole(raw, fallback = 'chat') {
   const value = String(raw ?? '').trim().toLowerCase();
   if (value === 'ambient') return 'chat';
   if (raw == null) return fallback;
-  if (!ROLE_SET.has(value)) throw new Error(`Invalid DSH_MODULATOR_ROLE "${raw}"`);
+  if (!ROLE_SET.has(value)) throw new Error(`Invalid role "${raw}" in the plugin options or MODULATOR_ROLE`);
   return value;
 }
 
@@ -120,7 +120,7 @@ function parseMode(raw, fallback = null) {
   const value = String(raw ?? '').trim().toLowerCase();
   if (value === 'shadow') return 'silent';
   if (raw == null) return fallback;
-  if (!RUN_MODE_SET.has(value)) throw new Error(`Invalid DSH_MODULATOR_MODE "${raw}"`);
+  if (!RUN_MODE_SET.has(value)) throw new Error(`Invalid mode "${raw}" in the plugin options or MODULATOR_MODE`);
   return value;
 }
 
@@ -183,15 +183,10 @@ function extractTextFromContent(content) {
     .join('\n');
 }
 
-// The project must not choose which file a review reads, which model receives the code or runs commands,
-// which opinions apply, where the user's own configuration is, or that a build counts as a review, which nothing checks.
+// The project must not choose where the user's own configuration is, which holds the models that receive the
+// code, or that a build counts as a review, which nothing checks.
 const USER_ONLY_SETTINGS = [
-  'MODULATOR_MODEL_PROFILES', 'MODULATOR_PROFILE_CONTEXT',
-  'MODULATOR_REVIEW_MODEL', 'MODULATOR_SECOND_LOOK', 'MODULATOR_SPEC',
-  'DSH_MODULATOR_WITNESS', 'MODULATOR_WITNESS', 'DSH_MODULATOR_WITNESS_HOST',
-  'DSH_MODULATOR_WITNESS_TIMEOUT_MS', 'MODULATOR_WITNESS_TIMEOUT_MS',
-  'DSH_MODULATOR_REVIEW_DEPTH', 'MODULATOR_REVIEW_DEPTH', 'MODULATOR_OPINIONS',
-  'MODULATOR_NOTICES', 'MODULATOR_USER_CONFIG', 'XDG_CONFIG_HOME', 'HOME', 'USERPROFILE', 'APPDATA',
+  'MODULATOR_REVIEW_DEPTH', 'MODULATOR_USER_CONFIG', 'XDG_CONFIG_HOME', 'HOME', 'USERPROFILE', 'APPDATA',
 ];
 
 /**
@@ -237,34 +232,25 @@ function detectOpenObligations(engine, sessionId) {
 }
 
 /**
- * Resolve plugin configuration from explicit options and `DSH_MODULATOR_*` / `MODULATOR_*` env vars.
+ * Resolve plugin configuration from explicit options, and from the variables in `../env.mjs`.
  */
 export function resolveDshPluginConfig(options = {}, env = process.env) {
   const cwd = resolve(options.cwd ?? process.cwd());
   // Set only by a running review. The child loads the same overlay as the build, and there the
   // overlay's role and mode must not turn the review into another build that is reviewed again.
-  const rawDepth = pickEnv(env, 'DSH_MODULATOR_REVIEW_DEPTH', 'MODULATOR_REVIEW_DEPTH');
+  const rawDepth = env.MODULATOR_REVIEW_DEPTH;
   const reviewDepth = rawDepth ? Math.max(0, Math.floor(Number(rawDepth) >= 0 ? Number(rawDepth) : 1)) : 0;
-  const envMode = pickEnv(env, 'DSH_MODULATOR_MODE', 'MODULATOR_MODE');
-  const role = reviewDepth > 0 ? 'review'
-    : parseRole(options.role ?? pickEnv(env, 'DSH_MODULATOR_ROLE', 'MODULATOR_ROLE'), 'chat');
+  const role = reviewDepth > 0 ? 'review' : parseRole(options.role ?? env.MODULATOR_ROLE, 'chat');
+  const envMode = env.MODULATOR_MODE;
   const explicitMode = parseMode(reviewDepth > 0 ? envMode ?? options.mode : options.mode ?? envMode, null);
-  const setting = (value, key) => String(value ?? pickEnv(env, `DSH_MODULATOR_${key}`, `MODULATOR_${key}`) ?? '').trim() || null;
+  const setting = (value) => String(value ?? '').trim() || null;
   // Null leaves the choice to the user's own configuration. An empty value turns the check off.
-  const rawWitness = options.witness ?? pickEnv(env, 'DSH_MODULATOR_WITNESS', 'MODULATOR_WITNESS');
-  const witnessTimeoutMs = Math.floor(Number(pickEnv(env, 'DSH_MODULATOR_WITNESS_TIMEOUT_MS', 'MODULATOR_WITNESS_TIMEOUT_MS')));
-  const rawStacks = options.stacks ?? options.stack ?? pickEnv(env, 'DSH_MODULATOR_STACK', 'MODULATOR_STACK');
+  const rawWitness = options.witness;
+  const rawStacks = options.stacks ?? options.stack;
   const stacks = Array.isArray(rawStacks) ? parseCsvList(rawStacks) : parseStackChoice(rawStacks);
-  const disabledRules = parseCsvList(
-    options.disabledRules ??
-      options.disabled_rules ??
-      pickEnv(env, 'DSH_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES'),
-  );
-  const rawStateEnv = pickEnv(env, 'DSH_MODULATOR_STATE_DIR', 'MODULATOR_STATE_DIR');
+  const disabledRules = parseCsvList(options.disabledRules ?? options.disabled_rules);
   const stateDir = resolve(
-    options.stateDir ??
-      options.state_dir ??
-      (rawStateEnv?.trim() ? rawStateEnv.trim() : defaultStateDir()),
+    options.stateDir ?? options.state_dir ?? (env.MODULATOR_STATE_DIR?.trim() || defaultStateDir()),
   );
   const recordsDir = resolve(options.recordsDir ?? defaultRecordsDir(stateDir));
   const scratchDir = resolve(options.scratchDir ?? join(stateDir, 'scratch'));
@@ -281,13 +267,12 @@ export function resolveDshPluginConfig(options = {}, env = process.env) {
     scratchDir,
     trustStorePath,
     reviewDepth,
-    bin: String(options.bin ?? env?.DSH_MODULATOR_BIN ?? '').trim() || null,
-    reviewModel: setting(options.reviewModel ?? options.review_model, 'REVIEW_MODEL'),
-    secondLook: setting(options.secondLook ?? options.second_look, 'SECOND_LOOK'),
-    specPath: setting(options.specPath ?? options.spec, 'SPEC'),
+    bin: setting(options.bin),
+    reviewModel: setting(options.reviewModel ?? options.review_model),
+    secondLook: setting(options.secondLook ?? options.second_look),
+    specPath: setting(options.specPath ?? options.spec),
     witness: rawWitness == null ? null : String(rawWitness).trim(),
-    witnessHost: String(options.witnessHost ?? options.witness_host ?? env?.DSH_MODULATOR_WITNESS_HOST ?? '').trim() || 'dsh',
-    witnessTimeoutMs: witnessTimeoutMs > 0 && witnessTimeoutMs < 2 ** 31 ? witnessTimeoutMs : DSH_WITNESS_TIMEOUT_MS,
+    witnessHost: setting(options.witnessHost ?? options.witness_host) ?? 'dsh',
   };
 }
 
@@ -328,7 +313,8 @@ export function attachDshModulator(ctx, options = {}) {
   // A stand-in for the host, as in `npm run rehearse`, must not act on the user's own configuration.
   const inDsh = Boolean(cfg.bin || ctx.get?.('profileContext'));
   const settings = resolveSessionConfig({
-    adapterId: 'dsh', cwd: repoRoot, env, useUserConfig: inDsh && cfg.reviewDepth === 0,
+    // A review reads only the config that its build wrote for it.
+    adapterId: 'dsh', cwd: repoRoot, env, useUserConfig: inDsh && (cfg.reviewDepth === 0 || Boolean(env.MODULATOR_USER_CONFIG)),
     cliFlags: {
       mode: cfg.explicitMode, disabledRules: parseCsvList(options.disabledRules ?? options.disabled_rules),
       review: options.reviewModel ?? options.review_model, secondLook: options.secondLook ?? options.second_look,
@@ -349,7 +335,7 @@ export function attachDshModulator(ctx, options = {}) {
   const invalidPath = storage.find(path => !isPathOutsideCheckout(path, repoRoot));
   if (invalidPath) {
     const err = new Error(
-      `DSH_MODULATOR_STATE_DIR and storage paths must be strictly outside repository checkout (${repoRoot}): ${invalidPath}`,
+      `MODULATOR_STATE_DIR, the plugin option "stateDir" and storage paths must be strictly outside repository checkout (${repoRoot}): ${invalidPath}`,
     );
     if (strictActivation) throw err;
     return { ok: false, active: false, errors: [err.message], issues: [], dispose() {} };
@@ -472,7 +458,7 @@ export function attachDshModulator(ctx, options = {}) {
     .map((p) => p.digest);
 
   const engine = createEngine({
-    modelProfiles: loadModelProfiles('dsh', repoRoot, registry, env),
+    modelProfiles: settings.modelProfiles ? loadModelProfiles('dsh', repoRoot, registry, env) : [],
     packs: [...basePackOpts.packs, ...extraLoadedPacks],
     approvedTeamDigests: [...new Set([...basePackOpts.approvedTeamDigests, ...extraApprovedDigests])],
     disabledRules: [...disabledRules, ...resolution.builtInRules],
@@ -699,7 +685,7 @@ export function attachDshModulator(ctx, options = {}) {
     if (!rules.length || (!cfg.reviewModel && getWitnessModels().length)) return null;
     const names = rules.join(',');
     return `Your model provider bills the review. To skip it, turn off ${names} in ${
-      notices.hasWeb ? 'the settings of this plugin' : 'DSH_MODULATOR_DISABLE_RULES'}`;
+      notices.hasWeb ? 'the settings of this plugin' : '"disabled_rules" of your user config'}`;
   }
 
   /** Save the uncommitted files from before the build command, because they are not part of the build. */
@@ -842,9 +828,9 @@ export function attachDshModulator(ctx, options = {}) {
   function reviewHost() {
     const profile = ctx.get?.('profileContext');
     // A stand-in for the host, as in tests and `npm run rehearse`, must not start a paid review.
-    if (!cfg.bin && !profile) throw new Error('the plugin does not run in dsh, and DSH_MODULATOR_BIN is not set');
+    if (!cfg.bin && !profile) throw new Error('the plugin does not run in dsh, and its option "bin" is not set');
     return {
-      ...(cfg.bin ? { bin: cfg.bin } : runningDsh() ?? { bin: 'dsh' }), env: { ...env, ...(disabledRules.length ? { DSH_MODULATOR_DISABLE_RULES: disabledRules.join(',') } : {}) },
+      ...(cfg.bin ? { bin: cfg.bin } : runningDsh() ?? { bin: 'dsh' }), env, disabledRules,
       overlays: profile?.overlayPaths ?? [], providers: providerRows(), stateDir: cfg.stateDir, dshHome: profile?.home,
     };
   }
@@ -1013,15 +999,16 @@ export function attachDshModulator(ctx, options = {}) {
     const params = {
       ...project, model, scratchDir: cfg.scratchDir, task: describeTask({ spec: st.spec, requests: [...st.requests.values()] }),
     };
+    const timeoutMs = options.witnessTimeoutMs ?? DSH_WITNESS_TIMEOUT_MS;
     try {
       const host = reviewHost(); // Refuses to start a real host from a stand-in.
       return cfg.witnessHost === 'pi'
         ? await findWitnesses({ // `pi` comes from the PATH.
           ...params, reviewDepth: cfg.reviewDepth, runSearch: searchWithPiProgram,
           // Pi and its providers read their own settings, including PI_CODING_AGENT_DIR and endpoint URLs.
-          env: { ...withoutProjectSettings(ctx, env, Object.keys(env)), PI_MODULATOR_WITNESS_TIMEOUT_MS: String(cfg.witnessTimeoutMs) },
+          env: withoutProjectSettings(ctx, env, Object.keys(env)), timeoutMs,
         })
-        : await findDshWitnesses({ ...params, host, timeoutMs: cfg.witnessTimeoutMs });
+        : await findDshWitnesses({ ...params, host, timeoutMs });
     } catch (error) {
       return { skipped: String(error?.message ?? error) };
     }

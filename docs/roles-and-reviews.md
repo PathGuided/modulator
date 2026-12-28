@@ -26,7 +26,7 @@ For coding work, start in `build`:
 pi --modulator-role build
 ```
 
-To start in `build` every time, run `modulator config set role build`. It applies to every harness, also when an app starts without the variables of your shell. `MODULATOR_ROLE=chat` turns it off for one session.
+To start in `build` every time, run `modulator config set role build`. It applies to every harness. `MODULATOR_ROLE=chat` turns it off for one session.
 
 When a session starts with `--modulator-role build` or `MODULATOR_ROLE=build`, `start` rules run on Turn 0. If you switch an already-open Pi session with `/modulator build`, `start` rules arrive [with your next prompt](cli-and-configuration.md#start-rules-after-a-role-switch) so the existing system prompt cache stays valid. A new session returns to the startup role.
 
@@ -38,10 +38,10 @@ If you did not choose a role, Pi shows one notice per session when the agent fir
 
 Finishing a `build` with uncommitted changes or commits made during the build on an [eligible workhorse model](#frontier-model-exclusions) can start **one isolated review session** (`fresh-self-review`), on the build's model by default.
 
-The review makes extra billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and any files the reviewer reads to that model's provider. If you set [`--modulator-review-model`](cli-and-configuration.md#environment-variables-and-cli-flags), the other model's provider bills the review and receives this data.
+The review makes extra billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and any files the reviewer reads to that model's provider. If you set [`--modulator-review-model`](cli-and-configuration.md#cli-flags-and-environment-variables), the other model's provider bills the review and receives this data.
 
-- **Skip review in Pi:** pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or run `/modulator review-off`.
-- **Skip review in `dsh`:** set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`.
+- **Skip review in Pi:** pass `--modulator-no-review` or run `/modulator review-off`.
+- **Skip review in `dsh`:** add `fresh-self-review` to `disabled_rules` in your own config.
 
 When automatic review is off, no rule checks that the diff was read unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). If a due review is skipped for another reason, such as failing checks or a spent budget, Pi shows a warning with the reason (on `stderr` without a UI).
 
@@ -105,11 +105,11 @@ A model of another family is the stronger check. If you have only one model fami
 | Harness | Isolated review | Choose the review model | Turn on the second look | Turn on the witness check | Reads `~/.config/modulator/config.json` |
 | --- | --- | --- | --- | --- | --- |
 | [Pi](cli-and-configuration.md#witness-check-in-pi) | On in `build` | `--modulator-review-model` | `--modulator-second-look` | `--modulator-witness` | All three models |
-| [`dsh`](adapters/dsh-adapter.md#witness-check) | On in `build` | `DSH_MODULATOR_REVIEW_MODEL` | `DSH_MODULATOR_SECOND_LOOK` | `DSH_MODULATOR_WITNESS` | All three models |
-| [Claude Code](adapters/claude-code-adapter.md#witness-check) | Off until you choose a reviewer | `CLAUDE_MODULATOR_REVIEW_MODEL` | `CLAUDE_MODULATOR_SECOND_LOOK` | `CLAUDE_MODULATOR_WITNESS` | All three models |
-| [Codex](adapters/codex-adapter.md#isolated-review-and-second-look) | Off until you choose a reviewer | `CODEX_MODULATOR_REVIEW_MODEL` | `CODEX_MODULATOR_SECOND_LOOK` | None | `review_model`, `second_look_model` |
-| [`modulator-harness`](headless-harness.md#witness-check) | On in `build` | `--review-model` | `--second-look` | `--witness` or `MODULATOR_WITNESS` | All three models, with `--use-user-config` |
+| [`dsh`](adapters/dsh-adapter.md#witness-check) | On in `build` | `review_model` plugin setting | `second_look` plugin setting | `witness` plugin setting | All three models |
+| [Claude Code](adapters/claude-code-adapter.md#witness-check) | Off until you choose a reviewer | `review_model` in your config | `second_look_model` in your config | `witness_models` in your config | All three models |
+| [Codex](adapters/codex-adapter.md#isolated-review-and-second-look) | Off until you choose a reviewer | `review_model` in your config | `second_look_model` in your config | None | `review_model`, `second_look_model` |
+| [`modulator-harness`](headless-harness.md#witness-check) | On in `build` | `--review-model` | `--second-look` | `--witness` | All three models, with `--use-user-config` |
 
 Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](adapters/hermes-adapter.md#review-of-a-build). OpenCode, Kilo Code, the Antigravity CLI, omp, Cursor, Cline, and Strix have none of these in-session checks; run [`modulator witness`](cli-and-configuration.md#standalone-witness-check-modulator-witness) after a build for a standalone check. In Pi, `dsh`, and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review.
 
-[Your own config](cli-and-configuration.md#your-own-config) (`~/.config/modulator/config.json`) accepts `review_model`, `second_look_model`, and `witness_models`. A saved model turns its check on in each `build` of the harnesses above, and its provider bills each check. `modulator witness` reads only `witness_models`. A repository's `.modulator/config.json` cannot set these models. To skip a configured witness check for one session, [set its variable to an empty value](cli-and-configuration.md#your-own-config).
+[Your own config](cli-and-configuration.md#your-own-config) (`~/.config/modulator/config.json`) accepts `review_model`, `second_look_model`, and `witness_models`. A saved model turns its check on in each `build` of the harnesses above, and its provider bills each check. `modulator witness` reads only `witness_models`. A repository's `.modulator/config.json` cannot set these models. To skip a configured witness check for one Pi or `dsh` session, [give its flag or plugin option an empty value](cli-and-configuration.md#your-own-config).

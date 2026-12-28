@@ -77,7 +77,7 @@ Modulator · finish not checked: no TypeScript compiler installed or configured
 
 The footer shows the role and the checks that are still open, such as `modulator: build · 1 check open`. `/modulator summary` lists what Modulator did in the session.
 
-The lines appear in the terminal UI only. `pi -p`, JSON and RPC output do not have them. To hide them, set `MODULATOR_NOTICES=off`. If you have the [`modulator` command](../../README.md#2-set-up-a-project-with-modulator-init), `modulator config set notices off` saves the choice. The checks stay on.
+The lines appear in the terminal UI only. `pi -p`, JSON and RPC output do not have them. To hide them, run `modulator config set notices off` with the [`modulator` command](../../README.md#2-set-up-a-project-with-modulator-init), or put `"notices": "off"` in [your own config](../cli-and-configuration.md#your-own-config). The checks stay on.
 
 ## Cost
 
@@ -97,7 +97,7 @@ To skip it, use `/modulator review-off` in the session, or start Pi with `--modu
 | `/modulator silent` | Records what the rules would do, and changes nothing |
 | `/modulator off` | Turns Modulator off for this session |
 
-[CLI and configuration](../cli-and-configuration.md) has the settings that you can save, the flags and the variables.
+[CLI and configuration](../cli-and-configuration.md) has the settings that you can save and the flags.
 
 ## Build without a spec
 

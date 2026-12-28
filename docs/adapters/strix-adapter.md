@@ -9,7 +9,7 @@
 `modulator init` prints the command. It needs [uv](https://docs.astral.sh/uv/), and runs the tested version of Strix in an environment of its own, with your existing Strix settings:
 
 ```sh
-STRIX_MODULATOR_ROLE=build uv run --no-project --python '>=3.12' --with strix-agent==1.8.1 \
+uv run --no-project --python '>=3.12' --with strix-agent==1.8.1 \
   python <modulator>/src/adapters/strix/launch.py --target .
 ```
 
@@ -17,9 +17,9 @@ Use it in place of `strix --target .`. Every option of `strix` works. If you ins
 
 The launcher depends on internal functions of Strix, so another version can need changes here. If a function is missing, the launcher stops with a message and starts no scan. Report problems with it [here](https://github.com/PathGuided/modulator/issues), not to Strix.
 
-Without the variable, a scan has the `chat` role, with only the safety and recovery rules. That role fits a scan that only looks for vulnerabilities.
+A scan has the build rules. For a scan that only looks for vulnerabilities, add `--modulator-role chat`, which keeps only the safety and recovery rules.
 
-If the `node` on your `PATH` is older than 22.19, set `STRIX_MODULATOR_NODE` to the path of a newer one. When a check cannot run, the model is asked once to tell you that the rules are not in force, and the scan continues without them.
+The `node` on your `PATH` must be 22.19 or later. When a check cannot run, the model is asked once to tell you that the rules are not in force, and the scan continues without them.
 
 ## Which scans have rules
 
@@ -54,7 +54,7 @@ The adapter turns these bundled rules off itself:
 
 The adapter observes `exec_command` and `apply_patch`. It does not observe other tools, such as the browser, the proxy and MCP tools. File checks compare the files themselves, so they also notice what another tool or a script changed.
 
-- **Finishes:** an unchanged state is refused once, and a second attempt without a change ends the scan. At most `STRIX_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked (default `3`). A scan that ends in another way, for example at its budget, is not held. When the limit ends a hold, `strix.log` names the checks that are still open.
+- **Finishes:** an unchanged state is refused once, and a second attempt without a change ends the scan. At most 3 finishes in a row are blocked. A scan that ends in another way, for example at its budget, is not held. When the limit ends a hold, `strix.log` names the checks that are still open.
 - **Long checks:** a test suite or type check that runs in a terminal (`tty`) counts once the model has polled it to its end. A command in the background proves nothing.
 - **Checks run in the container**, with its tools. Installed packages with native code for macOS or Windows can fail there.
 - **Subagents** get reminders and refusals, but only the main agent is held. Its checks compare the files, and so include what a subagent changed.
@@ -62,7 +62,7 @@ The adapter observes `exec_command` and `apply_patch`. It does not observe other
 
 ## Configuration
 
-A `STRIX_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. The [variables of the Antigravity CLI adapter](./agy-adapter.md#configuration) all exist with this prefix and mean the same, including `STRIX_MODULATOR_AUTO_BUILD`. `modulator explain --adapter strix` shows the rules that apply.
+The settings and the optional variables are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration), except that the role of a scan is `build` unless `--modulator-role`, `MODULATOR_ROLE` or your user config says otherwise. `modulator explain --adapter strix` shows the rules that apply.
 
 A scan writes nothing of Modulator inside the checkout. `strix-sessions/` in the state folder holds one private JSON file per scan. [What it contains](./claude-code-adapter.md#storage) is the same as for Claude Code.
 

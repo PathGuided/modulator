@@ -26,7 +26,7 @@ Different evaluation methods answer different questions. Do not promote a weaker
 | Method | What It Measures | What It Cannot Establish |
 | --- | --- | --- |
 | **Offline replay** (e.g., frozen PG17 traces) | Deterministic rule matching, conflict resolution, budget enforcement, and detector coverage at zero API cost. | Whether a rule changes agent behavior, improves task quality, or lowers cost. |
-| **Silent trial of one candidate** | Opportunity frequency, detector errors and self-recovery with the rest of the pack active. Global `MODULATOR_SHADOW=1` observes the whole profile and answers a different question. | Causal effect of delivering the rule or end-to-end cost change. |
+| **Silent trial of one candidate** | Opportunity frequency, detector errors and self-recovery with the rest of the pack active. Global `MODULATOR_MODE=silent` observes the whole profile and answers a different question. | Causal effect of delivering the rule or end-to-end cost change. |
 | **Pre-trigger 1-turn continuation screening** | Cheap check of whether enabling a single rule moves next-turn behavior from identical saved pre-trigger checkpoints. | Downstream task pass rate, side effects on later turns, or total workflow cost. |
 | **Single-rule paired A/B** | Marginal effect of one rule (enabled vs. disabled, holding the rest of the pack fixed) on fresh tasks, including budget substitution. | Whether timing specifically drove the gain, or whether the full product matches a frontier model. |
 | **Timing study** | Pass rates under triggered and scheduled reminders, with upfront guidance as a separate comparison. | A pure timing effect when delivery counts or execution order differ, or frontier-level quality. |

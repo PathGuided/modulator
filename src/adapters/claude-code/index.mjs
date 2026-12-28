@@ -31,8 +31,7 @@ export {
   createIsolatedWorkspace,
   isInsideReview,
   readReviewOutput,
-  resolveReviewConfig,
-  REVIEW_DEPTH_ENV,
+  REVIEW_TIMEOUT_MS,
   reviewerArgs,
   reviewerEnv,
   runClaudeCodeReview,
@@ -68,20 +67,10 @@ export function buildClaudeHooks(hookPath) {
 
 /**
  * Build the `hooks` and `env` blocks for `.claude/settings.json`.
- * @param {{ hookPath?: string, role?: 'chat' | 'build', secondLook?: string | null }} [options]
- *   `secondLook` is the model of the second look, for example `opus` or `pi:openai/gpt-5`.
+ * @param {{ hookPath?: string, role?: 'chat' | 'build' }} [options]
  */
-export function buildClaudeSettingsSnippet({ hookPath = HOOK_PATH, role = 'chat', secondLook = null } = {}) {
+export function buildClaudeSettingsSnippet({ hookPath = HOOK_PATH, role = 'chat' } = {}) {
   if (typeof hookPath !== 'string' || !isAbsolute(hookPath)) throw new TypeError('hookPath must be an absolute path');
   if (!['chat', 'build'].includes(role)) throw new TypeError(`role must be chat or build (got "${role}")`);
-  if (secondLook !== null && (typeof secondLook !== 'string' || !secondLook.trim())) {
-    throw new TypeError('secondLook must name a model');
-  }
-  return {
-    env: {
-      CLAUDE_MODULATOR_ROLE: role,
-      ...(secondLook ? { CLAUDE_MODULATOR_SECOND_LOOK: secondLook.trim() } : {}),
-    },
-    hooks: buildClaudeHooks(hookPath),
-  };
+  return { env: { MODULATOR_ROLE: role }, hooks: buildClaudeHooks(hookPath) };
 }

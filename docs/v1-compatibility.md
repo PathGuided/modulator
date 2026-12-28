@@ -39,11 +39,12 @@ Setting `PI_OFFLINE=1` restricts remote v1 profile loading to cached entries und
 
 ## Settings
 
-| Pi CLI flag | Environment variable | Purpose |
-| --- | --- | --- |
-| `--modulator-engine v1` | `MODULATOR_ENGINE=v1` / `PI_MODULATOR_ENGINE=v1` | Use the archived engine. The default is `v2`. |
-| `--modulator-profile <id\|path\|url\|off>` | `PI_MODULATOR_PROFILE` | Load an archived profile, or turn modulation `off`. |
-| `--modulator-sha256 <hex>` | `PI_MODULATOR_SHA256` | Pin the SHA-256 digest of the profile. |
-| *(env only)* | `PI_OFFLINE=1` | Load remote profiles only from the cache. |
+| Pi CLI flag | Purpose |
+| --- | --- |
+| `--modulator-engine v1` | Use the archived engine. The default is `v2`. |
+| `--modulator-profile <id\|path\|url\|off>` | Load an archived profile, or turn modulation `off`. |
+| `--modulator-sha256 <hex>` | Pin the SHA-256 digest of the profile. |
 
-In v1, the default role is `ambient`, and `MODULATOR_SHADOW=1` selects its `shadow` mode.
+Set `PI_OFFLINE=1` to load remote profiles only from the cache.
+
+In v1, the default role is `ambient`, and `--modulator-mode silent` selects its `shadow` mode.
