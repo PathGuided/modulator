@@ -2535,20 +2535,33 @@ test('second look: runs once after the review passed, as a check and not as find
   assert.deepEqual(run.uiNotices, [], 'the reviewed change did not lose its review');
 });
 
-test('second look: runs once after the builder repaired the findings, and keeps its answers for the final result', async t => {
+// node --test --test-name-pattern='second look: repaired findings' test/v2-e2e.test.mjs
+async function finishAfterRepair(t, ...edits) {
   const findings = ['No handler', 'No test'].map(summary => ({ severity: 'blocking', summary }));
   const { looks, reviews, finishes } = await buildWithLook(t, {
     reviewers: { reviews: [{ verdict: 'needs-fix', findings }, { verdict: 'pass', findings: [] }] },
     responses: [
       addRoute, complete(), editRoute("'/metrics',", "'/metrics', // handled"), complete({ fixed_findings: [1, 2] }),
-      editRoute('// handled', '// handled and tested'), complete(),
+      ...edits, complete(),
     ],
   });
   assert.deepEqual([reviews.length, looks.length], [2, 1]);
   assert.match(looks[0].prompt, /\/\/ handled/, 'it sees the repaired change');
+  assert.equal(finishes[1].details.reviewResult.verdict, 'pass');
   assert.match(finishes[1].firstText, /^\[modulator second-look\]/);
   assert.equal(finishes[2].details.ok, true, finishes[2].firstText);
   assert.deepEqual(finishes[2].details.reportedFixes, [1, 2]);
+  return finishes[2];
+}
+
+test('second look: repaired findings keep their passing review when the build ends unchanged', async t => {
+  const done = await finishAfterRepair(t);
+  assert.doesNotMatch(done.firstText, /not reviewed again/);
+});
+
+test('second look: repaired findings need another review after a further edit', async t => {
+  const done = await finishAfterRepair(t, editRoute('// handled', '// handled and tested'));
+  assert.match(done.firstText, /not reviewed again/);
 });
 
 test('second look: asks for sections of a spec with three headings, and for requirements of a shorter one', async t => {

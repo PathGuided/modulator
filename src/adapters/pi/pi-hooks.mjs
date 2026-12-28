@@ -568,7 +568,7 @@ export function createPiHookController({
   let cancellationRecorded = false;
   // The review whose findings the builder has not answered yet.
   let openReview = null;
-  let answeredReview = null; // How the builder answered a review, kept while a second look is open.
+  let heldReview = null; // Keep the builder's answers and any passing revision across extra checks.
   let secondLookUsed = false; // Once per session, whatever came of it.
   let extraCheckAbort = null; // Stops the second look or witness check that is running.
   let nextWitnessModel = 0; // Each model looks for witnesses once per session.
@@ -918,7 +918,7 @@ export function createPiHookController({
     repairRound = 0;
     reviewRound = 0;
     openReview = null;
-    answeredReview = null;
+    heldReview = null;
     secondLookUsed = false;
     dropWitnesses();
     nextWitnessModel = 0;
@@ -2187,15 +2187,15 @@ export function createPiHookController({
         const { decision: verdictDecision } = await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
-          const reviewAnswer = answer ?? answeredReview;
+          const reviewAnswer = answer ?? heldReview?.answer;
           const rejected = event.rejected_findings?.length || reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
             await takeWitnesses(event, ctx, decision, observations.git);
           if (held) {
-            answeredReview = reviewAnswer;
+            heldReview = reviewAnswer && { answer: reviewAnswer, passedRevision: activeRevision };
             return { ...held, reviewResult: rr, decision, outcomes };
           }
-          answeredReview = null;
+          heldReview = null;
           recordAccepted(observations);
           return {
             accepted: true,
@@ -2287,14 +2287,14 @@ export function createPiHookController({
 
     const lookDue = witnessReplacesReview ? currentChange(observations.git) !== null
       : answer?.changedSinceReview && !answer.rejectedFindings.length;
-    const reviewAnswer = answer ?? answeredReview;
+    const review = answer ? { answer } : heldReview;
     const held = (lookDue ? await takeSecondLook(event, ctx, decision, observations.git) : null) ??
       await takeWitnesses(event, ctx, decision, observations.git);
     if (held) {
-      answeredReview = reviewAnswer;
+      heldReview = review;
       return { ...held, decision, outcomes };
     }
-    answeredReview = null;
+    heldReview = null;
 
     // One rule may have hit its own limit while another was still eligible.
     const reviewsDisabled = observations.facts?.reviews_disabled === true && !witnessReplacesReview && !sameFailedReview;
@@ -2312,7 +2312,8 @@ export function createPiHookController({
       refused: false,
       ...(optedOut ? { reviewSkipped: true, reason: REVIEW_OPT_OUT_REASON, reviewResult: null } : {}),
       ...(reviewSkipReason ? { reviewSkipReason } : {}),
-      ...reviewAnswer,
+      ...review?.answer,
+      ...(activeRevision && review?.passedRevision === activeRevision ? { fixesAlreadyReviewed: true } : {}),
       decision,
       outcomes,
     };
