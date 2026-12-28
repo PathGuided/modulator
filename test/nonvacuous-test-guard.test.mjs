@@ -42,15 +42,24 @@ test('a test status saved in a variable is masked only if the command never repo
   assert.equal(masked('go test ./... > t.log; rc=$?; cat t.log | tail -5; exit "${rc}"'), false);
   assert.equal(masked('cd app;node --test; rc=$?; printf "status=%s" "$rc"'), false);
   assert.equal(masked('npm test\nrc=$?\necho rc=$rc'), false);
-  assert.equal(masked('node --test > /tmp/t.log 2>&1; echo "EXIT=$?"; tail -12 /tmp/t.log'), false);
-  assert.equal(masked('npm test; echo EXIT:$?'), false);
-  assert.equal(masked('npm test | tail -5; echo EXIT:$?'), true); // The status of `tail`.
-  assert.equal(masked("npm test; echo 'EXIT=$?'"), true);
-  assert.equal(masked('npm test; echo done; echo $?'), true); // The status of `echo`.
   assert.equal(masked('npm test; code=$?; echo done'), true);
   assert.equal(masked('npm test; code=$?; echo $code_dir'), true);
   assert.equal(masked('npm test | tail -5; code=$?; echo $code'), true); // The status of `tail`.
   assert.equal(masked('npm test; echo done; code=$?; echo $code'), true); // The status of `echo`.
+});
+
+// node --test --test-name-pattern='immediate status' test/nonvacuous-test-guard.test.mjs
+test('an immediate status report must print the runner exit code', () => {
+  const masked = (command) => analyzeTestCommandMasking(command).masked;
+  assert.equal(masked('node --test > /tmp/t.log 2>&1; echo "EXIT=$?"; tail -12 /tmp/t.log'), false);
+  assert.equal(masked('npm test; echo EXIT:$?'), false);
+  assert.equal(masked(`npm test; printf 'exit => %s\\n' "$?"`), false);
+  assert.equal(masked('npm test | tail -5; echo EXIT:$?'), true); // The status of `tail`.
+  assert.equal(masked("npm test; echo 'EXIT=$?'"), true);
+  assert.equal(masked('npm test; echo done; echo $?'), true); // The status of `echo`.
+  assert.equal(masked('npm test >t.log 2>&1; echo "$?" >status.txt; tail -12 t.log'), true);
+  assert.equal(masked('npm test; printf -v status "%s" "$?"'), true);
+  assert.equal(masked('npm test; printf "done" "$?"'), true);
 });
 
 // node --test --test-name-pattern='wrong or literal' test/nonvacuous-test-guard.test.mjs
