@@ -2459,6 +2459,9 @@ test('second look: a build that ends without its tool gets the check as a messag
 test('second look: a model that hangs is stopped at the time limit or when the build is cancelled', { timeout: 20_000 }, async t => {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);
+  // A real request keeps the process alive while it waits. Without one, Node.js 22 ends the test file here.
+  const waiting = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(waiting));
   writeFileSync(join(ws.dir, 'src/app.ts'), 'EDITED\n');
   const signals = [];
   let onRequest = () => {};

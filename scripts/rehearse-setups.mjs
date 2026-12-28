@@ -323,7 +323,7 @@ const HOSTS = { pi: runPi, dsh: runDsh, opencode: runOpenCode, opencode2: runOpe
 function addedLines(active, off, repos) {
   // Durations, process IDs and the folder differ between two runs of the same command.
   const normalize = (line) => repos.reduce((text, repo) => text.replaceAll(repo, '<repo>'), line)
-    .replace(/\d+(\.\d+)?ms\b|(?<=duration_ms )[\d.]+|(?<=\(node:)\d+/g, '<n>').trim();
+    .replace(/\d+(\.\d+)?ms\b|(?<=duration_ms:? )[\d.]+|(?<=\(node:)\d+/g, '<n>').trim();
   const known = new Set(off.split('\n').map(normalize));
   return active.split('\n').filter((line) => !known.has(normalize(line))).join('\n').trim();
 }
