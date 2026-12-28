@@ -959,13 +959,14 @@ export function createEngine({
 
         const obligationRefuseCandidates = unresolvedObligations.map((obl) => {
           const rendered = renderTemplateForEvent(obl.resolvedRule.rule.if_ignored.refuse, event, obl.facts);
+          const message = obl.note ? `${rendered.text} ${obl.note}` : rendered.text;
           return {
             resolvedRule: obl.resolvedRule,
             action_type: 'refuse',
             target: 'finish',
             prompt_position: 'refusal',
-            message: rendered.text,
-            proposed_bytes: rendered.bytes,
+            message,
+            proposed_bytes: Buffer.byteLength(message, 'utf8'),
             obligation: obl,
           };
         });

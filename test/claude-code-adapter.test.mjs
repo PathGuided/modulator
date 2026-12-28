@@ -337,6 +337,20 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     });
   }
 
+  it('names the changed files that a passing typecheck did not check, until they change again', async (t) => {
+    const files = { ...STACK_FILES.typescript, 'tsconfig.json': '{"compilerOptions":{"strict":true,"noEmit":true},"include":["src"]}' };
+    const session = createSession(t, { files, env: BUILD });
+    await session.start();
+    await session.edit('test/app.test.ts', 'export const a: number = 1;\n');
+    await session.bash('npx tsc --noEmit', { output: 'ok' });
+    const refused = await session.stop();
+    assert.equal(refused.decision, 'block');
+    assert.match(refused.reason, /do not include every changed file: test\/app\.test\.ts\./);
+    // The old result says nothing about newer code.
+    await session.edit('test/app.test.ts', 'export const a: number = 2;\n');
+    assert.doesNotMatch((await session.stop(true)).reason, /every changed file/);
+  });
+
   it('keeps credentials out of replayed commands and successful and failed shell output', async (t) => {
     const session = createSession(t, { env: BUILD });
     await session.start();

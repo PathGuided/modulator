@@ -26,7 +26,8 @@ function parseDetectorOutcome(raw) {
     const unmeasured = raw.unmeasured === true || raw.status === 'unmeasured' || raw.matched === 'unmeasured';
     const matched = !unknown && !unmeasured && raw.matched === true;
     const detail = typeof raw.detail === 'string' ? raw.detail : typeof raw.reason === 'string' ? raw.reason : null;
-    return { matched, unknown, unmeasured, unverifiable: raw.unverifiable === true, detail };
+    const note = typeof raw.note === 'string' ? raw.note : null;
+    return { matched, unknown, unmeasured, unverifiable: raw.unverifiable === true, detail, note };
   }
   return { matched: false, unknown: false, unmeasured: false, detail: null };
 }
@@ -367,6 +368,9 @@ export function evaluateObligationsForEvent({
         outcome = { matched: passed, unknown: false, unmeasured: false, detail: null };
       }
     }
+
+    // Why the last check did not count, for the refusal. It describes only the current state.
+    obl.note = outcome.note ?? null;
 
     // Nothing can satisfy this check any more, so it must not hold the finish or its review.
     if (outcome.unverifiable) {
