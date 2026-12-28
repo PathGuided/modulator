@@ -151,6 +151,48 @@ function makeTempGitRepo(extraFiles = {}) {
   };
 }
 
+// node --test --test-name-pattern='batching reminder' test/pi-adapter.test.mjs
+test('a blocked call leaves the batching reminder for the next executed call, even on error', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const block = pack.rules.find(rule => rule.when.detector === 'broad_traversal_blocked');
+  const batch = pack.rules.find(rule => rule.when.detector === 'single_call_streak');
+  // With one reminder available, either a spent allowance or a cooldown would suppress the next turn.
+  const rules = [block, { ...batch, limit: { ...batch.limit, per_session: 1 } }];
+  const adapter = createPiAdapter({ cwd, scratchDir, registry });
+  const engine = createEngine({
+    packs: [makePack('build', 'universal', rules)], registry, capabilities: adapter.getCapabilities(),
+  });
+  const steers = [];
+  const controller = createPiHookController({
+    adapter, engine, cwd, role: 'build', onUserSteer: text => steers.push(text),
+  });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  const list = async (path, execute) => {
+    await rt.emit('turn_start');
+    const result = await rt.invokeTool({ toolCallId: path, toolName: 'ls', input: { path }, execute });
+    await rt.emit('turn_end');
+    return result;
+  };
+  const reminders = () => engine.getRecords()
+    .filter(r => r.opportunity.rule_id === batch.id)
+    .map(r => [r.opportunity.turn, r.delivery.status]);
+
+  for (const path of ['src', 'db', 'db/migrations']) await list(path, () => ({ text: 'file' }));
+  const blocked = await list('..', assert.fail);
+  assert.equal(blocked.blocked, true);
+  assert.deepEqual(reminders(), []);
+
+  await list('missing', () => ({ isError: true, text: 'No such directory' }));
+  assert.deepEqual(reminders(), [[5, 'delivered']]);
+  assert.equal(steers.length, 1);
+  assert.ok(steers[0].includes(batch.do.tell));
+});
+
 // node --test --test-name-pattern='blocked listing' test/pi-adapter.test.mjs
 test('a blocked listing leaves the caller reminder for the next review result', async t => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
