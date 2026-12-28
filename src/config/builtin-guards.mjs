@@ -26,6 +26,12 @@ export const BUILTIN_GUARDS = Object.freeze([
   familyGuard('hoare-shared-guard', 'hoare_shared_mutable_guard', 'Show edits that change an object shared between calls'),
   familyGuard('gray-async-toctou-guard', 'gray_async_toctou_guard', 'Show a check and a write with an unlocked wait between them'),
   familyGuard('stuck-repair-tabu-ledger', 'stuck_repair_tabu_ledger', 'List the failed attempts of a repair that goes in circles'),
+  Object.freeze({
+    id: 'meta-strip-strict-tool-mode',
+    setting: 'strip_strict_tool_mode',
+    summary: 'Strip strict tool-schema mode on Muse Ember requests to avoid Meta `<` truncation',
+    hosts: Object.freeze(['pi']),
+  }),
   guard('esm-linker-facts', 'Explain a failed import with the exports that exist'),
   guard('codegen-provenance', 'Name the source and the command of an edited generated file'),
   guard('nonvacuous-test-guard', 'Point out a test command that passed without running a test'),

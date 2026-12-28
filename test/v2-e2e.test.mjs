@@ -3587,3 +3587,59 @@ test('Pi workload build policy automatically caps Mistral from high to low and r
   });
   assert.deepEqual(levels, ['high', 'low', 'high']);
 });
+
+// node --test --test-name-pattern='Pi before_provider_request strips strict' test/v2-e2e.test.mjs
+test('Pi before_provider_request strips strict tool mode for Muse Ember in active mode only', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const samplePayload = () => ({
+    model: 'meta/muse-ember-1.1',
+    tools: [
+      { type: 'function', function: { name: 'write', parameters: { type: 'object' }, strict: true } },
+    ],
+  });
+
+  // Active mode on Muse Ember strips strict from provider requests.
+  const activeEmber = await runV2PiSession({
+    workspace,
+    provider: 'openrouter-meta',
+    modelId: 'meta/muse-ember-1.1',
+    prompts: [],
+  });
+  const emberOut = await activeEmber.session.extensionRunner.emitBeforeProviderRequest(samplePayload());
+  assert.equal(Object.hasOwn(emberOut.tools[0].function, 'strict'), false);
+
+  // Silent and off modes never mutate provider payloads.
+  for (const mode of ['silent', 'off']) {
+    const inactive = await runV2PiSession({
+      workspace,
+      provider: 'openrouter-meta',
+      modelId: 'meta/muse-ember-1.1',
+      env: { MODULATOR_MODE: mode },
+      prompts: [],
+    });
+    const out = await inactive.session.extensionRunner.emitBeforeProviderRequest(samplePayload());
+    assert.equal(out.tools[0].function.strict, true, `mode=${mode} must preserve strict`);
+  }
+
+  // Opting out via disabled_rules preserves strict.
+  const optedOut = await runV2PiSession({
+    workspace,
+    provider: 'openrouter-meta',
+    modelId: 'meta/muse-ember-1.1',
+    config: { disabled_rules: ['meta-strip-strict-tool-mode'] },
+    prompts: [],
+  });
+  const optOutRes = await optedOut.session.extensionRunner.emitBeforeProviderRequest(samplePayload());
+  assert.equal(optOutRes.tools[0].function.strict, true);
+
+  // Non-Ember models are unaffected.
+  const deepseek = await runV2PiSession({
+    workspace,
+    provider: 'openrouter-pareto',
+    modelId: 'deepseek/deepseek-v4.1-flash-1214',
+    prompts: [],
+  });
+  const dsOut = await deepseek.session.extensionRunner.emitBeforeProviderRequest(samplePayload());
+  assert.equal(dsOut.tools[0].function.strict, true);
+});

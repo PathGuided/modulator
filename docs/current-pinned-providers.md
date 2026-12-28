@@ -35,7 +35,7 @@ All four endpoints were selected under three constraints for realistic, reproduc
 - **Tencent HY4.1 Flash (`tencent/fp8`):** Cheapest official testing endpoint at **$4.66/1B** while the 50% promo discount is active (`$9.31/1B` base). Live-verified for provider attribution, strict out-of-order tool arguments, multi-turn tool replay without `reasoning_content`, image input, and `none`/`low`/`high` reasoning efforts.
 - **DeepSeek V4.1 Flash 1214 (`pareto-inference/fp8`):** Cheapest non-FP4, non-spot FP8 DeepSeek V4.1 Flash endpoint on OpenRouter at **$6.10/1B** (`$0.001098/M` cache reads). Declared `maxTokens` is capped at `384,000` (below the endpoint's `943,718` ceiling) for safe context headroom. Live-verified for provider attribution, strict out-of-order tool arguments, multi-turn replay, image input, `none`/`low`/`high`/`max` reasoning efforts, and implicit prompt caching (`99.2%` hit rate billed at `$0.001098/M`).
 - **Mistral 5 Nano (`mistral/contributor`):** Confirmed live on `mistral/contributor` at **$7.93/1B** (`$0.042` / `$0.005` / `$0.12` per 1M with 50% promo; `$15.86/1B` base) — half the cost of `mistralai/mistral-5-flash` on the same `mistral/contributor` route (**$15.86/1B** with 50% promo, `$31.72/1B` base) and 20% cheaper than `mistralai/mistral-5-nano` on `mistral/zdr` (**$9.92/1B**). Reasoning is mandatory (`none` returns HTTP 400). Live-verified for provider attribution, strict out-of-order tool arguments, image input, and implicit prompt caching billed at `$0.005/M`.
-- **Meta Muse Ember 1.1 (`meta`):** Official first-party Meta route at **$9.36/1B** (`$0.07` / `$0.002` / `$0.35` per 1M). Reasoning is mandatory (`minimal`–`max`).
+- **Meta Muse Ember 1.1 (`meta`):** Official first-party Meta route at **$9.36/1B** (`$0.07` / `$0.002` / `$0.35` per 1M). Reasoning is mandatory (`minimal`–`max`). Set `"supportsStrictMode": false` in Pi `models.json`: Meta's strict-mode tool decoder truncates or garbles JSON string arguments immediately before `<` characters (reproduced 4/4 with `strict: true` vs 4/4 intact with `strict: false`). Modulator also strips `strict` on `before_provider_request` automatically in active mode for `muse-ember*`.
 - **SubQ Savant 1.5 (`subq` official first-party API):** Direct `openai-responses` route at `https://api.subq.ai/v1` (**$20.16/1B** at `$0.10` in / `$0.01` cache read / `$0.50` out, 4M context with zero long-context surcharge). Reasoning is mandatory (`minimal`–`max`; `none` returns HTTP 400, so map `"off": null` in `thinkingLevelMap`). Live-verified on 2026-12-27 for `161–239 tok/s` output throughput, `1.61s` 36k-token prefill, parallel `function_call` decoding & multi-turn replay, and `96.4%` multi-turn `cached_tokens` hit rate. Always pin `subq-savant-1.5` rather than `subq-savant-latest`.
 
 ---
@@ -58,7 +58,7 @@ When configuring the OpenRouter providers in Pi (`models.json`), every entry mus
     }
   }
   ```
-  *(DeepSeek V4.1 Flash 1214 on `pareto-inference/fp8` also sets `"requiresReasoningContentOnAssistantMessages": true`.)*
+  *(DeepSeek V4.1 Flash 1214 on `pareto-inference/fp8` also sets `"requiresReasoningContentOnAssistantMessages": true`. Meta Muse Ember 1.1 on `meta` must set `"supportsStrictMode": false` to avoid Meta's strict-mode `<` tool-argument truncation bug.)*
 
 When configuring **SubQ Savant 1.5** in Pi (`models.json`), pin `subq-savant-1.5` directly under `providers.subq` using `api: "openai-responses"` and `baseUrl: "https://api.subq.ai/v1"`:
 
