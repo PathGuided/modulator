@@ -407,7 +407,7 @@ export function resolveFinishCandidates({
           obligation_id: cand.obligation?.obligationId ?? null,
           reason: refusalBlockReason,
           message: cand.message,
-          blocks_review: cand.resolvedRule.rule.if_ignored?.blocks_review !== false,
+          blocks_review: cand.resolvedRule.rule.if_ignored?.blocks_review ?? null,
         });
       }
     } else if (conflictResolution.combine_finish_refusals !== false) {
@@ -491,7 +491,7 @@ export function resolveFinishCandidates({
       continue;
     }
 
-    // Do not pay to review code that an unresolved check says is broken or unverified.
+    // A check can stay open because this machine cannot satisfy it, so only a rule that asks for it withholds the review.
     if (remainingGaps.some((gap) => gap.blocks_review) && conflictResolution.finish_refusals_before_review !== false) {
       results.push({
         candidate: cand,

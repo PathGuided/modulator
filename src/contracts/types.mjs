@@ -272,7 +272,7 @@
  * @property {number} seq
  * @property {RecordMode} mode
  * @property {EngineAction[]} actions
- * @property {{ rule_id: string, obligation_id: string | null, reason: string, message: string, blocks_review: boolean }[]} [remaining_gaps] Finish checks still unresolved when no further refusal is allowed.
+ * @property {{ rule_id: string, obligation_id: string | null, reason: string, message: string, blocks_review: boolean | null }[]} [remaining_gaps] Finish checks still unresolved when no further refusal is allowed.
  * @property {boolean} [review_undetermined] There are changes, but a review rule could not tell whether they need a review.
  * @property {InterventionRecord[]} records
  */

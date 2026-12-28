@@ -52,7 +52,7 @@ import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult, testCaseName } from '../../shell-command.mjs';
-import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
+import { PARENT_LIMIT_REASONS, describeUnresolvedChecks, stopsReviews } from '../unresolved-checks.mjs';
 import { formatModulatorNotes } from '../reminder-format.mjs';
 import {
   adjustReadWindowsAfterEdit,
@@ -2269,7 +2269,7 @@ export function createPiHookController({
    * fails or finds nothing never holds a build that passed.
    */
   async function takeSecondLook(event, ctx, decision, git) {
-    if (!secondLookRunner || secondLookUsed || !allowsExtraChecks() || decision.remaining_gaps?.length) return null;
+    if (!secondLookRunner || secondLookUsed || !allowsExtraChecks() || stopsReviews(decision.remaining_gaps)) return null;
     secondLookUsed = true;
     const look = await runExtraCheck('second look', event, ctx, git, secondLookRunner, secondLookModel);
     if (look.stop) return look.stop;
@@ -2295,7 +2295,7 @@ export function createPiHookController({
    * when it can end. A search that fails or finds nothing never holds a build that passed.
    */
   async function takeWitnesses(event, ctx, decision, git) {
-    if (!witness || !allowsExtraChecks() || decision.remaining_gaps?.length) return null;
+    if (!witness || !allowsExtraChecks() || stopsReviews(decision.remaining_gaps)) return null;
     const change = currentChange(git);
     const hold = (reason, { model: by, witnesses }, replay) => {
       openReview = null;
@@ -2358,7 +2358,7 @@ export function createPiHookController({
     const change = currentChange(git);
     const covered = witnessSearched || change === null || change === witnessedChange;
     witnessSearched = false;
-    if (decision.remaining_gaps?.length && !covered) return 'finish checks are still unresolved';
+    if (stopsReviews(decision.remaining_gaps) && !covered) return 'finish checks are still unresolved';
     witnessedChange = change;
     return covered ? null : 'each witness model checks only one build per session';
   }

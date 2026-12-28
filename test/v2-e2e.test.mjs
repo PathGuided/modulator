@@ -3269,10 +3269,10 @@ test('activity lines go to the terminal UI only, and leave the requests and the 
     const workspace = makeTempGitRepo();
     try {
       const run = await runV2PiSession({ workspace, prompts, responses: responses(), ...options });
-      // What a provider gets, without the random call IDs and the temporary folder.
+      // What a provider gets, without the random call IDs, the temporary folder and the copy for the review.
       const sent = run.contexts.map((ctx) => ctx.messages.map(({ role, sections, content }) => (
         { role, sections, content: Array.isArray(content) ? content.map(({ id, ...part }) => part) : content })));
-      const requests = JSON.stringify(sent).replaceAll(workspace.outer, '');
+      const requests = JSON.stringify(sent).replaceAll(workspace.outer, '').replace(/[^"\\]*\/reviews\/[^"\\]*/g, '');
       return { run, requests };
     } finally {
       workspace.cleanup();

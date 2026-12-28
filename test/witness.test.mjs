@@ -798,6 +798,28 @@ test('a second look still runs, before the witness check, when that check replac
   assert.equal(run.finishes[2].details.ok, true, run.finishes[2].text);
 });
 
+// node --test --test-name-pattern='check that stays open' test/witness.test.mjs
+test('a check that stays open stops neither the review and its repair nor the checks by other models', { skip }, async t => {
+  const unclean = '/*\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n*/\n';
+  const run = await build(t, {
+    config: { review_model: 'own/review', second_look_model: 'looker/look' }, searches: [{ probes: [EMPTY] }],
+    reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'An empty list throws' }] }, { verdict: 'pass', findings: [] }],
+    responses: [
+      edit(unclean + BUGGY), complete(), complete(),
+      edit(unclean + FIXED), complete({ fixed_findings: [1] }), complete({ fixed_findings: [1] }), complete(),
+    ],
+  });
+  assert.deepEqual([run.reviews.length, run.looks.length, run.searches.length], [2, 1, 1]);
+  assert.deepEqual(run.finishes.slice(0, 3).map(({ details }) => details.ruleIds), [['diff-hygiene'], [], ['diff-hygiene']]);
+  assert.match(run.finishes[1].text, /An empty list throws/);
+  assert.match(run.finishes[3].text, /^\[modulator second-look\]/);
+  const { details } = run.finishes[4];
+  assert.equal(details.ok, true, run.finishes[4].text);
+  assert.deepEqual(details.unresolvedChecks.map(check => check.ruleId), ['diff-hygiene']);
+  assert.equal(details.reviewSkipReason, null);
+  assert.equal(run.notices.length, 1, run.notices.join());
+});
+
 for (const [name, options, reviewed = 0] of [
   ['in chat', { env: { MODULATOR_ROLE: 'chat' }, responses: [edit(BUGGY), say('Done.')] }],
   ['in review', { env: { MODULATOR_ROLE: 'review' }, responses: [say('{"verdict":"pass","findings":[]}'), say('Done.'), say('Done.')] }],

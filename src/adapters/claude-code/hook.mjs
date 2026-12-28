@@ -30,7 +30,7 @@ import {
 import { captureBuildBaseline, captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
-import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
+import { describeUnresolvedChecks, stopsReviews } from '../unresolved-checks.mjs';
 import {
   buildClaudeCodeAdapterCapabilities,
   claudeCodeDisabledRules,
@@ -861,7 +861,7 @@ function attemptFinish(session, context, notices) {
       },
     };
   }
-  if (st.role === 'build' && !unread && !decision.remaining_gaps?.length) {
+  if (st.role === 'build' && !unread && !stopsReviews(decision.remaining_gaps)) {
     const baseSha = observations.git?.review_base_sha ?? null;
     const witness = nextWitnessStep(session, context, { change, baseSha, baseline }, notices);
     if (witness) return { witness };

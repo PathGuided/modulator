@@ -2194,8 +2194,8 @@ test('A host can supply its own review copy, and a pass still needs an unchanged
 // node --test --test-name-pattern='Skipped review' test/pi-adapter.test.mjs
 for (const [name, options, expected] of [
   ['runs over an unread diff', { largeTest: true }, { reviews: 1, notice: null, unresolved: ['inspect-diff'] }],
-  ['names the unresolved check that prevented it', { conflict: true }, {
-    reviews: 0, notice: /unresolved.*diff-hygiene/s, unresolved: ['diff-hygiene'],
+  ['runs over an unresolved check and names only the check', { conflict: true }, {
+    reviews: 1, skipped: false, notice: /Incomplete verification.*diff-hygiene/s, unresolved: ['diff-hygiene'],
   }],
   ['reports a spent budget through the original callback', {
     hasUI: false, legacyCallback: true, budgets: { parent_task_limits: { max_spend_usd: 0 } },
@@ -2204,7 +2204,7 @@ for (const [name, options, expected] of [
     reviews: 0, notice: /spending limit/, unresolved: ['diff-hygiene'],
   }],
   ['uses the fallback output without a UI', { conflict: true, hasUI: false }, {
-    reviews: 0, notice: /diff-hygiene/, unresolved: ['diff-hygiene'],
+    reviews: 1, skipped: false, notice: /diff-hygiene/, unresolved: ['diff-hygiene'],
   }],
   ['reports why the last attempt failed', { runner: () => { throw new Error('model is offline'); } }, { reviews: 1, notice: /model is offline/ }],
   ['reports each native edit once when Git is unavailable', { removeGit: true }, { reviews: 0, notice: /Git could not/ }],
