@@ -65,7 +65,8 @@ export async function openModelRuntime(piAgent, modelRegistry) {
  * Send `input` to a new conversation in `cwd` and wait for its end. Each finished message goes to
  * `onMessage`, and `onUsage` receives the usage so far after each assistant message.
  * Resolves to `{ usage }`, or to `{ error, usage }` when the conversation could not start or its last
- * request failed. Never rejects. After an abort it resolves without waiting for a tool that hangs.
+ * request failed. `failedMessage` is then the message of that request, if there was one.
+ * Never rejects. After an abort it resolves without waiting for a tool that hangs.
  *
  * `piAgent` is the Pi package of the running host, or that of `loadHostPi`.
  * `modelRuntime` belongs to the caller and stays open. `model` is one of its models.
@@ -124,7 +125,9 @@ export async function runInProcessSession({
     const running = run();
     running.catch(() => {}); // Still running after an abort.
     if (await Promise.race([running, aborted]) === 'aborted') return finish('aborted');
-    if (['error', 'aborted'].includes(last?.stopReason)) return finish(last.errorMessage || `Request ${last.stopReason}`);
+    if (['error', 'aborted'].includes(last?.stopReason)) {
+      return { ...finish(last.errorMessage || `Request ${last.stopReason}`), failedMessage: last };
+    }
     return finish();
   } catch (error) {
     return finish(String(error?.message ?? error) || 'unknown error');

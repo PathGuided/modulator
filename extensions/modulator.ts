@@ -12,7 +12,7 @@ import { mkdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import { StringEnum } from "@earendil-works/pi-ai";
+import { StringEnum, isContextOverflow, isRetryableAssistantError } from "@earendil-works/pi-ai";
 import {
 	type ExtensionAPI,
 	type ExtensionContext,
@@ -537,6 +537,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2RecordsProblem: string | null = null; // Where and why this activation saves no records.
 		let v2RecordsWarned = false; // Once per session, although packs can reload.
 		let v2FinishAccepted = false;
+		// Set while the build's completion tool waits, which is when a review can run.
+		let reportReviewProgress: ((replies: number) => void) | null = null;
 		let restoreRoleThinking: (() => void) | null = null;
 		let explicitModelRole: V2Role | null = null;
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
@@ -963,13 +965,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}).thinking;
 				return runPiSubsessionReview({
 					...piHost(), createExtension: createModulatorExtension,
+					piAi: { isContextOverflow, isRetryableAssistantError },
 					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking,
 					stateDir, recordsDir, eventsDir, modelProfiles, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
 			const reviewRunner = (params: any) => {
 				activity.reviewStarted();
-				return runReview(params);
+				let replies = 0;
+				return runReview({
+					...params,
+					onUsage(usage: any) {
+						params.onUsage?.(usage);
+						replies += 1;
+						reportReviewProgress?.(replies);
+					},
+				});
 			};
 			const warnSameModel = (check: string, reference: string, buildModel: string) => {
 				// A program reads JSON output, for example the parent of a subagent.
@@ -1548,7 +1559,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			],
 			defaultActive: false,
 			parameters: completeBuildParameters,
-			async execute(_toolCallId, params, signal) {
+			async execute(_toolCallId, params, signal, onUpdate) {
 				if (engineKind === "v2") {
 					if (!v2Controller || v2Mode === "off") {
 						return {
@@ -1559,20 +1570,31 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 
 					const reviewBrief = buildReviewBriefFromBuildParams(params);
-					const result = await v2Controller.onFinishAttempt(
-						{
-							finish_kind: "completion_tool",
-							signal,
-							review_brief: reviewBrief,
-							fixed_findings: params.fixed_findings,
-							rejected_findings: params.rejected_findings,
-							// Prompt framing and generated labels are not user requirements.
-							requirements: params.rejected_findings?.length
-								? [activeSpec?.markdown, ...(lastCtx ? userMessages(lastCtx, true) : [])]
-								: [],
-						},
-						lastCtx ?? {},
-					);
+					// A review can take many minutes. These updates show the user, and a program that reads
+					// Pi's events, that it is still working. The model does not get them.
+					reportReviewProgress = (replies) => onUpdate?.({
+						content: [{ type: "text", text: `Review in progress: ${replies} ${replies === 1 ? "reply" : "replies"} so far.` }],
+						details: { reviewReplies: replies },
+					});
+					let result: Awaited<ReturnType<typeof v2Controller.onFinishAttempt>>;
+					try {
+						result = await v2Controller.onFinishAttempt(
+							{
+								finish_kind: "completion_tool",
+								signal,
+								review_brief: reviewBrief,
+								fixed_findings: params.fixed_findings,
+								rejected_findings: params.rejected_findings,
+								// Prompt framing and generated labels are not user requirements.
+								requirements: params.rejected_findings?.length
+									? [activeSpec?.markdown, ...(lastCtx ? userMessages(lastCtx, true) : [])]
+									: [],
+							},
+							lastCtx ?? {},
+						);
+					} finally {
+						reportReviewProgress = null;
+					}
 
 					if (result.refused) {
 						return {
