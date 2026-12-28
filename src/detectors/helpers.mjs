@@ -526,7 +526,7 @@ const withoutHeredocs = (command) =>
  * What a shell command does, read without the contents of its heredocs and quotes: `edits` is the
  * text that can name the files it rewrites, or null, and `rest` is what runs after that edit.
  */
-function readShellCommand(command) {
+export function readShellCommand(command) {
   const outline = withoutHeredocs(command).replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""');
   const after = (match) => (match ? outline.slice(match.index + match[0].length) : '');
   const rewrite = RE_SHELL_REWRITE.exec(outline);

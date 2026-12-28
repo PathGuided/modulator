@@ -52,8 +52,10 @@ import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mj
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
-import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
-import { powerShellToPosix, readPowerShellResult, testCaseName, testCheckKey } from '../../shell-command.mjs';
+import { readShellCommand, RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
+import {
+  exitCodeProves, powerShellToPosix, readPowerShellResult, splitShellCommand, testCaseName, testCheckKey,
+} from '../../shell-command.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks, stopsReviews } from '../unresolved-checks.mjs';
 import { formatModulatorNotes } from '../reminder-format.mjs';
 import {
@@ -335,6 +337,28 @@ function rememberPassingCommand(history, command) {
   history.delete(command);
   history.add(command);
   if (history.size > 200) history.delete(history.values().next().value);
+}
+
+// null means no edit. An empty string means no proven pass after the last edit.
+function passingTailAfterEdit(command, cwd) {
+  const list = splitShellCommand(command);
+  if (!list) return readShellCommand(command).edits === null ? null : '';
+  const edit = list.commands.findLastIndex(({ text }, index) => {
+    // A literal search for a write call is not an inline script.
+    if (!list.nested && /^(?:grep|rg|git grep)\s/.test(text)) return false;
+    if (readShellCommand(text).edits === null) return false;
+    // A simple redirect can name a report outside the checkout. Don't resolve
+    // relative paths against the session directory after another command.
+    const target = /^(?:echo|printf|cat)\s[^>]*>>?\s*([./][\w./-]*)$/.exec(text)?.[1];
+    return !target || index > 0 || !isPathOutsideCheckout(resolve(cwd, target), checkoutRoot(cwd));
+  });
+  if (edit < 0) return null;
+  const next = list.commands[edit + 1];
+  // Check the whole list before dropping its prefix. An early exit or a fallback
+  // can make a skipped check look successful when read in isolation.
+  if (!next || list.nested || list.commands.some(({ operator }) => ['||', '|', '&'].includes(operator)) ||
+      !exitCodeProves(command, command)) return '';
+  return command.slice(next.start);
 }
 
 function normalizeUsage(usage) {
@@ -1632,17 +1656,21 @@ export function createPiHookController({
       }
     }
 
-    if (!cancelled && !timedOut && !isError) {
-      if ((toolName === 'edit' || toolName === 'write') && pathVal) {
-        hasEditedFile = true;
-        observedPassingCommandsSinceLastEdit.clear();
-      } else if (SHELL_TOOLS.has(toolName) && checked.command && checked.exitCode === 0) {
-        for (const cmd of new Set([rawCommand, checked.command])) {
-          if (typeof cmd !== 'string' || !cmd.trim()) continue;
-          rememberPassingCommand(observedPassingCommands, cmd.trim());
-          rememberPassingCommand(observedPassingCommandsSinceLastEdit, cmd.trim());
-        }
+    // A rewrite can take effect even if a later command in the list fails.
+    const shellCommand = SHELL_TOOLS.has(toolName) ? checked.command?.trim() : null;
+    const tail = shellCommand ? passingTailAfterEdit(shellCommand, sessionCwd) : null;
+    const succeeded = !cancelled && !timedOut && !isError;
+    if (tail !== null || (succeeded && (toolName === 'edit' || toolName === 'write') && pathVal)) {
+      hasEditedFile = true;
+      observedPassingCommandsSinceLastEdit.clear();
+    }
+    if (succeeded && shellCommand && checked.exitCode === 0) {
+      for (const cmd of new Set([rawCommand, checked.command])) {
+        if (typeof cmd !== 'string' || !cmd.trim()) continue;
+        rememberPassingCommand(observedPassingCommands, cmd.trim());
+        if (tail === null) rememberPassingCommand(observedPassingCommandsSinceLastEdit, cmd.trim());
       }
+      if (tail) rememberPassingCommand(observedPassingCommandsSinceLastEdit, tail);
     }
 
     // Silent mode: strictly zero mutations to tool result content, isError, or details.

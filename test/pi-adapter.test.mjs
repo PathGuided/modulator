@@ -2081,6 +2081,34 @@ test('Snapshots and review copies leave out nested checkouts and ignored files',
   checkCopy(true);
 });
 
+// node --test --test-name-pattern='Pi certification evidence follows shell' test/pi-adapter.test.mjs
+test('Pi certification evidence follows shell edits even when the same command includes a check', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, scratchDir });
+  const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+  await controller.onSessionStart();
+  const pass = command => controller.onToolResult({ toolName: 'shell', input: { command }, exitCode: 0 });
+  const evidence = () => controller.getState().verificationEvidence;
+  const edit = `echo 'export const ready = true;' > src/app.mjs`;
+
+  await pass('npm test');
+  await pass("grep -F 'writeFileSync(' src/app.mjs");
+  await pass('echo ok > ../report.md');
+  assert.equal(evidence().hasEditedFile, false);
+  assert.ok(evidence().passingCommandsSinceLastEdit.includes('npm test'));
+
+  await pass(`${edit} && npm test && ${edit}`);
+  assert.equal(evidence().hasEditedFile, true);
+  assert.deepEqual(evidence().passingCommandsSinceLastEdit, []);
+  assert.ok(evidence().passingCommands.includes('npm test'));
+
+  await pass(`exit 0 && ${edit} && npm test`);
+  assert.deepEqual(evidence().passingCommandsSinceLastEdit, []);
+  await pass(`${edit} && npm test || true`);
+  assert.deepEqual(evidence().passingCommandsSinceLastEdit, []);
+});
+
 // node --test --test-name-pattern='Pi certification evidence' test/pi-adapter.test.mjs
 test('Pi certification evidence follows silent edits and uses checked shell results', async t => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
