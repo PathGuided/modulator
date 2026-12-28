@@ -2675,6 +2675,37 @@ test('second look: repaired findings reopen when the rejected change is restored
   assert.match(reverted.firstText, /No test/);
 });
 
+// node --test --test-name-pattern='earlier rejected revision' test/v2-e2e.test.mjs
+test('second look: restoring an earlier rejected revision reopens its own findings', async t => {
+  const { reviews, looks, finishes } = await buildWithLook(t, {
+    reviewers: { reviews: [
+      { verdict: 'needs-fix', findings: [{ severity: 'blocking', summary: 'Route should be private' }] },
+      { verdict: 'needs-fix', findings: [{ severity: 'blocking', summary: 'Route needs a version' }] },
+      { verdict: 'pass', findings: [] },
+    ] },
+    responses: [
+      addRoute, complete(),
+      editRoute('/metrics', '/private/metrics'), complete(),
+      editRoute('/private/metrics', '/v1/private/metrics'), complete(),
+      editRoute('/v1/private/metrics', '/metrics'), complete(),
+      editRoute('/metrics', '/private/metrics'), complete(),
+      editRoute('/private/metrics', '/v1/private/metrics'), complete(),
+    ],
+  });
+  assert.deepEqual(finishes.slice(0, 3).map(r => r.details.reviewResult?.verdict), ['needs-fix', 'needs-fix', 'pass']);
+  assert.equal(looks.length, 1);
+  assert.equal(finishes[2].details.refused, true);
+  const [, , , first, second, done] = finishes;
+  assert.equal(first.details.refused, true, first.firstText);
+  assert.match(first.firstText, /Route should be private/);
+  assert.doesNotMatch(first.firstText, /Route needs a version/);
+  assert.equal(second.details.refused, true, second.firstText);
+  assert.match(second.firstText, /Route needs a version/);
+  assert.doesNotMatch(second.firstText, /Route should be private/);
+  assert.equal(done.details.ok, true, done.firstText);
+  assert.equal(reviews.length, 3);
+});
+
 test('second look: asks for sections of a spec with three headings, and for requirements of a shorter one', async t => {
   const spec = '# Routes\n\n## Overview\n\n### 1.1 Paths\n\nAdd /metrics.\n\n### 1.2 Errors\n\nUnknown routes give 404.\n\n### 1.3 Order\n\nKeep the order.\n';
   const withSpec = async (text, reply) => {

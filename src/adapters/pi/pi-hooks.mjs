@@ -568,7 +568,8 @@ export function createPiHookController({
   let cancellationRecorded = false;
   // The review whose findings the builder has not answered yet.
   let openReview = null;
-  let heldReview = null; // Keep the original review, answers and any passing revision across extra checks.
+  const repairedReviews = new Map();
+  let heldReview = null; // Keep the latest answers and any passing revision across extra checks.
   let secondLookUsed = false; // Once per session, whatever came of it.
   let extraCheckAbort = null; // Stops the second look or witness check that is running.
   let nextWitnessModel = 0; // Each model looks for witnesses once per session.
@@ -919,6 +920,7 @@ export function createPiHookController({
     repairRound = 0;
     reviewRound = 0;
     openReview = null;
+    repairedReviews.clear();
     heldReview = null;
     secondLookUsed = false;
     dropWitnesses();
@@ -1955,6 +1957,7 @@ export function createPiHookController({
     function recordAccepted(attempt, reason) {
       if (role === 'build') {
         openReview = null;
+        repairedReviews.clear();
         dropWitnesses();
       }
       const accepted = recordAndValidateEvent({
@@ -2059,10 +2062,9 @@ export function createPiHookController({
       activeRevision !== undefined &&
       activeRevision === lastReviewFailureRevision,
     );
-    // Restoring the rejected change undoes the fixes even if the repair passed review.
-    const original = heldReview?.original;
-    const reviewToAnswer = original?.fixed.length && activeRevision !== undefined && activeRevision === original.reviewedDiff
-      ? original : openReview;
+    // Answer the current review first so a repair can still earn its reserved pass.
+    // During extra checks, restoring any rejected revision undoes its fixes.
+    const reviewToAnswer = openReview ?? repairedReviews.get(activeRevision);
     // Preview answers to reserve the next pass. A finish gate can still reject this edit.
     const pendingReview = reviewToAnswer && role === 'build' && currentMode === 'active'
       ? structuredClone(reviewToAnswer) : null;
@@ -2166,12 +2168,28 @@ export function createPiHookController({
 
     if (answer) {
       heldReview = null;
+      repairedReviews.delete(pendingReview.reviewedDiff);
       openReview = answer.refused ? pendingReview : null;
       if (reviewNotice) tellUser(ctx, reviewNotice);
       if (answer.refused) return { ...answer, decision, outcomes };
+      if (pendingReview.reviewedDiff !== undefined && pendingReview.fixed.length) {
+        repairedReviews.set(pendingReview.reviewedDiff, pendingReview);
+      }
+
+      // One edit can fix the open review and restore a different rejected revision.
+      // Without a fresh review, ask for its own answers. Finding numbers are local to each review.
+      const restored = repairedReviews.get(activeRevision);
+      if (restored && !deliveryCtx.reviewOutcome) {
+        repairedReviews.delete(activeRevision);
+        const reopened = answerOpenReview(restored, {}, git, message => tellUser(ctx, message));
+        if (reopened.refused) {
+          openReview = restored;
+          return { ...reopened, decision, outcomes };
+        }
+      }
     }
 
-    const review = answer ? { original: pendingReview, answer } : heldReview;
+    const review = answer ? { answer } : heldReview;
     if (deliveryCtx.reviewOutcome) {
       const reviewOut = deliveryCtx.reviewOutcome;
       lastReviewFailure = reviewOut.ok
@@ -2181,6 +2199,7 @@ export function createPiHookController({
         reviewRound += 1;
         const rr = reviewOut.review_result;
         const isTerminalVerdict = rr.verdict === 'pass' || rr.verdict === 'needs-fix';
+        if (isTerminalVerdict) repairedReviews.delete(activeRevision);
 
         // Record structured `review_result` as an input event for deterministic replay.
         const reviewEvent = recordAndValidateEvent({

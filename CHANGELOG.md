@@ -127,7 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pi now uses only the test runner's arguments to tell which tests ran in a command chain. A preceding syntax check no longer narrows a full run or counts a file as tested.
 - Pi now warns when a witness probe cannot run after a repair. Only confirmed failures hold the build.
 - Pi now uses the reserved third review when a repair restores code that the first review rejected.
-- Pi now reopens blocking findings if the builder restores the rejected code after a second look or witness check.
+- After a second look or witness check, Pi now reopens the blocking findings for any rejected revision the builder restores.
 - Pi no longer warns that fixes went unreviewed when they passed review and the build finished unchanged after a second look.
 - Pi now asks isolated reviewers who reply in JSON to reassess large sets of blocking findings before sending them to the builder.
 - When a blocking finding has no description, Pi asks the isolated reviewer once to explain what needs fixing before handing the verdict to the builder.
