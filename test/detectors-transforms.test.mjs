@@ -869,6 +869,14 @@ describe('Universal Review & Finish Detectors', () => {
     assert.deepEqual(run('findings_reassessed', reassessed, { origin: { seq: 10 } }), { matched: true });
     assert.deepEqual(run('findings_reassessed', manyBlocking, { origin: { seq: 10 } }), { matched: false });
 
+    const forwarded = { ...manyBlocking, finish_kind: 'review_verdict', session_id: 'builder' };
+    const triage = { rule: { expect: { detector: 'findings_reassessed' } }, reviewPasses: 1 };
+    assert.deepEqual(run('blocking_findings_over', forwarded, triage, { max: 3 }), { matched: false });
+    assert.deepEqual(run('findings_reassessed', forwarded, { ...triage, origin: { seq: 9 } }), { matched: false });
+    // A count-only rule still sees the findings, as does a standalone review with a separate reviewer ID.
+    assert.deepEqual(run('blocking_findings_over', forwarded, { reviewPasses: 1 }, { max: 3 }), { matched: true });
+    assert.deepEqual(run('blocking_findings_over', forwarded, { ...triage, reviewPasses: 0 }, { max: 3 }), { matched: true });
+
     const testOnly = makeFinish({
       role: 'review',
       verdict: 'needs-fix',

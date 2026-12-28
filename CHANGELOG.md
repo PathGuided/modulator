@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- A build no longer records a second request to sort review findings when it receives an isolated verdict. A later review cannot count as the response to that request.
 - Blocked tool calls no longer use up the review reminder to run a command or count as evidence that a command ran.
 - A build is told to copy each case that the spec lists into the requirements matrix, with one more for each "never" or "zero" rule, and to certify a row only when every case has its own passing check. Before, a summarized row could lose a case, and the certification did not show it.
 - Reviewers are told to rate a defect as blocking when input or configuration that the request allows can reach it and it breaks required behavior. Whether a test exercises it must not change the severity.
