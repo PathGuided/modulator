@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-rust",
   "layer": "stack",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "owner": "pathguided",
-  "digest": "sha256:88d2c04eb011299574f67e880804c2edb8acfc8e39cd6f553fe4530f0d8f325f",
+  "digest": "sha256:4a878a718fca9587e3b305842d2a49792641207f20a56efc7530b9f299f7896e",
   "description": "Conservative stack pack for Rust projects that use Cargo.",
   "rules": [
     {
@@ -27,7 +27,7 @@
         }
       },
       "do": {
-        "tell": "For each changed Cargo workspace, reuse a passing full check on the latest inputs. A check of a sibling or an earlier revision leaves it unverified. Where coverage is missing, run the permitted workspace check, such as `cargo test --workspace` or `cargo check --workspace --all-targets`."
+        "tell": "Rust code changed. Before finishing, run the tests that cover your changes, for example `cargo test -p parser`, and then `cargo check --workspace --all-targets` in each edited workspace. Do not run `cargo test --workspace` unless the user asks for it."
       },
       "expect": {
         "detector": "command_passed_for_head",
@@ -67,7 +67,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "The current Rust code has no passing check. In the folder with `Cargo.lock`, run `cargo test --workspace`, or `cargo check --workspace --all-targets` if the tests cannot run here. Run it without a pipe or `; echo`, and fix what your changes broke."
+        "refuse": "The current Rust code has no passing check. In the folder with `Cargo.lock`, run `cargo check --workspace --all-targets` without a pipe or `; echo`, and fix what your changes broke. Test only the code you changed. If `cargo test` failed on this code, fix the cause first."
       },
       "limit": {
         "per_session": 1

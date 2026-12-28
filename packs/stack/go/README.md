@@ -12,7 +12,7 @@ When a file has a [generated header](../../../docs/stack-signals.md), trace the 
 
 ## `go-check-before-finish`
 
-After a change to a `.go` file, `go.mod` or `go.work`, the finish is held until one of these commands has passed on the current files:
+The rule asks for the tests of the changed packages and `go vet ./...`, and not for all tests. After a change to a `.go` file, `go.mod` or `go.work`, the finish is held until one of these commands has passed on the current files:
 
 - `go test ./...`, `go vet ./...` or `go build ./...`, also with other options
 - `make test`

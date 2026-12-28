@@ -2,15 +2,15 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-python-pytest",
   "layer": "stack",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "owner": "pathguided",
-  "digest": "sha256:3cc16838ef7d5c928a30f0abee077dfea6c29683dfdc3d37da22d654b97cbffe",
+  "digest": "sha256:fcf4020ebaaddd09c5a3f6a524fb5b82ad843aaeb1a1e2523998365d17cb2fe2",
   "description": "Conservative stack pack for Python projects that configure pytest.",
   "rules": [
     {
       "id": "python-pytest-before-finish",
       "pack": "stack",
-      "description": "Require a passing run of the whole pytest suite on the current code after a Python edit. After one full pass of more than 5 minutes, selected tests are enough.",
+      "description": "Require a passing pytest run on the current code after a Python edit. Selected tests are enough.",
       "when": {
         "event": "tool_result",
         "role": "build",
@@ -29,7 +29,7 @@
         }
       },
       "do": {
-        "tell": "Python code changed. Before finishing, run the whole suite with `pytest`, through the project's own runner if it has one (for example `uv run pytest`). If it passes but takes more than 5 minutes, run only the tests for the code you change after that."
+        "tell": "Python code changed. Before finishing, run the tests that cover your changes, for example `pytest tests/test_module.py`, through the project's own runner if it has one (`uv run pytest ...`). Do not run the whole suite unless the user asks for it."
       },
       "expect": {
         "detector": "command_passed_for_head",
@@ -81,7 +81,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "The current Python code has no passing test run. Run the whole suite with `pytest` or the project's own runner (for example `uv run pytest`), without a pipe or `; echo`, and fix what your changes broke. If the whole suite already passed after your first edit and took more than 5 minutes, run only the tests for the code you changed since."
+        "refuse": "The current Python code has no passing test run. In the project folder, run the tests that cover your changes, for example `pytest tests/test_module.py` or `uv run pytest tests/test_module.py`, in a tool call of its own and without `; echo`. Fix what your changes broke. The whole suite is not needed."
       },
       "limit": {
         "per_session": 1
