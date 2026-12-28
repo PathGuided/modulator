@@ -88,7 +88,11 @@ You can edit the file, or tell the agent what to change.
 
 ## What a build looks like
 
-This is a build in the terminal UI of Pi, with a scripted model, shortened. The lines that start with `Modulator ·` are for you only. The model does not get them.
+This is a build of the example spec in the terminal UI of Pi, with a scripted model. The lines that start with `Modulator ·` are for you only. The model does not get them.
+
+![A build in Pi: Modulator holds the finish until the typecheck passes, the agent corrects a type error, and the build is accepted](https://github.com/PathGuided/modulator/releases/download/docs-media/pi-build.gif)
+
+A smaller build as text, shortened:
 
 ```text
 [skill] modulator-build

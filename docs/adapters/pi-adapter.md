@@ -61,7 +61,11 @@ The command reviews uncommitted changes. If you already committed the build, add
 
 ## What you see
 
-When Modulator does something, one dim line in the chat says what. There is nothing to confirm, and the model does not see the lines.
+When Modulator does something, one dim line in the chat says what. There is nothing to confirm, and the model does not see the lines. This is a build of [the example spec](../spec-workflow.md) with a scripted model:
+
+![A build in Pi: Modulator holds the finish until the typecheck passes, the agent corrects a type error, and the build is accepted](https://github.com/PathGuided/modulator/releases/download/docs-media/pi-build.gif)
+
+The lines at the end of a build:
 
 ```text
 Modulator · finish held: typecheck has not passed since the last edit
