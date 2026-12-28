@@ -757,6 +757,26 @@ for (const view of ['preview', 'saved slice', 'stale slice', 'page footer']) {
   });
 }
 
+// node --test --test-name-pattern='the agent wrote itself' test/harness.test.mjs
+test('Pi state reminders leave out methods the agent wrote itself', async t => {
+  const repo = setup(t);
+  const path = 'ledger.mjs';
+  const pad = Array.from({ length: 100 }, (_, i) => `  // rate ${i}`);
+  const method = (name, sign) => `  ${name}(amount) { this.total ${sign}= amount; }`;
+  const content = ['export class Ledger {', '  constructor() { this.total = 0; }', method('charge', '+'),
+    ...pad, method('refund', '-'), '}', ''].join('\n');
+  const steps = [
+    call('write', { path, content }),
+    call('edit', { path, edits: [{ oldText: '  // rate 99\n', newText: `  // rate 99\n${method('waive', '-')}\n` }] }),
+    call('edit', { path, edits: [{ oldText: 'this.total += amount;', newText: 'this.total += Math.round(amount);' }] }),
+    call('read', { path: 'add.mjs' }),
+  ];
+  const { complete, contexts } = scripted(steps);
+  await build(repo, complete, { createFileTools, maxTurns: steps.length });
+  assert.equal(lastToolResult(contexts.at(-1)).isError, false);
+  assert.doesNotMatch(contexts.map(steerText).join('\n'), /State coherence radar/);
+});
+
 test('a file changed with the Pi write tool needs a new TypeScript check', async t => {
   const repo = setup(t);
   writeTsProject(repo.cwd);

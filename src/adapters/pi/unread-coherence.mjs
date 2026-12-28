@@ -116,6 +116,18 @@ export function adjustReadWindowsAfterEdit(readDirectory, relPath, prevContent, 
   readDirectory.set(relPath, adjusted);
 }
 
+/** The agent knows the text it wrote, so those lines count as read. */
+export function recordWrittenText(readDirectory, relPath, content, texts) {
+  const source = String(content).replace(/\r\n/g, '\n');
+  for (const value of texts) {
+    const text = typeof value === 'string' ? value.replace(/\r\n/g, '\n') : '';
+    const at = text.trim() ? source.indexOf(text) : -1;
+    if (at < 0 || source.indexOf(text, at + 1) >= 0) continue; // Not known which copy it wrote.
+    const startLine = source.slice(0, at).split('\n').length;
+    recordReadWindow(readDirectory, relPath, startLine, startLine + text.replace(/\n$/, '').split('\n').length - 1);
+  }
+}
+
 export function computeUnreadCoverage(totalLines, readIntervals = []) {
   if (totalLines <= 0) return { unreadRanges: [], unreadCount: 0, unreadRatio: 0, readMask: new Uint8Array(1) };
   const readMask = new Uint8Array(totalLines + 1);
