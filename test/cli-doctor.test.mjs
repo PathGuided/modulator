@@ -11,6 +11,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { describeActivity } from '../src/adapters/activity-line.mjs';
+import { isSupportedDshVersion, parseDshVersion } from '../src/cli/doctor.mjs';
 import { createFollower } from '../src/cli/follow.mjs';
 import { adapterPaths } from '../src/cli/hosts.mjs';
 import { createRecordStore } from '../src/packs/index.mjs';
@@ -411,4 +412,89 @@ test('a closed pipe ends follow and other commands without an error', posix, asy
   let id = 0;
   const own = storeFor(box.project);
   await ends(['summary', '--follow'], () => own.write(record(String(++id), { seq: id })));
+});
+
+test('DeepSeek Harness version parsing and shared range check reject malformed SemVer', () => {
+  assert.equal(parseDshVersion('0.3.0-rc.5\n'), '0.3.0-rc.5');
+  assert.equal(parseDshVersion('dsh v0.4.0-rc.1'), '0.4.0-rc.1');
+  assert.equal(parseDshVersion('@deepseek-ai/dsh@0.4.0-rc.1'), '0.4.0-rc.1');
+  assert.equal(parseDshVersion('dsh/0.4.0+build.1'), '0.4.0+build.1');
+  for (const malformed of ['', '0.4.0-rc.01', '0.4.0-rc..1', '0.4.0-', '01.4.0', 'dsh 0.4.0-rc.01', '0.4.0-rc.01 (node 24.24.0)']) {
+    assert.equal(parseDshVersion(malformed), null, malformed);
+    assert.equal(isSupportedDshVersion(malformed), false, malformed);
+  }
+
+  for (const okVer of ['0.4.0-rc.1', '0.4.0-rc.2', '0.4.0-rc.10', '0.4.0', '0.4.1-alpha.1', '0.4.9']) {
+    assert.equal(isSupportedDshVersion(okVer), true, okVer);
+  }
+  for (const badVer of ['0.3.0-rc.5', '0.3.9', '0.4.0-alpha.1', '0.4.0-rc.0', '0.5.0-0', '0.5.0-rc.1', '0.5.0', '1.0.0']) {
+    assert.equal(isSupportedDshVersion(badVer), false, badVer);
+  }
+  // Range bounds (including || unions) come from the range string rather than hard-coded numbers.
+  assert.equal(isSupportedDshVersion('0.5.0-rc.1', '>=0.5.0-rc.1 <0.6.0-0'), true);
+  assert.equal(isSupportedDshVersion('0.4.9', '>=0.5.0-rc.1 <0.6.0-0'), false);
+  assert.equal(isSupportedDshVersion('0.6.0', '>=0.4.0-rc.1 <0.5.0-0 || >=0.6.0 <0.7.0-0'), true);
+  assert.equal(isSupportedDshVersion('0.5.0', '>=0.4.0-rc.1 <0.5.0-0 || >=0.6.0 <0.7.0-0'), false);
+});
+
+test('doctor handles disabled vs enabled dsh-modulator bundles, explicit patches, both range sides, and malformed versions', posix, (t) => {
+  const box = sandbox(t, ['dsh']);
+  box.command('dsh', 'echo 0.3.0-rc.5');
+
+  // 1. Not set up: notice only, exit 0.
+  const unconfigured = box.doctor();
+  assert.deepEqual(unconfigured.failures, []);
+  assert.ok(unconfigured.checks.some(({ status, message }) =>
+    status === 'none' && message.includes('0.3.0-rc.5') && message.includes('Install a dsh version matching >=0.4.0-rc.1 <0.5.0-0.')));
+
+  // 2. Installed in dependencies but disabled in dsh.profile.bundles: notice only, exit 0.
+  box.write('.dsh/profiles/headless/package.json', {
+    dependencies: { 'dsh-modulator': 'file:../modulator-plugins/dsh' },
+    dsh: { profile: { bundles: [] } },
+  });
+  const disabled = box.doctor();
+  assert.deepEqual(disabled.failures, []);
+  assert.ok(disabled.checks.some(({ status, message }) => status === 'none' && message.includes('turned off there')));
+  assert.ok(disabled.checks.some(({ status, message }) =>
+    status === 'none' && message.includes('0.3.0-rc.5') && message.includes('Install a dsh version matching >=0.4.0-rc.1 <0.5.0-0.')));
+
+  // 3. Enabled in dsh.profile.bundles: fails with exit 1.
+  box.write('.dsh/profiles/headless/package.json', {
+    dependencies: { 'dsh-modulator': 'file:../modulator-plugins/dsh' },
+    dsh: { profile: { bundles: ['dsh-modulator'] } },
+  });
+  const [belowFail] = box.doctor().failures;
+  assert.match(belowFail.message, /0\.3\.0-rc\.5/);
+  assert.match(belowFail.message, />=0\.4\.0-rc\.1 <0\.5\.0-0/);
+  assert.equal(belowFail.fix, 'Install a dsh version matching >=0.4.0-rc.1 <0.5.0-0.');
+
+  // 4. Above upper bound (0.5.0): same range-neutral advice, does not tell user to upgrade.
+  box.command('dsh', 'echo 0.5.0');
+  const [aboveFail] = box.doctor().failures;
+  assert.match(aboveFail.message, /0\.5\.0/);
+  assert.equal(aboveFail.fix, 'Install a dsh version matching >=0.4.0-rc.1 <0.5.0-0.');
+  assert.doesNotMatch(aboveFail.fix, /upgrade/i);
+
+  // 5. Malformed version on active setup follows the unparseable-output (unknown) path, not ok.
+  box.command('dsh', 'echo 0.4.0-rc.01');
+  const malformed = box.doctor();
+  assert.deepEqual(malformed.failures, []);
+  assert.ok(malformed.checks.some(({ status, message }) => status === 'unknown' && message.includes('version of')));
+
+  // 6. Supported version passes cleanly.
+  box.command('dsh', 'echo 0.4.0-rc.1');
+  const supported = box.doctor();
+  assert.deepEqual(supported.failures, []);
+  assert.ok(supported.checks.some(({ status, message }) => status === 'ok' && message.includes('0.4.0-rc.1')));
+
+  // 7. Explicit patch setup stays active even when bundle is disabled in package.json.
+  box.write('.dsh/profiles/headless/package.json', {
+    dependencies: { 'dsh-modulator': 'file:../modulator-plugins/dsh' },
+    dsh: { profile: { bundles: [] } },
+  });
+  const patch = `plugin: "${join(ROOT, 'src', 'adapters', 'dsh', 'plugin.mjs')}"\n`;
+  box.write('.dsh/profiles/headless/cordis.patch.yml', patch);
+  box.command('dsh', 'echo 0.3.0-rc.5');
+  const [patchFail] = box.doctor().failures;
+  assert.match(patchFail.message, /0\.3\.0-rc\.5/);
 });

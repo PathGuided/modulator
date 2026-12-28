@@ -15,6 +15,7 @@ import { buildAgyHooks } from '../src/adapters/agy/index.mjs';
 import { buildClaudeHooks } from '../src/adapters/claude-code/index.mjs';
 import { CODEX_HOOK_EVENTS } from '../src/adapters/codex/index.mjs';
 import { buildCursorHooks } from '../src/adapters/cursor/index.mjs';
+import { DSH_ENGINE_RANGE } from '../src/adapters/dsh/index.mjs';
 import { SCHEMA_PATHS } from '../src/contracts/schemas.mjs';
 import { DEFAULT_BUNDLED_PACKS_DIR } from '../src/packs/loader.mjs';
 import { WORKFLOW_COMMANDS } from '../src/workflow/commands.mjs';
@@ -131,7 +132,7 @@ const TARGETS = {
         ...MANIFEST,
         name: 'dsh-modulator',
         type: 'module',
-        engines: { ...pkg.engines, dsh: '>=0.4.0-rc.1 <0.5.0-0' },
+        engines: { ...pkg.engines, dsh: DSH_ENGINE_RANGE },
         exports: {
           '.': `./${entry}`, './client': './src/adapters/dsh/client.js',
           './cordis.patch.yml': './cordis.patch.yml', './locale/*.json': './locale/*.json', './package.json': './package.json',
