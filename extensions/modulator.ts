@@ -538,7 +538,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2RecordsWarned = false; // Once per session, although packs can reload.
 		let v2FinishAccepted = false;
 		let restoreRoleThinking: (() => void) | null = null;
-		let restoreRepairThinking: (() => void) | null = null;
 		let explicitModelRole: V2Role | null = null;
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
 		let v2MatrixIds: string[] = [];
@@ -871,7 +870,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		};
 
 		// A review child already received the parent's final choice via --thinking.
-		const applyV2WorkloadThinking = (ctx: ExtensionContext | null, workload: "build" | "review" | "repair") => {
+		const applyV2WorkloadThinking = (ctx: ExtensionContext | null, workload: "build" | "review") => {
 			if (!ctx?.model || v2ReviewDepth > 0 || v2Mode !== "active" || typeof pi.setThinkingLevel !== "function") return null;
 			// The direct model suffix also governs builds entered after startup, e.g. from chat.
 			if (workload === explicitModelRole || (workload === "build" && explicitModelRole !== null)) return null;
@@ -886,13 +885,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			};
 		};
 
-		const endRepairThinking = () => {
-			restoreRepairThinking?.();
-			restoreRepairThinking = null;
-		};
-
 		const clearWorkloadThinking = () => {
-			endRepairThinking();
 			restoreRoleThinking?.();
 			restoreRoleThinking = null;
 		};
@@ -1161,11 +1154,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				onFinishResult(result: any) {
 					study?.hooks.onFinishResult(result);
 					activity.finish(result);
-					if (result.enteredRepairPhase) {
-						restoreRepairThinking ??= applyV2WorkloadThinking(lastCtx, "repair");
-					} else if (result.accepted) {
-						endRepairThinking();
-					}
 				},
 				adapter: v2Adapter,
 				engine: v2Engine,
@@ -1931,12 +1919,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			lastCtx = ctx;
 			if (engineKind === "v2") {
 				// Pi has already installed the new model's own level.
-				const repairing = restoreRepairThinking !== null;
-				restoreRoleThinking = restoreRepairThinking = null;
+				restoreRoleThinking = null;
 				explicitModelRole = null;
 				await v2Controller?.onModelSelect(event, ctx);
 				syncRoleThinking(ctx);
-				if (repairing) restoreRepairThinking = applyV2WorkloadThinking(ctx, "repair");
 				refreshV2ExplainForModel(ctx);
 				showStatus(ctx);
 				return;

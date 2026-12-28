@@ -22,7 +22,6 @@ import { answerNpmRoot } from './npm-root.mjs';
 
 const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
 const { piAgent, piAi } = await loadHostPi();
-process.env.MODULATOR_USER_CONFIG = '';
 const skip = process.platform === 'win32' && 'the stand-in is a POSIX script';
 const TOOLS = ['read', 'bash', 'write', 'grep', 'find', 'ls'];
 // The providers and models of the local server.
@@ -317,7 +316,7 @@ test('copies hold the changes and dependencies but no ignored secrets, and the c
   const { ws, launches, found } = await search(t, [usesDependency], {
     commands: ['env; echo ---; ls -A'], apiKey: '$OTHER_API_KEY',
     env: {
-      OTHER_API_KEY: 'needed', UNRELATED_TOKEN: 'hidden', DATABASE_URL: 'postgres://u:hidden@h/db', MODULATOR_WITNESS: 'a/b',
+      OTHER_API_KEY: 'needed', UNRELATED_TOKEN: 'hidden', DATABASE_URL: 'postgres://u:hidden@h/db', MODULATOR_STATE_DIR: '/state',
       PI_MODULATOR_AB_STAGE: 'control', GIT_AUTHOR_NAME: 'x',
     },
     setup(project) {
@@ -340,7 +339,7 @@ test('copies hold the changes and dependencies but no ignored secrets, and the c
   assert.equal(commandEnv.MODULATOR_REVIEW_DEPTH, '1');
   // The request carries the credential of the provider, and no command does.
   assert.equal(launch.authorization, 'Bearer needed');
-  for (const name of ['OTHER_API_KEY', 'UNRELATED_TOKEN', 'DATABASE_URL', 'MODULATOR_WITNESS', 'PI_MODULATOR_AB_STAGE', 'GIT_AUTHOR_NAME']) {
+  for (const name of ['OTHER_API_KEY', 'UNRELATED_TOKEN', 'DATABASE_URL', 'MODULATOR_STATE_DIR', 'PI_MODULATOR_AB_STAGE', 'GIT_AUTHOR_NAME']) {
     assert.equal(commandEnv[name], undefined, name);
   }
   assert.equal(isolatedEnv({ OTHER_API_KEY: 'x' }, '/copy').OTHER_API_KEY, undefined, 'a probe gets no credentials at all');
@@ -499,17 +498,21 @@ const complete = (args = {}) => () => piAi.fauxAssistantMessage([
 const say = text => () => piAi.fauxAssistantMessage(text);
 
 /** Run a Pi session with the real extension. */
-async function build(t, { searches, reviews = [{ verdict: 'pass', findings: [] }], responses, prompts = [TASK], env = {}, files = {}, argv = [], switchTo } = {}) {
+async function build(t, {
+  searches, reviews = [{ verdict: 'pass', findings: [] }], responses, prompts = [TASK], env = {}, flags = {}, config = {}, files = {}, argv = [], switchTo,
+} = {}) {
   const ws = makeProject(t);
   for (const [path, text] of Object.entries(files)) ws.write(path, text);
   const stub = await installStub(t, ws, searches ?? []);
   const { agentDir } = stub;
+  const userConfig = join(ws.outer, 'user-config.json');
+  writeFileSync(userConfig, JSON.stringify({ witness_models: 'other/one', ...config }));
   const processArgv = process.argv;
   process.argv = [...processArgv, ...argv];
   try {
     return await withEnv({
-      PI_CODING_AGENT_DIR: agentDir, PI_MODULATOR_STATE_DIR: join(ws.outer, 'state'),
-      PI_MODULATOR_ROLE: 'build', PI_MODULATOR_WITNESS: 'other/one', ...(typeof env === 'function' ? env(ws) : env),
+      PI_CODING_AGENT_DIR: agentDir, MODULATOR_STATE_DIR: join(ws.outer, 'state'),
+      MODULATOR_ROLE: 'build', MODULATOR_USER_CONFIG: userConfig, ...(typeof env === 'function' ? env(ws) : env),
     }, async () => {
       const ids = ['deepseek/deepseek-v3.2', switchTo].filter(Boolean);
       const faux = piAi.fauxProvider({ provider: 'openrouter', models: ids.map(id => ({ id, reasoning: true })) });
@@ -556,6 +559,9 @@ async function build(t, { searches, reviews = [{ verdict: 'pass', findings: [] }
         sessionManager: piAgent.SessionManager.inMemory(),
       });
       builder = session;
+      for (const [name, value] of Object.entries(typeof flags === 'function' ? flags(ws) : flags)) {
+        session.extensionRunner.setFlagValue(name, value);
+      }
       const notices = [];
       const uiContext = { notify: message => notices.push(message), setStatus() {}, setWidget() {}, setWorkingMessage() {}, setTitle() {} };
       await session.bindExtensions({ uiContext });
@@ -590,7 +596,7 @@ test('a confirmed witness holds the build once, and the build ends when the froz
       },
       edit(FIXED), complete(),
     ],
-    env: { PI_MODULATOR_WITNESS: 'other/one:max' },
+    flags: { 'modulator-witness': 'other/one:max' },
   });
   assert.deepEqual([run.searches.length, run.reviews.length], [1, 0], 'it replaces the review by the same model');
   const [launch] = run.searches;
@@ -650,7 +656,7 @@ test('an agent that keeps its code can finish at once, and the user learns what 
 
 test('reports the first failure while the second witness still holds the build', { skip }, async t => {
   const run = await build(t, {
-    env: { PI_MODULATOR_WITNESS: 'other/one,third/two' }, searches: [{ probes: [EMPTY] }, { probes: [MISSING] }],
+    flags: { 'modulator-witness': 'other/one,third/two' }, searches: [{ probes: [EMPTY] }, { probes: [MISSING] }],
     responses: [edit(BUGGY), complete(), complete(), edit(FIXED_ALL), complete()],
   });
   assert.equal(run.finishes[1].details.witness.model, 'third/two');
@@ -662,7 +668,7 @@ test('reports the first failure while the second witness still holds the build',
 
 test('a second model checks the repaired change without seeing the first model\'s probes', { skip }, async t => {
   const run = await build(t, {
-    env: { PI_MODULATOR_WITNESS: 'other/one, third/two:low' }, searches: [{ probes: [EMPTY] }, { probes: [MISSING] }],
+    flags: { 'modulator-witness': 'other/one, third/two:low' }, searches: [{ probes: [EMPTY] }, { probes: [MISSING] }],
     responses: [edit(BUGGY), complete(), edit(FIXED), complete(), edit(FIXED_ALL), complete()],
   });
   assert.deepEqual(run.searches.map(launch => [launch.model, launch.thinking]).at(1), ['third/two', 'low']);
@@ -677,7 +683,7 @@ test('a second model checks the repaired change without seeing the first model\'
 test('the second model still checks after the first one finds nothing or fails', { skip }, async t => {
   for (const first of [{ probes: [] }, { fail: 'no access' }]) {
     const run = await build(t, {
-      env: { PI_MODULATOR_WITNESS: 'other/one,third/two' }, searches: [first, { probes: [EMPTY] }],
+      flags: { 'modulator-witness': 'other/one,third/two' }, searches: [first, { probes: [EMPTY] }],
       responses: [edit(BUGGY), complete(), edit(FIXED), complete()],
     });
     assert.match(run.finishes[0].text, /third\/two/);
@@ -686,12 +692,12 @@ test('the second model still checks after the first one finds nothing or fails',
   }
 });
 
-for (const [name, search, env, reason] of [
+for (const [name, search, flags, reason] of [
   ['refuses the request', { fail: 'no access' }, {}, /could not run the search: .*no access/],
   ['answers with prose', { reply: 'Looks fine.' }, {}, /no list of witnesses/],
 ]) {
   test(`a model that ${name} does not hold the build`, { skip }, async t => {
-    const run = await build(t, { searches: [search], env, responses: [edit(BUGGY), complete()] });
+    const run = await build(t, { searches: [search], flags, responses: [edit(BUGGY), complete()] });
     assert.equal(run.finishes[0].details.ok, true, run.finishes[0].text);
     assert.equal(run.notices.length, 1);
     assert.match(run.notices[0], reason);
@@ -710,14 +716,14 @@ test('witnesses that reach the spending limit are not delivered', { skip }, asyn
 });
 
 test('with its own review model the review runs first, and the witness check follows its pass or the repair', { skip }, async t => {
-  const env = { PI_MODULATOR_REVIEW_MODEL: 'own/review' };
-  const passed = await build(t, { env, searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), edit(FIXED), complete()] });
+  const config = { review_model: 'own/review' };
+  const passed = await build(t, { config, searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), edit(FIXED), complete()] });
   assert.deepEqual([passed.reviews.length, passed.searches.length], [1, 1]);
   assert.match(passed.finishes[0].text, /^\[modulator witness\]/);
   assert.equal(passed.finishes[1].details.ok, true, passed.finishes[1].text);
 
   const repaired = await build(t, {
-    env, searches: [{ probes: [MISSING] }], reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'An empty list throws' }] }],
+    config, searches: [{ probes: [MISSING] }], reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'An empty list throws' }] }],
     responses: [edit(BUGGY), complete(), edit(FIXED), complete({ fixed_findings: [1] }), edit(FIXED_ALL), complete()],
   });
   assert.equal(repaired.searches[0].source, FIXED);
@@ -728,7 +734,7 @@ test('with its own review model the review runs first, and the witness check fol
 
 test('a second look still runs, before the witness check, when that check replaces the review', { skip }, async t => {
   const run = await build(t, {
-    env: { PI_MODULATOR_SECOND_LOOK: 'looker/look' }, searches: [{ probes: [EMPTY] }],
+    config: { second_look_model: 'looker/look' }, searches: [{ probes: [EMPTY] }],
     responses: [edit(BUGGY), complete(), complete(), edit(FIXED), complete()],
   });
   assert.deepEqual([run.reviews.length, run.looks.length, run.searches.length], [0, 1, 1]);
@@ -738,14 +744,14 @@ test('a second look still runs, before the witness check, when that check replac
 });
 
 for (const [name, options, reviewed = 0] of [
-  ['in chat', { env: { PI_MODULATOR_ROLE: 'chat' }, responses: [edit(BUGGY), say('Done.')] }],
-  ['in review', { env: { PI_MODULATOR_ROLE: 'review' }, responses: [say('{"verdict":"pass","findings":[]}'), say('Done.'), say('Done.')] }],
-  ['in silent mode', { env: { PI_MODULATOR_MODE: 'silent' }, responses: [edit(BUGGY), complete()] }],
-  ['when Modulator is off', { env: { PI_MODULATOR_MODE: 'off' }, responses: [edit(BUGGY), say('Done.')] }],
-  ['inside another review', { env: { PI_MODULATOR_REVIEW_DEPTH: '1' }, responses: [say('Done.'), say('Done.')] }],
-  ['with reviews turned off', { env: { PI_MODULATOR_NO_REVIEW: '1' }, responses: [edit(BUGGY), complete()] }],
+  ['in chat', { env: { MODULATOR_ROLE: 'chat' }, responses: [edit(BUGGY), say('Done.')] }],
+  ['in review', { env: { MODULATOR_ROLE: 'review' }, responses: [say('{"verdict":"pass","findings":[]}'), say('Done.'), say('Done.')] }],
+  ['in silent mode', { env: { MODULATOR_MODE: 'silent' }, responses: [edit(BUGGY), complete()] }],
+  ['when Modulator is off', { env: { MODULATOR_MODE: 'off' }, responses: [edit(BUGGY), say('Done.')] }],
+  ['inside another review', { env: { MODULATOR_REVIEW_DEPTH: '1' }, flags: { 'modulator-witness': 'other/one' }, responses: [say('Done.'), say('Done.')] }],
+  ['with reviews turned off', { flags: { 'modulator-no-review': true }, responses: [edit(BUGGY), complete()] }],
   ['without a change', { responses: [complete()] }],
-  ['with an empty variable, which brings the review back', { env: { MODULATOR_WITNESS: 'other/one', PI_MODULATOR_WITNESS: '' }, responses: [edit(BUGGY), complete()] }, 1],
+  ['with an empty flag, which brings the review back', { argv: ['--modulator-witness='], responses: [edit(BUGGY), complete()] }, 1],
 ]) {
   test(`no witness check ${name}`, { skip }, async t => {
     const run = await build(t, { searches: [{ probes: [EMPTY] }], ...options });
@@ -753,38 +759,30 @@ for (const [name, options, reviewed = 0] of [
   });
 }
 
-test('the flag comes before the variables, which come before the user\'s config, and a project cannot choose models', { skip }, async t => {
+test('the flag comes before the user\'s config, and a project cannot choose models', { skip }, async t => {
   const responses = [edit(FIXED), complete()];
-  const config = (ws, models, dir = ws.outer) => {
-    const path = join(dir, 'user-config.json');
-    writeFileSync(path, JSON.stringify({ witness_models: models }));
-    return path;
-  };
-  const used = async (env, options = {}) => {
-    const run = await build(t, {
-      responses, ...options,
-      env: ws => ({ PI_MODULATOR_WITNESS: undefined, MODULATOR_USER_CONFIG: config(ws, ['mine/one', 'mine/two:low']), ...env }),
-    });
-    return run.searches.map(launch => launch.model);
-  };
+  const config = { witness_models: ['mine/one', 'mine/two:low'] };
+  const used = async (options) => (await build(t, { responses, config, ...options })).searches.map(launch => launch.model);
   assert.deepEqual(await used({}), ['mine/one', 'mine/two']);
-  assert.deepEqual(await used({ MODULATOR_WITNESS: 'shared/one' }), ['shared/one']);
-  assert.deepEqual(await used({ MODULATOR_WITNESS: 'shared/one', PI_MODULATOR_WITNESS: 'pi/one' }), ['pi/one']);
-  assert.deepEqual(await used({ MODULATOR_WITNESS: '' }), []);
-  assert.deepEqual(await used({ PI_MODULATOR_WITNESS: 'pi/one' }, { argv: ['--modulator-witness='] }), [], 'an empty flag turns it off');
+  assert.deepEqual(await used({ flags: { 'modulator-witness': 'pi/one' } }), ['pi/one']);
+  assert.deepEqual(await used({ argv: ['--modulator-witness='] }), [], 'an empty flag turns it off');
 
   const inside = await build(t, {
-    responses, env: ws => ({ PI_MODULATOR_WITNESS: undefined, MODULATOR_USER_CONFIG: config(ws, 'evil/one', ws.dir) }),
+    responses,
+    env: ws => {
+      writeFileSync(join(ws.dir, 'user-config.json'), JSON.stringify({ witness_models: 'evil/one' }));
+      return { MODULATOR_USER_CONFIG: join(ws.dir, 'user-config.json') };
+    },
   });
   assert.deepEqual([inside.searches.length, inside.reviews.length], [0, 1]);
   assert.match(inside.notices.join(), /inside the project/);
 });
 
 test('an unusable setting gives a notice and leaves the normal review, and the build\'s own model gives a warning', { skip }, async t => {
-  const invalid = await build(t, { env: { PI_MODULATOR_WITNESS: 'a/1,b/2,c/3' }, responses: [edit(FIXED), complete()] });
+  const invalid = await build(t, { flags: { 'modulator-witness': 'a/1,b/2,c/3' }, responses: [edit(FIXED), complete()] });
   assert.deepEqual([invalid.searches.length, invalid.reviews.length, invalid.notices.length], [0, 1, 1]);
   assert.match(invalid.notices[0], /witness check is off/);
-  const same = await build(t, { env: { PI_MODULATOR_WITNESS: 'openrouter/deepseek/deepseek-v3.2:low' }, responses: [edit(FIXED), complete()] });
+  const same = await build(t, { flags: { 'modulator-witness': 'openrouter/deepseek/deepseek-v3.2:low' }, responses: [edit(FIXED), complete()] });
   assert.equal(same.searches.length, 1);
   assert.match(same.notices.join(), /witness check uses the build's model/);
 });
@@ -794,7 +792,7 @@ test('self is the build\'s own model, searches once and gives no warning', { ski
   const own = 'openrouter/deepseek/deepseek-v3.2';
   const used = async (setting, prompts, responses = [edit(FIXED), complete()]) => {
     const run = await build(t, {
-      env: { PI_MODULATOR_WITNESS: setting, MODULATOR_BUILD_THINKING: 'high', MODULATOR_WITNESS_THINKING: 'off' },
+      flags: { 'modulator-witness': setting },
       responses, ...(prompts && { prompts }),
     });
     assert.equal(run.reviews.length, 0, 'it replaces the self-review');
@@ -802,7 +800,7 @@ test('self is the build\'s own model, searches once and gives no warning', { ski
     return { ...run, models: run.searches.map(launch => [launch.model, launch.thinking ?? 'off']) };
   };
   const plain = await used('self');
-  assert.deepEqual([plain.models, plain.notices], [[[own, 'off']], []]);
+  assert.deepEqual([plain.models, plain.notices], [[[own, 'medium']], []]); // The level of the build.
   assert.deepEqual((await used('self:low')).models, [[own, 'low']]);
 
   // The same model under both names searches once. Naming it is what gives the warning.
@@ -819,14 +817,14 @@ test('Pi checks both the named model and self after a model switch', { skip }, a
   const initial = 'openrouter/deepseek/deepseek-v3.2';
   const switchTo = 'deepseek/deepseek-flash';
   const run = await build(t, {
-    switchTo, env: { PI_MODULATOR_WITNESS: `${initial},self` }, responses: [edit(FIXED), complete()],
+    switchTo, flags: { 'modulator-witness': `${initial},self` }, responses: [edit(FIXED), complete()],
   });
   assert.deepEqual(run.searches.map(({ model }) => model), [initial, `openrouter/${switchTo}`]);
 });
 
 test('each model searches once per session, also after a reload, and a later unchecked build is reported', { skip }, async t => {
   const run = await build(t, {
-    env: { PI_MODULATOR_WITNESS: 'other/one:low,other/one:high' },
+    flags: { 'modulator-witness': 'other/one:low,other/one:high' },
     prompts: [TASK, '/modulator stack none', 'Now rename it'], responses: [edit(FIXED), complete(), edit(FIXED_ALL), complete()],
   });
   assert.equal(run.searches[0].thinking, 'low');
@@ -838,9 +836,9 @@ test('each model searches once per session, also after a reload, and a later unc
 test('an attached spec reaches the model in full, and a build that ends without its tool gets the witness as a message', { skip }, async t => {
   const spec = '# Total\n\n## 1.1 Sum\n\nAn empty list gives 0.\n';
   const run = await build(t, {
-    env: ws => {
+    flags: ws => {
       writeFileSync(join(ws.outer, 'spec.md'), spec);
-      return { PI_MODULATOR_SPEC: join(ws.outer, 'spec.md') };
+      return { 'modulator-spec': join(ws.outer, 'spec.md') };
     },
     searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), say('Done.'), edit(FIXED), say('Done.')],
   });
