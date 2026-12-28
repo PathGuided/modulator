@@ -1680,7 +1680,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								...(rejected.length
 									? [`Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`]
 									: []),
-								...(fixed.length && result.reviewResult?.verdict !== "pass"
+								...(fixed.length && result.reviewResult?.verdict !== "pass" && !result.fixesAlreadyReviewed
 									? [`Review findings you reported as fixed, not reviewed again: ${fixed.join(", ")}.`]
 									: []),
 							].join(result.incompleteVerification ? "\n" : " "),
