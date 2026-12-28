@@ -120,6 +120,6 @@ export function toStrixAnswer({ mount, project }, { decision, reason, systemMess
   // Strix has no place for a message to the user, so the model also gets the notices.
   const text = [facts, systemMessage].filter(Boolean).join('\n\n')
     // Models try the path of this machine, because Strix names it in the task.
-    .replace('Nearby entries: [unavailable]', `The project is at ${mount}.`);
+    .replace(/(That path does not exist\.)(?: Nearby entries: \[unavailable\])?/, (_, hint) => `${hint} The project is at ${mount}.`);
   return { ...(text ? { text: inContainer(text) } : {}), ...(block ? { block: inContainer(block) } : {}) };
 }
