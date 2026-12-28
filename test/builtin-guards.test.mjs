@@ -124,8 +124,6 @@ test('OpenCode uses the saved opinions, rules and mode', async (t) => {
   const { cwd, env } = saved(t);
   const { resolution, mode } = await createOpenCodePluginRuntime({ directory: cwd }, {}, env);
   assert.deepEqual([hasOpinion(resolution), isActive(resolution, 'batch-calls'), mode], [true, false, 'active']);
-  const none = await createOpenCodePluginRuntime({ directory: cwd }, {}, { ...env, MODULATOR_OPINIONS: '' });
-  assert.equal(hasOpinion(none.resolution), false);
 });
 
 test('OpenCode and dsh honor saved off before activation checks', async (t) => {
@@ -133,21 +131,21 @@ test('OpenCode and dsh honor saved off before activation checks', async (t) => {
   const runtime = await createOpenCodePluginRuntime({ directory: cwd }, {}, env);
   assert.equal(runtime.mode, 'off');
   assert.deepEqual(runtime.hooks, {});
-  const dsh = attachDshModulator({}, { cwd, stateDir: join(cwd, 'state'), env: { ...env, DSH_MODULATOR_BIN: '/opt/dsh' } });
+  const dsh = attachDshModulator({}, { cwd, stateDir: join(cwd, 'state'), env, bin: '/opt/dsh' });
   assert.equal(dsh.mode, 'off');
   assert.equal(dsh.active, false);
 });
 
 test('dsh uses the saved settings, and a stand-in for dsh does not', (t) => {
   const { cwd, env } = saved(t);
-  const attach = (extra, options = {}) => {
-    const handle = attachDshModulator({ on: () => () => {}, effect() {} }, { cwd, env: { ...env, ...extra }, ...options });
+  const attach = (options = {}) => {
+    const handle = attachDshModulator({ on: () => () => {}, effect() {} }, { cwd, env, ...options });
     t.after(() => handle.dispose());
     return [hasOpinion(handle.resolution), isActive(handle.resolution, 'batch-calls'), handle.config.reviewModel];
   };
-  assert.deepEqual(attach({ DSH_MODULATOR_BIN: '/opt/dsh' }), [true, false, 'acme/one']);
-  assert.deepEqual(attach({}), [false, true, null]);
-  assert.deepEqual(attach({}, { disabledRules: [' batch-calls '] }), [false, false, null]);
+  assert.deepEqual(attach({ bin: '/opt/dsh' }), [true, false, 'acme/one']);
+  assert.deepEqual(attach(), [false, true, null]);
+  assert.deepEqual(attach({ disabledRules: [' batch-calls '] }), [false, false, null]);
 });
 
 test('Hermes stays off when the user saved mode off', async (t) => {
@@ -156,10 +154,10 @@ test('Hermes stays off when the user saved mode off', async (t) => {
   assert.deepEqual([reply, existsSync(stateDir)], [{}, false]);
 });
 
-test('Claude Code and Codex review with the saved models in build only, and their own variables decide first', (t) => {
+test('Claude Code and Codex review with the saved models in active build only', (t) => {
   const { cwd, env } = saved(t);
   const reviews = (host, adapterId, extra = {}) => {
-    const all = { ...env, MODULATOR_WITNESS: '', ...extra };
+    const all = { ...env, ...extra };
     const cfg = resolveHookConfig(all, host);
     prepareClaudeReviews(cfg, all, cwd, resolveSessionConfig({ adapterId, cwd, env: all }), [], host);
     return [cfg.review, cfg.secondLook];
@@ -169,8 +167,6 @@ test('Claude Code and Codex review with the saved models in build only, and thei
   assert.deepEqual(labels(CODEX_HOST, 'codex'), ['pi:acme/one', 'pi:anthropic/opus:low']);
   assert.deepEqual(labels(CLAUDE_CODE_HOST, 'claude-code', { MODULATOR_ROLE: 'chat' }), [null, null]);
   assert.deepEqual(labels(CLAUDE_CODE_HOST, 'claude-code', { MODULATOR_MODE: 'silent' }), [null, null]);
-  assert.deepEqual(labels(CLAUDE_CODE_HOST, 'claude-code', { CLAUDE_MODULATOR_REVIEW_MODEL: '', CLAUDE_MODULATOR_SECOND_LOOK: '' }), [null, null]);
-  assert.deepEqual(labels(CLAUDE_CODE_HOST, 'claude-code', { CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }), ['claude:sonnet', 'claude:opus']);
 });
 
 test('native reviewers get the saved model and explicit reasoning effort', (t) => {
