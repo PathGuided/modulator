@@ -7,6 +7,7 @@ import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcess
 import { clipFindingText, clipText, findingDetails } from './isolated-review.mjs';
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
+import { interpolateFacts } from '../../contracts/patterns.mjs';
 import { REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
 import {
   SECOND_LOOK_MAX_CHARS, SECOND_LOOK_TIMEOUT_MS, extractInterfaceCone, formatSecondLookMessage, parseSecondLookPicks, specSections,
@@ -273,7 +274,9 @@ async function reviewOnce(params) {
   if (!model || model === 'unknown-model') {
     return { verdict: 'failed', findings: [], error: 'Missing builder model' };
   }
-  const request = prompt === '[unavailable]' ? null : prompt; // The shipped rule without a build report.
+  // The shipped rule renders only the brief, which can be shorter than the original report.
+  const renderedBrief = interpolateFacts('{review_brief}', { review_brief: reviewBrief }).text;
+  const request = prompt === '[unavailable]' || prompt === reviewBrief || prompt === renderedBrief ? null : prompt;
   const input = [
     task
       ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
@@ -288,7 +291,7 @@ async function reviewOnce(params) {
     'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
     params.omittedLinks?.length &&
       `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
-    task, reviewBrief, request !== reviewBrief ? request : null,
+    task, reviewBrief, request,
   ].filter(Boolean).join('\n\n');
   // The reviewer's settings. The builder shares this process, so process.env stays as it is.
   // A parent's Git directory or index would redirect probes to its checkout, and a study

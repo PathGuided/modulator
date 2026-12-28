@@ -2442,6 +2442,31 @@ async function buildWithLook(t, {
   return { ws, run, looks: checks.looks(), reviews: checks.reviews(), finishes: run.toolResults.filter(r => r.toolName === 'modulator_complete_build') };
 }
 
+// node --test --test-name-pattern='isolated review.*build report' test/v2-e2e.test.mjs
+test('an isolated reviewer receives a long build report once in full', async t => {
+  const notes = `Report start${'x'.repeat(2178)}Report end`;
+  const { reviews } = await buildWithLook(t, { config: {}, responses: [addRoute, complete({ notes })] });
+  const { prompt } = reviews[0];
+  assert.deepEqual(prompt.match(/Report start|Report end/g), ['Report start', 'Report end']);
+  assert.ok(prompt.includes(notes));
+});
+
+test('an isolated reviewer receives custom instructions alongside the build report', async t => {
+  const instruction = 'Check the error handling.';
+  const notes = 'é'.repeat(1100);
+  const pack = makeSignedTeamPack({ rules: [{
+    id: 'fresh-self-review', pack: 'team', when: { event: 'finish', role: 'build', detector: 'diff_not_reviewed' },
+    do: { review: instruction },
+  }] });
+  const { reviews } = await buildWithLook(t, {
+    config: {}, files: { '.modulator/pack.json': JSON.stringify(pack) },
+    prompts: ['/modulator trust approve', 'Update the routes.'],
+    responses: [addRoute, complete({ notes })],
+  });
+  assert.ok(reviews[0].prompt.includes(notes));
+  assert.ok(reviews[0].prompt.includes(instruction));
+});
+
 // node --test --test-name-pattern='Pi reserves a third|Pi respects an explicit two|Pi stops after three' test/v2-e2e.test.mjs
 for (const [name, { limit, route = '/v1/private/metrics', thirdFinding }] of [
   ['Pi reserves a third review for a repair of the second review findings', {}],
