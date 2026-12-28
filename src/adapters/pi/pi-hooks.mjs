@@ -45,7 +45,7 @@ import {
   resolveInsideCheckout,
   sha256Prefixed,
 } from './observations.mjs';
-import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import { citesSource, describeFinding, findingsToAnswer, listFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
 import { reviewFinishFields, splitThinking } from './spawn-review.mjs';
 import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
@@ -2207,7 +2207,7 @@ export function createPiHookController({
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
           const reviewAnswer = answer ?? heldReview?.answer;
-          const rejected = event.rejected_findings?.length || reviewAnswer?.rejectedFindings?.length;
+          const rejected = reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
             await takeWitnesses(event, ctx, decision, observations.git);
           if (held) {
@@ -2529,8 +2529,11 @@ export function createPiHookController({
       review.fixed = [];
     }
     const problems = [];
+    // A finding can be rejected even when it does not require an answer.
+    const findingCount = listFindings(review.result).length;
     for (const { finding: number, requirement, evidence } of rejections) {
-      if (!review.open.includes(number) || isRejected(number)) continue;
+      if (!Number.isInteger(number) || number < 1 || number > findingCount) continue;
+      if (review.fixed.includes(number) || isRejected(number)) continue;
       if (evidence !== undefined) {
         if (requirement !== undefined) {
           problems.push(`Finding ${number}: give either a requirement or factual evidence, not both.`);
