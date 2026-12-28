@@ -9,6 +9,7 @@
 
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
+import { exitCodeProves, splitShellCommand } from './shell-command.mjs';
 
 export const JUNIOR_PROTOCOL_SCHEMA_VERSION = 'pi-modulator-junior-protocol/v1';
 export const DEFAULT_MIN_SPEC_CHARS = 4000;
@@ -344,41 +345,25 @@ function normalizeCaseLabel(text) {
   return String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function caseMatchesEdge(claimedCase, matrixEdge) {
-  const a = normalizeCaseLabel(claimedCase);
-  const b = normalizeCaseLabel(matrixEdge);
-  if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.length < Math.min(8, b.length)) return false;
-  return a.includes(b) || b.includes(a);
-}
-
-function normalizeCommand(cmd) {
-  return String(cmd ?? '').trim().replace(/\s+/g, ' ');
-}
-
-function commandSegments(cmd) {
-  return String(cmd ?? '')
-    .split(/&&|\|\||;|\r?\n/)
-    .map(normalizeCommand)
-    .filter(Boolean);
-}
-
 function stripLeadingEnvAssignments(segment) {
   return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
 }
 
 function commandMatchesObserved(claimedCmd, observedCommands) {
-  const claimed = normalizeCommand(claimedCmd);
-  if (!claimed || !Array.isArray(observedCommands) || observedCommands.length === 0) return false;
-  const claimedWithoutEnv = stripLeadingEnvAssignments(claimed);
-  for (const obs of observedCommands) {
-    const normObs = normalizeCommand(obs);
-    if (!normObs) continue;
-    if (normObs === claimed || stripLeadingEnvAssignments(normObs) === claimedWithoutEnv) return true;
-    for (const seg of commandSegments(normObs)) {
-      if (seg === claimed || stripLeadingEnvAssignments(seg) === claimedWithoutEnv) return true;
-    }
+  const claimed = stripLeadingEnvAssignments(claimedCmd.trim());
+  if (!claimed) return false;
+  for (const observed of observedCommands) {
+    if (typeof observed !== 'string') continue;
+    // The final status covers the last && chain. Earlier lists can fail,
+    // and a fallback or pipeline can skip a check or hide its failure.
+    const command = observed.trim();
+    const list = splitShellCommand(command);
+    if (!list || list.nested || list.commands.some(({ operator }) => ['||', '|', '&'].includes(operator))) continue;
+    const start = list.commands.findLastIndex(({ operator }) => operator === ';' || operator === '\n') + 1;
+    const matches = (start === 0 && stripLeadingEnvAssignments(command) === claimed) ||
+      list.commands.slice(start).some(({ text }) => stripLeadingEnvAssignments(text) === claimed);
+    // A successful exit or exec can also stop the list before the check.
+    if (matches && exitCodeProves(command, command)) return true;
   }
   return false;
 }
@@ -493,7 +478,7 @@ export function checkProtocolArtifact(
           );
           return;
         }
-        const validCases = [];
+        const validCases = new Set();
         for (let j = 0; j < claimed.length; j += 1) {
           const vc = claimed[j];
           const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
@@ -522,10 +507,10 @@ export function checkProtocolArtifact(
             issues.push(`requirement ${entry.req_id} verified_cases[${j}] test_name (${JSON.stringify(testName)}) was not found in ${testFile}`);
             continue;
           }
-          validCases.push(label);
+          validCases.add(normalizeCaseLabel(label));
         }
         for (const edgeCase of requiredEdges) {
-          if (!validCases.some(label => caseMatchesEdge(label, edgeCase))) {
+          if (!validCases.has(normalizeCaseLabel(edgeCase))) {
             issues.push(`requirement ${entry.req_id} edge case ${JSON.stringify(edgeCase)} has no verified test in verified_cases`);
           }
         }

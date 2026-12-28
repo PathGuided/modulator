@@ -1561,6 +1561,20 @@ export function createPiHookController({
 
     const { decision, outcomes } = await evaluateAndDeliver(v2Event, deliveryCtx, false);
 
+    if (!cancelled && !timedOut && !isError) {
+      if ((toolName === 'edit' || toolName === 'write') && pathVal) {
+        hasEditedFile = true;
+        observedPassingCommandsSinceLastEdit.clear();
+      } else if (SHELL_TOOLS.has(toolName) && checked.command && checked.exitCode === 0) {
+        for (const cmd of [rawCommand, checked.command]) {
+          if (typeof cmd === 'string' && cmd.trim()) {
+            if (observedPassingCommands.size < 200) observedPassingCommands.add(cmd.trim());
+            if (observedPassingCommandsSinceLastEdit.size < 200) observedPassingCommandsSinceLastEdit.add(cmd.trim());
+          }
+        }
+      }
+    }
+
     // Silent mode: strictly zero mutations to tool result content, isError, or details.
     if (currentMode === 'silent') {
       settleTells(callId, 'Adapter disabled before delivery');
@@ -1735,20 +1749,6 @@ export function createPiHookController({
       commandVal
     ) {
       addGuardNote(allNotes, 'nonvacuous-test-guard', () => buildNonVacuousTestNote(commandVal, rawText));
-    }
-
-    if (!cancelled && !timedOut && !isError) {
-      if ((toolName === 'edit' || toolName === 'write') && pathVal) {
-        hasEditedFile = true;
-        observedPassingCommandsSinceLastEdit.clear();
-      } else if (SHELL_TOOLS.has(toolName)) {
-        for (const cmd of [rawCommand, commandVal]) {
-          if (typeof cmd === 'string' && cmd.trim()) {
-            if (observedPassingCommands.size < 200) observedPassingCommands.add(cmd.trim());
-            if (observedPassingCommandsSinceLastEdit.size < 200) observedPassingCommandsSinceLastEdit.add(cmd.trim());
-          }
-        }
-      }
     }
 
     if (

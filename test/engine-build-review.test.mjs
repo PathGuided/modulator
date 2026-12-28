@@ -604,6 +604,13 @@ test('evidence-linked certification verifies matrix edge cases on disk and obser
     assert.equal(uncovered.ok, false);
     assert.match(uncovered.summary, /edge case "empty key" has no verified test/);
 
+    const overlapping = checkProtocolArtifact('certification', makeCert(), {
+      cwd,
+      matrixRows: [{ ...matrixRows[0], edge_or_fault_cases: ['empty key', 'empty key after timeout'] }],
+    });
+    assert.equal(overlapping.ok, false);
+    assert.match(overlapping.summary, /"empty key after timeout" has no verified test/);
+
     // Unexecuted last_run_command is rejected.
     const unexecuted = checkProtocolArtifact('certification', makeCert(), {
       matrixIds: ['REQ-1'],
@@ -644,4 +651,28 @@ test('evidence-linked certification verifies matrix edge cases on disk and obser
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+// node --test --test-name-pattern='certification credits' test/engine-build-review.test.mjs
+test('certification credits only shell segments whose success follows from the exit status', () => {
+  const certify = (observed, claimed = 'npm test') => checkProtocolArtifact('certification', JSON.stringify({
+    verified_requirements: [{ req_id: 'R', status: 'verified', last_run_passed: true, last_run_command: claimed }],
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  }), {
+    observedPassingCommands: ['npm test', observed],
+    observedPassingCommandsSinceLastEdit: [observed],
+    hasEditedFile: true,
+  });
+  for (const command of [
+    'true || npm test', 'npm test || true', 'npm test; git status', 'npm test\ngit status',
+    'npm test | tail', 'exit 0 && npm test', 'npm test && git status || true',
+  ]) {
+    assert.equal(certify(command).ok, false, command);
+    assert.equal(certify(command, command).ok, false, command);
+  }
+  assert.equal(certify('echo "ok && npm test && done"').ok, false);
+  for (const command of ['git status; npm test', 'git status\nnpm test', 'cd app && CI=1 npm test && git status']) {
+    assert.equal(certify(command).ok, true, command);
+  }
+  assert.equal(certify('cd app && npm test', 'cd app && npm test').ok, true);
 });
