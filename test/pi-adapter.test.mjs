@@ -3006,6 +3006,9 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   ]) assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
   for (const cmd of [
     'node scripts/tsc.js --noEmit', 'node node_modules/typescript/lib/tsserver.js',
+    'node tools/typescript/lib/tsc.js --noEmit', './node.exe node_modules/typescript/lib/tsc.js',
+    'node --eval=0 node_modules/typescript/lib/tsc.js --noEmit',
+    'bun --cwd=packages/other node_modules/typescript/lib/tsc.js --noEmit',
     'node --require node_modules/typescript/lib/tsc.js run.js', 'node node_modules/typescript/lib/tsc.js --version',
     'node node_modules/typescript/lib/tsc.js --noEmit | head',
   ]) assert.notEqual(check(cmd).facts.ts_typecheck_verified, true, cmd);

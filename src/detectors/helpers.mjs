@@ -81,19 +81,25 @@ export function isNonCheckTsCommand(command) {
 export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)(?=[\s;&|<>]|$)/;
 
-// A compiler inside an installed package. A project's own `tsc.js` can be any script.
-const RE_TS_COMPILER_FILE = /(?:^|[\\/])(?:typescript(?:@[^\\/]*)?[\\/](?:bin|lib)|vue-tsc(?:@[^\\/]*)?[\\/]bin|node_modules[\\/]\.bin)[\\/](?:vue-)?tsc(?:\.js)?$/;
-// Options with their value in the same word. After any other option, the next word can be its value.
-const RE_NODE_PLAIN_OPTION = /^--(?:[\w-]+=.*|no-warnings|no-deprecation|enable-source-maps|bun)$/;
+// Match installed entry points and Bun's versioned cache. A project can have its own typescript/lib/tsc.js.
+function isCompilerFile(file) {
+  const path = file.replaceAll('\\', '/');
+  return /(?:^|\/)node_modules\/\.bin\/(?:vue-)?tsc$/.test(path) ||
+    /(?:^|\/)(?:node_modules\/typescript|cache\/typescript@\d[^/]*)\/(?:bin\/tsc|lib\/tsc\.js)$/.test(path) ||
+    /(?:^|\/)(?:node_modules\/vue-tsc|cache\/vue-tsc@\d[^/]*)\/bin\/vue-tsc\.js$/.test(path);
+}
+
+// Even a single-word option can replace the script (--eval=...) or change the project (--cwd=...).
+const RE_NODE_PLAIN_OPTION = /^--(?:max[-_]old[-_]space[-_]size=\d+|no-warnings|no-deprecation|enable-source-maps|bun)$/;
 
 /** Index of the compiler in `node …/typescript/lib/tsc.js`, also with `bun`, or -1. */
 export function nodeCompilerIndex(tokens) {
-  const tool = posix.basename(tokens[0] ?? '').toLowerCase().replace(/\.exe$/, '');
-  if (tool !== 'node' && tool !== 'bun') return -1;
+  const tool = posix.basename((tokens[0] ?? '').replaceAll('\\', '/')).toLowerCase().replace(/\.exe$/, '');
+  if ((tool !== 'node' && tool !== 'bun') || isCurrentDirectoryTool(tokens[0])) return -1;
   let i = 1;
   while (RE_NODE_PLAIN_OPTION.test(tokens[i] ?? '')) i += 1;
   if (tool === 'bun' && tokens[i] === 'run') i += 1;
-  return RE_TS_COMPILER_FILE.test(tokens[i] ?? '') ? i : -1;
+  return isCompilerFile(tokens[i] ?? '') ? i : -1;
 }
 
 // For historical runs without a target, identify the binary after package
