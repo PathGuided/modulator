@@ -30,6 +30,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { loadPiExtension } from './load-pi-extension.mjs';
 import { loadHostPi } from '../demo/run-demo.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
+import { REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
 import { REVIEW_TOOLS, parseReviewVerdict, readChange, reviewDiff, runPiSecondLook, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
 import { runIsolatedReview } from '../src/adapters/pi/isolated-review.mjs';
 import { SCHEMA_VERSIONS, computePackDigest, validateEvent } from '../src/contracts/index.mjs';
@@ -1023,6 +1024,7 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     // The reviewer starts without the builder's conversation, and reads the change from its copy.
     assert.deepEqual(review.messages.filter(m => m.role === 'assistant' || m.role === 'toolResult'), []);
     assert.match(review.prompt, /^Review the changes in this isolated workspace/);
+    assert.ok(review.prompt.includes(REVIEW_AUDIT_GUIDE), 'Pi isolated review prompt must include REVIEW_AUDIT_GUIDE');
     assert.match(JSON.stringify(second.messages.at(-1)), /\+ {2}'\/metrics',/);
     // Nothing of the review enters the builder's conversation, and the builder keeps its model and level.
     const builder = JSON.stringify(needsFixRun.session.messages);
