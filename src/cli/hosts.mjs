@@ -408,9 +408,14 @@ function dsh({ env, home, unreadable }) {
   for (const name of listDir(profiles).filter((entry) => entry !== 'node_modules')) {
     setups.push(...textFile(join(profiles, name, 'cordis.patch.yml'), 'dsh', { home, kind: 'profile patch', profile: name }));
     const manifest = join(profiles, name, 'package.json');
-    const dependencies = Object.keys(readJson(manifest, unreadable)?.dependencies ?? {});
+    const data = readJson(manifest, unreadable);
+    const dependencies = Object.keys(data?.dependencies ?? {});
     const found = dependencies.find((dependency) => dependency === PACKAGE || dependency === 'dsh-modulator');
-    if (found) setups.push(setup(manifest, { key: found, kind: 'plugin', profile: name }));
+    if (found) {
+      const bundles = data?.dsh?.profile?.bundles;
+      const active = !(found === 'dsh-modulator' && Array.isArray(bundles)) || bundles.includes(found);
+      setups.push(setup(manifest, { key: found, kind: 'plugin', profile: name, active }));
+    }
   }
   return { setups };
 }

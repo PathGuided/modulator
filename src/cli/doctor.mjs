@@ -38,46 +38,92 @@ const isSupported = (version) => {
   return major > 22 || (major === 22 && minor >= 19);
 };
 
-/** Extract the first SemVer `major.minor.patch[-prerelease]` token from `dsh --version` output. */
+const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+
+function parseSemver(version) {
+  const match = SEMVER_PATTERN.exec(String(version ?? '').trim());
+  if (!match) return null;
+  return {
+    raw: match[0],
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ? match[4].split('.') : [],
+  };
+}
+
+/** Extract the first valid SemVer 2.0.0 token from `dsh --version` output. */
 export function parseDshVersion(text) {
-  const match = /(?:^|[\s/v])(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?=$|[\s,+)])/.exec(String(text ?? ''));
-  return match ? match[1] : null;
+  for (const rawToken of String(text ?? '').split(/[\s/(),]+/)) {
+    if (!rawToken) continue;
+    const token = rawToken.replace(/^v(?=\d)/i, '');
+    const parsed = parseSemver(token);
+    if (parsed) return parsed.raw;
+  }
+  return null;
 }
 
 function comparePrerelease(a, b) {
-  const pa = a.split('.');
-  const pb = b.split('.');
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    if (i >= pa.length) return -1;
-    if (i >= pb.length) return 1;
-    const na = /^\d+$/.test(pa[i]);
-    const nb = /^\d+$/.test(pb[i]);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (i >= a.length) return -1;
+    if (i >= b.length) return 1;
+    const na = /^\d+$/.test(a[i]);
+    const nb = /^\d+$/.test(b[i]);
     if (na && nb) {
-      const diff = Number(pa[i]) - Number(pb[i]);
+      const diff = Number(a[i]) - Number(b[i]);
       if (diff !== 0) return diff;
     } else if (na !== nb) {
       return na ? -1 : 1;
-    } else if (pa[i] !== pb[i]) {
-      return pa[i] < pb[i] ? -1 : 1;
+    } else if (a[i] !== b[i]) {
+      return a[i] < b[i] ? -1 : 1;
     }
   }
   return 0;
 }
 
-/** Whether `version` satisfies `DSH_ENGINE_RANGE` (`>=0.4.0-rc.1 <0.5.0-0`). */
-export function isSupportedDshVersion(version) {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(version ?? '').trim());
-  if (!match) return false;
-  const [, major, minor, patch, pre] = match;
-  if (Number(major) !== 0 || Number(minor) !== 4) return false;
-  if (Number(patch) > 0 || !pre) return true;
-  return comparePrerelease(pre, 'rc.1') >= 0;
+function compareSemver(a, b) {
+  if (a.major !== b.major) return a.major - b.major;
+  if (a.minor !== b.minor) return a.minor - b.minor;
+  if (a.patch !== b.patch) return a.patch - b.patch;
+  if (!a.prerelease.length && !b.prerelease.length) return 0;
+  if (!a.prerelease.length) return 1;
+  if (!b.prerelease.length) return -1;
+  return comparePrerelease(a.prerelease, b.prerelease);
+}
+
+function parseSemverRange(range) {
+  const comparators = [];
+  for (const token of String(range ?? '').trim().split(/\s+/).filter(Boolean)) {
+    const match = /^(>=|<=|>|<|=)?(.+)$/.exec(token);
+    const bound = match && parseSemver(match[2]);
+    if (!bound) throw new Error(`Invalid SemVer range comparator: ${token}`);
+    comparators.push({ op: match[1] || '=', bound });
+  }
+  if (!comparators.length) throw new Error(`Empty SemVer range: ${range}`);
+  return comparators;
+}
+
+const DSH_ENGINE_COMPARATORS = Object.freeze(parseSemverRange(DSH_ENGINE_RANGE));
+
+/** Whether `version` satisfies `DSH_ENGINE_RANGE` (derived directly from the shared range constant). */
+export function isSupportedDshVersion(version, range = DSH_ENGINE_RANGE) {
+  const parsed = parseSemver(version);
+  if (!parsed) return false;
+  const comparators = range === DSH_ENGINE_RANGE ? DSH_ENGINE_COMPARATORS : parseSemverRange(range);
+  return comparators.every(({ op, bound }) => {
+    const cmp = compareSemver(parsed, bound);
+    if (op === '>=') return cmp >= 0;
+    if (op === '<=') return cmp <= 0;
+    if (op === '>') return cmp > 0;
+    if (op === '<') return cmp < 0;
+    return cmp === 0;
+  });
 }
 
 function checkDshVersion(env, { active }) {
   const path = findCommand('dsh', env);
   if (!path) return [];
-  const update = `Upgrade DeepSeek Harness (dsh) to 0.4.0-rc.1 or later (<0.5.0).`;
+  const advice = `Install a dsh version matching ${DSH_ENGINE_RANGE}.`;
   try {
     const out = execFileSync(path, ['--version'], { env, encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'ignore'] });
     const found = parseDshVersion(out);
@@ -86,8 +132,8 @@ function checkDshVersion(env, { active }) {
       return [ok(`DeepSeek Harness: "dsh" on PATH is ${found} (${path})`)];
     }
     return active
-      ? [fail(`DeepSeek Harness: "dsh" on PATH is ${found} (${path}), which does not satisfy ${DSH_ENGINE_RANGE}`, update)]
-      : [none(`DeepSeek Harness: "dsh" on PATH is ${found} (${path}), which does not satisfy ${DSH_ENGINE_RANGE}; upgrade dsh before installing the plugin`)];
+      ? [fail(`DeepSeek Harness: "dsh" on PATH is ${found} (${path}), which does not satisfy ${DSH_ENGINE_RANGE}`, advice)]
+      : [none(`DeepSeek Harness: "dsh" on PATH is ${found} (${path}), which does not satisfy ${DSH_ENGINE_RANGE}. ${advice}`)];
   } catch {
     return active ? [unknown(`DeepSeek Harness: the version of ${path} is not known, because it did not run`)] : [];
   }
