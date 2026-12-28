@@ -403,6 +403,13 @@ describe('Role gating for chat, build, and review', () => {
     assert.equal(reviewRules.length, 1);
     assert.equal(reviewRules[0].rule.id, 'fresh-self-review');
   });
+
+  it('scopes offload-large-output to shell and search tools so explicit file reads stay intact', () => {
+    const universal = loadJson('packs/universal/pack.json');
+    const rule = universal.rules.find((r) => r.id === 'offload-large-output');
+    assert.ok(rule, 'universal pack must contain offload-large-output');
+    assert.deepEqual(rule.when.tool, ['bash', 'grep', 'find', 'ls']);
+  });
 });
 
 describe('Model exclusions protect frontier/high-cost models from workhorse habit overhead', () => {
