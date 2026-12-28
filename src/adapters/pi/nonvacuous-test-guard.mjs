@@ -41,10 +41,26 @@ function stripShellHeredocsAndQuotes(command) {
     .replace(/"(?:\\.|[^"\\])*"/g, '""');
 }
 
-// Only exempt a direct capture followed by an expansion of the same value.
+// Single quotes and backslashes can make a dollar sign literal.
+const quotedOrEscaped = /\\.|'[^']*'|"(?:\\.|[^"\\])*"/g;
+const visibleArgs = (text) => text.replace(quotedOrEscaped,
+  part => part.startsWith('"') ? part.replace(/\\./g, '-') : '-');
+
+function printsTestStatus(text) {
+  if (!visibleArgs(text).includes('$?')) return false;
+  // A redirect on the reporter can hide the status even when the runner's log is shown.
+  if (/[<>]/.test(text.replace(quotedOrEscaped, ''))) return false;
+  if (/^echo\s/.test(text)) return true;
+
+  // printf can store the result with -v or ignore extra arguments without a conversion.
+  const format = /^printf\s+('[^']*'|"(?:\\.|[^"\\])*"|[^\s'"]+)(?=\s|$)/.exec(text)?.[1];
+  return Boolean(format && (visibleArgs(format).includes('$?') || /%[sdiu]/.test(format.replace(/%%/g, ''))));
+}
+
+// Only exempt a status printed right after the runner, or a direct capture followed by an expansion of the same value.
 // Leave ambiguous shell constructs to the usual masking checks.
 function reportsTestStatus(cmd) {
-  if (!cmd.includes('=$?')) return false;
+  if (!cmd.includes('$?')) return false;
   const parsed = splitShellCommand(cmd);
   if (!parsed || parsed.nested) return false;
   const { commands } = parsed;
@@ -52,6 +68,7 @@ function reportsTestStatus(cmd) {
   if (runner < 0 || ![';', '\n'].includes(commands[runner].operator)) return false;
 
   const capture = commands[runner + 1];
+  if (capture && !['&&', '||', '&', '|'].includes(capture.operator) && printsTestStatus(capture.text)) return true;
   const name = /^([A-Za-z_]\w*)=\$\?$/.exec(capture?.text)?.[1];
   if (!name || ![';', '\n'].includes(capture.operator)) return false;
 
@@ -59,10 +76,7 @@ function reportsTestStatus(cmd) {
   const expansion = new RegExp(`\\$(?:${name}\\b|\\{${name}\\})`);
   for (const { text, operator } of commands.slice(runner + 2)) {
     if (/^(?:echo|printf|exit)\s/.test(text)) {
-      // Single quotes and backslashes can make a dollar sign literal.
-      const args = text.replace(/\\.|'[^']*'|"(?:\\.|[^"\\])*"/g,
-        part => part.startsWith('"') ? part.replace(/\\./g, '-') : '-');
-      if (expansion.test(args)) return true;
+      if (expansion.test(visibleArgs(text))) return true;
     } else if (overwrite.test(text) || /^unset\s/.test(text)) return false;
     if (/^exit\b/.test(text) || ['&&', '||', '&'].includes(operator)) return false;
   }
