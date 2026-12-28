@@ -34,8 +34,12 @@ const RE_BARE_PACKAGE_ERR =
 
 const RE_COMPILER_TARGET = /^(?:(?:ts|typescript):typecheck(?::.+)?|tsconfig(?:[.:/].+)?)$/i;
 
-/** Without the note, a held finish asks again for the command that just passed. */
-function notVerified(uncoveredFiles) {
+// The gate needs one result per project, but the explanation describes only the
+// last check. Rechecking a project does not change its position in a Map.
+function notVerified(runs, current, keyFor) {
+  const last = runs.findLast(({ run }) => keyFor(run));
+  if (!last || last.run.revision_sha256 !== current || !testRunPassed(last.run)) return detectorResult(false);
+  const uncoveredFiles = last.event.observations.facts?.ts_typecheck_uncovered_files;
   return uncoveredFiles ? {
     ...detectorResult(false),
     note: `The last typecheck passed, but the projects it checked do not include every changed file: ${uncoveredFiles}. ` +
@@ -45,7 +49,7 @@ function notVerified(uncoveredFiles) {
 
 function compilerEvidence(facts, command, digest, current, accepted) {
   if (facts.ts_typecheck_verified === false || facts.ts_typecheck_covers_changed_projects === false) {
-    return notVerified(digest === current ? facts.ts_typecheck_uncovered_files : null);
+    return detectorResult(false);
   }
   if (typeof command === 'string' && isNonCheckTsCommand(command)) return detectorResult(false);
   if (accepted != null) {
@@ -171,9 +175,7 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
       if (Object.hasOwn(facts, 'ts_typecheck_verified')) {
         if (facts.ts_typecheck_verified !== true) {
           // A finish has only this fact. The check itself is an earlier event.
-          const checks = latestRunsForRevision(collectTestRuns(event, state), current, keyFor);
-          return notVerified(latestRunStatus(checks).matched &&
-            checks.at(-1).event.observations.facts?.ts_typecheck_uncovered_files);
+          return notVerified(collectTestRuns(event, state), current, keyFor);
         }
         const checks = latestRunsForRevision(collectTestRuns(event), current, keyFor);
         if (checks.length) {
@@ -189,7 +191,7 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
       if (!runs.length) return unknownResult();
       const latest = latestRunsForRevision(runs, current, keyFor);
       const status = latestRunStatus(latest);
-      if (!status.matched) return status;
+      if (!status.matched) return status.unknown ? status : notVerified(runs, current, keyFor);
 
       let incomplete = !hasInputDigest;
       for (const { event: observed, run } of latest) {
@@ -203,7 +205,7 @@ export const STACK_TYPESCRIPT_DETECTORS = Object.freeze([
         const result = compilerEvidence(evidence, run.command, run.revision_sha256, current,
           accepted ?? evidence.ts_accepted_typecheck_commands);
         if (result.unknown) incomplete = true;
-        else if (!result.matched) return result;
+        else if (!result.matched) return notVerified(runs, current, keyFor);
       }
       return incomplete ? unknownResult() : detectorResult(true);
     },
