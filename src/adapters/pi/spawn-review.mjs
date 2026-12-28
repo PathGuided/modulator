@@ -4,7 +4,7 @@
 // check of dsh and Claude Code still starts `pi`, through `runPiOnce`.
 import { spawn } from 'node:child_process';
 import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
-import { clipFindingText, clipText, findingDetails } from './isolated-review.mjs';
+import { clipFindingText, clipText, effectiveReviewVerdict, findingDetails } from './isolated-review.mjs';
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import { REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
@@ -139,8 +139,7 @@ export function parseReviewVerdict(message) {
 export function reviewFinishFields(message, reviewerSessionId) {
   const parsed = parseReviewVerdict(message);
   if (!parsed) return null;
-  // A pass that lists a blocking finding contradicts itself and is not an approval.
-  const verdict = parsed.findings.some(f => f.severity === 'blocking') ? 'needs-fix' : parsed.verdict;
+  const verdict = effectiveReviewVerdict(parsed.verdict, parsed.findings);
   return {
     verdict,
     review_result: {

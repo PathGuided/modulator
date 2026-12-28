@@ -38,6 +38,7 @@ import {
 	isPathOutsideCheckout,
 	sha256Prefixed,
 } from "../src/adapters/pi/index.mjs";
+import { effectiveReviewVerdict } from "../src/adapters/pi/isolated-review.mjs";
 import {
 	createPiEventStore,
 	defaultEventsDir,
@@ -1767,17 +1768,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 
 					const state = v2Controller.getState();
+					const findings = mapCompletionFindingsToV2(params.findings);
+					const verdict = effectiveReviewVerdict(params.verdict, findings);
 					const reviewResult = {
 						reviewer_session_id: state.sessionId,
-						verdict: params.verdict,
-						findings: mapCompletionFindingsToV2(params.findings),
+						verdict,
+						findings,
 						...(params.summary ? { summary: params.summary.slice(0, 8000) } : {}),
 						error: null,
 					};
 					const result = await v2Controller.onFinishAttempt(
 						{
 							finish_kind: "review_verdict",
-							verdict: params.verdict,
+							verdict,
 							review_result: reviewResult,
 						},
 						lastCtx ?? {},
@@ -1807,12 +1810,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						content: [
 							{
 								type: "text",
-								text: `Review completion accepted (verdict: ${params.verdict}, findings: ${params.findings.length}).`,
+								text: `Review completion accepted (verdict: ${verdict}, findings: ${params.findings.length}).`,
 							},
 						],
 						details: {
 							ok: true,
-							verdict: params.verdict,
+							verdict,
 							findings: params.findings,
 							limitations: params.limitations ?? [],
 							summary: params.summary ?? "",

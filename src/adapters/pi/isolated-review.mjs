@@ -313,6 +313,11 @@ export function withoutFindingDetails(reviewResult) {
   };
 }
 
+// A pass that lists a blocking finding contradicts itself and is not an approval.
+export function effectiveReviewVerdict(verdict, findings) {
+  return verdict === 'pass' && findings.some(f => f.severity === 'blocking') ? 'needs-fix' : verdict;
+}
+
 function normalizeFindings(rawFindings) {
   if (!Array.isArray(rawFindings)) return [];
   const findings = [];
@@ -948,18 +953,16 @@ export async function runIsolatedReview({
       };
     }
 
+    const findings = normalizeFindings(rawResult.findings);
     const reviewResult = {
       reviewer_session_id: reviewerSessionId,
-      verdict: rawResult.verdict,
-      findings: normalizeFindings(rawResult.findings),
+      verdict: effectiveReviewVerdict(rawResult.verdict, findings),
+      findings,
       ...(typeof rawResult.summary === 'string' ? { summary: clipText(rawResult.summary, 8000) } : {}),
       error: rawResult.error === undefined ? null : rawResult.error === null ? null : String(rawResult.error).slice(0, 2000),
       usage,
     };
 
-    if (reviewResult.verdict === 'pass' && reviewResult.findings.some(f => f.severity === 'blocking')) {
-      reviewResult.verdict = 'needs-fix';
-    }
     const succeeded = reviewResult.verdict === 'pass' || reviewResult.verdict === 'needs-fix';
     return {
       ok: succeeded,

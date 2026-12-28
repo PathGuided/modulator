@@ -1833,6 +1833,13 @@ test('standalone review checks a verdict the same way in the final answer and in
   assert.deepEqual(consistent.finishes.map(e => e.verdict), ['pass']);
 });
 
+// node --test --test-name-pattern='standalone review reports' test/v2-e2e.test.mjs
+test('standalone review reports needs-fix when the tool accepts a pass with a blocking finding', async t => {
+  const run = await runStandaloneReview(t, [{ verdict: 'pass', findings: [CODE_FLAW] }]);
+  assert.deepEqual(run.finishes.map(e => [e.verdict, e.review_result.verdict]), [['needs-fix', 'needs-fix']]);
+  assert.equal(run.toolResults[0].details.verdict, 'needs-fix');
+});
+
 test('standalone review treats only a complete JSON answer as a verdict', async t => {
   const verdict = reviewReply('pass', [DATA_LOSS]);
   for (const text of [
@@ -1886,15 +1893,12 @@ test('standalone review adds no request in silent or off mode', async t => {
   }
 });
 
-async function runIsolatedJsonReview(t, reassess) {
+const routeIssues = ['Missing handler', 'Missing access check', 'Wrong method', 'Duplicate route'];
+
+async function runIsolatedTriage(t, review) {
   const workspace = makeTempGitRepo();
   t.after(workspace.cleanup);
-  const findings = ['Missing handler', 'Missing access check', 'Wrong method', 'Duplicate route'].map(summary => ({
-    severity: 'blocking', path: 'src/routes.mjs', summary,
-  }));
-  const reviewers = scriptReviewers({ reviews: [(_ctx, request) => request.first
-    ? piAi.fauxAssistantMessage(reviewReply('needs-fix', findings))
-    : reassess(findings)] });
+  const reviewers = scriptReviewers({ reviews: [review] });
   const run = await runV2PiSession({
     workspace, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a /metrics route'],
     responses: [addRoute, complete(), complete(), complete()],
@@ -1902,6 +1906,30 @@ async function runIsolatedJsonReview(t, reassess) {
   assert.deepEqual(reviewers.requests.map(r => r.first), [true, false]);
   assert.match(messageText(reviewers.requests[1].messages.at(-1)), /Deduplicate your findings/);
   return run;
+}
+
+// node --test --test-name-pattern='review tool triages' test/v2-e2e.test.mjs
+test('the review tool triages a pass with four blocking findings before the builder sees them', async t => {
+  const findings = routeIssues.map(summary => ({
+    severity: 'HIGH', file: 'src/routes.mjs', summary,
+  }));
+  const run = await runIsolatedTriage(t, (_ctx, request) => toolCall('modulator_complete_review', request.first
+    ? { verdict: 'pass', findings }
+    : { verdict: 'needs-fix', findings: [findings[1]] }));
+  const repair = run.toolResults[1];
+  assert.equal(repair.details.reviewResult.verdict, 'needs-fix');
+  assert.deepEqual(repair.details.reviewResult.findings.map(f => f.summary), ['Missing access check']);
+  assert.match(repair.firstText, /Missing access check/);
+  assert.doesNotMatch(repair.firstText, /Missing handler|Wrong method|Duplicate route|Deduplicate your findings/);
+});
+
+function runIsolatedJsonReview(t, reassess) {
+  const findings = routeIssues.map(summary => ({
+    severity: 'blocking', path: 'src/routes.mjs', summary,
+  }));
+  return runIsolatedTriage(t, (_ctx, request) => request.first
+    ? piAi.fauxAssistantMessage(reviewReply('needs-fix', findings))
+    : reassess(findings));
 }
 
 // node --test --test-name-pattern='isolated JSON review' test/v2-e2e.test.mjs
