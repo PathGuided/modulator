@@ -40,10 +40,27 @@ test('a test status saved in a variable is masked only if the command never repo
   const masked = (command) => analyzeTestCommandMasking(command).masked;
   assert.equal(masked('node --test > /tmp/t.log 2>&1; code=$?; tail -80 /tmp/t.log; echo EXIT:$code'), false);
   assert.equal(masked('go test ./... > t.log; rc=$?; cat t.log | tail -5; exit "${rc}"'), false);
+  assert.equal(masked('cd app;node --test; rc=$?; printf "status=%s" "$rc"'), false);
+  assert.equal(masked('npm test\nrc=$?\necho rc=$rc'), false);
   assert.equal(masked('npm test; code=$?; echo done'), true);
   assert.equal(masked('npm test; code=$?; echo $code_dir'), true);
   assert.equal(masked('npm test | tail -5; code=$?; echo $code'), true); // The status of `tail`.
   assert.equal(masked('npm test; echo done; code=$?; echo $code'), true); // The status of `echo`.
+});
+
+// node --test --test-name-pattern='wrong or literal' test/nonvacuous-test-guard.test.mjs
+test('reporting a wrong or literal status still warns about a masked test failure', () => {
+  for (const command of [
+    'npm test || true; rc=$?; echo "$rc"',
+    'npm test | tee test.log; rc=$?; echo "$rc"',
+    'npm test; rc=$?; tail test.log; rc=$?; exit "$rc"',
+    "npm test; rc=$?; echo '$rc'",
+    'npm test; rc=$?; echo done # exit $rc',
+    'npm test; rc=$?; echo done && cat $rc',
+    'npm test\nrc=$?\necho done',
+  ]) {
+    assert.equal(analyzeTestCommandMasking(command).masked, true, command);
+  }
 });
 
 test('buildNonVacuousTestNote flags explicit vacuous 0-test runs across runners without false positives', () => {
