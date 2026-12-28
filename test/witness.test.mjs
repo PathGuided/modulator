@@ -778,7 +778,7 @@ test('the study log attributes a paid malformed reply and omits a duplicate witn
   const own = 'openrouter/deepseek/deepseek-v3.2';
   const run = await build(t, {
     env: { PI_MODULATOR_AB_STAGE: 'build' }, config: { witness_models: `self:low,${own}` },
-    searches: [{ reply: 'Looks fine.' }], responses: [edit(BUGGY), complete()],
+    searches: [{ reply: 'Looks\nfine.\x07' }], responses: [edit(BUGGY), complete()],
   });
   const checks = studyRows(run).filter(row => row.type === 'extra_check');
   assert.deepEqual(checks.map(row => [row.model, row.found, row.skipped]), [

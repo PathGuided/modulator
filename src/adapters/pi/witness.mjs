@@ -557,8 +557,10 @@ export function parseWitnessReply(message) {
 /** Why a reply without a readable list was skipped, with its end, because the reply itself is not kept. */
 function noListReason(message) {
   const text = (Array.isArray(message?.content) ? message.content : []).filter(block => block?.type === 'text').map(block => block.text).join('\n').trim();
-  const stopped = message?.stopReason && message.stopReason !== 'stop' ? ` (stop reason: ${message.stopReason})` : '';
-  return `the reply had no list of witnesses${stopped}${text && `. It ended with: ${text.slice(-300)}`}`;
+  const tail = oneLine(text.slice(-300).replace(/^[\udc00-\udfff]/, ''), 300);
+  const reason = oneLine(String(message?.stopReason ?? ''), 100);
+  const stopped = reason && reason !== 'stop' ? ` (stop reason: ${reason})` : '';
+  return `the reply had no list of witnesses${stopped}${tail && `. It ended with: ${tail}`}`;
 }
 
 /** Take a copy of the probe that no longer refers to the other model's own copy of the project. */
