@@ -20,6 +20,19 @@ export function resolveSessionModel({ piAgent, modelRuntime, reference, current 
   return { model };
 }
 
+// Pi also accepts partial names and matches IDs without regard to case. Let its resolver
+// distinguish a thinking suffix from a literal part of the selected model's ID.
+export function hasReviewThinkingSuffix(piAgent, modelRegistry, current, argv) {
+  const index = argv.lastIndexOf('--model');
+  const cliModel = index < 0 ? undefined : argv[index + 1];
+  const modelRuntime = modelRegistry?.runtime;
+  if (!current || !modelRuntime || !cliModel?.includes(':')) return false;
+  const { model, thinkingLevel } = piAgent.resolveCliModel({
+    cliModel, cliProvider: current.provider, modelRuntime,
+  });
+  return Boolean(thinkingLevel && model?.id === current.id && model.provider === current.provider);
+}
+
 /**
  * Add up the usage of assistant messages. `spend_usd` becomes null when a message has no price.
  * `add` returns the total so far, and `total()` is undefined before the first assistant message.

@@ -3833,6 +3833,7 @@ test('per-workload reasoning lifts DeepSeek review from off to low and shifts re
 // node --test --test-name-pattern='Pi workload' test/v2-e2e.test.mjs
 test('Pi workload selects review effort independently of the active build model', async t => {
   for (const [provider, modelId, override, expected] of [
+    ['deepseek', 'deepseek-flash', 'deepseek/flash', 'low'],
     ['deepseek', 'deepseek-flash', null, 'low'],
     ['deepseek', 'deepseek-flash', 'deepseek/deepseek-flash:high', 'high'],
     ['openrouter', 'meta/muse-ember-1.1', 'openrouter/tencent/hy4.1-flash', 'low'],
@@ -3841,7 +3842,7 @@ test('Pi workload selects review effort independently of the active build model'
     t.after(workspace.cleanup);
     const reviewers = scriptReviewers();
     const { session } = await runV2PiSession({
-      workspace, reviewers, provider, modelId, otherModelIds: ['tencent/hy4.1-flash'],
+      workspace, reviewers, provider, modelId, otherModelIds: provider === 'openrouter' ? ['tencent/hy4.1-flash'] : [],
       thinkingLevel: 'high', prompts: ['Add a /metrics route'], responses: [addRoute, complete()],
       env: { MODULATOR_ROLE: 'build' }, config: override ? { review_model: override } : {},
     });
@@ -3879,6 +3880,20 @@ test('Pi workload review respects a direct model suffix', async t => {
     workspace, thinkingLevel: 'off', env: { MODULATOR_ROLE: 'review' },
   });
   assert.equal(direct.session.thinkingLevel, 'off');
+});
+
+// node --test --test-name-pattern='Pi workload standalone review' test/v2-e2e.test.mjs
+test('Pi workload standalone review preserves an explicit level on a model pattern', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const argv = process.argv;
+  t.after(() => { process.argv = argv; });
+  process.argv = [...argv, '--provider', 'deepseek', '--model', 'flash:high'];
+  const { session } = await runV2PiSession({
+    workspace, provider: 'deepseek', modelId: 'deepseek-flash', thinkingLevel: 'high',
+    env: { MODULATOR_ROLE: 'review' },
+  });
+  assert.equal(session.thinkingLevel, 'high');
 });
 
 test('Pi workload standalone review keeps --thinking while a later build applies its own floor', async t => {

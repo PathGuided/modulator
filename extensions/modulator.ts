@@ -38,6 +38,7 @@ import {
 	isPathOutsideCheckout,
 	sha256Prefixed,
 } from "../src/adapters/pi/index.mjs";
+import { hasReviewThinkingSuffix } from "../src/adapters/pi/in-process-session.mjs";
 import { effectiveReviewVerdict } from "../src/adapters/pi/isolated-review.mjs";
 import {
 	createPiEventStore,
@@ -980,14 +981,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
 			const runReview = options.reviewRunner ?? ((params: any) => {
-				const targetModel = reviewer ? reviewer.model : (params.model ?? formatModelLabel(ctx.model));
-				const reviewThinking = resolveWorkloadThinking(targetModel, "review", pi.getThinkingLevel(), {
-					explicitThinking: reviewer?.thinking ?? null,
-				}).thinking;
+				const buildThinking = pi.getThinkingLevel();
 				return runPiSubsessionReview({
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
-					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking,
+					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}),
+					thinkingForModel: (model: ExtensionContext["model"]) =>
+						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
+							explicitThinking: reviewer?.thinking ?? null,
+						}).thinking,
 					stateDir, recordsDir, eventsDir, modelProfiles, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
@@ -1943,7 +1945,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Role = parseV2Role(chosenRole, "chat");
 				explicitModelSuffix = modelHasThinkingSuffix(argv, ctx.model);
 				// Only a standalone review owns Pi's --thinking flag. An isolated review gets its level from the parent.
-				explicitReviewLevel = v2Role === "review" && (explicitModelSuffix || cliFlagWasPassed(argv, "thinking"));
+				explicitReviewLevel = v2Role === "review" && (
+					explicitModelSuffix || cliFlagWasPassed(argv, "thinking") ||
+					hasReviewThinkingSuffix(piAgent, ctx.modelRegistry, ctx.model, argv)
+				);
 				v2ChatChosen = parseV2Role(chosenRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
