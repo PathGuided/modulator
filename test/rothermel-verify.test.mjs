@@ -102,6 +102,40 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     });
   });
 
+  it('checks each local import against its own module after package imports and exports', t => {
+    const cwd = mkdtempSync(join(tmpdir(), 'modulator-imports-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    writeFileSync(join(cwd, 'queue.js'), 'export default function queue() {}\nexport const limit = 1;\n');
+    writeFileSync(join(cwd, 'queue.d.ts'), [
+      'export type Options = { size: number };',
+      'export type Queue = Options[];',
+      'export const limit: number;',
+      'export default function queue(): Queue;',
+    ].join('\n'));
+    const check = name => {
+      writeFileSync(join(cwd, 'client.ts'), [
+        "import { readFile } from 'node:fs'",
+        "import { expectType } from 'tsd';",
+        "import 'setup';",
+        'export function init() {}',
+        "import type { Queue } from './queue.js';",
+        'import queue, {',
+        '  type Options,',
+        `  ${name} as capacity,`,
+        "} from './queue.js';",
+      ].join('\n'));
+      return evaluateRothermelVerifyGate({
+        cwd, editedSinceCheck: new Set(['client.ts']), lastCheckedContent: new Map(),
+        allEditedSources: new Set(['client.ts']), verifiedTestFiles: new Set(),
+      });
+    };
+    assert.equal(check('limit'), null);
+    assert.match(check('type'), /imports 'type' from 'queue\.js'/);
+    const issue = check('missing');
+    assert.match(issue, /imports 'missing' from 'queue\.js'/);
+    assert.doesNotMatch(issue, /readFile|expectType|Options|Queue/);
+  });
+
   it('flags broken ESM named imports and unrun downstream RDEPS tests, and stays silent on comment-only edits', () => {
     const dir = mkdtempSync(join(tmpdir(), 'modulator-rothermel-'));
     try {
