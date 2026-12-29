@@ -3,7 +3,18 @@
 // controls automatically for the model families where they cleared paired validation,
 // without forcing them onto families where they do not help or regress, and with zero
 // user configuration.
-import { modelFamily } from './model-family.mjs';
+import {
+  DEFAULT_BEHAVIORAL_PROFILES,
+  FALLBACK_BEHAVIORAL_PROFILE,
+  modelFamily,
+  resolveBehavioralProfile,
+} from '../contracts/model-id.mjs';
+
+export {
+  DEFAULT_BEHAVIORAL_PROFILES,
+  FALLBACK_BEHAVIORAL_PROFILE,
+  resolveBehavioralProfile,
+};
 
 export const THINKING_LEVELS = Object.freeze(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 export const WORKLOADS = Object.freeze(['build', 'review', 'witness', 'second_look', 'repair']);

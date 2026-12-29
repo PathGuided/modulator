@@ -284,10 +284,15 @@ export function enforceToolPermissions(adapterAllowedTools, packOrConfig) {
 
 function modelConditionReason(condition, model, normalizedModel) {
   const group = condition?.exclude_group;
-  // The pack does not list a group's models, so say when the group is the cause.
-  const cause = group && !matchesModelCondition({ exclude_group: group }, model)
-    ? `is in the excluded model group "${group}"`
-    : 'does not match rule model condition';
+  // The pack does not list a group's models, so say when the group or behavioral trait is the cause.
+  let cause = 'does not match rule model condition';
+  if (group && !matchesModelCondition({ exclude_group: group }, model)) {
+    cause = `is in the excluded model group "${group}"`;
+  } else if (condition?.exclude_traits && !matchesModelCondition({ exclude_traits: condition.exclude_traits }, model)) {
+    cause = 'is excluded by rule behavioral trait condition';
+  } else if (condition?.traits && !matchesModelCondition({ traits: condition.traits }, model)) {
+    cause = 'does not match required behavioral trait condition';
+  }
   return `model "${model}" (normalized "${normalizedModel}") ${cause}`;
 }
 

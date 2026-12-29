@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:cc5614e3d2746579aaa5959424c965a66acf84841e7ebee88802c93342273d97",
+  "digest": "sha256:8904c3c20934be17d839a84905182e1c24768befc6a48af505641f153e70b972",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -312,9 +312,10 @@
         ],
         "model": {
           "exclude_group": "frontier",
-          "exclude": [
-            "muse-ember*"
-          ]
+          "exclude_traits": {
+            "feedbackStance": "skeptical",
+            "buildTempo": "sprinter"
+          }
         },
         "detector": "shell_rewrote_source"
       },
@@ -346,11 +347,11 @@
         ],
         "model": {
           "exclude_group": "frontier",
-          "exclude": [
-            "hy4*",
-            "hy-*",
-            "hunyuan*"
-          ]
+          "exclude_traits": {
+            "directiveStyle": [
+              "formal_algorithmic"
+            ]
+          }
         },
         "detector": "single_call_streak",
         "params": {
@@ -584,7 +585,12 @@
         "role": "review",
         "verdict": "needs-fix",
         "model": {
-          "exclude_group": "frontier"
+          "exclude_group": "frontier",
+          "exclude_traits": {
+            "directiveStyle": [
+              "formal_algorithmic"
+            ]
+          }
         },
         "detector": "only_test_findings"
       },

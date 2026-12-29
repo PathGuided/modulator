@@ -211,7 +211,7 @@ export async function createReviewShell({
 }
 
 /** A fresh copy of the project with the builder's current changes and the installed dependencies. */
-async function copyProject({ root, baseSha, baseline, scratchDir, signal }) {
+export async function copyProject({ root, baseSha, baseline, scratchDir, signal }) {
   signal.throwIfAborted();
   const workspace = withoutIndexRefresh(() => createIsolatedWorkspace({ cwd: root, scratchDir, sessionId: 'copy', baseSha, baseline }));
   const remove = () => rm(workspace.containerPath, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});

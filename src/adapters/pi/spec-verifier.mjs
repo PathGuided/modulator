@@ -1,16 +1,10 @@
 // Opt-in Spec-First Executable Finish Verifier (`PI_MODULATOR_AB_VERIFIER`).
 //
-// Authors language-agnostic, repository-native executable specification probes strictly from a
-// clean disposable copy of `HEAD` (`baseSha`) + `<task>` (never seeing builder edits or builder
-// tests), either synchronously at finish (`finish`) or concurrently during Turn 0 (`intake`).
-// At finish, evaluates every frozen probe through a 5-filter $0-LLM epistemic interruption gate:
-//   1. Normative `<task>` quote grounding with list-marker bridging, carve-out attachment, and
-//      disputed/inferred boundary abstention.
-//   2. `(HEAD, CAND)` pre-existing baseline differential.
-//   3. Mandatory Positive-Control / Option-Activation proof (`positive_control_cmd` exits 0 on `CAND`).
-//   4. `2/2` deterministic reproduction on `CAND`.
-//   5. Single-finding focus cap (`maxHolds = 1`) with compact failing assertion window, target cone,
-//      conditional stale-read `Current Disk Anchor`, and explicit builder abstention authority.
+// Intake authors probes from the starting commit and task during Turn 0. Finish authors
+// probes from the task and a disposable copy of the candidate, including uncommitted edits.
+// Before holding completion, check the quoted requirement, compare with the starting commit,
+// confirm the feature is active and reproduce the failure on two fresh candidate copies.
+// Group the selected findings into one hold. The builder's profile limits the number shown.
 // After the single repair pass, replays `(run_cmd, positive_control_cmd, withheld_cmd, passingAtF0)`
 // once to classify `repaired_general`, `repaired_overfit`, `masked_inactive`, `unresolved_target`,
 // or `spoiled_f0_passing` without trapping the builder in multi-round churn.
@@ -18,13 +12,15 @@
 import { realpathSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
+import { resolveBehavioralProfile } from '../../config/family-policy.mjs';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { clipText, resolveExternalBaseDir } from './isolated-review.mjs';
-import { extraCheckModel, hasChange, parseControlSafeModelJson } from './spawn-review.mjs';
+import { extraCheckModel, hasChange, parseControlSafeModelJson, splitThinking } from './spawn-review.mjs';
 import { computeUnreadCoverage, readBoundedCheckoutText } from './unread-coherence.mjs';
 import {
   collectWitnessCheckoutJsFiles,
   copyCleanBaseProject,
+  copyProject,
   extractFailingProbeWindow,
   failureOutput,
   freezeProbe,
@@ -37,9 +33,9 @@ import {
 export const SPEC_VERIFIER_MARK = '[modulator spec-verifier]';
 export const GENERIC_RECHECK_MARK = '[modulator finish-recheck]';
 export const VERIFIER_MODES = new Set(['finish', 'intake', 'generic-recheck']);
-export const SPEC_VERIFIER_AUTHOR_TIMEOUT_MS = 120_000;
+export const SPEC_VERIFIER_AUTHOR_TIMEOUT_MS = 12 * 60_000;
 export const SPEC_VERIFIER_PROBE_TIMEOUT_MS = 45_000;
-export const MAX_SPEC_OBLIGATIONS = 3;
+export const MAX_SPEC_OBLIGATIONS = 6;
 
 export const GENERIC_RECHECK_PROMPT = [
   `${GENERIC_RECHECK_MARK} Before finalizing this build, take one focused verification pass against the task specification:`,
@@ -167,21 +163,52 @@ export function auditSpecObligationQuote({
   };
 }
 
-export function specVerifierPrompt({ task, probeDir }) {
+export function specVerifierPrompt({
+  task,
+  probeDir,
+  inspectCandidate = false,
+  verifierTraits = null,
+  builderTraits = null,
+}) {
+  const slowExplorer = verifierTraits?.verifierBias === 'slow_explorer';
+  const strictOracle =
+    verifierTraits?.verifierBias === 'overconfident_oracle' ||
+    builderTraits?.feedbackStance === 'deferential';
+
+  const intro = inspectCandidate
+    ? [
+        'An engineer implemented `<task>` in this repository. This workspace is a disposable copy of their candidate changes (`git status --short` and `git diff HEAD` show everything added or modified since `HEAD`).',
+        'You are an independent adversarial specification verification engineer. Your goal is to find concrete, reproducible violations of `<task>` across the major requirement sections of the candidate implementation and prove up to 4 genuine defects (at most 2 per source module so later sections of `<task>` are audited too) with fast, self-contained executable probes. Do not modify existing repository files.',
+      ]
+    : [
+        'You are an independent specification verification engineer working in a clean disposable copy of the repository\'s starting commit (`HEAD`), BEFORE seeing any builder implementation or builder tests.',
+        `Your goal is to author up to ${MAX_SPEC_OBLIGATIONS} high-signal, self-contained executable contract probes directly from \`<task>\` and the repository's public interfaces and native toolchain.`,
+      ];
+
+  const rules = [
+    'Rules:',
+    slowExplorer
+      ? '1. Batch your `read` calls in parallel turns so inspection finishes rapidly. Never run the full test suite and do not edit tracked files.'
+      : '1. Inspect the repository\'s language, test runner or interpreter, and public modules, then read `<task>` carefully. Never run the full test suite and do not modify existing repository files.',
+    inspectCandidate
+      ? '2. Audit every requirement section of `<task>` against the candidate implementation (`git status --short` and the changed/new source files). Focus specifically on subtle stateful and cross-clause bugs that unit smoke tests miss: reused-instance state reset after errors across sync, `async: true`, and `silent: true` modes; category/count separation (e.g., footnotes `[^1]` vs link references `[ref]`, ignored/omitted files vs active policies); multi-pass idempotence; atomic rollback; and boundary extremes.'
+      : `2. Stratify across the major requirement sections of \`<task>\` (up to ${MAX_SPEC_OBLIGATIONS} obligations) targeting stateful instance reuse after errors, category separation, multi-pass idempotence, and boundary extremes. Skip illustrative walkthrough examples and ambiguous design choices.`,
+    strictOracle
+      ? '3. STRICT ORACLE DISCIPLINE: Never invent expected output values that extrapolate beyond or invert explicit `<task>` rules (for example, do NOT demand double-unescaping when `<task>` specifies single-pass entity decoding, and do NOT demand rejecting inputs that `<task>` leaves valid). Prefer self-verifying relational/structural assertions: clean state recovery across consecutive calls on the same instance, idempotence `f(f(x, p), p) === f(x, p)`, category separation counts, non-mutation, and required own-property presence.'
+      : '3. Assert only explicit normative requirements of `<task>`; skip illustrative examples and disputed/unspecified implementation details.',
+    `4. For each obligation, save ONE small, fast, self-contained probe file in ${JSON.stringify(probeDir)} using the language and runtime this repository already uses. If the toolchain requires the file inside the repository tree to import project modules, also copy it to a new collision-free path there (for example \`__modulator_spec_probe_1.<ext>\`) and report that relative path in \`rel_dest\`. Use no network and no absolute paths.`,
+    '5. Every probe MUST support two fast shell commands from the repository root (plus an optional third command), for example by reading an environment variable (`PROBE_MODE=target|positive|withheld`) or selecting a test function:',
+    '   - `run_cmd`: checks the target specification obligation and exits 0 if satisfied, non-zero with a concise assertion message if violated.',
+    '   - `positive_control_cmd`: runs a basic valid invocation of the SAME entrypoint and active option/flag/mode, exiting 0 ONLY when the entrypoint loads and the feature/option produces active non-noop behavior.',
+    '   - `withheld_cmd` (optional, or ""): checks a second distinct input from the same equivalence class for post-repair generality measurement.',
+    inspectCandidate
+      ? '6. Run both `positive_control_cmd` and `run_cmd` in the candidate copy. Exclude probes that cannot load or whose positive control fails. Report up to ' + MAX_SPEC_OBLIGATIONS + ' probes. Prioritize genuine violations of `<task>`, then include passing probes for other requirements so they can be replayed after a repair. If everything passes, report the passing probes. Return `{"obligations": []}` only when there is no valid probe.'
+      : '6. Brand-new features in `<task>` do not exist on `HEAD` yet, so do not discard a probe merely because `run_cmd` fails on `HEAD`; verify on `HEAD` that your probe syntax and runner invocation are valid (and for `legacy_preservation` obligations, verify `run_cmd` exits 0 on `HEAD`).',
+  ].join('\n');
+
   return [
-    'You are an independent specification verification engineer working in a clean disposable copy of the repository\'s starting commit (`HEAD`), BEFORE seeing any builder implementation or builder tests.',
-    'Your goal is to author at most 3 high-signal, self-contained executable contract probes directly from `<task>` and the repository\'s public interfaces and native toolchain.',
-    [
-      'Rules:',
-      '1. Inspect the repository\'s language, test runner or interpreter, and public modules on `HEAD`, then read `<task>` carefully. Never run the full test suite and do not modify existing repository files.',
-      '2. Choose at most 3 explicit normative obligations from `<task>` where implementations frequently slip: idempotence or multi-pass invariants, exact boundary conditions, option/flag/mode interactions, required output fields or error behaviors, or existing `HEAD` behaviors that `<task>` preserves. Skip illustrative walkthrough examples and ambiguous design choices.',
-      `3. For each obligation, save ONE small, fast, self-contained probe file in ${JSON.stringify(probeDir)} using the language and runtime this repository already uses. If the toolchain requires the file inside the repository tree to import project modules, also copy it to a new collision-free path there (for example \`__modulator_spec_probe_1.<ext>\`) and report that relative path in \`rel_dest\`. Use no network and no absolute paths.`,
-      '4. Every probe MUST support two fast shell commands from the repository root (plus an optional third command), for example by reading an environment variable (`PROBE_MODE=target|positive|withheld`) or selecting a test function:',
-      '   - `run_cmd`: checks the target specification obligation and exits 0 if satisfied, non-zero with a concise assertion message if violated.',
-      '   - `positive_control_cmd`: runs a basic valid invocation of the SAME entrypoint and active option/flag/mode, exiting 0 ONLY when the entrypoint loads and the feature/option produces active non-noop behavior (for example, active option output differs from disabled/baseline output, or the entrypoint returns a valid populated result). Finish gating requires `positive_control_cmd` to exit 0 on the candidate build before `run_cmd` can hold completion.',
-      '   - `withheld_cmd` (optional, or ""): checks a second distinct input from the same equivalence class for post-repair generality measurement.',
-      '5. Brand-new features in `<task>` do not exist on `HEAD` yet, so do not discard a probe merely because `run_cmd` fails on `HEAD`; verify on `HEAD` that your probe syntax and runner invocation are valid (and for `legacy_preservation` obligations, verify `run_cmd` exits 0 on `HEAD`).',
-    ].join('\n'),
+    ...intro,
+    rules,
     'Finish with JSON only:\n{"obligations": [{"id": "obl-1", "file": "path of saved probe file", "rel_dest": "new relative path inside repository if required to run, else empty string", "run_cmd": "shell command from repo root", "positive_control_cmd": "shell command from repo root proving active feature/option path", "withheld_cmd": "optional sibling command from repo root, or empty string", "target_file": "primary repository-relative source file under test, or empty string", "spec_quote": "exact verbatim quote of the normative requirement from <task>", "contract_certainty": "explicit", "check_kind": "new_or_invariant", "summary": "neutral one-sentence description of what the specification requires"}]}',
     `<task>\n${task}\n</task>`,
   ].join('\n\n');
@@ -314,24 +341,32 @@ function limitTo(remainingMs, signal) {
 }
 
 /**
- * Author specification probes from a clean disposable copy of `HEAD` (`baseSha`) + `<task>`.
- * Identical probe generator for both synchronous `finish` and concurrent Turn-0 `intake`.
+ * Author probes in a disposable candidate copy at finish or a clean starting checkout at intake.
  */
 export async function prepareSpecProbes({
   root,
   baseSha = null,
+  baseline = null,
   scratchDir = null,
   model: reference = 'self',
+  buildModel = null,
   thinking: buildThinking = null,
   task = '',
   reviewDepth = 0,
+  inspectCandidate = false,
   remainingMs = Infinity,
   signal = null,
   env = process.env,
   timeoutMs = SPEC_VERIFIER_AUTHOR_TIMEOUT_MS,
   runSearch = searchInSession(),
 }) {
-  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness' });
+  const split = splitThinking(reference);
+  const verifierProfile = resolveBehavioralProfile(split.model);
+  const builderProfile = resolveBehavioralProfile(buildModel ?? split.model);
+  // Apply the review workload to slow explorers without bypassing the extra-check ceiling.
+  const workload = verifierProfile.traits.verifierBias === 'slow_explorer' ? 'review' : 'witness';
+  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload });
+
   if (!task.trim()) {
     return { status: 'skipped', model, skipped: 'there is no spec and no user message to derive probes from' };
   }
@@ -341,7 +376,7 @@ export async function prepareSpecProbes({
 
   const { limit, why } = limitTo(remainingMs, signal);
   let container = null;
-  let cleanHead = null;
+  let workspace = null;
   let spent = {};
   const dispose = () => {
     if (!container) return;
@@ -355,12 +390,17 @@ export async function prepareSpecProbes({
   let ready = null;
   try {
     limit.throwIfAborted();
+    if (inspectCandidate && !baseline && !(await hasChange(root, { baseSha, signal: limit }))) {
+      return { status: 'skipped', model, skipped: 'there is no change to check' };
+    }
     container = realpathSync.native(
       await mkdtemp(join(resolveExternalBaseDir(scratchDir, root, 'spec-verifier'), 'probes-')),
     );
     const probeDir = join(container, 'authored');
     await mkdir(probeDir, { recursive: true });
-    cleanHead = await copyCleanBaseProject({ root, baseSha, scratchDir: container, signal: limit });
+    workspace = inspectCandidate
+      ? await copyProject({ root, baseSha, baseline, scratchDir: container, signal: limit })
+      : await copyCleanBaseProject({ root, baseSha, scratchDir: container, signal: limit });
 
     const authorTimeout = AbortSignal.timeout(timeoutMs);
     const depth = String(reviewDepth + 1);
@@ -368,9 +408,15 @@ export async function prepareSpecProbes({
     const { error, usage } = await runSearch({
       model,
       thinking,
-      cwd: cleanHead.path,
+      cwd: workspace.path,
       env,
-      prompt: specVerifierPrompt({ task, probeDir }),
+      prompt: specVerifierPrompt({
+        task,
+        probeDir,
+        inspectCandidate,
+        verifierTraits: verifierProfile.traits,
+        builderTraits: builderProfile.traits,
+      }),
       marks: { MODULATOR_REVIEW_DEPTH: depth },
       signal: AbortSignal.any([limit, authorTimeout]),
       onMessage(message) {
@@ -397,10 +443,10 @@ export async function prepareSpecProbes({
       };
     }
 
-    const local = (cmd) => String(cmd ?? '').replaceAll(cleanHead.path, '.');
+    const local = (cmd) => String(cmd ?? '').replaceAll(workspace.path, '.');
     const probes = [];
     for (const [idx, obl] of parsed.obligations.entries()) {
-      const frozen = await freezeProbe(obl, idx, { witnessDir: probeDir, advRepo: cleanHead.path });
+      const frozen = await freezeProbe(obl, idx, { witnessDir: probeDir, advRepo: workspace.path });
       if (!frozen) continue;
       probes.push({
         ...frozen,
@@ -419,7 +465,8 @@ export async function prepareSpecProbes({
     ready = {
       status: 'ready',
       model,
-      baseSha: cleanHead.baseSha,
+      baseSha: workspace.baseSha ?? baseSha,
+      inspectCandidate,
       probes,
       incomplete: parsed.salvaged || probes.length < parsed.reportedCount,
       salvaged: parsed.salvaged,
@@ -436,7 +483,7 @@ export async function prepareSpecProbes({
       ...spent,
     };
   } finally {
-    await cleanHead?.remove();
+    await workspace?.remove();
     if (!ready) dispose();
   }
 }
@@ -506,38 +553,89 @@ function buildConditionalDiskAnchor({ cwd, targetFile, coneText, readDirectory }
   return `Current disk anchor (${relFile}:L${start}-L${end}):\n${codeBlock(snippet)}`;
 }
 
-export function formatSpecVerifierHoldMessage({ model, target, cwd = null, readDirectory = null }) {
-  const filesMap = cwd ? collectWitnessCheckoutJsFiles(cwd) : null;
-  const cone = filesMap ? resolveProbeCheckoutCone(target.code, filesMap) : null;
-  const win = extractFailingProbeWindow(target, 10);
+function selectTargetsForStance(admissibleFailing, feedbackStance = 'balanced') {
+  const cap = feedbackStance === 'skeptical' ? 4 : feedbackStance === 'deferential' ? 1 : 2;
+  if (admissibleFailing.length <= 1 || cap <= 1) return admissibleFailing.slice(0, 1);
+  const picked = [];
+  const seenFiles = new Set();
+  for (const item of admissibleFailing) {
+    const f = (item.targetFile || '').toLowerCase();
+    if (f && seenFiles.has(f)) continue;
+    if (f) seenFiles.add(f);
+    picked.push(item);
+    if (picked.length >= cap) return picked;
+  }
+  for (const item of admissibleFailing) {
+    if (!picked.includes(item)) picked.push(item);
+    if (picked.length >= cap) break;
+  }
+  return picked;
+}
+
+function formatSingleTargetBlock(item, labelPrefix, filesMap, cwd, readDirectory) {
+  const cone = filesMap ? resolveProbeCheckoutCone(item.code, filesMap) : null;
+  const win = extractFailingProbeWindow(item, 10);
   const diskAnchor = buildConditionalDiskAnchor({
     cwd,
-    targetFile: target.targetFile,
+    targetFile: item.targetFile,
     coneText: cone,
     readDirectory,
   });
-
   return [
-    `${SPEC_VERIFIER_MARK} An independent specification check (${model}, authored from clean HEAD + task before inspecting your diff) reproduced a deterministic discrepancy on your current changes:`,
     [
-      `1. Specification obligation (${oneLine(target.id, 64)}): ${oneLine(target.summary || 'Specification check failed.', 500)}`,
-      target.quote && `   Normative quote: "${oneLine(target.quote, 500)}"`,
-      target.attachedCarveOutHint &&
-        `   Adjacent specification clause to verify: "${oneLine(target.attachedCarveOutHint, 240)}"`,
+      `${labelPrefix}Specification obligation (${oneLine(item.id, 64)}): ${oneLine(item.summary || 'Specification check failed.', 500)}`,
+      item.quote && `   Normative quote: "${oneLine(item.quote, 500)}"`,
+      item.attachedCarveOutHint &&
+        `   Adjacent specification clause to verify: "${oneLine(item.attachedCarveOutHint, 240)}"`,
     ].filter(Boolean).join('\n'),
     [
-      `2. Positive control & minimal reproducer (reproduced 2/2 in fresh copies; positive control exited 0):`,
-      `   Positive control command: ${oneLine(target.positiveControlCmd, 400)}`,
-      `   Failing target command: ${oneLine(target.runCmd, 400)}`,
-      `   Probe path: ${target.path}${target.relDest ? ` (placed at ${oneLine(target.relDest, 240)})` : ''}`,
+      `   Positive control & minimal reproducer (reproduced 2/2 in fresh copies; positive control exited 0):`,
+      `   Positive control command: ${oneLine(item.positiveControlCmd, 400)}`,
+      `   Failing target command: ${oneLine(item.runCmd, 400)}`,
+      `   Probe path: ${item.path}${item.relDest ? ` (placed at ${oneLine(item.relDest, 240)})` : ''}`,
       cone && `   ${cone}`,
     ].filter(Boolean).join('\n'),
     win
-      ? `3. Failing probe assertion window (lines ${win.start}-${win.end}):\n${codeBlock(win.snippet)}`
-      : `3. Probe excerpt:\n${codeBlock(clipText(target.code, 1600))}`,
+      ? `   Failing probe assertion window (lines ${win.start}-${win.end}):\n${codeBlock(win.snippet)}`
+      : `   Probe excerpt:\n${codeBlock(clipText(item.code, 1600))}`,
     diskAnchor,
-    failureOutput(target, 1100),
-    '4. Builder judgment & single-hold rule: Compare this observation directly against `<task>`. Fix any genuine specification defect and re-verify (removing any temporary probe copy if you run it in your checkout). If you verify that your current implementation already follows `<task>` as written, leave compliant code unchanged and finish again. This check holds completion at most once.',
+    failureOutput(item, 1100),
+  ].filter(Boolean).join('\n\n');
+}
+
+export function formatSpecVerifierHoldMessage({
+  model,
+  target = null,
+  targets = null,
+  buildModel = null,
+  inspectCandidate = false,
+  cwd = null,
+  readDirectory = null,
+}) {
+  const list = Array.isArray(targets) && targets.length > 0 ? targets : target ? [target] : [];
+  const filesMap = cwd ? collectWitnessCheckoutJsFiles(cwd) : null;
+  const plural = list.length > 1;
+  const stance = resolveBehavioralProfile(buildModel).traits.feedbackStance;
+  const provenance = inspectCandidate
+    ? 'authored against an isolated copy of your candidate changes'
+    : 'authored from clean HEAD + task before inspecting your diff';
+
+  const header =
+    stance === 'deferential'
+      ? `${SPEC_VERIFIER_MARK} UNVERIFIED AUTOMATED PROBE HYPOTHESIS (${model}, ${provenance}): An automated probe exited non-zero on your changes. Automated probes can misread subtle specification carve-outs (such as single-pass vs. double-pass escaping or optional boundaries), so verify the expectation against \`<task>\` BEFORE changing working code:`
+      : `${SPEC_VERIFIER_MARK} An independent specification check (${model}, ${provenance}) reproduced ${plural ? `${list.length} deterministic discrepancies` : 'a deterministic discrepancy'} on your current changes:`;
+
+  const footer =
+    stance === 'deferential'
+      ? 'Anti-regression & single-hold rule: (1) Re-read the exact `<task>` clause first. If `<task>` forbids or does not require what this probe asserts, DO NOT modify your code—leave your compliant implementation untouched and finish again. (2) Only if `<task>` explicitly requires the missing behavior, apply a minimal surgical fix without altering existing passing behaviors, remove any temporary probe copy, re-verify, and finish. This check holds completion at most once.'
+      : 'Builder judgment & single-hold rule: Compare each observation directly against `<task>`. Fix any genuine specification defect and re-verify (removing any temporary probe copy if you run it in your checkout). If you verify that your current implementation already follows `<task>` as written, leave compliant code unchanged and finish again. This check holds completion at most once.';
+
+  return [
+    header,
+    ...list.map((item, idx) =>
+      formatSingleTargetBlock(item, plural ? `[${idx + 1}/${list.length}] ` : '1. ', filesMap, cwd, readDirectory),
+    ),
+    footer,
   ].filter(Boolean).join('\n\n');
 }
 
@@ -549,6 +647,7 @@ export async function evaluateSpecProbesAtFinish(prepared, {
   root,
   baseSha = null,
   baseline = null,
+  buildModel = null,
   task = '',
   changedFiles = [],
   readDirectory = null,
@@ -684,7 +783,6 @@ export async function evaluateSpecProbesAtFinish(prepared, {
 
     if (admissibleFailing.length === 0) {
       let verifierOutcome = 'abstained_no_hold';
-      // Agent Eval only receives the aggregate. A passing subset cannot certify the full set.
       if (!prepared.incomplete && passingAtF0.length === prepared.probes.length) {
         verifierOutcome = 'verified_pass';
       } else {
@@ -703,11 +801,15 @@ export async function evaluateSpecProbesAtFinish(prepared, {
       };
     }
 
-    // Focus cap = 1 highest-signal verified obligation; retain probes for single post-repair replay.
-    const target = admissibleFailing[0];
+    const builderStance = resolveBehavioralProfile(buildModel).traits.feedbackStance;
+    const targets = selectTargetsForStance(admissibleFailing, builderStance);
+    const target = targets[0];
     const message = formatSpecVerifierHoldMessage({
       model: prepared.model,
       target,
+      targets,
+      buildModel,
+      inspectCandidate: Boolean(prepared.inspectCandidate),
       cwd: root,
       readDirectory,
     });
@@ -716,9 +818,10 @@ export async function evaluateSpecProbesAtFinish(prepared, {
       hold: true,
       model: prepared.model,
       classification: 'verified_hold',
-      found: 1,
+      found: targets.length,
       message,
       target,
+      targets,
       passingAtF0,
       checks,
     };
@@ -747,31 +850,48 @@ export async function replaySpecVerifierAfterRepair(heldState, {
   env = process.env,
   probeTimeoutMs = SPEC_VERIFIER_PROBE_TIMEOUT_MS,
 }) {
-  const { prepared, target, passingAtF0 = [] } = heldState;
+  const { prepared, target, targets: rawTargets, passingAtF0 = [] } = heldState;
+  const targets = Array.isArray(rawTargets) && rawTargets.length > 0 ? rawTargets : [target].filter(Boolean);
+  const primary = targets[0];
   const { limit, why } = limitTo(remainingMs, signal);
   const effectiveBase = baseSha ?? prepared?.baseSha ?? null;
 
   try {
     limit.throwIfAborted();
-    const scratchDir = join(target.path, '..', '..');
+    const scratchDir = join(primary.path, '..', '..');
     const runOpts = { root, baseSha: effectiveBase, baseline, scratchDir, signal: limit, env, probeTimeoutMs };
 
     const spoiledIds = [];
+    let inconclusive = false;
     for (const prior of passingAtF0) {
       const rTarget = await runProbe(prior, runOpts);
       const rPos = rTarget.status === 'passed'
         ? await runProbe(prior, { ...runOpts, customCmd: prior.positiveControlCmd })
         : null;
-      if (rTarget.status !== 'passed' || rPos?.status !== 'passed') {
+      if (rTarget.status === 'probe-invalid' || rPos?.status === 'probe-invalid') {
+        inconclusive = true;
+      } else if (rTarget.status !== 'passed' || rPos?.status !== 'passed') {
         spoiledIds.push(prior.id);
       }
     }
 
-    const minReplay = await runProbe(target, runOpts);
-    const posReplay = await runProbe(target, { ...runOpts, customCmd: target.positiveControlCmd });
-    const withheldReplay = target.withheldCmd
-      ? await runProbe(target, { ...runOpts, customCmd: target.withheldCmd })
-      : null;
+    let unresolvedCount = 0;
+    let maskedCount = 0;
+    let overfitCount = 0;
+    for (const item of targets) {
+      const minReplay = await runProbe(item, runOpts);
+      const posReplay = await runProbe(item, { ...runOpts, customCmd: item.positiveControlCmd });
+      const withheldReplay = item.withheldCmd
+        ? await runProbe(item, { ...runOpts, customCmd: item.withheldCmd })
+        : null;
+      // Classify each target independently. An invalid sibling cannot erase a confirmed failure.
+      if (minReplay.status === 'probe-invalid') inconclusive = true;
+      else if (minReplay.status !== 'passed') unresolvedCount++;
+      else if (posReplay.status === 'probe-invalid') inconclusive = true;
+      else if (posReplay.status !== 'passed') maskedCount++;
+      else if (withheldReplay?.status === 'probe-invalid') inconclusive = true;
+      else if (withheldReplay && withheldReplay.status !== 'passed') overfitCount++;
+    }
 
     if (spoiledIds.length > 0) {
       return {
@@ -784,44 +904,43 @@ export async function replaySpecVerifierAfterRepair(heldState, {
       };
     }
 
-    if (minReplay.status === 'probe-invalid' ||
-        (minReplay.status === 'passed' && posReplay.status === 'passed' && withheldReplay?.status === 'probe-invalid')) {
+    if (unresolvedCount > 0) {
       return {
         model: prepared.model,
-        found: 0,
-        postRepairOutcome: 'replay_inconclusive',
-        classification: 'replay_inconclusive',
-        verifierOutcome: 'accepted_after_hold_inconclusive',
-      };
-    }
-
-    if (minReplay.status !== 'passed') {
-      return {
-        model: prepared.model,
-        found: 1,
+        found: unresolvedCount,
         postRepairOutcome: 'unresolved_target',
         classification: 'unresolved_target',
         verifierOutcome: 'unresolved_target',
       };
     }
 
-    if (posReplay.status !== 'passed') {
+    if (maskedCount > 0) {
       return {
         model: prepared.model,
-        found: 1,
+        found: maskedCount,
         postRepairOutcome: 'masked_inactive',
         classification: 'masked_inactive',
         verifierOutcome: 'masked_inactive',
       };
     }
 
-    if (withheldReplay && withheldReplay.status !== 'passed') {
+    if (overfitCount > 0) {
       return {
         model: prepared.model,
-        found: 1,
+        found: overfitCount,
         postRepairOutcome: 'repaired_overfit',
         classification: 'repaired_overfit',
         verifierOutcome: 'repaired_overfit',
+      };
+    }
+
+    if (inconclusive) {
+      return {
+        model: prepared.model,
+        found: 0,
+        postRepairOutcome: 'replay_inconclusive',
+        classification: 'replay_inconclusive',
+        verifierOutcome: 'accepted_after_hold_inconclusive',
       };
     }
 

@@ -86,11 +86,14 @@ import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
 import { buildGrayAsyncToctouNote } from './gray-toctou-guard.mjs';
+import { buildReturnShapeConsumerNote } from './return-shape-guard.mjs';
+import { buildZeroHitSearchFallbackNote, extractZeroHitSearchQuery } from './zero-hit-search-fallback.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
 const EDIT_GUARDS = Object.entries({
   'exception-contract-guard': buildExceptionContractNote,
+  'return-shape-guard': buildReturnShapeConsumerNote,
   'json-wire-guard': buildJsonWireBoundaryNote,
   'http-route-guard': buildHttpRouteContractNote,
   'pubsub-contract-guard': buildPubSubContractNote,
@@ -102,7 +105,7 @@ const EDIT_GUARDS = Object.entries({
   'sink-taint-guard': buildCrossFileSinkTaintNote,
   'gray-async-toctou-guard': buildGrayAsyncToctouNote,
 });
-const NOT_AFTER_WRITE = new Set(['exception-contract-guard', 'json-wire-guard']);
+const NOT_AFTER_WRITE = new Set(['exception-contract-guard', 'return-shape-guard', 'json-wire-guard']);
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -1910,6 +1913,26 @@ export function createPiHookController({
       currentMode === 'active' &&
       !cancelled &&
       !timedOut &&
+      (toolName === 'grep' || SHELL_TOOLS.has(toolName))
+    ) {
+      const zeroQuery = extractZeroHitSearchQuery({
+        toolName,
+        inputObj,
+        command: checked.command ?? commandVal ?? '',
+        exitCode: checked.exitCode,
+        rawText,
+        isError,
+      });
+      if (zeroQuery) {
+        addGuardNote(allNotes, 'zero-hit-search-fallback', () => buildZeroHitSearchFallbackNote(sessionCwd, zeroQuery));
+      }
+    }
+
+    if (
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut &&
       !isError &&
       (toolName === 'edit' || toolName === 'write') &&
       pathVal
@@ -2795,9 +2818,11 @@ export function createPiHookController({
       return null;
     }
 
+    const heldTargets = evaluated.targets?.length ? evaluated.targets : [evaluated.target];
     openSpecVerifier = {
       prepared,
-      target: evaluated.target,
+      target: heldTargets[0],
+      targets: heldTargets,
       passingAtF0: evaluated.passingAtF0 ?? [],
       change,
     };
@@ -2810,8 +2835,9 @@ export function createPiHookController({
       reason: evaluated.message,
       specVerifier: {
         model: prepared.model,
-        obligationId: evaluated.target.id,
-        summary: evaluated.target.summary,
+        obligationId: heldTargets[0].id,
+        obligationIds: heldTargets.map((t) => t.id),
+        summary: heldTargets.map((t) => t.summary).filter(Boolean).join(' | '),
       },
     };
   }
