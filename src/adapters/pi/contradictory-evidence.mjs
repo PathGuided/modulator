@@ -5,7 +5,9 @@
 // Pure Node >=22.19 ESM, deterministic, $0-LLM.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
+import { auditCommand } from '../../junior-protocol.mjs';
 import { testCaseName, testCheckKey } from '../../shell-command.mjs';
 
 const DEFAULT_GIT_DIFF_TIMEOUT_MS = 5_000;
@@ -112,14 +114,14 @@ function buildBoundedDiffExcerpt(sectionText, maxChars = 900) {
   return kept.join('\n');
 }
 
-function runCleanGitDiff(cwd, baseRef, timeoutMs) {
+function runGit(cwd, args, timeoutMs) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
   );
   env.GIT_OPTIONAL_LOCKS = '0';
   return execFileSync(
     'git',
-    ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '-U1', baseRef || 'HEAD', '--'],
+    args,
     {
       cwd,
       env,
@@ -129,6 +131,44 @@ function runCleanGitDiff(cwd, baseRef, timeoutMs) {
       stdio: ['ignore', 'pipe', 'ignore'],
     },
   );
+}
+
+// A one-line diff often omits the attribute on a multiline Rust test.
+// Look up the enclosing function in the original file only for removed assertions.
+function rustTestLines(sec, cwd, baseRef, path, timeoutMs) {
+  const marker = /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:tokio::)?test)\s*\]|\bmod\s+tests\b/;
+  const lines = [];
+  let original;
+  for (const hunk of sec.split(/^@@ /m).slice(1)) {
+    const body = hunk.split('\n').slice(1);
+    if (marker.test(hunk)) {
+      lines.push(...body);
+      continue;
+    }
+    if (!cwd || !body.some(line => line.startsWith('-') && RE_CODE_EXPECTATION_LINE.test(line))) continue;
+    if (!original) {
+      try {
+        original = runGit(cwd, ['show', '--no-textconv', (baseRef || 'HEAD') + ':' + path], timeoutMs).split('\n');
+      } catch {
+        continue;
+      }
+    }
+    let index = Number(/^-(\d+)/.exec(hunk)?.[1]) - 1;
+    for (const line of body) {
+      if (line.startsWith('+')) continue;
+      if (line.startsWith('-') && RE_CODE_EXPECTATION_LINE.test(line)) {
+        let fn = index;
+        while (fn >= 0 && !/^\s*(?:pub\s+)?(?:async\s+)?fn\s/.test(original[fn])) fn--;
+        while (fn > 0 && /^\s*#\[/.test(original[fn - 1])) fn--;
+        if (fn >= 0 && marker.test(original.slice(fn, index + 1).join('\n'))) {
+          lines.push(...body);
+          break;
+        }
+      }
+      if (/^[ -]/.test(line)) index++;
+    }
+  }
+  return lines;
 }
 
 /**
@@ -144,7 +184,9 @@ export function inspectModifiedHeadTestFiles(
   let patch = diffText;
   if (typeof patch !== 'string') {
     try {
-      patch = runCleanGitDiff(cwd, baseRef, timeoutMs);
+      patch = runGit(cwd, [
+        'diff', '--no-ext-diff', '--no-textconv', '--no-color', '-U1', baseRef || 'HEAD', '--',
+      ], timeoutMs);
     } catch {
       return [];
     }
@@ -164,18 +206,8 @@ export function inspectModifiedHeadTestFiles(
 
     const isTestFile = isBaselineTestFilePath(oldPath);
     const isGoldenOrSnapshot = isTestFile && RE_GOLDEN_OR_SNAPSHOT_TEST_PATH.test(oldPath);
-    const isRustInlineTest =
-      !isTestFile && oldPath.endsWith('.rs') && /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:tokio::)?test)\s*\]|\bmod\s+tests\b/.test(sec);
-    if (!isTestFile && !isRustInlineTest) continue;
-
-    // For inline Rust test modules, restrict inspection to hunks that touch test blocks.
-    const candidateLines = isRustInlineTest
-      ? sec
-          .split(/^@@ /m)
-          .slice(1)
-          .filter((hunk) => /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:tokio::)?test)\s*\]|\bmod\s+tests\b/.test(hunk))
-          .flatMap((hunk) => hunk.split('\n').slice(1))
-      : lines;
+    if (!isTestFile && !oldPath.endsWith('.rs')) continue;
+    const candidateLines = isTestFile ? lines : rustTestLines(sec, cwd, baseRef, oldPath, timeoutMs);
 
     const addedCounts = new Map();
     const removedRaw = [];
@@ -209,6 +241,7 @@ export function inspectModifiedHeadTestFiles(
 
     results.push({
       path: oldPath,
+      diffDigest: createHash('sha256').update(sec).digest('hex'),
       netRemovedCount: netRemoved.length,
       removedExpectations: netRemoved.slice(0, 6),
       diffExcerpt: buildBoundedDiffExcerpt(sec, 900),
@@ -233,7 +266,7 @@ function checkCorrelatesWithTestFile(check, failureExcerpt, testFilePath) {
   return false;
 }
 
-// Sanitize shell commands before forwarding into review prompts across providers.
+// Local builder reminder only. Reviewer prompts use the certification allowlist.
 function safeDisplayCommand(command) {
   const clean = String(command ?? '').trim().replace(/\s+/g, ' ');
   if (!clean) return '[unknown command]';
@@ -277,6 +310,7 @@ export function createContradictoryEvidenceTracker() {
           checkKey: key,
           command,
           family: runnerFamily(command),
+          directory: /^cd\s+(\S+)\s*&&/.exec(command)?.[1] ?? '.',
           isStaticOnly: isStaticOnlyCommand(command),
           isNarrowSelector: hasNarrowTestSelector(command),
           isFullSuite: isFullSuiteTestCommand(command),
@@ -300,10 +334,11 @@ export function createContradictoryEvidenceTracker() {
         seq,
         turn,
         passed: Boolean(tr.passed),
-        revisionSha256: tr.revision_sha256 ?? gitRevision ?? null,
+        // Stack checks may carry a package digest. Finish compares repository revisions.
+        revisionSha256: gitRevision ?? tr.revision_sha256 ?? null,
         failedCases,
         passedCases,
-        casesOmitted: Boolean(tr.cases_omitted),
+        casesOmitted: Boolean(tr.cases_omitted) || tr.failed_cases?.length > 12,
         outputExcerpt: tr.passed ? '' : String(outputExcerpt ?? '').slice(0, 420),
       });
       if (entry.runs.length > MAX_RUNS_PER_CHECK) {
@@ -338,35 +373,23 @@ export function createContradictoryEvidenceTracker() {
     remainingGaps = null,
     diffText = null,
   } = {}) {
-    const reconciledSet = new Set(
-      (Array.isArray(reconciledTestFiles) ? reconciledTestFiles : [...reconciledTestFiles]).map((p) =>
-        String(p ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, ''),
-      ),
-    );
+    const reconciliations = new Map([...reconciledTestFiles].map(rec => [rec.test_file, rec]));
     const retiredSet = new Set(Array.isArray(retiredChecks) ? retiredChecks : [...retiredChecks]);
 
     const modifiedHeadTests = inspectModifiedHeadTestFiles(cwd, { baseRef, diffText });
-    const unreconciledHeadTestEdits = modifiedHeadTests.filter((m) => !reconciledSet.has(m.path));
-    const reconciledHeadTestEdits = modifiedHeadTests.filter((m) => reconciledSet.has(m.path));
-
-    // Track which runner families have a passing full-suite run on the current revision.
-    const fullSuiteGreenFamilies = new Set();
-    let anyNarrowGreenSeq = -1;
-    for (const entry of checks.values()) {
-      if (entry.isStaticOnly) continue;
-      const last = entry.runs.at(-1);
-      if (!last?.passed) continue;
-      if (entry.isNarrowSelector) {
-        anyNarrowGreenSeq = Math.max(anyNarrowGreenSeq, last.seq);
-      }
-      if (
-        entry.isFullSuite &&
-        entry.family &&
-        (!currentRevision || !last.revisionSha256 || last.revisionSha256 === currentRevision)
-      ) {
-        fullSuiteGreenFamilies.add(entry.family);
-      }
+    const unreconciledHeadTestEdits = [];
+    const reconciledHeadTestEdits = [];
+    for (const edit of modifiedHeadTests) {
+      const rec = reconciliations.get(edit.path);
+      if (rec?.diffDigest === edit.diffDigest) {
+        reconciledHeadTestEdits.push({ ...edit, specQuote: rec.spec_quote });
+      } else unreconciledHeadTestEdits.push(edit);
     }
+
+    const greenChecks = [...checks.values()].filter(entry => {
+      const last = entry.runs.at(-1);
+      return !entry.isStaticOnly && last.passed && (!currentRevision || last.revisionSha256 === currentRevision);
+    });
 
     const byDisposition = {
       resolved_by_prod_fix: [],
@@ -385,25 +408,24 @@ export function createContradictoryEvidenceTracker() {
       const firstFail = failedRuns[0];
       const latestFail = failedRuns.at(-1);
       const lastRun = entry.runs.at(-1);
-      const passedRevs = new Set(
-        entry.runs
-          .filter((r) => r.passed && r.revisionSha256)
-          .map((r) => r.revisionSha256),
-      );
-      const sameRevFlaky = failedRuns.some((r) => r.revisionSha256 && passedRevs.has(r.revisionSha256));
+      const related = greenChecks.filter(other => other !== entry && entry.family &&
+        other.family === entry.family && other.directory === entry.directory &&
+        other.runs.at(-1).seq > latestFail.seq);
+      const narrowerGreenFollowed = !entry.isNarrowSelector && related.some(other => other.isNarrowSelector);
 
       const correlatedHeadEdits = unreconciledHeadTestEdits.filter((te) =>
         checkCorrelatesWithTestFile(entry, latestFail.outputExcerpt || firstFail.outputExcerpt, te.path),
       );
 
-      const coveredByCurrentFullSuite =
-        !entry.isStaticOnly &&
-        Boolean(entry.family && fullSuiteGreenFamilies.has(entry.family)) &&
-        correlatedHeadEdits.length === 0;
+      // A different command only settles this check if the later suite actually
+      // reports the failed cases. A common runner alone does not establish coverage.
+      const coveredByCurrentFullSuite = !entry.isStaticOnly && latestFail.failedCases.length > 0 &&
+        !latestFail.casesOmitted && related.some(other => other.isFullSuite &&
+          latestFail.failedCases.every(name => other.runs.at(-1).passedCases.includes(name)));
 
       const currentRevMatchesLastPass =
         lastRun.passed &&
-        (!currentRevision || !lastRun.revisionSha256 || lastRun.revisionSha256 === currentRevision);
+        (!currentRevision || lastRun.revisionSha256 === currentRevision);
 
       let failedCasesVerified = true;
       if (
@@ -418,14 +440,14 @@ export function createContradictoryEvidenceTracker() {
 
       let disposition;
       if (
-        sameRevFlaky &&
-        (lastRun.passed || (currentRevision && passedRevs.has(currentRevision))) &&
+        currentRevMatchesLastPass && failedCasesVerified &&
+        latestFail.revisionSha256 && latestFail.revisionSha256 === lastRun.revisionSha256 &&
         correlatedHeadEdits.length === 0
       ) {
         disposition = 'transient_flaky_same_revision';
       } else if (
         correlatedHeadEdits.length > 0 &&
-        (lastRun.passed || anyNarrowGreenSeq > firstFail.seq || coveredByCurrentFullSuite)
+        (lastRun.passed || narrowerGreenFollowed || coveredByCurrentFullSuite)
       ) {
         disposition = 'silenced_by_baseline_test_edit';
       } else if (
@@ -437,7 +459,7 @@ export function createContradictoryEvidenceTracker() {
         !entry.isStaticOnly &&
         ((lastRun.passed && (!currentRevMatchesLastPass || !failedCasesVerified)) ||
           (!lastRun.passed && currentRevision && lastRun.revisionSha256 && lastRun.revisionSha256 !== currentRevision) ||
-          (!lastRun.passed && !entry.isNarrowSelector && anyNarrowGreenSeq > latestFail.seq))
+          (!lastRun.passed && narrowerGreenFollowed))
       ) {
         disposition = 'evaded_by_selector_narrowing';
       } else {
@@ -450,7 +472,7 @@ export function createContradictoryEvidenceTracker() {
         disposition,
         firstFailedTurn: firstFail.turn,
         lastTurn: lastRun.turn,
-        narrowerGreenFollowed: !entry.isNarrowSelector && anyNarrowGreenSeq > latestFail.seq,
+        narrowerGreenFollowed,
         failedCases: latestFail.failedCases.length ? latestFail.failedCases : firstFail.failedCases,
         failureExcerpt: latestFail.outputExcerpt || firstFail.outputExcerpt,
         correlatedHeadTestFiles: correlatedHeadEdits.map((e) => e.path),
@@ -492,7 +514,7 @@ export function createContradictoryEvidenceTracker() {
    * 1-shot pre-review finish hold when baseline `HEAD` test expectations were modified without
    * reconciliation or earlier failing test checks were bypassed via narrower selectors / unverified edits.
    */
-  function evaluateFinishHold(snapshot) {
+  function evaluateFinishHold(snapshot, { preview = false } = {}) {
     if (!snapshot || finishHoldsDelivered >= 1) return null;
     const silenced = snapshot.unreconciledHeadTestEdits ?? [];
     const evaded = (snapshot.byDisposition?.evaded_by_selector_narrowing ?? []).filter(
@@ -500,7 +522,7 @@ export function createContradictoryEvidenceTracker() {
     );
     if (silenced.length === 0 && evaded.length === 0) return null;
 
-    finishHoldsDelivered += 1;
+    if (!preview) finishHoldsDelivered += 1;
     const parts = [];
     if (silenced.length > 0) {
       const details = silenced
@@ -603,6 +625,7 @@ export function formatContradictoryEvidenceAuditBlock(snapshot) {
     );
     for (const item of reconciledHeadTestEdits.slice(0, 4)) {
       lines.push(`  * ${item.path} (${item.netRemovedCount} pre-existing line(s) altered)`);
+      if (item.specQuote) lines.push('    Cited requirement: ' + JSON.stringify(item.specQuote.slice(0, 500)));
     }
   }
 
@@ -612,11 +635,8 @@ export function formatContradictoryEvidenceAuditBlock(snapshot) {
     );
     for (const item of silenced.slice(0, 4)) {
       lines.push(
-        `  * ${safeDisplayCommand(item.command)} (first failed turn ${item.firstFailedTurn}${item.failedCases.length ? `; cases: ${item.failedCases.slice(0, 4).join(', ')}` : ''}; modified HEAD tests: ${item.correlatedHeadTestFiles.join(', ')})`,
+        `  * ${auditCommand(item.command)} (first failed turn ${item.firstFailedTurn}; modified HEAD tests: ${item.correlatedHeadTestFiles.join(', ')})`,
       );
-      if (item.failureExcerpt) {
-        lines.push(`    Original failure excerpt: ${JSON.stringify(item.failureExcerpt.slice(0, 240))}`);
-      }
     }
   }
 
@@ -626,11 +646,8 @@ export function formatContradictoryEvidenceAuditBlock(snapshot) {
     );
     for (const item of evaded.slice(0, 5)) {
       lines.push(
-        `  * ${safeDisplayCommand(item.command)} (failed turn ${item.firstFailedTurn}, last run turn ${item.lastTurn}${item.failedCases.length ? `; failed cases: ${item.failedCases.slice(0, 4).join(', ')}` : ''})`,
+        `  * ${auditCommand(item.command)} (failed turn ${item.firstFailedTurn}, last run turn ${item.lastTurn})`,
       );
-      if (item.failureExcerpt) {
-        lines.push(`    Failure excerpt: ${JSON.stringify(item.failureExcerpt.slice(0, 220))}`);
-      }
     }
   }
 
@@ -640,11 +657,8 @@ export function formatContradictoryEvidenceAuditBlock(snapshot) {
     );
     for (const item of abandoned.slice(0, 5)) {
       lines.push(
-        `  * ${safeDisplayCommand(item.command)} (failed turn ${item.lastTurn}${item.failedCases.length ? `; failed cases: ${item.failedCases.slice(0, 4).join(', ')}` : ''})`,
+        `  * ${auditCommand(item.command)} (failed turn ${item.lastTurn})`,
       );
-      if (item.failureExcerpt) {
-        lines.push(`    Failure excerpt: ${JSON.stringify(item.failureExcerpt.slice(0, 240))}`);
-      }
     }
   }
 
@@ -653,13 +667,13 @@ export function formatContradictoryEvidenceAuditBlock(snapshot) {
       '- Unresolved automated verification gates whose refusal limit was exhausted before review (verify directly whether the underlying compile, typecheck, hygiene, or regression defect remains in the code!):',
     );
     for (const g of unresolvedGateChecks.slice(0, 5)) {
-      lines.push(`  * [${g.ruleId}] (${g.reason}): ${g.message}`);
+      lines.push(`  * [${g.ruleId}] (${g.reason})`);
     }
   }
 
   if (flaky.length > 0) {
     lines.push(
-      `- Same-revision transient/flaky checks observed (failed and passed on identical revision without edits — avoid attributing to code regression without reproduction): ${flaky.slice(0, 3).map((f) => safeDisplayCommand(f.command)).join('; ')}`,
+      `- Same-revision transient/flaky checks observed (failed and passed on identical revision without edits — avoid attributing to code regression without reproduction): ${flaky.slice(0, 3).map((f) => auditCommand(f.command)).join('; ')}`,
     );
   }
 

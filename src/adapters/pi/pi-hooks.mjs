@@ -104,11 +104,7 @@ import {
   provisionWorkbenchDir,
 } from './workbench-falsifier.mjs';
 import { createLateSpecRecallTracker } from './late-spec-recall.mjs';
-import {
-  createContradictoryEvidenceTracker,
-  formatContradictoryEvidenceAuditBlock,
-  inspectModifiedHeadTestFiles,
-} from './contradictory-evidence.mjs';
+import { createContradictoryEvidenceTracker } from './contradictory-evidence.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -695,6 +691,8 @@ export function createPiHookController({
     ...(lateSpecRecallThresholds ?? {}),
   });
   const contradictoryEvidence = createContradictoryEvidenceTracker();
+  const evidenceRevision = git => git?.diff_sha256 ??
+    (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
 
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
@@ -1049,7 +1047,7 @@ export function createPiHookController({
       watchStacks();
       const facts = {};
       captureStackObservations({
-        cwd: sessionCwd, eventType: 'start', ...stackSession.contexts(), facts, missing: [], testRuns: [],
+        cwd: sessionCwd, disabledRules: roleDisabledRules(), eventType: 'start', ...stackSession.contexts(), facts, missing: [], testRuns: [],
       });
       noteUntrackedStacks(facts);
     }
@@ -1349,7 +1347,7 @@ export function createPiHookController({
           testRuns: event.observations.test_runs,
           turn: event.turn ?? turn,
           seq: event.seq,
-          gitRevision: git?.diff_sha256 ?? null,
+          gitRevision: evidenceRevision(git),
           outputExcerpt: event.output_excerpt ?? '',
         });
       }
@@ -1601,7 +1599,7 @@ export function createPiHookController({
       callIndex: callIdx,
       turnCallCount: turnCount,
       startedAtMs: clock(),
-      startDigests: stackSession.beforeCall(sessionCwd, toolName, readable, hostTool === 'powershell'),
+      startDigests: stackSession.beforeCall(sessionCwd, toolName, readable, hostTool === 'powershell', { headPackageLock: guardOn('head-package-gate-lock') }),
       prevEditContent,
     });
 
@@ -1662,7 +1660,7 @@ export function createPiHookController({
         tracked.path = extractPathFromInput(deliveryCtx.toolInput, sessionCwd);
         tracked.command = extractCommandFromInput(toolName, deliveryCtx.toolInput);
         const updated = readableCommand(hostTool, tracked.command);
-        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, updated, hostTool === 'powershell');
+        tracked.startDigests = stackSession.beforeCall(sessionCwd, toolName, updated, hostTool === 'powershell', { headPackageLock: guardOn('head-package-gate-lock') });
       }
       // Transformed input already passed adapter.runApprovalCheck inside applyDecision.
       return undefined;
@@ -1827,7 +1825,7 @@ export function createPiHookController({
         testRuns: observations.test_runs,
         turn,
         seq: v2Event.seq,
-        gitRevision: observations.git?.diff_sha256 ?? null,
+        gitRevision: evidenceRevision(observations.git),
         outputExcerpt: outputSummary.output_excerpt ?? '',
       });
       for (const tr of observations.test_runs) {
@@ -2387,7 +2385,7 @@ export function createPiHookController({
           })
         : [];
 
-    let contradictoryEvidenceReason;
+    let contradictoryEvidenceReason, ceSnapshot;
     if (
       !rothermelReason &&
       !lateSpecRecallReason &&
@@ -2399,14 +2397,14 @@ export function createPiHookController({
       const preFinishGit = captureGitObservation(sessionCwd, {
         disabledRules: roleDisabledRules(),
       }).git;
-      const ceSnapshot = contradictoryEvidence.evaluate({
+      ceSnapshot = contradictoryEvidence.evaluate({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
-        currentRevision: preFinishGit?.diff_sha256 ?? null,
+        currentRevision: evidenceRevision(preFinishGit),
         reconciledTestFiles: event.reconciled_baseline_tests ?? [],
         retiredChecks: retiredTestChecks,
       });
-      contradictoryEvidenceReason = contradictoryEvidence.evaluateFinishHold(ceSnapshot);
+      contradictoryEvidenceReason = contradictoryEvidence.evaluateFinishHold(ceSnapshot, { preview: true });
     }
 
     // Witnesses come from another model and from running code, so a review by the build's own model adds little.
@@ -2508,8 +2506,8 @@ export function createPiHookController({
       disabledRules: roleDisabledRules(),
     });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
-    if (role === 'build' && Array.isArray(decision?.remaining_gaps)) {
-      contradictoryEvidence.recordUnresolvedGateChecks(decision.remaining_gaps, activeRevision ?? null);
+    if (role === 'build') {
+      contradictoryEvidence.recordUnresolvedGateChecks(decision?.remaining_gaps ?? [], activeRevision ?? null);
     }
 
     if (sessionId !== attemptSession) {
@@ -2572,6 +2570,7 @@ export function createPiHookController({
     }
 
     if (contradictoryEvidenceReason) {
+      contradictoryEvidence.evaluateFinishHold(ceSnapshot);
       return {
         accepted: false,
         refused: true,
@@ -3451,7 +3450,7 @@ export function createPiHookController({
       return contradictoryEvidence.evaluate({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
-        currentRevision: git?.diff_sha256 ?? null,
+        currentRevision: evidenceRevision(git),
         reconciledTestFiles,
         retiredChecks: retired,
         remainingGaps,

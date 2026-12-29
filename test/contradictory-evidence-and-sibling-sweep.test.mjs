@@ -17,6 +17,7 @@ import {
   inspectModifiedHeadTestFiles,
   isBaselineTestFilePath,
 } from '../src/adapters/pi/index.mjs';
+import { computeElixirInputDigest } from '../src/adapters/pi/observations.mjs';
 import { isGuardEnabled } from '../src/config/builtin-guards.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -172,6 +173,76 @@ test('inspectModifiedHeadTestFiles ignores pure test additions/new files and cat
   assert.match(baseEntry.removedExpectations[0], /assert\.equal\(classify\('A'\), 'A'\)/);
 });
 
+test('a multiline Rust assertion is checked even when the test attribute is outside the hunk', t => {
+  const original = [
+    'fn compute() {', '    let n = 1;', '    assert_eq!(n, 1);', '}',
+    '#[cfg(test)]', 'mod tests {', '    #[test]', '    fn keeps_baseline() {',
+    '        let actual = 1;', '        assert_eq!(actual, 1);', '    }', '}', '',
+  ].join('\n');
+  const { cwd, write } = makeGitProject(t, { 'src/lib.rs': original });
+  write('src/lib.rs', original.replace('n, 1', 'n, 2').replace('actual, 1', 'actual, 2'));
+  assert.deepEqual(inspectModifiedHeadTestFiles(cwd).map(x => x.removedExpectations), [['assert_eq!(actual, 1);']]);
+});
+
+test('only a later pass covering the failing project resolves a failure', () => {
+  const tracker = createContradictoryEvidenceTracker();
+  const observe = (seq, command, passed) => tracker.observeTestRuns({
+    seq, gitRevision: 'repo', testRuns: [{ command, passed, [passed ? 'passed_cases' : 'failed_cases']: ['case'] }],
+  });
+  observe(1, 'cd api && pytest', true);
+  observe(2, 'cd api && pytest tests/login.py', false);
+  observe(3, 'cd web && pytest', true);
+  observe(4, 'cd web && pytest -k smoke', true);
+  const snapshot = tracker.evaluate({ currentRevision: 'repo' });
+  assert.equal(snapshot.byDisposition.abandoned_still_failing.length, 1);
+  assert.equal(tracker.evaluateFinishHold(snapshot), null);
+  observe(5, 'cd api && pytest', true);
+  assert.equal(tracker.evaluate({ currentRevision: 'repo' }).byDisposition.resolved_by_prod_fix.length, 1);
+  observe(6, 'cd api && pytest', false);
+  const reopened = tracker.evaluate({ currentRevision: 'repo' }).byDisposition.abandoned_still_failing;
+  assert.deepEqual(reopened.map(check => check.command), ['cd api && pytest', 'cd api && pytest tests/login.py']);
+});
+
+test('a repaired Mix check compares Git revisions independently of stack digests', () => {
+  const tracker = createContradictoryEvidenceTracker();
+  for (const seq of [1, 2]) tracker.observeTestRuns({
+    seq, gitRevision: 'repo' + seq,
+    testRuns: [{ command: 'mix test', passed: seq === 2, revision_sha256: 'stack' + seq }],
+  });
+  assert.equal(tracker.evaluate({ currentRevision: 'repo2' }).byDisposition.resolved_by_prod_fix.length, 1);
+});
+
+test('review retains failure and gate evidence without inline values, case names or output', () => {
+  const tracker = createContradictoryEvidenceTracker();
+  tracker.observeTestRuns({
+    outputExcerpt: 'private output',
+    testRuns: [{ command: 'LABEL=private npm test', passed: false, failed_cases: ['private case'] }],
+  });
+  const audit = formatContradictoryEvidenceAuditBlock(tracker.evaluate({
+    remainingGaps: [{ rule_id: 'green-checkpoint', message: 'private details' }],
+  }));
+  assert.match(audit, /abandoned_still_failing/);
+  assert.match(audit, /green-checkpoint/);
+  assert.doesNotMatch(audit, /private/);
+});
+
+test('staging a scratch project cannot divert checks or hide changes to a committed manifest', t => {
+  const repo = makeGitProject(t, { 'lib/app.ex': 'original' });
+  repo.write('gateproj/mix.exs', 'scratch');
+  execFileSync('git', ['add', 'gateproj/mix.exs'], { cwd: repo.cwd });
+  const locked = computeElixirInputDigest(repo.cwd);
+  assert.deepEqual(locked.files, ['lib/app.ex']);
+  assert.deepEqual(computeElixirInputDigest(repo.cwd, { headPackageLock: false }).files, ['gateproj/mix.exs']);
+  repo.write('lib/app.ex', 'edited');
+  assert.notEqual(computeElixirInputDigest(repo.cwd).digest, locked.digest);
+  const { cwd, write } = makeGitProject(t, { 'dummy/mix.exs': 'original' });
+  const before = computeElixirInputDigest(cwd);
+  write('dummy/mix.exs', 'edited');
+  for (const headPackageLock of [true, false]) {
+    assert.notEqual(computeElixirInputDigest(cwd, { headPackageLock }).digest, before.digest);
+  }
+});
+
 test('contradictory-evidence tracker classifies all five failure-resolution dispositions accurately', (t) => {
   const { cwd, write } = makeGitProject(t, {
     'src/app.mjs': 'export const run = () => 1;\n',
@@ -272,6 +343,8 @@ test('contradictory-evidence tracker classifies all five failure-resolution disp
   assert.equal(snap.byDisposition.silenced_by_baseline_test_edit.length, 1);
   assert.equal(snap.unresolvedGateChecks.length, 1);
 
+  assert.ok(tracker.evaluateFinishHold(snap, { preview: true }));
+  assert.equal(tracker.getState().finishHoldsDelivered, 0);
   const holdMsg = tracker.evaluateFinishHold(snap);
   assert.match(holdMsg, /tests\/baseline\.test\.mjs/);
   assert.match(holdMsg, /pytest mypy\/test\/testcheck\.py/);
@@ -397,6 +470,20 @@ test('checkProtocolArtifact rejects baseline_tests_intact=true when HEAD test ex
   );
   assert.equal(accepted.ok, true);
   assert.equal(accepted.baselineTestReconciliations.length, 1);
+  for (const source of [null, specText]) {
+    const invalid = structuredClone(accepted.value);
+    invalid.baseline_test_reconciliations[0].spec_quote = source ? '********' : 'invented citation';
+    const result = checkProtocolArtifact('certification', JSON.stringify(invalid), {
+      specText: source, matrixRows, matrixIds: ['REQ-1'], cwd, modifiedHeadTestFiles,
+    });
+    assert.ok(result.issues.some(issue => issue.includes('was not found verbatim')));
+  }
+  const tracker = createContradictoryEvidenceTracker();
+  const snapshot = () => tracker.evaluate({ cwd, reconciledTestFiles: accepted.baselineTestReconciliations });
+  assert.match(formatContradictoryEvidenceAuditBlock(snapshot()), /Legacy output MUST emit/);
+  assert.equal(snapshot().unreconciledHeadTestEdits.length, 0);
+  write('tests/baseline.test.mjs', 'assert.equal(3, 3);\n');
+  assert.equal(snapshot().unreconciledHeadTestEdits.length, 1);
 });
 
 test('sibling-assumption-sweep injects workspace-wide generalization prompts into reviewer and builder repair and honors disabled_rules', async (t) => {

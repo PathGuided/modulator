@@ -31,6 +31,8 @@ Evaluated across `10` 12-file brownfield repositories (`50` independent `REQ-*` 
 | **Muse Ember 1.1** (`meta/muse-ember-1.1`) | `9/10` | **`9/10`** (`+1/-1`) | `49/50` -> **`49/50`** | `10/10` -> **`10/10`** | `0` | `$0.0202` -> `$0.0211` (`-9.1s/attempt`) | `hold` (ceiling `49/50` clauses, `0` false holds) |
 | **Pooled (`40` episodes)** | `16/20` | **`17/20`** | `91/100` -> **`97/100`** (`+6`) | `19/20` -> **`20/20`** | **`0/20`** | — | Zero clean-build overhead; active safety net |
 
+The DeepSeek control completed baseline grading on nine tasks and passed all nine. The Caddy route-budget episode ended before grading, so the 9/10 count includes one ungraded attempt. The pooled control count of 19/20 includes the same attempt.
+
 ## Running the study
 
 `node check.mjs` from this directory uses only the bundled fixtures. Run live trials only in a disposable sandbox with no personal files, narrowly scoped provider access and restricted network egress. Set `MODULATOR_STUDY_SANDBOX=1` there to acknowledge external isolation.

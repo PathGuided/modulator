@@ -984,7 +984,7 @@ export function reconstructVerificationLedger({
 
 // Review can use a different provider. Only forward known test invocations
 // and checkout test paths, never arbitrary shell arguments or inline values.
-function auditCommand(command) {
+export function auditCommand(command) {
   if (typeof command === 'string' && command.length <= 180 &&
       /^(?:node --test(?: tests?\/[\w./-]+\.[cm]?js)?|npx tsc --noEmit|npm test|npm run typecheck|cargo (?:check|test)|mix (?:compile|test)|go test \.\/\.\.\.)$/.test(command)) {
     return command;
@@ -1318,7 +1318,6 @@ export function checkProtocolArtifact(
       const rawBaseRecs = Array.isArray(parsed.value.baseline_test_reconciliations)
         ? parsed.value.baseline_test_reconciliations
         : [];
-      const normSpec = typeof specText === 'string' && specText.trim() ? normalizeSpecSearchText(specText) : null;
       for (const modTest of modifiedHeadTestFiles) {
         const cleanPath = String(modTest?.path ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, '');
         if (!cleanPath) continue;
@@ -1346,7 +1345,7 @@ export function checkProtocolArtifact(
           );
           continue;
         }
-        if (normSpec && !normSpec.includes(normalizeSpecSearchText(quote))) {
+        if (typeof specText !== 'string' || !/[\p{L}\p{N}]/u.test(quote) || !specText.includes(quote)) {
           issues.push(
             `baseline_test_reconciliations for ${cleanPath} spec_quote (${JSON.stringify(quote)}) was not found verbatim in the specification`,
           );
@@ -1354,6 +1353,7 @@ export function checkProtocolArtifact(
         }
         baselineTestReconciliations.push({
           test_file: cleanPath,
+          diffDigest: modTest.diffDigest,
           spec_quote: quote,
           reason,
         });

@@ -1038,7 +1038,18 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, { i
       for (const rel of untrackedRaw.split('\0')) {
         if (rel) all.add(rel);
       }
-      return { root: top, files: [...all], tracked, fromGit: true };
+      // The index includes staged additions. Read HEAD once per scan if a
+      // nested manifest can change ownership. An unborn branch has no owners.
+      let head;
+      const headPaths = () => {
+        if (!head) {
+          const refs = runGit(top, ['rev-parse', '--revs-only', 'HEAD'], timeoutMs).trim();
+          const names = refs ? runGit(top, ['ls-tree', '-r', '-z', '--name-only', refs], timeoutMs) : '';
+          head = new Set(names.split('\0').filter(Boolean));
+        }
+        return head;
+      };
+      return { root: top, files: [...all], tracked, headPaths };
     }
   } catch {
     if (gitCheckout) return null;
@@ -1068,7 +1079,7 @@ function listWorkspaceFilesBounded(root, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, { i
       }
     }
   }
-  return queue.length ? null : { root: realRoot, files, tracked: new Set(), fromGit: false };
+  return queue.length ? null : { root: realRoot, files, tracked: new Set() };
 }
 
 function collectEmitOutputDirs(root, tsconfigRelPaths) {
@@ -1234,7 +1245,7 @@ export function computeElixirInputDigest(cwd, options = {}) {
   const listed = typeof cwd === 'string' && cwd && existsSync(cwd)
     ? listWorkspaceFilesBounded(cwd, options.timeoutMs, { ignoreDirs: new Set(['deps']) })
     : undefined;
-  return digestElixirInputs(listed);
+  return digestElixirInputs(listed, options);
 }
 
 function digestElixirInputs(listed, options) {
@@ -1273,19 +1284,27 @@ function digestInputs(listed, prefix, isInput, tool, baseline, { headPackageLock
   if (!listed) return { missing: `${prefix}_input_digest_incomplete` };
   const paths = listed.files.map(rel => rel.replace(/\\/g, '/')).filter(rel => rel && !hasIgnoredSegment(rel));
   let scopePaths = paths;
-  if (headPackageLock && tool && listed.fromGit && listed.tracked?.size > 0) {
-    const trackedManifests = [...listed.tracked].filter((f) => isProjectManifestForTool(tool, f));
-    const trackedManifestRemoved = trackedManifests.some((f) => !existsSync(join(listed.root, f)));
-    const hasTrackedInputs = [...listed.tracked].some((f) => isInput(f));
-    if (!trackedManifestRemoved) {
-      scopePaths = paths.filter((rel) => {
-        if (listed.tracked.has(rel) || !isProjectManifestForTool(tool, rel)) return true;
-        if (posix.dirname(rel) === '.') return true;
-        if (isScratchSubprojectManifestPath(rel)) return false;
-        // If HEAD had tracked sources for this stack without any project manifest, never let an
-        // untracked nested manifest hijack projectScope and drop the tracked sources.
-        if (hasTrackedInputs && trackedManifests.length === 0) return false;
-        return true;
+  if (headPackageLock && tool && listed.headPaths &&
+      paths.some(path => path.includes('/') && isProjectManifestForTool(tool, path))) {
+    let head;
+    try {
+      head = listed.headPaths();
+    } catch {
+      return { missing: prefix + '_input_digest_incomplete' };
+    }
+    const manifests = [...head].filter(path => isProjectManifestForTool(tool, path));
+    const removed = manifests.some(path => !existsSync(join(listed.root, path)));
+    if (head.size && !removed) {
+      const sources = [...head].filter(path => isInput(path));
+      scopePaths = paths.filter(path => {
+        if (head.has(path) || !isProjectManifestForTool(tool, path)) return true;
+        const dir = posix.dirname(path);
+        if (dir === '.') return true;
+        if (isScratchSubprojectManifestPath(path)) return false;
+        // A new nested root must not take over existing sources or make
+        // unscoped sources disappear. Allow genuinely new sibling packages.
+        if (!manifests.length) return sources.length === 0;
+        return !sources.some(source => source.startsWith(dir + '/'));
       });
     }
   }
@@ -1293,7 +1312,7 @@ function digestInputs(listed, prefix, isInput, tool, baseline, { headPackageLock
     path => existsSync(join(listed.root, path)),
     path => readSmallFileInsideCheckout(listed.root, path, 64 * 1024)?.text, baseline);
   if (scope?.incomplete) return { missing: `${prefix}_input_digest_too_many_projects` };
-  const inputs = paths.filter(rel => isInput(rel) && !isScratchSubprojectManifestPath(rel) &&
+  const inputs = scopePaths.filter(rel => isInput(rel) &&
     (!scope || scope.owner(rel) || (tool === 'go' && posix.basename(rel) === 'go.work')));
   if (scope?.supporting) inputs.push(...scope.supporting);
   const result = hashInputFiles(canonicalPath(listed.root), inputs, prefix, scope && projectSnapshot(scope));
@@ -1308,12 +1327,12 @@ function digestInputs(listed, prefix, isInput, tool, baseline, { headPackageLock
  * Digest the files of each file check that has a command in `command`, before that command runs.
  * Returns a map from the check's prefix to its digest, or null when no check accepts the command.
  */
-export function digestBeforeFileCheck(cwd, checks, command) {
+export function digestBeforeFileCheck(cwd, checks, command, options) {
   const started = checks.filter(check => findFileCheck(check, command, cwd).found.length > 0);
   if (!started.length) return null;
   const listed = listWorkspaceFilesBounded(cwd);
   return new Map(started.map(({ prefix, isInput, tool, projects }) =>
-    [prefix, digestInputs(listed, prefix, isInput, tool, projects?.baseline).digest]));
+    [prefix, digestInputs(listed, prefix, isInput, tool, projects?.baseline, options).digest]));
 }
 
 const RE_PYTEST_PASSED = /^(?:=+ )?(?:\d+ [a-z]+, )*[1-9]\d* passed\b.* in \d+(?:\.\d+)?s\b/m;

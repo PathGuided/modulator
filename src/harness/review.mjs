@@ -72,11 +72,18 @@ Give the code or command output that shows the problem as "evidence", what goes 
 Use "needs-fix" when there is at least one blocking finding.`;
 }
 
-export const REVIEW_PROMPT = reviewPrompt(`Judge whether it does what was asked and what it breaks. Read the surrounding code.
-${REVIEW_AUDIT_GUIDE}
-${SIBLING_ASSUMPTION_REVIEW_GUIDE}
-${INITIAL_REVIEW_BOUNDARY_GUIDE}`);
-export const FOLLOW_UP_REVIEW_PROMPT = reviewPrompt(FOLLOW_UP_AUDIT_GUIDE);
+export function harnessReviewPrompt({ repairReview = false, independentFollowUp = true, siblingSweep = true } = {}) {
+  if (repairReview && !independentFollowUp) return LEGACY_FOLLOW_UP_REVIEW_PROMPT;
+  return reviewPrompt([
+    repairReview ? INDEPENDENT_FOLLOW_UP_NOTE : 'Judge whether it does what was asked and what it breaks. Read the surrounding code.',
+    REVIEW_AUDIT_GUIDE,
+    siblingSweep && SIBLING_ASSUMPTION_REVIEW_GUIDE,
+    INITIAL_REVIEW_BOUNDARY_GUIDE,
+  ].filter(Boolean).join('\n'));
+}
+
+export const REVIEW_PROMPT = harnessReviewPrompt();
+export const FOLLOW_UP_REVIEW_PROMPT = harnessReviewPrompt({ repairReview: true });
 export const LEGACY_FOLLOW_UP_REVIEW_PROMPT = reviewPrompt(LEGACY_FOLLOW_UP_AUDIT_GUIDE);
 
 // The builder has no completion tool here, so it rejects findings in its reply.

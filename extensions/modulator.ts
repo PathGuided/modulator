@@ -609,7 +609,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2MatrixRows: any[] = [];
 		let v2InitialMatrixRows: any[] = [];
 		let v2ReconciledObligations: any[] = [];
-		let v2ReconciledBaselineTests: string[] = [];
+		let v2ReconciledBaselineTests: { test_file: string; spec_quote: string; diffDigest: string }[] = [];
 		let v2LastCertification: any = null;
 		let v2ReconstructedGateRefused = false;
 		const resetV2ObligationLedger = () => {
@@ -1771,13 +1771,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						rows = ` (${check.requirementIds.length} requirements)`;
 						if (params.kind === "matrix") {
 							certification = null;
+							baselineTestRecs = [];
 							matrixIds = check.requirementIds;
 							matrixRows = Array.isArray(check.value?.requirements) ? check.value.requirements : [];
 							reconciliations = check.reconciliations ?? [];
 						}
 						if (params.kind === "certification") {
 							certification = check.value;
-							baselineTestRecs = (check.baselineTestReconciliations ?? []).map((r: any) => r.test_file);
+							baselineTestRecs = check.baselineTestReconciliations ?? [];
 						}
 					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");

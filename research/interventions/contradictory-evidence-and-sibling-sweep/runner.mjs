@@ -947,9 +947,10 @@ export async function runContradictoryEvidenceEpisode({ job, auth }) {
             state.currentMatrixRows = rows;
             state.reconciledObligations = check.reconciliations ?? [];
             state.lastCertification = null;
+            state.reconciledBaselineTests = [];
           } else if (kind === 'certification') {
             state.lastCertification = check.value;
-            state.reconciledBaselineTests = (check.baselineTestReconciliations ?? []).map((r) => r.test_file);
+            state.reconciledBaselineTests = check.baselineTestReconciliations ?? [];
           }
           messages.push({
             role: 'tool',
