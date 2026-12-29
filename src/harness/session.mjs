@@ -93,7 +93,7 @@ export async function runSession({
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
   saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
-  opinions = [], disabledRules = [], useUserConfig = false,
+  opinions = [], disabledRules = [], useUserConfig = false, verifierSearch = undefined,
 }) {
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -142,7 +142,8 @@ export async function runSession({
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview, disabledRules: activeDisabledRules } = await startModulator({
     role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
-    fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook),
+    fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook), task,
+    verifierSearch, verifierLimits: () => ({ spend, signal, remainingMs: remainingMs() }),
     onUserSteer: (text, details) => {
       const message = { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() };
       const key = reminderKey(message, messages.at(-1));
@@ -589,5 +590,6 @@ export async function runSession({
   } finally {
     killGroups(groups);
     witnessCheck?.dispose();
+    await controller.endExtraChecks();
   }
 }

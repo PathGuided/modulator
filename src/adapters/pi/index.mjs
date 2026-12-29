@@ -29,3 +29,18 @@ export {
 } from './observations.mjs';
 
 export { createPiHookController } from './pi-hooks.mjs';
+
+export {
+  GENERIC_RECHECK_MARK,
+  GENERIC_RECHECK_PROMPT,
+  SPEC_VERIFIER_MARK,
+  VERIFIER_MODES,
+  auditSpecObligationQuote,
+  evaluateSpecProbesAtFinish,
+  formatSpecVerifierHoldMessage,
+  parseSpecVerifierReply,
+  prepareSpecProbes,
+  replaySpecVerifierAfterRepair,
+  resolveSpecVerifierConfig,
+  specVerifierPrompt,
+} from './spec-verifier.mjs';

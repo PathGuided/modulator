@@ -975,6 +975,37 @@ test('v2 E2E: a truncated JSON file with comments is reported where it ends, not
   assert.match(run.toolResults[0].reminders.join('\n'), /tsconfig\.json appears truncated .*(?:end of JSON|after array element)/);
 });
 
+// node --test --test-name-pattern='intake authors' test/v2-e2e.test.mjs
+test('intake authors probes with the first user prompt before Pi records it', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const task = 'Add a setup note to the README.';
+  const authors = [];
+  const build = [
+    callTools(['write', { path: 'README.md', content: 'Setup' }]),
+    callTools(['modulator_complete_build', { summary: 'Added setup note' }]),
+  ];
+  const run = await runV2PiSession({
+    workspace, provider: 'fixture', modelId: 'builder',
+    env: {
+      MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet',
+      PI_MODULATOR_AB_VERIFIER: 'intake',
+    },
+    prompts: [task],
+    responses: Array(3).fill(ctx => {
+      const prompt = messageText(ctx.messages.find(message => message.role === 'user'));
+      if (prompt.includes('<task>')) {
+        authors.push(prompt);
+        return piAi.fauxAssistantMessage('{"obligations":[]}');
+      }
+      return build.shift()(ctx);
+    }),
+  });
+  assert.equal(run.toolResults.at(-1).details.ok, true);
+  assert.equal(authors.length, 1);
+  assert.equal(authors[0].split(task).length, 2);
+});
+
 // node --test --test-name-pattern='quiet study keeps' test/v2-e2e.test.mjs
 test('a quiet study keeps the first build patch across a stack reload without calling review', async t => {
   const workspace = makeTempGitRepo();

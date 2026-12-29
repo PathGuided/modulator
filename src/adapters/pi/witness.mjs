@@ -226,6 +226,37 @@ async function copyProject({ root, baseSha, baseline, scratchDir, signal }) {
   }
 }
 
+/** A fresh disposable copy of the clean starting commit (`baseSha` or `HEAD`) with dependencies and zero builder edits. */
+export async function copyCleanBaseProject({ root, baseSha = null, scratchDir = null, signal }) {
+  signal.throwIfAborted();
+  const absCwd = realpathSync.native(root);
+  const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+  gitEnv.GIT_OPTIONAL_LOCKS = '0';
+  const git = async (cwd, args) =>
+    (await execFileAsync('git', args, { cwd, signal, maxBuffer: 64 * 1024 * 1024, env: gitEnv })).stdout;
+  const topRoot = (await git(absCwd, ['rev-parse', '--show-toplevel'])).trim();
+  const base = (baseSha && baseSha.trim()) || (await git(topRoot, ['rev-parse', 'HEAD'])).trim();
+  const container = realpathSync.native(
+    await mkdtemp(join(resolveExternalBaseDir(scratchDir, topRoot, 'spec-verifier'), 'head-')),
+  );
+  const remove = () => rm(container, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+  try {
+    const bareRepo = join(container, 'repo.git');
+    const worktree = join(container, 'worktree');
+    await git(container, ['init', '--bare', '--template=', bareRepo]);
+    await git(bareRepo, ['config', 'core.autocrlf', 'false']);
+    await git(bareRepo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', topRoot, base]);
+    await git(bareRepo, ['worktree', 'add', '--detach', worktree, base]);
+    await copyDependencies(topRoot, worktree, [], signal);
+    const subRel = relative(topRoot, absCwd);
+    const path = realpathSync.native(subRel ? join(worktree, subRel) : worktree);
+    return { path, baseSha: base, remove };
+  } catch (error) {
+    await remove();
+    throw error;
+  }
+}
+
 // ---------------- Probes ----------------
 
 /** The real path of `path` if it is a small regular file inside one of `dirs`, and otherwise null. */
@@ -336,9 +367,13 @@ function restoreProbe({ path, code }) {
 }
 
 /** Run one frozen probe in its own fresh copy. The first run must not replace a file of the project. */
-async function runProbe(probe, { root, baseSha, baseline, scratchDir, signal, env, probeTimeoutMs, firstRun = false }) {
+export async function runProbe(probe, {
+  root, baseSha, baseline, scratchDir, signal, env, probeTimeoutMs, firstRun = false, cleanBaseOnly = false, customCmd = null,
+}) {
   restoreProbe(probe);
-  const copy = await copyProject({ root, baseSha, baseline, scratchDir, signal });
+  const copy = cleanBaseOnly
+    ? await copyCleanBaseProject({ root, baseSha, scratchDir, signal })
+    : await copyProject({ root, baseSha, baseline, scratchDir, signal });
   try {
     if (probe.relDest) {
       const dest = probeDestination(copy.path, probe.relDest);
@@ -346,10 +381,11 @@ async function runProbe(probe, { root, baseSha, baseline, scratchDir, signal, en
       await mkdir(dirname(dest), { recursive: true });
       await writeFile(dest, probe.code, { mode: 0o755 });
     }
+    const cmd = customCmd ?? probe.runCmd;
     // A project script run by the probe must not start another billed witness check.
-    const refusal = reviewTestScopeRefusal(probe.runCmd, copy.path);
+    const refusal = reviewTestScopeRefusal(cmd, copy.path);
     if (refusal) return { status: 'probe-invalid', output: refusal };
-    const result = await runCommand(probe.runCmd, {
+    const result = await runCommand(cmd, {
       cwd: copy.path, env: { ...isolatedEnv(env, copy.path), MODULATOR_REVIEW_DEPTH: '1' }, timeoutMs: probeTimeoutMs, signal,
     });
     const output = result.output.replaceAll(copy.path, '.');
@@ -594,7 +630,7 @@ function noListReason(message) {
 }
 
 /** Take a copy of the probe that no longer refers to the other model's own copy of the project. */
-async function freezeProbe(witness, index, { witnessDir, advRepo }) {
+export async function freezeProbe(witness, index, { witnessDir, advRepo }) {
   const source = await resolveProbeFile(witness, { witnessDir, advRepo });
   if (!source) return null;
   const local = text => text.replaceAll(advRepo, '.');
@@ -750,7 +786,7 @@ function pruneInternalFrames(rawOutput) {
   return kept.join('\n').trim();
 }
 
-function extractFailingProbeWindow(witness, windowLines = 10) {
+export function extractFailingProbeWindow(witness, windowLines = 10) {
   const code = cleanBlock(witness?.code ?? '');
   if (!code) return null;
   const codeLines = code.split('\n');
@@ -786,7 +822,7 @@ function extractFailingProbeWindow(witness, windowLines = 10) {
   return { failLine, start, end, snippet: numbered };
 }
 
-function collectWitnessCheckoutJsFiles(cwd) {
+export function collectWitnessCheckoutJsFiles(cwd) {
   if (!cwd || typeof cwd !== 'string') return null;
   const files = new Map();
   const stack = [''];
@@ -913,7 +949,7 @@ function resolveExportDef(relPath, symbolName, filesMap, seen = new Set()) {
   return null;
 }
 
-function resolveProbeCheckoutCone(probeCode, filesMap) {
+export function resolveProbeCheckoutCone(probeCode, filesMap) {
   if (!filesMap || filesMap.size === 0 || !probeCode) return null;
   const fileSet = new Set(filesMap.keys());
   const code = String(probeCode);

@@ -1,7 +1,17 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
 import { loadModelProfiles } from '../config/model-profiles.mjs';
-import { createPiAdapter, createPiHookController, buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
+import { resolveWitnessModel } from '../config/user-config.mjs';
+import {
+  buildPiAdapterCapabilities,
+  createPiAdapter,
+  createPiHookController,
+  evaluateSpecProbesAtFinish,
+  prepareSpecProbes,
+  replaySpecVerifierAfterRepair,
+  resolveSpecVerifierConfig,
+} from '../adapters/pi/index.mjs';
+import { searchInSession } from '../adapters/pi/witness.mjs';
 import { computePackDigest } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
@@ -51,7 +61,7 @@ function reviewEveryBuild(loaded, maxPasses) {
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
-  useUserConfig = false,
+  useUserConfig = false, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
   const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
   const registry = createDefaultRegistry();
@@ -96,8 +106,39 @@ export async function startModulator({
   const gates = new Set(resolution.activeRules.filter(({ rule }) => rule.if_ignored?.refuse).map(({ rule }) => rule.id));
   let openGates = [];
   const events = [];
+  const specVerifierCfg = reviewDepth > 0 || role !== 'build' ? null : resolveSpecVerifierConfig(process.env);
+  const specVerifier = !specVerifierCfg ? null : {
+    mode: specVerifierCfg.mode,
+    modelReference: specVerifierCfg.modelReference,
+    // The harness applies repository limits and checks the turn budget before onTurnStart.
+    startOnTurn: true,
+    async prepare({ buildModel, ...params }) {
+      const { spend, signal, remainingMs } = verifierLimits?.() ?? {};
+      if (spend && spend.usd >= spend.limit) return { status: 'skipped', skipped: 'the spending limit was reached' };
+      if (remainingMs <= 0 || signal?.aborted) return { status: 'skipped', skipped: 'the run ended' };
+      const result = await prepareSpecProbes({
+        ...params,
+        signal: signal ? AbortSignal.any([signal, params.signal]) : params.signal,
+        remainingMs: Math.min(params.remainingMs, remainingMs ?? Infinity),
+        runSearch(request) {
+          // The builder can spend the remaining budget while intake copies the checkout.
+          request.signal.throwIfAborted();
+          if (spend && spend.usd >= spend.limit) return { error: 'the spending limit was reached' };
+          return (verifierSearch ?? searchInSession())(request);
+        },
+        model: resolveWitnessModel(specVerifierCfg.modelReference, buildModel) || buildModel,
+        scratchDir,
+        reviewDepth,
+        task,
+      });
+      if (spend) spend.usd += result.usage?.spend_usd ?? 0;
+      return result;
+    },
+    evaluate: (prepared, params) => evaluateSpecProbesAtFinish(prepared, { ...params, task }),
+    replay: (heldState, params) => replaySpecVerifierAfterRepair(heldState, params),
+  };
   const controller = createPiHookController({
-    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer, disabledRules,
+    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer, disabledRules, specVerifier,
     retainEvents: false,
     fixHelp: null,
     rejectionHelp: 'Write one line per rejection in your final reply. For a requirement conflict use Rejected <number>: "<exact words from the task>". For a factual error use Rejected <number> evidence: <path>:<line>: <exact source text, 8+ characters>. The user must verify your interpretation.',
