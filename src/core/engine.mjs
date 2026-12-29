@@ -443,6 +443,10 @@ export function createEngine({
     // caller reminder. Keep its original deadline and leave finish gates alone.
     if (reason === 'session_limit' && rule.limit?.per_session === 1 && !rule.if_ignored &&
         rule.when.detector === 'calls_made' && rule.expect.detector === 'read_outside_diff') return false;
+    // The reassessed verdict answers the one-time request even if all blocking findings stand.
+    if (reason === 'session_limit' && rule.limit?.per_session === 1 && !rule.if_ignored &&
+        Object.hasOwn(rule.do, 'refuse') && rule.when.detector === 'blocking_findings_over' &&
+        rule.expect.detector === 'findings_reassessed') return false;
     // A suppressed repeat during the same streak must keep the original batch deadline.
     if ((reason === 'cooldown' || reason === 'session_limit') && !rule.if_ignored &&
         rule.when.detector === 'single_call_streak' && rule.expect.detector === 'batched_turn' &&

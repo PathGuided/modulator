@@ -2031,7 +2031,13 @@ test('an isolated JSON review reassesses blocking findings once before the build
   assert.ok(triage.every(r => r.session_id !== run.session.sessionId));
   const delivered = triage.filter(r => r.delivery.status === 'delivered');
   assert.deepEqual(delivered.map(r => r.response.status), ['within_window']);
+  const repeats = triage.filter(r => r.decision.suppression_reason === 'session_limit');
+  assert.deepEqual(repeats.map(r => ({
+    armed: r.opportunity.obligation_armed, response: r.response.status,
+  })), [{ armed: false, response: 'none' }]);
   const repair = run.toolResults[1];
+  assert.equal(repair.details.reviewResult.verdict, 'needs-fix');
+  assert.deepEqual(repair.details.reviewResult.findings.map(f => f.summary), routeIssues);
   assert.equal(repair.details.reviewResult.summary, 'Reassessed');
   assert.doesNotMatch(repair.firstText, /triage-findings|Deduplicate your findings/);
 });
