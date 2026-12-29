@@ -66,6 +66,7 @@ import { createReviewShell, findWitnesses, replayWitnesses, searchInSession } fr
 import { cmdSummary } from "../src/cli/session-summary.mjs";
 import { isGuardEnabled } from "../src/config/builtin-guards.mjs";
 import { resolveWorkloadThinking, stripStrictFromProviderPayload } from "../src/config/family-policy.mjs";
+import { loadBehavioralProfileOverrides } from "../src/config/behavioral-profiles.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { resolveSessionConfig } from "../src/config/resolve-config.mjs";
 import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
@@ -180,6 +181,8 @@ export interface ModulatorExtensionOptions {
 	reviewShell?: boolean;
 	/** Loaded model profiles to use instead of the file that the user config names. */
 	modelProfiles?: any[];
+	/** Isolated reviews share the behavioral traits checked against the parent checkout. */
+	inheritBehavioralOverrides?: boolean;
 }
 
 type Env = Record<string, string | undefined>;
@@ -972,6 +975,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			v2Registry = createDefaultRegistry();
 			v2TrustStore = createTrustStore({ storePath: trustStorePath, stateDir });
+			if (!options.inheritBehavioralOverrides) {
+				loadBehavioralProfileOverrides(checkoutRoot(ctx.cwd), env);
+			}
 			const modelProfiles = options.modelProfiles ??
 				loadModelProfiles("pi", checkoutRoot(ctx.cwd), v2Registry, env);
 

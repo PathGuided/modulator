@@ -56,7 +56,10 @@ import {
 } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
-import { resolveBehavioralProfile, resolveFamilyPolicy } from '../config/family-policy.mjs';
+import {
+  getCustomBehavioralOverrides, resolveBehavioralProfile, resolveFamilyPolicy, setCustomBehavioralOverrides,
+} from '../config/family-policy.mjs';
+import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
 import { describeGuards } from '../config/builtin-guards.mjs';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
@@ -619,8 +622,19 @@ function cmdExplain(flags, io) {
   const adapterId = flags.adapter ?? 'pi';
   const headless = adapterId !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
+  const checkout = checkoutRoot(repoPath);
+  const previous = getCustomBehavioralOverrides();
+  try {
+    loadBehavioralProfileOverrides(checkout, process.env, message => io.stderr(message + '\n'));
+    return explainWithProfiles(flags, io, adapterId, repoPath, checkout);
+  } finally {
+    setCustomBehavioralOverrides(previous);
+  }
+}
+
+function explainWithProfiles(flags, io, adapterId, repoPath, checkout) {
   const settings = resolveSessionConfig({
-    adapterId, cwd: repoPath, checkout: checkoutRoot(repoPath), cliFlags: { stacks: flags.stack?.join(',') },
+    adapterId, cwd: repoPath, checkout, cliFlags: { stacks: flags.stack?.join(',') },
   });
   const { stacks } = settings;
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
@@ -658,7 +672,7 @@ function cmdExplain(flags, io) {
     disabledAutomaticRules: { codex: CODEX_BUILT_IN_RULES, agy: AGY_BUILT_IN_RULES, omp: OMP_BUILT_IN_RULES, cursor: CURSOR_BUILT_IN_RULES, cline: CLINE_BUILT_IN_RULES, strix: STRIX_BUILT_IN_RULES }[adapter.id],
     model,
     // Both headless plugins check enabled rules at startup before the model is known.
-    checkCapabilitiesBeforeModel: headless,
+    checkCapabilitiesBeforeModel: adapterId !== 'pi',
     repoBudgets: discovered.config?.budgets ?? null,
   });
 
@@ -682,7 +696,7 @@ function cmdExplain(flags, io) {
   }
   const ok = discovered.ok && resolution.ok;
   const profiles = settings.modelProfiles && ok
-    ? loadModelProfiles(adapter.adapter_id, checkoutRoot(repoPath), registry, process.env, message => io.stderr(message + '\n'))
+    ? loadModelProfiles(adapter.adapter_id, checkout, registry, process.env, message => io.stderr(message + '\n'))
     : [];
   const reminders = profileRules(profiles.filter(p => !model || model === p.target.model), {
     registry, capabilities, blocked: new Set(resolution.explain.map(r => r.rule_id)),
@@ -738,7 +752,10 @@ function cmdExplain(flags, io) {
     }
     if (behavioralProfile) {
       const traitPairs = Object.entries(behavioralProfile.traits).map(([k, v]) => `${k}=${v}`).join(', ');
-      adapterLines.push(`Behavioral traits (${behavioralProfile.family ?? 'fallback'}): ${traitPairs}`);
+      const overridesLabel = behavioralProfile.matched_overrides?.length
+        ? `, overrides=[${behavioralProfile.matched_overrides.join(', ')}]`
+        : '';
+      adapterLines.push(`Behavioral traits (${behavioralProfile.family ?? 'fallback'}${overridesLabel}): ${traitPairs}`);
     }
     if (settings.modelProfiles) {
       adapterLines.push('Applicable model reminders: ' + (reminders.map(r => r.model + ' (' + r.role + ') ' + r.rule_id).join(', ') || 'none'));
