@@ -1467,6 +1467,48 @@ describe('Evidence and finish decisions across events', () => {
     assert.deepEqual(engine.evaluate(finish(5)).records, []);
   });
 
+  function reviewNeedingFix() {
+    const { id, when, do: action, expect } = review;
+    const engine = create([{ id, when, do: action, expect }], { registry: createDefaultRegistry() });
+    const adapter = createStubAdapter();
+    runWithAdapter(engine, adapter, finish(1));
+    engine.evaluate(finish(2, {
+      role: 'review', finish_kind: 'review_verdict', verdict: 'needs-fix',
+      review_result: {
+        reviewer_session_id: 'initial', verdict: 'needs-fix',
+        findings: [{ severity: 'blocking', summary: 'Missing input check.' }],
+      },
+    }));
+
+    return { engine, adapter };
+  }
+
+  // node --test --test-name-pattern='needs-fix response' test/core-engine.test.mjs
+  it('keeps a needs-fix response when the build is accepted without another verdict', () => {
+    const { engine } = reviewNeedingFix();
+    engine.evaluate(finish(3, { finish_status: 'accepted' }));
+
+    const [first] = assertAllRecordsValid(engine);
+    assert.equal(first.response.status, 'miss');
+    assert.equal(first.response.cleared_finish_gate, false);
+  });
+
+  it('keeps a needs-fix response separate from a passing review of a repair', () => {
+    const { engine, adapter } = reviewNeedingFix();
+    const repaired = { git: { diff_sha256: other } };
+    runWithAdapter(engine, adapter, finish(3, { observations: repaired }));
+    engine.evaluate(finish(4, {
+      role: 'review', finish_kind: 'review_verdict', verdict: 'pass', observations: repaired,
+      review_result: { reviewer_session_id: 'follow-up', verdict: 'pass', findings: [] },
+    }));
+
+    const [first, second] = assertAllRecordsValid(engine);
+    assert.equal(first.delivery.status, 'delivered');
+    assert.equal(first.response.status, 'miss');
+    assert.equal(first.response.cleared_finish_gate, false);
+    assert.equal(second.response.status, 'within_window');
+  });
+
   it('keeps builder checks open for repair after an isolated review times out', () => {
     const reminder = { id: check.id, when: check.when, do: check.do, expect: check.expect };
     const engine = create([reminder, review], { silentObserverRules: [reminder] });

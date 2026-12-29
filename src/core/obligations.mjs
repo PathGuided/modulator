@@ -114,7 +114,8 @@ export function armOrResetObligation({
       updateLinkedRecords(prev, recordStore, saveRecord, (rec) => {
         if (rec.response.status !== 'unknown') {
           const expired = prev.deadlineTurn !== null && event.turn > prev.deadlineTurn;
-          rec.response.status = expired && !hasInterruptingReason(rec.trace) ? 'miss' : 'incomplete';
+          const missed = expired || (prev.sawNeedsFix && !prev.sawUnmeasured);
+          rec.response.status = missed && !hasInterruptingReason(rec.trace) ? 'miss' : 'incomplete';
         }
         rec.response.cleared_finish_gate = false;
         rec.response.detail = `Superseded by newer matching trigger at turn ${event.turn} (seq ${event.seq}).`;
@@ -162,6 +163,7 @@ export function armOrResetObligation({
     cleared: false,
     clearedAtTurn: null,
     clearedStatus: null,
+    sawNeedsFix: false,
     sawUnknown: false,
     sawUnmeasured: false,
   };
@@ -444,6 +446,8 @@ export function evaluateObligationsForEvent({
     }
 
     if (outcome.unknown) {
+      // A builder can finish again without reporting another review verdict.
+      if (obl.sawNeedsFix && event.role === 'build' && !event.review_result && event.finish_kind !== 'review_verdict') continue;
       obl.sawUnknown = true;
       updateLinkedRecords(obl, recordStore, saveRecord, (rec) => {
         rec.response.status = 'unknown';
@@ -463,6 +467,11 @@ export function evaluateObligationsForEvent({
         if (outcome.detail) rec.response.detail = outcome.detail;
       });
       continue;
+    }
+
+    if (Object.hasOwn(rule.do, 'review') && expect.detector === 'findings_resolved' &&
+        event.review_result?.verdict === 'needs-fix') {
+      obl.sawNeedsFix = true;
     }
 
     // The deadline turn itself is still inside the window.
