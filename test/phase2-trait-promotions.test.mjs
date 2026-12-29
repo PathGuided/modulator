@@ -174,10 +174,16 @@ test('fagan-grounded-review keeps blockers about runtime results and missing cal
   const blockers = [
     'For an empty list the function returns `undefined`.',
     'Line 1 returns `undefined` for an empty list.',
+    'For an empty list the function evaluates `undefined`.',
     'The function never actually calls `handler.reset()`.',
+    "The function doesn't call `handler.reset()`.",
+    'An empty list cannot call `handler.reset()`.',
   ].map((evidence) => ({ ...finding, evidence }));
-  const contradicted = { ...finding, evidence: 'It never logs, but line 1 returns `{ ok: false }`.' };
-  const review = { verdict: 'needs-fix', findings: [...blockers, contradicted] };
+  const contradicted = [
+    { ...finding, evidence: 'It never logs, but line 1 returns `{ ok: false }`.' },
+    { ...finding, evidence: "It doesn't log, but line 1 returns `{ ok: false }`." },
+  ];
+  const review = { verdict: 'needs-fix', findings: [...blockers, ...contradicted] };
   const result = filterGroundedReviewResult(review, { cwd });
   assert.equal(result.reviewResult.verdict, 'needs-fix');
   assert.deepEqual(result.reviewResult.findings, blockers);
