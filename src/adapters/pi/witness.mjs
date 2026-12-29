@@ -23,8 +23,8 @@ export const WITNESS_MARK = '[modulator witness]';
 export const WITNESS_REPLAY_MARK = '[modulator witness: replay]';
 const CLOSING = 'Verify each observation against the specification, fix any genuine defect, and leave code that already follows the specification as it is. Do not modify the witness files.';
 
-/** How long each other model may search. */
-export const WITNESS_TIMEOUT_MS = 30 * 60_000;
+/** Explicit total wall-clock cap for witness search; null defers to the subsession liveness watchdog. */
+export const WITNESS_TIMEOUT_MS = null;
 const PROBE_TIMEOUT_MS = 90_000;
 const MAX_WITNESSES = 3;
 const MAX_PROBE_BYTES = 256 * 1024;
@@ -521,7 +521,9 @@ function searchTools() {
  * here, so the commands of the search get no credential at all. An extension passes its own `piAgent`,
  * `modelRegistry` and model. Other callers use the installed Pi and the logins that it has saved.
  */
-export function searchInSession({ piAgent = null, modelRegistry = null, currentModel = null } = {}) {
+export function searchInSession({
+  piAgent = null, modelRegistry = null, currentModel = null, heartbeatPath = null, watchdogLimits, watchdogPollMs,
+} = {}) {
   return async ({ model, thinking, cwd, env, marks, prompt, signal, onMessage }) => {
     const pi = piAgent ?? (await loadHostPi()).piAgent;
     const { modelRuntime, close } = await openModelRuntime(pi, modelRegistry);
@@ -534,6 +536,9 @@ export function searchInSession({ piAgent = null, modelRegistry = null, currentM
         result = await runInProcessSession({
           piAgent: pi, modelRuntime, cwd, model: resolved.model, thinking,
           tools: searchTools(), customTools: [shell.tool], input: prompt, signal, onMessage,
+          heartbeatPath,
+          ...(watchdogLimits !== undefined ? { watchdogLimits } : {}),
+          ...(watchdogPollMs !== undefined ? { watchdogPollMs } : {}),
         });
       }
       const { error, usage } = result;
@@ -684,7 +689,7 @@ export async function findWitnesses({
     const project = { root, baseSha, baseline, scratchDir: container, signal: limit };
     adversary = await copyProject(project);
 
-    const searchTimeout = AbortSignal.timeout(timeoutMs);
+    const searchTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
     // A Modulator that the other model starts must not start more reviews.
     const depth = String(reviewDepth + 1);
     let listed = null;
@@ -692,7 +697,7 @@ export async function findWitnesses({
     const { error, usage } = await runSearch({
       model, thinking, cwd: adversary.path, env, prompt: searchPrompt({ task, witnessDir }),
       marks: { MODULATOR_REVIEW_DEPTH: depth },
-      signal: AbortSignal.any([limit, searchTimeout]),
+      signal: searchTimeout ? AbortSignal.any([limit, searchTimeout]) : limit,
       onMessage(message) {
         if (message?.role !== 'assistant') return;
         reply = message;
@@ -701,7 +706,7 @@ export async function findWitnesses({
     });
     if (usage) spent = { usage };
     limit.throwIfAborted();
-    if (searchTimeout.aborted) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
+    if (searchTimeout?.aborted) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
     if (error) return { skipped: error, ...spent };
     if (!listed) return { skipped: noListReason(reply), ...spent };
 

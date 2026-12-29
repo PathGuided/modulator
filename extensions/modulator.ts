@@ -1014,7 +1014,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			// What the extra sessions of the checks take from this one. Read it when a check starts,
 			// because the user can change the model.
-			const piHost = () => ({ piAgent, modelRegistry: ctx.modelRegistry, currentModel: ctx.model });
+			const piHost = () => ({
+				piAgent,
+				modelRegistry: ctx.modelRegistry,
+				currentModel: ctx.model,
+				heartbeatPath: stateDir ? join(stateDir, "heartbeat") : null,
+			});
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
 			const runReview = options.reviewRunner ?? ((params: any) => {

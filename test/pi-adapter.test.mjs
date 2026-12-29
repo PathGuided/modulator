@@ -5466,19 +5466,20 @@ test('runIsolatedReview applies default per-review time budgets for initial and 
     ...extra,
   });
 
-  // Pass 0 defaults to DEFAULT_REVIEW_TIMEOUT_MS (15m).
+  // Pass 0 and Pass 1+ default to null (unbounded wall-clock, governed by subsession liveness watchdog).
   const initial = await runPass({ currentReviewPasses: 0 });
   assert.equal(initial.ok, true);
   assert.equal(observed[0].followUp, false);
   assert.equal(observed[0].maxElapsedMs, DEFAULT_REVIEW_TIMEOUT_MS);
+  assert.equal(DEFAULT_REVIEW_TIMEOUT_MS, null);
 
-  // Pass 1+ defaults to DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS (10m).
   const followUp = await runPass({ currentReviewPasses: 1 });
   assert.equal(followUp.ok, true);
   assert.equal(observed[1].followUp, true);
   assert.equal(observed[1].maxElapsedMs, DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS);
+  assert.equal(DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS, null);
 
-  // Tighter parent remaining budget still wins over the default cap.
+  // Explicit parent remaining budget still enforces a wall-clock ceiling when configured.
   const tighter = await runPass({
     currentReviewPasses: 0,
     budgetLimits: { max_elapsed_ms: 60_000 },
@@ -5487,8 +5488,8 @@ test('runIsolatedReview applies default per-review time budgets for initial and 
   assert.equal(tighter.ok, true);
   assert.ok(observed[2].maxElapsedMs <= 50_000 && observed[2].maxElapsedMs > 0);
 
-  // Explicit reviewTimeoutMs: null keeps review unbounded when no parent budget is set.
-  const unbounded = await runPass({ currentReviewPasses: 1, reviewTimeoutMs: null });
-  assert.equal(unbounded.ok, true);
-  assert.equal(observed[3].maxElapsedMs, null);
+  // Explicit reviewTimeoutMs enforces a caller-supplied wall-clock ceiling.
+  const explicit = await runPass({ currentReviewPasses: 1, reviewTimeoutMs: 25_000 });
+  assert.equal(explicit.ok, true);
+  assert.equal(observed[3].maxElapsedMs, 25_000);
 });

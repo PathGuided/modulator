@@ -1055,8 +1055,8 @@ test('a Pi stack reload preserves the follow-up review deadline', async t => {
     },
   });
   assert.deepEqual(requests, [
-    { followUp: false, maxElapsedMs: 900_000 },
-    { followUp: true, maxElapsedMs: 600_000 },
+    { followUp: false, maxElapsedMs: null },
+    { followUp: true, maxElapsedMs: null },
   ]);
 });
 

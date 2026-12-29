@@ -1177,7 +1177,7 @@ test('a resumed repair gets the follow-up review deadline', async t => {
   writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;\n');
   await controller.onTurnStart();
   await controller.onFinishAttempt({ finish_kind: 'stop' });
-  assert.deepEqual(requests, [{ followUp: true, maxElapsedMs: 600_000 }]);
+  assert.deepEqual(requests, [{ followUp: true, maxElapsedMs: null }]);
 });
 
 test('a continued session keeps its review count and open findings', async t => {

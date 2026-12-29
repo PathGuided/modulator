@@ -37,8 +37,10 @@ import {
 // together, so that a stuck Git does not hold the agent for minutes.
 const COPY_TIMEOUT_MS = 60_000;
 const STATUS_TIMEOUT_MS = 10_000;
-export const DEFAULT_REVIEW_TIMEOUT_MS = 15 * 60_000;
-export const DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS = 10 * 60_000;
+// Active reviews are governed by the subsession liveness and loop watchdog rather than an
+// arbitrary total wall-clock ceiling unless a caller or pack explicitly sets a time budget.
+export const DEFAULT_REVIEW_TIMEOUT_MS = null;
+export const DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS = null;
 const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
 export const REVIEW_OPT_OUT_REASON = 'Additional review calls disabled by configuration';
 
