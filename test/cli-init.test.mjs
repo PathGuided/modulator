@@ -158,6 +158,7 @@ test('init rejects invalid flags and writes nothing', async t => {
     ['--cwd', ws.repo, '--repo', ws.repo], ['--review-model', 'no-provider'], ['--review-model', 'a/b;touch x'], ['--second-look', 'a/$(x)'],
     ['--witness', 'no-provider'], ['--witness', 'a/b,'], ['--witness', 'a/b,c/$(x)'], ['--witness', 'a/b,c/d,e/f'],
     ['--witness', 'self/foo'], ['--witness', 'auto,a/b'], ['--witness', 'auto:high'], ['--write-user-config'],
+    ['--config', '', '--witness', 'self'],
     ['--shell', 'fish'], ['--opinions', 'test-first'], ['--opinions', 'test-fist', '--write-user-config'],
   ]) {
     // In this process, because a new one for each case takes seconds. The folder keeps a wrongly accepted flag out of the checkout.

@@ -518,8 +518,9 @@ function parseCliArgs(argv) {
     if (kind !== 'option') continue;
     if (!commonFlags.includes(name) && !allowed.includes(name)) throw new Error(`Invalid option for ${key}: --${name}`);
     if (!options[name].multiple && seenFlags.has(name)) throw new Error(`Duplicate option --${name}`);
-    // An empty --config turns personal settings off.
-    if (typeof value === 'string' && !value.trim() && !(name === 'config' && value === '')) throw new Error(`Flag --${name} requires a non-empty value`);
+    // The launch commands printed by init cannot carry an empty config override.
+    const disablesUserConfig = name === 'config' && value === '' && command !== 'init';
+    if (typeof value === 'string' && !value.trim() && !disablesUserConfig) throw new Error(`Flag --${name} requires a non-empty value`);
     seenFlags.add(name);
   }
 
