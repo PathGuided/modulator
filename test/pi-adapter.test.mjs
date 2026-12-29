@@ -267,14 +267,20 @@ test('isolated reviewer reads satisfy the caller reminder only outside the diff'
   const registry = createDefaultRegistry();
   const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
   const rules = pack.rules.filter(rule => rule.expect?.detector === 'read_outside_diff');
-  for (const [folder, path, expected] of [
+  for (const [folder, path, expected, turns = 1] of [
     ['.', 'src/caller.mjs', 'within_window'],
     ['.', 'src/app.mjs', 'incomplete'],
     ['.', 'src/new.mjs', 'incomplete'],
     ['src', 'caller.mjs', 'within_window'],
     ['src', 'app.mjs', 'incomplete'],
     ['src', 'new.mjs', 'incomplete'],
+    ['.', 'src/caller.mjs', 'within_window', 10],
+    ['.', 'src/caller.mjs', 'late_pass', 11],
   ]) {
+    await t.test(`${path} (turn +${turns})`, () => checkRead(folder, path, expected, turns));
+  }
+
+  async function checkRead(folder, path, expected, turns) {
     const cwd = join(repoDir, folder);
     const adapter = createPiAdapter({ cwd, scratchDir, registry });
     const engine = createEngine({
@@ -285,19 +291,30 @@ test('isolated reviewer reads satisfy the caller reminder only outside the diff'
     controller.attachToPi(rt.pi);
     await rt.emit('session_start');
     await rt.emit('turn_start');
-    for (const pattern of ['greet', 'world']) {
-      await rt.invokeTool({
-        toolCallId: pattern, toolName: 'grep', input: { pattern },
-        execute: () => ({ text: 'src/caller.mjs' }),
-      });
-    }
+    const search = pattern => rt.invokeTool({
+      toolCallId: pattern, toolName: 'grep', input: { pattern },
+      execute: () => ({ text: 'src/caller.mjs' }),
+    });
+    await search('greet');
+    await search('world');
     await rt.emit('turn_start');
+    if (turns > 1) await search('app');
+    for (let i = 1; i < turns; i++) await rt.emit('turn_start');
     await rt.invokeTool({
       toolCallId: 'read', toolName: 'read', input: { path },
       execute: () => ({ text: readFileSync(join(cwd, path), 'utf8') }),
     });
     const reminder = engine.getRecords().find(r => r.delivery.status === 'delivered');
     assert.equal(reminder.response.status, expected, path);
+    if (turns === 1) return;
+
+    assert.equal((await controller.onFinishAttempt({}, rt.ctx)).accepted, true);
+    const [delivered, ...later] = engine.getRecords();
+    assert.equal(delivered.response.status, expected);
+    assert.equal(delivered.response.turns_after_delivery, turns);
+    assert.equal(delivered.response.deadline_turn, delivered.opportunity.turn + 10);
+    assert.deepEqual(later.map(r => r.decision.suppression_reason), ['session_limit', 'session_limit']);
+    assert.deepEqual(later.map(r => r.response.status), ['none', 'none']);
   }
 });
 
