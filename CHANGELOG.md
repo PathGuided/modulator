@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi now counts passing Node tests when a shell command saves the exit status, shows the end of an external log and exits with the saved status.
 - Pi reviews keep blocking findings that describe a computed return value or a call that never happens. Previously, the absence of the quoted text in the file could turn a rejection into a pass.
 - Batch reminders keep their original response deadline when a cooldown or session limit suppresses a repeat. The delivered reminder now gets credit for a later batch or records a miss.
 - When a rule triggers again after its deadline, an unknown response to the previous reminder stays unknown. It no longer counts as a miss.

@@ -2167,6 +2167,28 @@ test('Snapshots and review copies leave out nested checkouts and ignored files',
   }
 }
 
+// node --test --test-name-pattern='Pi affected tests credit' test/pi-adapter.test.mjs
+test('Pi affected tests credit a logged Node suite that returns its saved status', async t => {
+  if (!/^\/[\w./-]*$/.test(tmpdir()) || tmpdir().split('/').includes('..')) {
+    return t.skip('The shell example needs a literal, unquoted absolute POSIX path');
+  }
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo({
+    'src/app.test.mjs': "import { greet } from './app.mjs';\nif (!greet('Jo')) throw Error();\n",
+  });
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, scratchDir, allowReviewCalls: false });
+  const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+  await controller.onSessionStart();
+  writeFileSync(join(cwd, 'src/app.mjs'), 'export function greet(name) { return "Hi " + name; }\n');
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'src/app.mjs' } });
+  const log = join(scratchDir, 'suite.log');
+  writeFileSync(log, 'ok 1 - greet\n');
+  const command = `cd ${cwd} && npm_config_offline=true node --test > ${log} 2>&1; rc=$?; tail -10 ${log}; exit "$rc"`;
+  await controller.onToolResult({ toolName: 'bash', input: { command }, exitCode: 0 });
+  const finish = await controller.onFinishAttempt();
+  assert.equal(finish.accepted, true, finish.reason);
+});
+
 // node --test --test-name-pattern='Pi certification evidence follows shell' test/pi-adapter.test.mjs
 test('Pi certification evidence follows shell edits even when the same command includes a check', async t => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();

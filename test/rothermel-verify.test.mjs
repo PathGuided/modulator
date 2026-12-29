@@ -46,6 +46,38 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     assert.deepEqual(scoped.testPaths, ['src/a.test.tsx', 'src/b.test.ts']);
   });
 
+  // node --test --test-name-pattern='logged Node checks' test/rothermel-verify.test.mjs
+  it('keeps logged Node checks scoped and rejects ambiguous exits or edits', t => {
+    if (!/^\/[\w./-]*$/.test(tmpdir()) || tmpdir().split('/').includes('..')) {
+      return t.skip('The shell example needs a literal, unquoted absolute POSIX path');
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'logged-checks-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const cwd = join(dir, 'repo');
+    mkdirSync(cwd);
+    const log = join(dir, 'check.log');
+    const local = join(cwd, 'check.log');
+    writeFileSync(log, 'ok\n');
+    writeFileSync(local, 'ok\n');
+    const run = `node --test sum.test.js > ${log} 2>&1`;
+    const report = `code=$?; tail -n 5 ${log}; exit $code`;
+    const command = `${run}; ${report}`;
+    assert.deepEqual(classifyVerifiedTestsFromCommand(command, cwd), {
+      isTestRun: true, isFullSuite: false, testPaths: ['sum.test.js'],
+    });
+    for (const other of [
+      `true || ${command}`,
+      `cd ${dir} && ${command}`,
+      `${run} | cat; ${report}`,
+      `${run}; echo done; ${report}`,
+      command.replace('exit $code', 'echo $code'),
+      command.replace('exit $code', 'exit $other'),
+      command.replace('exit $code', 'code=0; exit $code'),
+      command.replace('exit $code', 'touch lib.js; exit $code'),
+      command.replaceAll(log, local),
+    ]) assert.equal(classifyVerifiedTestsFromCommand(other, cwd).isTestRun, false, other);
+  });
+
   // node --test --test-name-pattern="chained commands" test/rothermel-verify.test.mjs
   describe('chained commands', () => {
     it('recognizes a full suite after a syntax check of one test file', () => {
