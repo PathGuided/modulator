@@ -56,6 +56,8 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('acquire-release-guard', 'Show exits that do not release a lock or handle', HOOK_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
   }),
+  // Caller-frame reference ownership & retained-reference check (PR #900: Ember 2/10 -> 10/10, HY4.1 3/10 -> 7/10 advisory, DeepSeek 2/10 -> 6/10 advisory).
+  guard('caller-frame-mutation-guard', 'Show caller-owned collections or objects aliased without cloning and mutated across operations or rollbacks'),
   // Deactivated globally: 0/3 advances across paired DeepSeek, HY4.1 Flash, and Mistral trials.
   guard('dimensional-guard', 'Show values passed on in another unit', HOOK_HOSTS, {
     defaultEnabled: false,
