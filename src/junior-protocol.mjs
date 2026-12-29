@@ -9,7 +9,7 @@
 
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { exitCodeProves, parseShellCommand, splitShellCommand } from './shell-command.mjs';
+import { exitCodeProves, isCurrentDirectoryTool, parseShellCommand, splitShellCommand } from './shell-command.mjs';
 
 export const JUNIOR_PROTOCOL_SCHEMA_VERSION = 'pi-modulator-junior-protocol/v1';
 export const DEFAULT_MIN_SPEC_CHARS = 4000;
@@ -345,6 +345,24 @@ function normalizeCaseLabel(text) {
   return String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+function onlyChecksNodeSyntax(command, cwd) {
+  const segments = parseShellCommand(command, cwd)?.segments;
+  if (!segments) return false;
+  let checked = false;
+  for (const { tokens, expands, dynamicPath, filters, masked } of segments) {
+    if (expands || dynamicPath || filters.length || masked) return false;
+    let i = tokens.findIndex(word => !/^[A-Za-z_]\w*=/.test(word));
+    if (tokens[i] === 'cd') continue;
+    if (!/(?:^|[/\\])node$/.test(tokens[i]) || isCurrentDirectoryTool(tokens[i], cwd)) return false;
+    // Stop at unknown options or a script. A later --check may be an argument.
+    i++;
+    while (tokens[i] === '--no-warnings') i++;
+    if (tokens[i] !== '--check' && tokens[i] !== '-c') return false;
+    checked = true;
+  }
+  return checked;
+}
+
 // Only infer exclusions for one static invocation. Unknown flags can consume
 // the next word or change the arguments forwarded to the test binary.
 function literalGoRunFilter(command, cwd) {
@@ -415,8 +433,8 @@ function commandMatchesObserved(claimedCmd, observedCommands) {
  *   - normalize single edge cases, `edge_case_tests` aliases, and passing status aliases before storage;
  *   - when `cwd` and `matrixRows` are supplied, verify each matrix edge case maps to a real test file
  *     and test name on disk; when `observedPassingCommands` is supplied, verify `last_run_command`
- *     matches an observed passing command in this session. Reject named Go cases
- *     excluded by a literal -run selector.
+ *     matches an observed passing command in this session. Reject Node syntax checks as proof
+ *     of named tests and named Go cases excluded by a literal -run selector.
  */
 export function checkProtocolArtifact(
   kind,
@@ -514,6 +532,10 @@ export function checkProtocolArtifact(
           issues.push(
             `requirement ${entry.req_id} must list verified_cases mapping each matrix edge_or_fault_cases entry to { case, test_file, test_name }`,
           );
+          return;
+        }
+        if (claimed.length && onlyChecksNodeSyntax(entry.last_run_command, cwd)) {
+          issues.push(`requirement ${entry.req_id} last_run_command only performs a syntax check and cannot run the named tests`);
           return;
         }
         const validCases = new Set();

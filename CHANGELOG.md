@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Certification no longer accepts `node --check` or `node -c` as proof that a named test ran.
 - The headless harness now reports rejected findings and their evidence when the builder fixes other findings and the follow-up review passes.
 - Pi keeps focused pytest runs scoped to their selected files or directories, including Python files with custom names. A passing selection could previously count as a full test suite.
 - The scorecard now counts a `needs-fix` self-review as a miss when the build is accepted or a new review replaces it.
