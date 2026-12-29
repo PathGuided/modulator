@@ -1,5 +1,6 @@
 // Hermes provides tool and lifecycle hooks. The same host-independent controller
 // as modulator-harness supplies observations, budgets, notes and refusals.
+import { loadBehavioralProfileOverrides } from '../../config/behavioral-profiles.mjs';
 import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -145,6 +146,7 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
   if (!['build', 'chat'].includes(config.role)) throw new SettingError('Set the role of the plugin, or MODULATOR_ROLE, to chat or build.');
   const role = build ? 'build' : config.role;
   for (const warning of warnings) warn(`${warning}.`);
+  loadBehavioralProfileOverrides(repoPath, env, warn, { filePath: config.behavioralProfiles });
   const discovery = discoverPacks({
     repoPath, registry, stacks, detectStacks: stacks === null, includeFailedTeamPacks: true, opinions,
   });

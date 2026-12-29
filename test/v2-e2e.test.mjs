@@ -991,10 +991,8 @@ test('intake authors probes with the first user prompt before Pi records it', as
   ];
   const run = await runV2PiSession({
     workspace, provider: 'fixture', modelId: 'builder',
-    env: {
-      MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet',
-      PI_MODULATOR_AB_VERIFIER: 'intake',
-    },
+    config: { role: 'build', preset: 'quiet', spec_verifier: 'intake' },
+    env: { PI_MODULATOR_AB_STAGE: 'build' },
     prompts: [task],
     responses: Array(3).fill(ctx => {
       const prompt = messageText(ctx.messages.find(message => message.role === 'user'));
@@ -1010,6 +1008,41 @@ test('intake authors probes with the first user prompt before Pi records it', as
   assert.equal(authors[0].split(task).length, 2);
 });
 
+// node --test --test-name-pattern='quiet preset follows' test/v2-e2e.test.mjs
+test('the quiet preset follows Pi role switches without starting a review or sending build reminders', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  let reviews = 0;
+  const run = await runV2PiSession({
+    workspace, config: { preset: 'quiet' },
+    prompts: ['/modulator build', 'Update README', '/modulator chat', '/skill:modulator-build Update README again',
+      '/modulator review', 'Review the edits'],
+    responses: [...['First', 'Second'].flatMap(content => [
+      callTools(['write', { path: 'README.md', content }]),
+      callTools(['modulator_complete_build', { summary: 'Updated README' }]),
+    ]), () => piAi.fauxAssistantMessage('Reviewed.')],
+    extensionOptions: {
+      reviewRunner() {
+        reviews++;
+        return { verdict: 'pass', findings: [] };
+      },
+      modelProfiles: ['build', 'review'].map(role => ({
+        target: { host: 'pi', model: 'openrouter/deepseek/deepseek-v3.2', role, provider: 'example', revision: 'one', reasoning: 'low' },
+        interventions: [{ id: role, version: '1', formulation: 'short', when: { event: 'start' },
+          tell: 'Check the change.', limit: { per_session: 1 } }],
+      })),
+    },
+  });
+  const finishes = run.toolResults.filter(r => r.toolName === 'modulator_complete_build');
+  assert.deepEqual(finishes.map(r => r.details.ok), [true, true]);
+  assert.equal(reviews, 0);
+  const delivered = run.records.filter(r => r.delivery.status === 'delivered').map(r => r.opportunity.rule_id);
+  assert.ok(!delivered.some(id => id.startsWith('profile-build-')), delivered.join());
+  assert.ok(delivered.some(id => id.startsWith('profile-review-')), delivered.join());
+  assert.deepEqual(run.records.filter(r => r.opportunity.rule_id === 'environment-facts' && r.delivery.status === 'delivered')
+    .map(r => r.role), ['review']);
+});
+
 // node --test --test-name-pattern='quiet study keeps' test/v2-e2e.test.mjs
 test('a quiet study keeps the first build patch across a stack reload without calling review', async t => {
   const workspace = makeTempGitRepo();
@@ -1017,7 +1050,8 @@ test('a quiet study keeps the first build patch across a stack reload without ca
   let reviews = 0;
   const run = await runV2PiSession({
     workspace,
-    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet' },
+    config: { role: 'build', preset: 'quiet' },
+    env: { PI_MODULATOR_AB_STAGE: 'build' },
     prompts: ['Update README', '/modulator stack elixir', 'Update README again'],
     responses: ['First', 'Second'].flatMap(content => [
       callTools(['write', { path: 'README.md', content }]),
@@ -2151,10 +2185,12 @@ test('an isolated reviewer reads its settings and Git state apart from the build
     schema_version: SCHEMA_VERSIONS.BEHAVIORAL_PROFILE,
     profiles: [{ id: 'rejected', pattern: 'model', traits: { buildTempo: 'sprinter' } }],
   }));
+  const userCfg = join(other.dir, 'user-config.json');
+  writeFileSync(userCfg, JSON.stringify({ behavioral_profiles: bundle }));
   setCustomBehavioralOverrides([{ id: 'parent', pattern: 'model', traits: { buildTempo: 'marathoner' } }]);
   t.after(() => setCustomBehavioralOverrides([]));
   const build = {
-    MODULATOR_BEHAVIORAL_PROFILES: bundle,
+    MODULATOR_USER_CONFIG: userCfg,
     MODULATOR_ROLE: 'build', MODULATOR_MODE: 'off', PI_MODULATOR_AB_STAGE: 'build',
     GIT_DIR: join(other.dir, '.git'), GIT_WORK_TREE: other.dir,
   };

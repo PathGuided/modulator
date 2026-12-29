@@ -1,6 +1,7 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
 import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
+import { resolveQuietBuildDisabledRules } from '../config/builtin-guards.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
 import { resolveWitnessModel } from '../config/user-config.mjs';
 import {
@@ -60,21 +61,31 @@ function reviewEveryBuild(loaded, maxPasses) {
  * - `cleanup()`, which removes the copy. It is always called, and its result is not awaited.
  */
 export async function startModulator({
-  role, mode, cwd, repoPath, stacks, stateDir, scratchDir, workbenchDir = null, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
+  role, mode, preset = 'default', cwd, repoPath, stacks, stateDir, scratchDir, workbenchDir = null, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
+  specVerifier: specVerifierOption = null, specVerifierModel = null, behavioralProfiles = undefined,
   useUserConfig = false, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
   const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
-  loadBehavioralProfileOverrides(repoPath, process.env, onWarning);
+  if (reviewDepth === 0) {
+    loadBehavioralProfileOverrides(repoPath, process.env, onWarning, {
+      filePath: behavioralProfiles !== undefined ? behavioralProfiles : (useUserConfig ? undefined : null),
+    });
+  }
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, opinions, registry, includeFailedTeamPacks: true });
   discovered.packs = discovered.packs.map((loaded) => reviewEveryBuild(loaded, maxPasses));
-  const disabledRules = [...new Set([
+  const baseDisabledRules = [...new Set([
     ...NOT_APPLICABLE,
     ...(fileTools ? [] : NEEDS_FILE_TOOLS),
     ...(discovered.config?.disabled_rules ?? []),
     ...extraDisabledRules,
   ])];
+  const quietBuild = preset === 'quiet' && role === 'build' && reviewDepth === 0;
+  const disabledRules = quietBuild
+    ? resolveQuietBuildDisabledRules(discovered.packs, baseDisabledRules)
+    : baseDisabledRules;
+  const effectiveSelfReview = quietBuild ? false : selfReview;
   const resolution = resolvePacks(discovered.packs, {
     registry,
     capabilities: buildPiAdapterCapabilities({
@@ -95,12 +106,12 @@ export async function startModulator({
 
   const budgets = resolution.effectiveBudgets.effective;
   const adapter = createPiAdapter({
-    cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview, createReviewWorkspace,
+    cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: effectiveSelfReview, createReviewWorkspace,
     // The controller replays saved reviews into the engine without delivering them again.
     initialAccounting: { reviewPasses: saved?.events.filter(event => event.review_result).length ?? 0 },
   });
   const engine = createEngine({
-    modelProfiles: useUserConfig ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],
+    modelProfiles: useUserConfig && !quietBuild ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],
     ...enginePackOptions(discovered, resolution),
     disabledRules,
     registry,
@@ -109,7 +120,13 @@ export async function startModulator({
   const gates = new Set(resolution.activeRules.filter(({ rule }) => rule.if_ignored?.refuse).map(({ rule }) => rule.id));
   let openGates = [];
   const events = [];
-  const specVerifierCfg = reviewDepth > 0 || role !== 'build' ? null : resolveSpecVerifierConfig(process.env);
+  const specVerifierCfg = reviewDepth > 0 || role !== 'build'
+    ? null
+    : resolveSpecVerifierConfig(
+        typeof specVerifierOption === 'string'
+          ? { mode: specVerifierOption, model: specVerifierModel }
+          : specVerifierOption,
+      );
   const specVerifier = !specVerifierCfg ? null : {
     mode: specVerifierCfg.mode,
     modelReference: specVerifierCfg.modelReference,
@@ -194,7 +211,7 @@ export async function startModulator({
     // Restored review results are replayed into the same event list.
     canReviewAgain: () => events.filter(event => event.review_result).length <
       Math.min(maxPasses, budgets.retries.max_review_passes_per_session),
-    reviewRequired: mode === 'active' && selfReview && resolution.activeRules.some(
+    reviewRequired: mode === 'active' && effectiveSelfReview && resolution.activeRules.some(
       ({ pack_layer, rule }) => pack_layer === 'universal' && rule.id === 'fresh-self-review',
     ),
     startText: Object.values(start.systemPromptOptions?.sections ?? {}).join('\n\n'),

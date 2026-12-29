@@ -39,6 +39,7 @@ const CONFIG_ALLOWED_KEYS = new Set([
   'extra_stacks',
   'disabled_rules',
   'mode',
+  'preset',
   'local_only',
   'use_universal',
   'retention',
@@ -47,7 +48,16 @@ const CONFIG_ALLOWED_KEYS = new Set([
 ]);
 
 // These choose who gets the code and what it costs, or are a matter of taste, so a checkout cannot set them.
-const USER_CONFIG_KEYS = new Set(['review_model', 'second_look_model', 'witness_models', 'opinions']);
+const USER_CONFIG_KEYS = new Set([
+  'review_model',
+  'second_look_model',
+  'witness_models',
+  'spec_verifier',
+  'spec_verifier_model',
+  'opinions',
+  'model_profiles',
+  'behavioral_profiles',
+]);
 
 const RETENTION_ALLOWED_KEYS = new Set(['max_age_days', 'max_records']);
 const REDACTION_ALLOWED_KEYS = new Set(['extra_patterns', 'strip_file_excerpts']);
@@ -208,6 +218,14 @@ export function validateRepoConfig(config) {
       code: CONTRACT_ERROR_CODES.INVALID_ENUM,
       path: 'config.mode',
       message: 'config.mode: expected active, silent, or off',
+    });
+  }
+
+  if (Object.hasOwn(config, 'preset') && !['default', 'quiet'].includes(config.preset)) {
+    issues.push({
+      code: CONTRACT_ERROR_CODES.INVALID_ENUM,
+      path: 'config.preset',
+      message: 'config.preset: expected default or quiet',
     });
   }
 

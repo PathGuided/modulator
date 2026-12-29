@@ -125,7 +125,8 @@ export function effectiveSettings(root, adapterId, env) {
   const checkout = checkoutRoot(root);
   const cwd = adapterId === 'pi' ? root : checkout;
   const {
-    mode, role, notices, captureEvents, reviewShell, modelProfiles, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path,
+    mode, role, preset, notices, captureEvents, reviewShell, modelProfiles, behavioralProfiles,
+    specVerifier, specVerifierModel, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path,
   } = resolveSessionConfig({ adapterId, cwd, checkout, env });
   const project = loadRepoConfig(cwd).config ?? {};
   const namedStacks = [...(project.stacks ?? []), ...(stacks ?? []), ...(project.extra_stacks ?? [])];
@@ -137,14 +138,18 @@ export function effectiveSettings(root, adapterId, env) {
     settings: {
       mode: entry(mode, sources.mode),
       role: entry(role, sources.role),
+      preset: entry(preset, sources.preset),
       notices: entry(notices, sources.notices),
       capture_events: entry(captureEvents ? 'on' : 'off', sources.captureEvents),
       review_shell: entry(reviewShell ? 'on' : 'off', sources.reviewShell),
       model_profiles: entry(modelProfiles, sources.modelProfiles),
+      behavioral_profiles: entry(behavioralProfiles, sources.behavioralProfiles),
       opinions: entry(opinions, sources.opinions),
       review_model: entry(models.review, sources.models.review),
       second_look_model: entry(models.secondLook, sources.models.secondLook),
       witness_models: entry(models.witness?.split(',') ?? [], sources.models.witness),
+      spec_verifier: entry(specVerifier, sources.specVerifier),
+      spec_verifier_model: entry(specVerifierModel, sources.specVerifierModel),
       disabled_rules: entry(disabledRules, sources.disabledRules),
       stacks: entry([...new Set([...namedStacks, ...detectedStacks])], [...new Set(stackSources)].join(', ')),
     },
@@ -168,7 +173,7 @@ export function cmdConfig([sub, key, raw], flags, io, env = process.env) {
     print({ ok: true, user_config: { path, exists: Boolean(path && existsSync(path)) }, settings, warnings, notes }, [
       `User config: ${path ? `${path}${existsSync(path) ? '' : ' (not created)'}` : 'off'}`,
       ...Object.entries(settings).map(([name, { value, source }]) =>
-        `  ${name.padEnd(19)}${show(value)}  (${from(source)})`),
+        `  ${name.padEnd(21)}${show(value)}  (${from(source)})`),
       ...warnings.map((warning) => `Warning: ${warning}.`),
       ...notes.map((note) => `Note: ${note}.`),
     ]);
@@ -214,7 +219,7 @@ export function cmdConfig([sub, key, raw], flags, io, env = process.env) {
       plan.status === 'unchanged' ? `${path} ${sub === 'set' ? `already has ${key} = ${show(value)}` : `has no ${key}`}`
         : sub === 'set' ? `Set ${key} = ${show(value)} in ${path}` : `Removed ${key} from ${path}`,
       plan.backupPath ? `The previous version is in ${plan.backupPath}` : null,
-      sub === 'set' && (USER_MODEL_KEYS.includes(key) || key === 'witness_models')
+      sub === 'set' && (USER_MODEL_KEYS.includes(key) || key === 'witness_models' || key === 'spec_verifier' || key === 'spec_verifier_model')
         ? 'Each build in a harness that has this check now uses the model, and its provider bills it. See: modulator config show' : null,
       sub === 'set' && value === 'build'
         ? 'Every new session now runs the finish checks, and may start a review that your provider bills. MODULATOR_ROLE=chat turns this off for one session.' : null,

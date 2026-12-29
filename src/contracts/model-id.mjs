@@ -360,7 +360,7 @@ export function validateBehavioralProfileBundle(input) {
   return { ok: errors.length === 0, errors, profiles: errors.length === 0 ? Object.freeze(normalized) : [] };
 }
 
-/** Register validated custom behavioral profile overrides (e.g. loaded from `MODULATOR_BEHAVIORAL_PROFILES`). */
+/** Register validated custom behavioral profile overrides (e.g. loaded from `behavioral_profiles` in user config). */
 export function setCustomBehavioralOverrides(overrides = []) {
   activeCustomBehavioralOverrides = Object.freeze(Array.isArray(overrides) ? [...overrides] : []);
   return activeCustomBehavioralOverrides;

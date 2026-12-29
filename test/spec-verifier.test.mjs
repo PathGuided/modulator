@@ -66,24 +66,27 @@ describe('Spec-First Executable Finish Verifier', () => {
     rmSync(scratch, { recursive: true, force: true });
   });
 
-  it('defaults off and validates opt-in PI_MODULATOR_AB_VERIFIER modes', () => {
+  it('defaults off and validates opt-in spec_verifier configuration modes and models', () => {
+    assert.equal(resolveSpecVerifierConfig(null), null);
     assert.equal(resolveSpecVerifierConfig({}), null);
-    assert.deepEqual(resolveSpecVerifierConfig({ PI_MODULATOR_AB_VERIFIER: 'finish' }), {
+    assert.equal(resolveSpecVerifierConfig('off'), null);
+    assert.deepEqual(resolveSpecVerifierConfig('finish'), {
       mode: 'finish',
       modelReference: 'self',
     });
     assert.deepEqual(
       resolveSpecVerifierConfig({
-        PI_MODULATOR_AB_VERIFIER: 'intake',
-        PI_MODULATOR_AB_VERIFIER_MODEL: 'other/verifier:low',
+        mode: 'intake',
+        model: 'other/verifier:low',
       }),
       { mode: 'intake', modelReference: 'other/verifier:low' },
     );
-    assert.deepEqual(resolveSpecVerifierConfig({ PI_MODULATOR_AB_VERIFIER: 'generic-recheck' }), {
+    assert.deepEqual(resolveSpecVerifierConfig({ mode: 'generic-recheck' }), {
       mode: 'generic-recheck',
       modelReference: 'self',
     });
-    assert.throws(() => resolveSpecVerifierConfig({ PI_MODULATOR_AB_VERIFIER: 'invalid-mode' }));
+    assert.throws(() => resolveSpecVerifierConfig({ mode: 'invalid-mode' }));
+    assert.throws(() => resolveSpecVerifierConfig({ mode: 'finish', model: 'not-a-model' }));
   });
 
   // node --test --test-name-pattern='combined behavioral' test/spec-verifier.test.mjs
@@ -663,7 +666,8 @@ describe('Spec-First Executable Finish Verifier', () => {
     const study = piStudyOptions({
       stateDir,
       cwd: repo,
-      env: { PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet' },
+      env: { PI_MODULATOR_AB_STAGE: 'build' },
+      preset: 'quiet',
     });
     const registry = createDefaultRegistry();
     const preset = study.applyPreset({ packs: [], disabledRules: [], allowReviewCalls: true });

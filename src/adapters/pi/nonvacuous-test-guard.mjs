@@ -7,14 +7,14 @@
 import { splitShellCommand } from '../../shell-command.mjs';
 
 const RE_TEST_COMMAND =
-  /(?:^|[\s;&|])(?:node\s+--test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+test|vitest\b|jest\b|mocha\b|pytest\b|python3?\s+-m\s+(?:pytest|unittest)|uv\s+run\s+(?:--\S+\s+)*pytest\b|mix\s+test\b|cargo\s+test\b|go\s+test\b)/;
+  /(?:^|[\s;&|])(?:node\s+--test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+test|vitest\b|jest\b|mocha\b|pytest\b|python3?\s+-m\s+(?:pytest|unittest)|uv\s+run\s+(?:--\S+\s+)*(?:python3?\s+-m\s+|-m\s+)?(?:pytest|unittest)\b|mix\s+test\b|cargo\s+test\b|go\s+test\b)/;
 
 const RE_VACUOUS_ZERO_OUTPUT =
-  /(?:ℹ|#)\s*tests\s+0\b|\b0 tests,\s*0 failures\b|\bcollected 0 items\b|\bno tests ran\b|\brunning 0 tests\b|\[no test files\]|\[no tests to run\]|testing:\s*warning:\s*no tests to run|\bNo tests found\b/i;
+  /(?:ℹ|#)\s*tests\s+0\b|\b0 tests,\s*0 failures\b|\bcollected 0 items\b|\bno tests ran\b|\brunning 0 tests\b|\bRan 0 tests\b|\[no test files\]|\[no tests to run\]|testing:\s*warning:\s*no tests to run|\bNo tests found\b/i;
 
 // `go test` prints one `ok <package> <time>` line for each package whose tests ran.
 const RE_NONZERO_EXECUTED =
-  /(?:ℹ|#)\s*tests\s+[1-9]\d*\b|\b[1-9]\d*\s+tests?,\s*\d+\s+failures?\b|\b[1-9]\d*\s+passed\b|\brunning [1-9]\d* tests?\b|^[ \t]*(?:✔|✖|ok \d+|not ok \d+|PASS\b|FAIL\b)|^ok[ \t]+\S+[ \t]+(?:\(cached\)|[\d.]+s)(?!.*\[no tests to run\])/m;
+  /(?:ℹ|#)\s*tests\s+[1-9]\d*\b|\b[1-9]\d*\s+tests?,\s*\d+\s+failures?\b|\b[1-9]\d*\s+passed\b|\brunning [1-9]\d* tests?\b|\bRan [1-9]\d* tests?\b|^[ \t]*(?:✔|✖|ok \d+|not ok \d+|PASS\b|FAIL\b)|^ok[ \t]+\S+[ \t]+(?:\(cached\)|[\d.]+s)(?!.*\[no tests to run\])/m;
 
 function stripShellHeredocsAndQuotes(command) {
   const lines = String(command ?? '').split(/\r?\n/);
@@ -126,6 +126,10 @@ export function analyzeTestCommandMasking(command) {
   return { isTestCommand: true, masked: false, reason: null };
 }
 
+export function reportsZeroTests(text) {
+  return RE_VACUOUS_ZERO_OUTPUT.test(text) && !RE_NONZERO_EXECUTED.test(text);
+}
+
 export function buildNonVacuousTestNote(command, outputText) {
   const analysis = analyzeTestCommandMasking(command);
   if (!analysis.isTestCommand) return null;
@@ -141,7 +145,7 @@ export function buildNonVacuousTestNote(command, outputText) {
     };
   }
 
-  if (RE_VACUOUS_ZERO_OUTPUT.test(text) && !RE_NONZERO_EXECUTED.test(text)) {
+  if (reportsZeroTests(text)) {
     return {
       key: `vacuous|${command.slice(0, 120)}`,
       text:

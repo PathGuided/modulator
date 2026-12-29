@@ -318,6 +318,7 @@ function normalizeSilentObserverRules({
  * @param {{
  *   packs?: import('../contracts/types.mjs').RulePack[],
  *   disabledRules?: string[],
+ *   buildDisabledRules?: string[], // Additional exclusions only while the session is in build.
  *   approvedTeamDigests?: string[],
  *   skipUnapprovedTeamPacks?: boolean,
  *   registry: import('../contracts/types.mjs').RegistryInterface,
@@ -335,6 +336,7 @@ function normalizeSilentObserverRules({
 export function createEngine({
   packs = [],
   disabledRules = [],
+  buildDisabledRules = [],
   approvedTeamDigests = [],
   skipUnapprovedTeamPacks = false,
   registry,
@@ -397,6 +399,11 @@ export function createEngine({
     skipUnapprovedTeamPacks,
   });
 
+  // Role switches share session accounting, obligations and reminder limits.
+  const buildRules = buildDisabledRules.length
+    ? activeRules.filter(({ rule }) => !buildDisabledRules.includes(rule.id))
+    : activeRules;
+  const rulesFor = event => event.role === 'build' ? buildRules : activeRules;
   const reminders = timingStudy || !modelProfiles.length ? [] : profileRules(structuredClone(modelProfiles), {
     registry, capabilities,
     blocked: new Set([...disabledRules, ...silentRuleIds, ...activation.explain.map(r => r.rule_id),
@@ -893,7 +900,7 @@ export function createEngine({
       const matchedCandidates = [];
       let reviewUndetermined = false;
       if (!isOrdinaryChatReply) {
-        for (const { resolvedRule, trig } of evaluateRuleTriggers(activeRules, event, session, registry)) {
+        for (const { resolvedRule, trig } of evaluateRuleTriggers(rulesFor(event), event, session, registry)) {
           if (!trig.matched) {
             // There are changes, but not enough evidence to tell whether they need a review.
             if (trig.unknown && Object.hasOwn(resolvedRule.rule.do, 'review')) {
@@ -1265,7 +1272,7 @@ export function createEngine({
     // Check a finish trigger before recording an attempt or consuming a refusal.
     matchesFinishRule(ruleId, event) {
       const session = sessions.get(event.session_id);
-      const resolved = activeRules.find(({ rule }) => rule.id === ruleId);
+      const resolved = rulesFor(event).find(({ rule }) => rule.id === ruleId);
       return Boolean(session && resolved && event.type === 'finish' &&
         evaluateRuleTrigger(resolved, event, session, registry).matched);
     },

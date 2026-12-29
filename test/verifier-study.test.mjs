@@ -191,7 +191,8 @@ describe('quiet build study preset and F0 pre-finish patch capture', () => {
       const study = piStudyOptions({
         stateDir,
         cwd: repo,
-        env: { PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet' },
+        env: { PI_MODULATOR_AB_STAGE: 'build' },
+        preset: 'quiet',
       });
       const presetApplied = study.applyPreset({ packs: [], disabledRules: [], allowReviewCalls: true });
       assert.equal(presetApplied.allowReviewCalls, false);

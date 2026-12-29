@@ -15,6 +15,8 @@ import { recordTestRun } from '../src/detectors/helpers.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
+import { buildNonVacuousTestNote } from '../src/adapters/pi/nonvacuous-test-guard.mjs';
+import { classifyVerifiedTestsFromCommand } from '../src/adapters/pi/rothermel-verify.mjs';
 import { exitCodeProves, extractTestFileTargets, powerShellToPosix, readPowerShellResult, testCheckKey } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation, findRetiredScratchTestChecks } = pi;
@@ -147,6 +149,52 @@ test('launchers of python -m unittest count as test runs, with and without a pip
     'uv run unittest', 'poetry run unittest', 'python -m unittest --help', 'python -m unittest discover -h',
     'pipenv run python -m unittest -h', 'uv run -m unittest discover --help', 'python -m unittest -vh',
   ]) assert.equal(read(command, 'Ran 5 tests in 0.002s\n\nOK'), undefined, command);
+});
+
+test('rothermel-verify and nonvacuous-test-guard recognize python -m unittest runs and vacuous 0-test outputs', () => {
+  assert.deepEqual(classifyVerifiedTestsFromCommand('python3 -m unittest'), {
+    isTestRun: true,
+    isFullSuite: true,
+    testPaths: [],
+  });
+  assert.deepEqual(classifyVerifiedTestsFromCommand('uv run python -m unittest tests/test_alpha.py'), {
+    isTestRun: true,
+    isFullSuite: false,
+    testPaths: ['tests/test_alpha.py'],
+  });
+  assert.deepEqual(classifyVerifiedTestsFromCommand('python -m unittest test_alpha.py'), {
+    isTestRun: true, isFullSuite: false, testPaths: ['test_alpha.py'],
+  });
+  for (const selector of ['tests.test_alpha', 'discover -s tests', 'discover --pattern=test_alpha.py', '-kalpha']) {
+    assert.equal(classifyVerifiedTestsFromCommand('python -m unittest ' + selector).isFullSuite, false, selector);
+  }
+  assert.equal(classifyVerifiedTestsFromCommand('python -m unittest discover -v').isFullSuite, true);
+  assert.equal(classifyVerifiedTestsFromCommand('python -m unittest --help').isTestRun, false);
+  assert.equal(classifyVerifiedTestsFromCommand('uv run unittest').isTestRun, false);
+
+  const vacuous = buildNonVacuousTestNote('python3 -m unittest', 'Ran 0 tests in 0.000s\n\nOK');
+  assert.match(vacuous?.text ?? '', /0 tests executed/i);
+  assert.equal(buildNonVacuousTestNote('python3 -m unittest', 'Ran 4 tests in 0.003s\n\nOK'), null);
+});
+
+// node --test --test-name-pattern='empty unittest' test/test-runs.test.mjs
+test('an empty unittest run cannot clear an affected downstream test', async t => {
+  const cwd = repo(t);
+  writeFileSync(join(cwd, 'app.mjs'), 'export const value = 2;\n');
+  writeFileSync(join(cwd, 'app.test.mjs'), "import { value } from './app.mjs';\n");
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, registry, allowReviewCalls: false });
+  const engine = createEngine({ registry, capabilities: adapter.getCapabilities() });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  await controller.onSessionStart({ model: 'deepseek/deepseek-v4.1-flash' }, { cwd });
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'app.mjs' }, isError: false, content: [] });
+  await controller.onToolResult({
+    toolName: 'bash', input: { command: 'python -m unittest' }, isError: false,
+    exitCode: 0, content: [{ type: 'text', text: 'Ran 0 tests in 0.000s\n\nOK' }],
+  });
+  const result = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+  assert.equal(result.refused, true);
+  assert.match(result.reason, /app\.test\.mjs/);
 });
 
 // node --test --test-name-pattern='pytest project aliases' test/test-runs.test.mjs
