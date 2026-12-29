@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { cmdConfig } from '../src/cli/config.mjs';
+import { parseConfigText, stringifyYaml } from '../src/packs/local-files.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/cli-config.test.mjs
 function workspace(t, { user, project } = {}) {
@@ -14,38 +15,44 @@ function workspace(t, { user, project } = {}) {
   const repo = join(outer, 'repo');
   mkdirSync(repo);
   execFileSync('git', ['init', '-q', repo]);
-  const path = join(outer, 'config', 'mine.json');
+  const path = join(outer, 'config', 'mine.yaml');
   const write = (file, value) => {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
+    writeFileSync(file, typeof value === 'string' ? value : stringifyYaml(value));
   };
   if (user !== undefined) write(path, user);
-  if (project !== undefined) write(join(repo, '.modulator', 'config.json'), project);
+  if (project !== undefined) write(join(repo, '.modulator', 'config.yaml'), project);
   const run = (args, { flags = {}, env = {} } = {}) => {
     let stdout = '';
     const code = cmdConfig(args, { repo, json: true, ...flags }, { stdout: (text) => { stdout += text; }, stderr() {} }, { HOME: outer, MODULATOR_USER_CONFIG: path, ...env });
     return { code, ...(stdout && JSON.parse(stdout)) };
   };
-  return { outer, repo, path, write, run, read: () => JSON.parse(readFileSync(path, 'utf8')) };
+  return { outer, repo, path, write, run, read: () => parseConfigText(readFileSync(path, 'utf8')) };
 }
 
-test('set creates the file, keeps other settings and saves the previous version', (t) => {
-  const { run, read, path } = workspace(t);
+test('set creates the YAML file, keeps other settings, supports --config, and saves the previous version', (t) => {
+  const { outer, run, read, path } = workspace(t);
   assert.equal(run(['set', 'opinions', 'functional-js, minimal-changes']).status, 'created');
   assert.equal(run(['set', 'witness_models', 'self:low']).status, 'updated');
   assert.equal(run(['set', 'disabled_rules', 'batch-calls,fisheye-read']).status, 'updated');
   const all = { opinions: ['functional-js', 'minimal-changes'], witness_models: ['self:low'], disabled_rules: ['batch-calls', 'fisheye-read'] };
   assert.deepEqual(read(), all);
+  assert.match(readFileSync(path, 'utf8'), /^opinions:\n  - functional-js\n/);
   assert.equal(run(['set', 'witness_models', 'self:low']).status, 'unchanged');
 
-  const own = `\uFEFF${JSON.stringify({ ...all, mine: 1 })}`;
+  const altPath = join(outer, 'custom-config.yaml');
+  assert.equal(run(['set', 'role', 'build'], { flags: { config: altPath }, env: { MODULATOR_USER_CONFIG: undefined } }).status, 'created');
+  assert.deepEqual(parseConfigText(readFileSync(altPath, 'utf8')), { role: 'build' });
+
+  const own = `\uFEFF${stringifyYaml({ ...all, mine: 1 })}`;
   writeFileSync(path, own);
   const removed = run(['unset', 'opinions']);
   assert.deepEqual(read(), { witness_models: all.witness_models, disabled_rules: all.disabled_rules, mine: 1 });
   assert.equal(readFileSync(removed.backup_path, 'utf8'), own);
   run(['unset', 'mine']);
   assert.equal(Object.hasOwn(read(), 'mine'), false, 'a setting that is not known can be removed');
-  assert.equal(run(['unset', 'mode']).status, 'unchanged');
+  assert.equal(run(['unset', 'role']).status, 'unchanged');
+  assert.throws(() => run(['unset', 'mode']), /Unknown setting "mode"/);
 });
 
 test('set refuses what a session would leave out, suggests a name and writes nothing', (t) => {
@@ -56,7 +63,11 @@ test('set refuses what a session would leave out, suggests a name and writes not
     ['opinions', '', /config unset opinions/],
     ['review_model', 'opus', /provider\/model/],
     ['witness_models', 'a/b,c/d,e/f', /one or two/],
-    ['mode', 'loud', /active, silent or off/],
+    ['role', 'review', /chat or build/],
+    ['notices', 'loud', /is not true or false/],
+    ['mode', 'silent', /Unknown setting "mode"/],
+    ['preset', 'quiet', /Unknown setting "preset"/],
+    ['spec_verifier', 'intake', /Unknown setting "spec_verifier"/],
     ['disabled_rules', 'spend-ceiling', /reserved safety/],
     ['disabled_rules', 'batch-call', /Did you mean batch-calls\?/],
     ['disabled_rules', 'fisheye-reed', /Did you mean fisheye-read\?/],
@@ -69,7 +80,7 @@ test('set refuses what a session would leave out, suggests a name and writes not
 
 test('a rule of the team pack is known, and --force saves a rule of another project', (t) => {
   const { repo, run, write, read } = workspace(t);
-  write(join(repo, '.modulator', 'pack.json'), { rules: [{ id: 'team-rule' }] });
+  write(join(repo, '.modulator', 'pack.json'), JSON.stringify({ rules: [{ id: 'team-rule' }] }));
   run(['set', 'disabled_rules', 'team-rule']);
   assert.throws(() => run(['set', 'disabled_rules', 'other-team-rule-name']), /--force/);
   run(['set', 'disabled_rules', 'other-team-rule-name'], { flags: { force: true } });
@@ -79,36 +90,31 @@ test('a rule of the team pack is known, and --force saves a rule of another proj
 
 test('a file inside the project is refused, but not because the home folder is the current folder', (t) => {
   const { outer, repo, run } = workspace(t);
-  const inside = join(repo, 'mine.json');
-  assert.throws(() => run(['set', 'mode', 'silent'], { env: { MODULATOR_USER_CONFIG: inside } }), /inside the project/);
+  const inside = join(repo, 'mine.yaml');
+  assert.throws(() => run(['set', 'role', 'build'], { env: { MODULATOR_USER_CONFIG: inside } }), /inside the project/);
   assert.throws(() => run(['init'], { env: { MODULATOR_USER_CONFIG: inside } }), /inside the project/);
   assert.equal(existsSync(inside), false);
-  assert.throws(() => run(['set', 'mode', 'silent'], { env: { MODULATOR_USER_CONFIG: '' } }), /turns the user config off/);
-  assert.equal(run(['set', 'mode', 'silent'], { flags: { repo: outer } }).status, 'created');
+  assert.throws(() => run(['set', 'role', 'build'], { env: { MODULATOR_USER_CONFIG: '' } }), /turns the user config off/);
+  assert.equal(run(['set', 'role', 'build'], { flags: { repo: outer } }).status, 'created');
 });
 
 test('show names the source of each setting, and validate reports problems of both files', (t) => {
   const { path, repo, run, write } = workspace(t, {
-    user: { mode: 'silent', opinions: ['test-first'], review_model: 'acme/one', disabled_rules: ['batch-calls', 'gone-rule-of-old'] },
-    project: { mode: 'active', stacks: ['go'], disabled_rules: ['edit-mismatch'] },
+    user: { role: 'build', opinions: ['test-first'], review_model: 'acme/one', disabled_rules: ['batch-calls', 'gone-rule-of-old'] },
+    project: { stacks: ['go'], disabled_rules: ['edit-mismatch'] },
   });
   const { settings } = run(['show']);
-  const project = '.modulator/config.json';
+  const project = '.modulator/config.yaml';
   assert.deepEqual(settings, {
-    mode: { value: 'active', source: project },
-    role: { value: 'chat', source: 'default' },
-    preset: { value: 'default', source: 'default' },
-    notices: { value: 'on', source: 'default' },
-    capture_events: { value: 'off', source: 'default' },
-    review_shell: { value: 'off', source: 'default' },
-    model_profiles: { value: null, source: 'default' },
+    role: { value: 'build', source: path },
+    notices: { value: true, source: 'default' },
+    capture_events: { value: false, source: 'default' },
+    review_shell: { value: false, source: 'default' },
     behavioral_profiles: { value: null, source: 'default' },
     opinions: { value: ['test-first'], source: path },
     review_model: { value: 'acme/one', source: path },
     second_look_model: { value: null },
     witness_models: { value: [] },
-    spec_verifier: { value: null, source: 'default' },
-    spec_verifier_model: { value: null, source: 'default' },
     disabled_rules: { value: ['edit-mismatch', 'batch-calls', 'gone-rule-of-old'], source: { 'edit-mismatch': project, 'batch-calls': path, 'gone-rule-of-old': path } },
     stacks: { value: ['go'], source: project },
   });
@@ -123,33 +129,22 @@ test('show names the source of each setting, and validate reports problems of bo
   for (const problem of [/"opinions"/, /"extra"/, /mode/]) assert.ok(bad.problems.some((text) => problem.test(text)), String(problem));
 });
 
-test('set saves event capture, profiles, preset and spec verifier, and refuses values a session would ignore', (t) => {
+test('set saves boolean toggles and behavioral profiles, and refuses values a session would ignore', (t) => {
   const { run, read } = workspace(t);
-  run(['set', 'capture_events', 'on']);
+  run(['set', 'capture_events', 'true']);
   run(['set', 'review_shell', 'on']);
-  run(['set', 'preset', 'quiet']);
-  run(['set', 'spec_verifier', 'intake']);
-  run(['set', 'spec_verifier_model', 'self:low']);
-  run(['set', 'behavioral_profiles', '/private/traits.json']);
-  run(['set', 'model_profiles', '{"file": "/private/profiles.json", "context": "exact"}']);
+  run(['set', 'notices', 'false']);
+  run(['set', 'behavioral_profiles', '/private/traits.yaml']);
   assert.deepEqual(read(), {
-    capture_events: 'on',
-    review_shell: 'on',
-    preset: 'quiet',
-    spec_verifier: 'intake',
-    spec_verifier_model: 'self:low',
-    behavioral_profiles: '/private/traits.json',
-    model_profiles: { file: '/private/profiles.json', context: 'exact' },
+    capture_events: true,
+    review_shell: true,
+    notices: false,
+    behavioral_profiles: '/private/traits.yaml',
   });
   for (const [key, value] of [
     ['capture_events', '1'],
-    ['review_shell', 'true'],
-    ['preset', 'loud'],
-    ['spec_verifier', 'bogus'],
-    ['spec_verifier_model', 'bad-model'],
-    ['behavioral_profiles', 'traits.json'],
-    ['model_profiles', '/private/profiles.json'],
-    ['model_profiles', '{"file": "profiles.json", "context": "exact"}'],
+    ['review_shell', 'yes'],
+    ['behavioral_profiles', 'traits.yaml'],
   ]) {
     assert.throws(() => run(['set', key, value]), new RegExp(key));
   }
@@ -159,24 +154,22 @@ test('init writes settings that load without a warning and leaves an existing fi
   const { run, read } = workspace(t);
   assert.equal(run(['init']).status, 'created');
   assert.deepEqual(run(['validate']).problems, []);
-  run(['set', 'mode', 'silent']);
+  run(['set', 'role', 'build']);
   assert.equal(run(['init']).status, 'unchanged');
-  assert.equal(read().mode, 'silent');
+  assert.equal(read().role, 'build');
 });
 
 test('show uses checkout config and includes extra stacks for checkout-root adapters', (t) => {
   const { repo, run, write } = workspace(t, {
-    project: { mode: 'off', stacks: ['go'], extra_stacks: ['rust'], disabled_rules: ['batch-calls'] },
+    project: { stacks: ['go'], extra_stacks: ['rust'], disabled_rules: ['batch-calls'] },
   });
   const nested = join(repo, 'nested');
-  write(join(nested, 'tsconfig.json'), {});
-  const project = '.modulator/config.json';
+  write(join(nested, 'tsconfig.json'), '{}');
+  const project = '.modulator/config.yaml';
   const { settings } = run(['show'], { flags: { repo: nested, adapter: 'codex' } });
-  assert.deepEqual(settings.mode, { value: 'off', source: project });
   assert.deepEqual(settings.disabled_rules.value, ['batch-calls']);
   assert.deepEqual(settings.stacks, { value: ['go', 'rust'], source: project });
 
   const { settings: pi } = run(['show'], { flags: { repo: nested, adapter: 'pi' } });
-  assert.equal(pi.mode.value, 'active');
   assert.deepEqual(pi.stacks, { value: ['typescript-node'], source: 'automatic detection' });
 });

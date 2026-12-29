@@ -1041,13 +1041,14 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const repo = join(root, 'repo');
     const directory = join(repo, 'src');
-    initGitRepo(repo, { 'src/a.txt': 'ok', '.modulator/config.json': '{"use_universal":false}' });
-    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir: join(repo, 'state') }, {}),
+    initGitRepo(repo, { 'src/a.txt': 'ok', '.modulator/config.yaml': 'disabled_rules:\n  - batch-calls\n' });
+    await assert.rejects(createOpenCodePluginRuntime({ directory }, { stateDir: join(repo, 'state'), includeUniversal: false }, {}),
       /outside the repository checkout/);
     const events = [];
     const runtime = await createOpenCodePluginRuntime({ directory }, {
-      stateDir: join(root, 'state'), onEvent: event => events.push(event),
+      stateDir: join(root, 'state'), includeUniversal: false, onEvent: event => events.push(event),
     }, {});
+    assert.ok(runtime.resolution.explain.some(r => r.rule_id === 'batch-calls' && r.status === 'disabled'));
     const { hooks } = runtime;
     for (const sessionID of ['parent', 'child']) {
       await hooks['tool.execute.before']({ sessionID, callID: 'shared', tool: 'read' }, { args: { path: 'a.txt' } });
@@ -1199,11 +1200,10 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     });
     mkdirSync(join(directory, '.modulator'));
     writeFileSync(join(directory, '.modulator/pack.json'), JSON.stringify(pack));
-    writeFileSync(join(directory, '.modulator/config.json'), '{"use_universal":false}');
     createTrustStore({ stateDir: join(root, 'state') }).approve({ repoPath: directory, packId: pack.pack_id, digest: pack.digest });
     const events = [];
     const { hooks } = await createOpenCodePluginRuntime({ directory }, {
-      stateDir: join(root, 'state'), role: 'build', mode: 'active', onEvent: (event) => events.push(event),
+      stateDir: join(root, 'state'), role: 'build', mode: 'active', includeUniversal: false, onEvent: (event) => events.push(event),
     }, {});
     const write = async (filePath, content = '{}') => {
       const args = { filePath, content };
@@ -1241,10 +1241,10 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     const root = makeTempDir('oc-diff-');
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const directory = join(root, 'repo');
-    initGitRepo(directory, { 'a.txt': 'old\n', '.modulator/config.json': '{"use_universal":false}' });
+    initGitRepo(directory, { 'a.txt': 'old\n' });
     const events = [];
     const { hooks } = await createOpenCodePluginRuntime({ directory }, {
-      stateDir: join(root, 'state'), role: 'build', onEvent: event => events.push(event),
+      stateDir: join(root, 'state'), role: 'build', includeUniversal: false, onEvent: event => events.push(event),
     }, {});
     const read = async (sessionID, command, output, metadata = {}) => {
       const callID = `c${events.length}`;

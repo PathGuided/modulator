@@ -224,7 +224,7 @@ function activate(cfg, root, env, { host, payload, events, repoRoot, settings })
     mode, host, capabilities: limits.capabilities, budgets: structuredClone(resolution.effectiveBudgets.effective),
   });
   const recordStore = createAdapterRecordStore({
-    stateDir: cfg.stateDir, repoPath: repoRoot, localOnly: Boolean(discovered.config?.local_only), mode,
+    stateDir: cfg.stateDir, repoPath: repoRoot, mode,
   });
   return {
     mode, repoRoot, resolution, adapter, recordStore, disabledRules, notices: settings.notices, warnings: settings.warnings,

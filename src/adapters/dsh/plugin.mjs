@@ -386,7 +386,6 @@ export function attachDshModulator(ctx, options = {}) {
       stateDir: cfg.stateDir,
       recordsDir: cfg.recordsDir,
       repoPath: repoRoot,
-      localOnly: Boolean(discovered.config?.local_only),
       mode: effectiveMode,
     });
 

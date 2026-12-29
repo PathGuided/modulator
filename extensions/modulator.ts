@@ -183,6 +183,10 @@ export interface ModulatorExtensionOptions {
 	modelProfiles?: any[];
 	/** Isolated reviews share the behavioral traits checked against the parent checkout. */
 	inheritBehavioralOverrides?: boolean;
+	/** Internal programmatic study preset (`"default"` or `"quiet"`). */
+	preset?: "default" | "quiet";
+	/** Internal programmatic spec-verifier option (`"finish" | "intake" | "generic-recheck"` or `{ mode, model }`). */
+	specVerifier?: string | { mode: string; model?: string };
 }
 
 type Env = Record<string, string | undefined>;
@@ -529,33 +533,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			type: "string",
 			default: "",
 		});
-		pi.registerFlag("modulator-preset", {
-			description: "Rule preset for build sessions: default or quiet (reactive safety and error recovery only, no self-review)",
-			type: "string",
-			default: "",
-		});
-		pi.registerFlag("modulator-spec-verifier", {
-			description: "Opt-in executable specification verifier for builds: finish, intake, generic-recheck, or off (default: off)",
-			type: "string",
-			default: "",
-		});
-		pi.registerFlag("modulator-spec-verifier-model", {
-			description: "Model for --modulator-spec-verifier, as provider/model[:thinking] or self[:thinking] (default: self)",
-			type: "string",
-			default: "",
-		});
-		pi.registerFlag("modulator-behavioral-profiles", {
-			description: "Absolute path outside the checkout to a custom behavioral profile JSON bundle",
-			type: "string",
-			default: "",
-		});
-		pi.registerFlag("modulator-state-dir", {
-			description: "Directory outside the checkout for Modulator local state, records, events, and scratch",
-			type: "string",
-			default: "",
-		});
-		pi.registerFlag("modulator-user-config", {
-			description: "Path outside the checkout to a personal Modulator config.json file (empty disables user config)",
+		pi.registerFlag("modulator-config", {
+			description: "Path outside the checkout to a Modulator config.yaml file (empty turns user config off)",
 			type: "string",
 			default: "",
 		});
@@ -682,15 +661,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			return String(raw).replace(/[^a-zA-Z0-9._:-]/g, "_") || `pid-${process.pid}`;
 		};
 
-		const effectiveEnv = (): Env =>
-			!options.env && cliFlagWasPassed(argv, "modulator-user-config")
-				? { ...env, MODULATOR_USER_CONFIG: readTextFlag(pi, "modulator-user-config") }
-				: env;
-
-		const getExplicitStateDir = (): string | undefined => {
-			const cliDir = !options.env ? readTextFlag(pi, "modulator-state-dir") : "";
-			return options.stateDir || cliDir || env.MODULATOR_STATE_DIR?.trim();
+		const effectiveEnv = (): Env => {
+			if (options.env) return env;
+			const configFlag = readModelFlag(pi, argv, "modulator-config");
+			return configFlag !== null ? { ...env, MODULATOR_USER_CONFIG: configFlag } : env;
 		};
+
+		const getExplicitStateDir = (): string | undefined =>
+			options.stateDir || env.MODULATOR_STATE_DIR?.trim();
 
 		const getScratchDir = (ctx: ExtensionContext, label: string): string => {
 			const safeId = getSessionId(ctx).replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -1007,13 +985,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				useUserConfig: v2ReviewDepth === 0,
 				cliFlags: {
 					mode: explicitMode,
-					preset: !options.env ? (readTextFlag(pi, "modulator-preset") || null) : null,
 					review: readModelFlag(pi, argv, "modulator-review-model"),
 					secondLook: readModelFlag(pi, argv, "modulator-second-look"),
 					witness: readModelFlag(pi, argv, "modulator-witness"),
-					specVerifier: readModelFlag(pi, argv, "modulator-spec-verifier"),
-					specVerifierModel: readModelFlag(pi, argv, "modulator-spec-verifier-model"),
-					behavioralProfiles: readModelFlag(pi, argv, "modulator-behavioral-profiles"),
 					reviewShell: pi.getFlag("modulator-review-shell") === true ? true : null,
 					disabledRules: options.disabledRules,
 				},
@@ -1034,7 +1008,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					checkoutRoot(ctx.cwd),
 					sessionEnv,
 					(msg: string) => warn(ctx, `modulator: ${msg}`),
-					{ filePath: settings.behavioralProfiles },
+					{ setting: settings.behavioralProfiles },
 				);
 			}
 			const modelProfiles = options.modelProfiles ??
@@ -1053,13 +1027,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				includeFailedTeamPacks: true,
 			});
 			if (candidatePack) rmSync(candidatePack, { force: true });
-			const study = piStudyOptions({ stateDir, cwd: ctx.cwd, env: sessionEnv, preset: settings.preset });
+			const effectivePreset = options.preset ?? "default";
+			const study = piStudyOptions({ stateDir, cwd: ctx.cwd, env: sessionEnv, preset: effectivePreset });
 			const budgets = structuredClone(discovered.config?.budgets ?? {});
 			const baseAllowReviewCalls = v2AllowReviewCalls &&
 				(budgets?.retries?.max_review_passes_per_session ?? 1) > 0 &&
 				(budgets?.retries?.max_review_depth ?? 1) > 0;
 			// A session can enter build from chat or review without restarting the engine.
-			const quietBuild = !study && settings.preset === "quiet" && v2ReviewDepth === 0;
+			const quietBuild = !study && effectivePreset === "quiet" && v2ReviewDepth === 0;
 			v2BuildDisabledRules = quietBuild
 				? resolveQuietBuildDisabledRules(discovered.packs, settings.disabledRules)
 				: undefined;
@@ -1166,7 +1141,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			};
 			const specVerifierCfg = v2ReviewDepth > 0
 				? null
-				: resolveSpecVerifierConfig({ mode: settings.specVerifier, model: settings.specVerifierModel });
+				: resolveSpecVerifierConfig(options.specVerifier ?? null);
 			const specVerifier = !specVerifierCfg ? null : {
 				mode: specVerifierCfg.mode,
 				modelReference: specVerifierCfg.modelReference,
@@ -1229,7 +1204,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					stateDir,
 					recordsDir,
 					repoPath: checkoutRoot(ctx.cwd),
-					localOnly: Boolean(discovered.config?.local_only),
 					provider: ctx.model?.provider ?? null,
 					model: modelLabel,
 					mode: v2Mode,
@@ -1562,15 +1536,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				const lines = [
 					`engine: v2`,
 					`mode: ${v2Mode}${v2AllowReviewCalls ? "" : " (review calls disabled)"}`,
-					...(v2Settings?.preset && v2Settings.preset !== "default" ? [`preset: ${v2Settings.preset}`] : []),
 					`role: ${st?.role ?? v2Role} (phase: ${st?.phase ?? v2Role})`,
 					`model: ${modelLabel}`,
 					...(getReviewModel() ? [`review_model: ${getReviewModel()}`] : []),
 					...(reviewShellEnabled() ? [`review_shell: on`] : []),
 					...(getSecondLookModel() ? [`second_look: ${getSecondLookModel()}`] : []),
 					...(getWitnessModels().length ? [`witness: ${getWitnessModels().join(", ")}`] : []),
-					...(v2Settings?.specVerifier ? [`spec_verifier: ${v2Settings.specVerifier} (${v2Settings.specVerifierModel ?? "self"})`] : []),
-					...(v2Settings?.behavioralProfiles ? [`behavioral_profiles: ${v2Settings.behavioralProfiles}`] : []),
+					...(v2Settings?.behavioralProfiles
+						? [`behavioral_profiles: ${Array.isArray(v2Settings.behavioralProfiles) ? `${v2Settings.behavioralProfiles.length} inline` : v2Settings.behavioralProfiles}`]
+						: []),
 					`packs: ${packsSummary || "none"}`,
 					`active_rules: ${v2Resolution?.activeRules?.length ?? 0}`,
 					...untrackedStackLines(),

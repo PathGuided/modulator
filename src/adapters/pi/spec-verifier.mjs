@@ -1,4 +1,4 @@
-// Opt-in Spec-First Executable Finish Verifier (`spec_verifier` in user config or `--modulator-spec-verifier`).
+// Internal Spec-First Executable Finish Verifier (`specVerifier` extension option).
 //
 // Intake authors probes from the starting commit and task during Turn 0. Finish authors
 // probes from the task and a disposable copy of the candidate, including uncommitted edits.

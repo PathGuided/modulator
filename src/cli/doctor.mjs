@@ -292,11 +292,12 @@ function checkHosts(hosts, env) {
 const MARKS = Object.freeze({ ok: 'ok  ', fail: 'FAIL', unknown: '?   ', none: '-   ' });
 
 export function cmdDoctor(flags, io, { root, cwd, stateDir, env = process.env }) {
+  const effectiveEnv = flags.config !== undefined ? { ...env, MODULATOR_USER_CONFIG: flags.config } : env;
   const checks = [
-    ...checkNode(env),
+    ...checkNode(effectiveEnv),
     checkStateDir(stateDir, root),
-    ...checkConfigs(env, root),
-    ...checkHosts(findHosts({ env, cwd, root }), env),
+    ...checkConfigs(effectiveEnv, root),
+    ...checkHosts(findHosts({ env: effectiveEnv, cwd, root }), effectiveEnv),
   ];
   const failed = checks.filter(({ status }) => status === 'fail').length;
   if (flags.json) {
@@ -304,7 +305,7 @@ export function cmdDoctor(flags, io, { root, cwd, stateDir, env = process.env })
   } else {
     const lines = checks.map(({ status, message, fix }) => `${MARKS[status]}  ${message}${fix ? `\n      Fix: ${fix}` : ''}`);
     lines.push('', failed ? `${plural(failed, 'problem')} to fix.` : 'Nothing needs a fix.');
-    io.stdout(`${shorten(lines.join('\n'), env)}\n`);
+    io.stdout(`${shorten(lines.join('\n'), effectiveEnv)}\n`);
   }
   return failed ? 1 : 0;
 }
@@ -361,9 +362,10 @@ function describeSetup({ file, active, session, missing, pending, kind, env }) {
 }
 
 export function cmdStatus(flags, io, { root, cwd, stateDir, recordsDir, env = process.env }) {
+  const effectiveEnv = flags.config !== undefined ? { ...env, MODULATOR_USER_CONFIG: flags.config } : env;
   const adapter = flags.adapter ?? 'pi';
-  const settings = readSettings(adapter, cwd, env);
-  const agents = findHosts({ env, cwd, root }).filter(({ present }) => present).map(({ id, name, setups }) => ({
+  const settings = readSettings(adapter, cwd, effectiveEnv);
+  const agents = findHosts({ env: effectiveEnv, cwd, root }).filter(({ present }) => present).map(({ id, name, setups }) => ({
     id, name, set_up: setups.some(({ active }) => active), setups: setups.map(describeSetup),
   }));
   const { session, unattributed } = lastSession({ recordsDir, stateDir, root });
@@ -373,15 +375,14 @@ export function cmdStatus(flags, io, { root, cwd, stateDir, recordsDir, env = pr
   }
   const row = (name, value, source) => `  ${name.padEnd(12)} ${value}${source ? `  [${source}]` : ''}`;
   const names = (list) => list.join(', ') || 'none';
-  const { mode, role, notices, stacks, opinions, disabled_rules: off } = settings;
+  const { role, notices, stacks, opinions, disabled_rules: off } = settings;
   const lines = [
     `Modulator ${VERSION}`,
     `Project: ${root}`,
     '',
     `Settings, as ${adapter} would read them from this shell (--adapter <host> shows another):`,
-    row('mode', mode.value, mode.source),
     row('role', role.value, role.source),
-    row('notices', notices.value, notices.source),
+    row('notices', String(notices.value), notices.source),
     row('stacks', names(stacks.value), stacks.source),
     row('opinions', names(opinions.value), opinions.source),
     ...(off.value.length ? off.value.map((id) => row('rule off', id, off.source[id])) : [row('rules off', 'none')]),

@@ -69,7 +69,7 @@ export async function startModulator({
   const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
   if (reviewDepth === 0) {
     loadBehavioralProfileOverrides(repoPath, process.env, onWarning, {
-      filePath: behavioralProfiles !== undefined ? behavioralProfiles : (useUserConfig ? undefined : null),
+      setting: behavioralProfiles !== undefined ? behavioralProfiles : (useUserConfig ? undefined : null),
     });
   }
   const registry = createDefaultRegistry();

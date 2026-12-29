@@ -3,6 +3,7 @@ import {
   lstatSync, mkdirSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import nodePath, { basename, dirname, join, resolve } from 'node:path';
+import { parseYamlText, stringifyYaml } from '../config/yaml.mjs';
 
 /** Windows can return a real path as `\\?\C:\repo`, which `relative` takes for another drive than `C:\repo`. */
 export const withoutLongPathPrefix = (path) =>
@@ -10,6 +11,10 @@ export const withoutLongPathPrefix = (path) =>
 
 /** Editors and PowerShell 5.1 on Windows start a UTF-8 file with a byte order mark, which `JSON.parse` rejects. */
 export const parseJsonText = (text) => JSON.parse(text.replace(/^\uFEFF/, ''));
+
+/** Parse a YAML 1.2 (or JSON) configuration document, tolerating UTF-8 BOM and CRLF line endings. */
+export const parseConfigText = (text) => parseYamlText(text);
+export { stringifyYaml };
 
 // Resolve the deepest existing ancestor. A dangling link or inaccessible
 // ancestor is an error, since its destination cannot be checked.

@@ -29,7 +29,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { explainStackFile, formatStackFile } from './stack-explain.mjs';
-import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
+import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, stringifyYaml, writeFileAtomic } from '../packs/local-files.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { buildHermesAdapterCapabilities } from '../adapters/hermes/index.mjs';
 import { buildClaudeCodeAdapterCapabilities, resolveHookConfig } from '../adapters/claude-code/index.mjs';
@@ -60,7 +60,7 @@ import {
   getCustomBehavioralOverrides, resolveBehavioralProfile, resolveFamilyPolicy, setCustomBehavioralOverrides,
 } from '../config/family-policy.mjs';
 import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
-import { describeGuards, resolveQuietBuildDisabledRules } from '../config/builtin-guards.mjs';
+import { describeGuards } from '../config/builtin-guards.mjs';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
@@ -96,6 +96,7 @@ import {
   enginePackOptions,
   formatExplain,
   loadPackFile,
+  loadRepoConfig,
   loadRepoModulatorDir,
   resolvePacks,
 } from '../packs/index.mjs';
@@ -130,11 +131,11 @@ Commands:
 
   init [options]
       Detect the stacks of a project and print the commands that start each harness found on PATH.
-      Writes .modulator/config.json only with --mode, --stack or --write-repo-config. Starts nothing
+      Writes .modulator/config.yaml only with --stack or --write-repo-config. Starts nothing
       and never shows credentials.
       Options:
         --cwd <dir>            Project directory (default: cwd; --repo also works)
-        --mode <active|silent|off> Store this mode in the project config
+        --mode <active|silent|off> Mode for printed harness commands
         --stack <name[,name]|none> Store a fixed list of stack packs there, which turns automatic detection off
         --write-repo-config    Create the project config without other settings
         --shell <posix|powershell|cmd> Syntax of the printed commands (default: PowerShell on Windows outside
@@ -152,22 +153,24 @@ Commands:
         --write-user-config    Save the chosen models and opinions in the user config, so that the printed
                                commands need no options for them. Keeps its other settings and a .bak copy,
                                and refuses a file inside the project
+        --config <path>        Override the user config file path
         --dry-run              Show the changes without writing any file
         --force                Replace an existing project config that differs
         --json                 Emit structured JSON output
 
   config <path|show|init|set|unset|validate> [options]
-      Your own settings for every project and harness: mode, opinions, review_model, second_look_model,
-      witness_models, review_shell, disabled_rules, notices, role, capture_events and model_profiles. Set
-      MODULATOR_USER_CONFIG to use another file.
+      Your own YAML settings (~/.config/modulator/config.yaml) for every project and harness:
+      role, notices, opinions, review_model, second_look_model, witness_models, review_shell,
+      disabled_rules, capture_events and behavioral_profiles. Pass --config <path> to use another file.
       Subcommands:
         path                   Print where the file is on this computer
         show                   Print the settings that apply here, and where each comes from
         init                   Create the file with the default settings
         set <key> <value>      Check and save a setting. Separate the items of a list with commas
         unset <key>            Remove a setting
-        validate               Check the user config and the project's .modulator/config.json
+        validate               Check the user config and the project's .modulator/config.yaml
       Options:
+        --config <path>        Override the user config file path
         --adapter <name>       Show the settings for this harness (default: pi)
         --repo <path>          Project directory (default: cwd)
         --force                Let set save a rule ID that is not known here
@@ -488,7 +491,7 @@ const commands = {
   'distill trial': [2, 'rule', 'rule-id', 'events', 'labels', 'out', 'records-out', 'events-out', 'run', ...packFlags],
   'distill decide': [2, 'silent', 'screen', 'paired'],
 };
-const commonFlags = ['help', 'json', 'repo', 'state-dir', 'version'];
+const commonFlags = ['help', 'json', 'repo', 'state-dir', 'config', 'version'];
 const options = Object.fromEntries([...commonFlags, ...Object.values(commands).flatMap(([, ...names]) => names)]
   .map(name => [name, {
     type: BOOLEAN_FLAGS.has(name) ? 'boolean' : 'string',
@@ -579,17 +582,13 @@ function makeRecordStore(flags, repoPath) {
 }
 
 /** The settings of a session and where each comes from. The rules below show the stacks and the disabled rules. */
-function formatSettings({ mode, role, preset, specVerifier, specVerifierModel, opinions, models, sources, warnings, notes, userConfigPath }) {
+function formatSettings({ role, opinions, models, sources, warnings, notes, userConfigPath }) {
   const where = !userConfigPath ? 'off' : existsSync(userConfigPath) ? userConfigPath : `${userConfigPath} (not created)`;
   const chosen = Object.entries({ review: models.review, 'second look': models.secondLook, witness: models.witness })
     .map(([check, model], i) => model && `${check} ${model} (${sources.models[['review', 'secondLook', 'witness'][i]]})`).filter(Boolean);
-  if (specVerifier) {
-    chosen.push(`spec verifier ${specVerifier}:${specVerifierModel ?? 'self'} (${sources.specVerifier})`);
-  }
-  const presetPart = preset && preset !== 'default' ? `, preset ${preset} (${sources.preset})` : '';
   return [
     `User config: ${where}`,
-    `Settings: mode ${mode} (${sources.mode}), role ${role} (${sources.role})${presetPart}, stacks from ${sources.stacks}`,
+    `Settings: role ${role} (${sources.role}), stacks from ${sources.stacks}`,
     ...(opinions.length ? [`Opinions: ${opinions.join(', ')} (${sources.opinions})`] : []),
     ...(chosen.length ? [`Models for checks: ${chosen.join(', ')}`] : []),
     ...warnings.map((warning) => `Warning: ${warning}.`),
@@ -627,24 +626,25 @@ function cmdExplain(flags, io) {
   const headless = adapterId !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
   const checkout = checkoutRoot(repoPath);
+  const effectiveEnv = flags.config !== undefined ? { ...process.env, MODULATOR_USER_CONFIG: flags.config } : process.env;
   const settings = resolveSessionConfig({
-    adapterId, cwd: repoPath, checkout, cliFlags: { stacks: flags.stack?.join(',') },
+    adapterId, cwd: repoPath, checkout, env: effectiveEnv, cliFlags: { stacks: flags.stack?.join(',') },
   });
   const previous = getCustomBehavioralOverrides();
   try {
     loadBehavioralProfileOverrides(
       checkout,
-      process.env,
+      effectiveEnv,
       message => io.stderr(message + '\n'),
-      { filePath: settings.behavioralProfiles },
+      { setting: settings.behavioralProfiles },
     );
-    return explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings);
+    return explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings, effectiveEnv);
   } finally {
     setCustomBehavioralOverrides(previous);
   }
 }
 
-function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings) {
+function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings, effectiveEnv = process.env) {
   const { stacks } = settings;
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
@@ -669,21 +669,14 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings)
   const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered, settings);
   const { capabilities, adapterRules } = adapter;
   const packs = ['opencode', 'opencode2', 'kilo'].includes(adapter.id) ? optionalShippedStacks(discovered.packs, packsDir) : discovered.packs;
-  const effectiveDisabled = settings.preset === 'quiet'
-    ? resolveQuietBuildDisabledRules(packs, settings.disabledRules)
-    : settings.disabledRules;
   const resolution = resolvePacks(packs, {
     registry,
     capabilities,
     trustStore,
     repoPath,
     interactive: false,
-    disabledRules: [...effectiveDisabled, ...Object.keys(adapterRules)],
-    disabledRulesSource: (id) => Object.hasOwn(adapterRules, id)
-      ? 'adapter'
-      : settings.disabledRules.includes(id)
-        ? settings.disabledRulesSource(id)
-        : `preset (${settings.sources.preset})`,
+    disabledRules: [...settings.disabledRules, ...Object.keys(adapterRules)],
+    disabledRulesSource: (id) => Object.hasOwn(adapterRules, id) ? 'adapter' : settings.disabledRulesSource(id),
     builtInRules: BUILT_IN_RULES[adapter.id] ?? adapterRules,
     disabledAutomaticRules: { codex: CODEX_BUILT_IN_RULES, agy: AGY_BUILT_IN_RULES, omp: OMP_BUILT_IN_RULES, cursor: CURSOR_BUILT_IN_RULES, cline: CLINE_BUILT_IN_RULES, strix: STRIX_BUILT_IN_RULES }[adapter.id],
     model,
@@ -711,17 +704,16 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings)
     combinedIssues.push(iss);
   }
   const ok = discovered.ok && resolution.ok;
-  const profiles = settings.modelProfiles && ok
-    ? loadModelProfiles(adapter.adapter_id, checkout, registry, process.env, message => io.stderr(message + '\n'))
+  const profiles = ok
+    ? loadModelProfiles(adapter.adapter_id, checkout, registry, effectiveEnv, message => io.stderr(message + '\n'))
     : [];
-  const applicable = profiles.filter(p => (!model || model === p.target.model) &&
-    !(settings.preset === 'quiet' && p.target.role === 'build'));
+  const applicable = profiles.filter(p => !model || model === p.target.model);
   const reminders = profileRules(applicable, {
     registry, capabilities, blocked: new Set(resolution.explain.map(r => r.rule_id)),
   }).map(({ rule, pack_id, pack_digest, profileModel }) =>
     ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));
 
-  const guards = describeGuards({ adapterId, model, disabledRules: effectiveDisabled });
+  const guards = describeGuards({ adapterId, model, disabledRules: settings.disabledRules });
   const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model) : null;
   const behavioralProfile = flags.model ? resolveBehavioralProfile(flags.model) : null;
   if (flags.json) {
@@ -738,9 +730,8 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings)
           repo_path: discovered.repo_path,
           config_path: discovered.config_path,
           settings: {
-            mode: settings.mode, role: settings.role, preset: settings.preset,
+            role: settings.role,
             opinions: settings.opinions, models: settings.models,
-            spec_verifier: settings.specVerifier, spec_verifier_model: settings.specVerifierModel,
             behavioral_profiles: settings.behavioralProfiles,
             sources: settings.sources, user_config_path: settings.userConfigPath,
             warnings: settings.warnings, notes: settings.notes,
@@ -749,7 +740,7 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings)
           explain: resolution.explainReport,
           ...(familyPolicy ? { family_policy: familyPolicy } : {}),
           ...(behavioralProfile ? { behavioral_profile: behavioralProfile } : {}),
-          ...(settings.modelProfiles ? { profile_reminders: reminders } : {}),
+          ...(profiles.length ? { profile_reminders: reminders } : {}),
           warnings: resolution.structuredWarnings,
           errors: combinedErrors,
           issues: combinedIssues,
@@ -778,7 +769,7 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings)
         : '';
       adapterLines.push(`Behavioral traits (${behavioralProfile.family ?? 'fallback'}${overridesLabel}): ${traitPairs}`);
     }
-    if (settings.modelProfiles) {
+    if (profiles.length) {
       adapterLines.push('Applicable model reminders: ' + (reminders.map(r => r.model + ' (' + r.role + ') ' + r.rule_id).join(', ') || 'none'));
     }
     const capIssues = combinedIssues.filter(i => i.code === 'UNSUPPORTED_CAPABILITY');
@@ -1755,13 +1746,13 @@ function cmdRuleInit(flags, io) {
   writePrivateFile(packPath, `${JSON.stringify(pack, null, 2)}\n`);
 
   let configCreated = false;
-  const existingConfigStat = lstatSync(configPath, { throwIfNoEntry: false });
-  if (!existingConfigStat) {
+  const existingRepoCfg = loadRepoConfig(repoPath);
+  const effectiveConfigPath = existingRepoCfg.exists ? existingRepoCfg.source_path : configPath;
+  if (!existingRepoCfg.exists) {
     const starterConfig = {
-      schema_version: 'pathguided-modulator-config/v2',
       disabled_rules: [],
     };
-    writePrivateFile(configPath, `${JSON.stringify(starterConfig, null, 2)}\n`);
+    writePrivateFile(configPath, stringifyYaml(starterConfig));
     configCreated = true;
   }
 
@@ -1774,7 +1765,7 @@ function cmdRuleInit(flags, io) {
           pack_id: pack.pack_id,
           digest: pack.digest,
           pack_path: packPath,
-          config_path: configPath,
+          config_path: effectiveConfigPath,
           pack_overwritten: Boolean(existingPackStat),
           config_created: configCreated,
         },
@@ -1785,9 +1776,9 @@ function cmdRuleInit(flags, io) {
   } else {
     io.stdout(`${existingPackStat ? 'Overwrote' : 'Created'} ${packPath} (pack_id=${pack.pack_id}, digest=${pack.digest})\n`);
     if (configCreated) {
-      io.stdout(`Created ${configPath}\n`);
+      io.stdout(`Created ${effectiveConfigPath}\n`);
     } else {
-      io.stdout(`Kept existing ${configPath}\n`);
+      io.stdout(`Kept existing ${effectiveConfigPath}\n`);
     }
     io.stdout(
       `Review and measure the pack in ${repoPath}. After editing, run rule digest --write and rule validate on ${packPath}.\n` +

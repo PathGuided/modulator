@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { SCHEMA_VERSIONS, computePackDigest } from '../src/contracts/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { loadRepoConfig } from '../src/packs/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import * as distillModule from '../src/distill/index.mjs';
 
@@ -375,7 +376,7 @@ test('rule init, rule digest, and rule validate enforce overwrite protection and
   const ws = makeTempWorkspace('pi-modulator-rule-cli-');
   t.after(ws.cleanup);
 
-  // 1. rule init creates valid .modulator/pack.json + .modulator/config.json
+  // 1. rule init creates valid .modulator/pack.json + .modulator/config.yaml
   const initRes = runCliProcess(['rule', 'init', '--repo', ws.repo, '--id', 'acme-team', '--json']);
   assert.equal(initRes.code, 0, initRes.stderr);
   const initJson = JSON.parse(initRes.stdout);
@@ -383,15 +384,15 @@ test('rule init, rule digest, and rule validate enforce overwrite protection and
   assert.equal(initJson.pack_id, 'acme-team');
   assert.equal(initJson.config_created, true);
   const packPath = join(ws.repo, '.modulator', 'pack.json');
-  const configPath = join(ws.repo, '.modulator', 'config.json');
+  const configPath = join(ws.repo, '.modulator', 'config.yaml');
   assert.ok(existsSync(packPath));
   assert.ok(existsSync(configPath));
-  assert.equal('stacks' in JSON.parse(readFileSync(configPath, 'utf8')), false, 'the starter file must not turn automatic stack packs off');
+  assert.equal(loadRepoConfig(ws.repo).config?.stacks, undefined, 'the starter file must not turn automatic stack packs off');
 
-  // Customize config.json to prove --force preserves existing config.json
+  // Customize config.yaml to prove --force preserves existing config.yaml
   writeFileSync(
     configPath,
-    JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', stacks: ['typescript-node'] }, null, 2),
+    'stacks:\n  - typescript-node\n',
   );
 
   // 2. Second rule init without --force refuses to overwrite (exit 1)
@@ -400,13 +401,13 @@ test('rule init, rule digest, and rule validate enforce overwrite protection and
   assert.equal(JSON.parse(refuseOverwrite.stdout).ok, false);
   assert.equal(JSON.parse(readFileSync(packPath, 'utf8')).pack_id, 'acme-team');
 
-  // 3. rule init with --force overwrites pack.json while keeping config.json intact
+  // 3. rule init with --force overwrites pack.json while keeping config.yaml intact
   const forceInit = runCliProcess(['rule', 'init', '--repo', ws.repo, '--id', 'acme-team-v2', '--force', '--json']);
   assert.equal(forceInit.code, 0, forceInit.stderr);
   const forceJson = JSON.parse(forceInit.stdout);
   assert.equal(forceJson.pack_overwritten, true);
   assert.equal(forceJson.config_created, false);
-  assert.deepEqual(JSON.parse(readFileSync(configPath, 'utf8')).stacks, ['typescript-node']);
+  assert.deepEqual(loadRepoConfig(ws.repo).config?.stacks, ['typescript-node']);
 
   // 4. rule validate passes on freshly scaffolded pack
   const valOk = runCliProcess(['rule', 'validate', '.modulator/pack.json', '--repo', ws.repo, '--json']);
@@ -1185,8 +1186,8 @@ test('trial baseline respects repository disablements and observes only the cand
     sessionId: 'trial', taskId: 'migration', migrationPath: 'db/migrations/add.sql',
   })));
   const trial = async disabled_rules => {
-    writeFileSync(config_path, JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', use_universal: false, disabled_rules }));
-    return invoke('distill', 'trial', '--rule', pack_path, '--rule-id', pack.rules[0].id, '--events', input, ...store);
+    writeFileSync(config_path, JSON.stringify({ disabled_rules }));
+    return invoke('distill', 'trial', '--no-universal', '--rule', pack_path, '--rule-id', pack.rules[0].id, '--events', input, ...store);
   };
   assert.ok((await trial([])).non_interference.control_record_count > 0);
   const result = await trial(['second-reminder']);

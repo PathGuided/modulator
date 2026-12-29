@@ -69,12 +69,8 @@ test('Hermes preserves failed terminal status when storing long output outside t
   assert.ok(changed.output.includes(state));
 });
 
-test('Hermes honors repository silent mode and an explicit off switch', async t => {
-  const { send, cwd, state } = workspace(t);
-  mkdirSync(join(cwd, '.modulator'));
-  writeFileSync(join(cwd, '.modulator/config.json'), JSON.stringify({
-    schema_version: 'pathguided-modulator-config/v2', mode: 'silent',
-  }));
+test('Hermes honors silent mode and an explicit off switch', async t => {
+  const { send, state } = workspace(t, { MODULATOR_MODE: 'silent' });
   assert.equal((await send('start')).message, undefined);
   assert.equal((await send('tool_call', search)).block, undefined);
   const records = readFileSync(join(state, 'records', 'one.jsonl'), 'utf8');
@@ -156,11 +152,8 @@ test('Hermes rejects in-project state without blocking a silent session', async 
   const handle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state });
   const call = { ...search, event: 'tool_call', cwd, session_id: 'bad-state' };
   await assert.rejects(handle(call), error => error instanceof SettingError && /outside the checkout/.test(error.message));
-  mkdirSync(join(cwd, '.modulator'));
-  writeFileSync(join(cwd, '.modulator/config.json'), JSON.stringify({
-    schema_version: 'pathguided-modulator-config/v2', mode: 'silent',
-  }));
-  const reply = await handle(call);
+  const silentHandle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state, MODULATOR_MODE: 'silent' });
+  const reply = await silentHandle(call);
   assert.equal(reply.block, undefined);
   assert.match(reply.warning, /silent mode/);
   assert.equal(existsSync(state), false);

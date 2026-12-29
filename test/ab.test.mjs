@@ -1861,11 +1861,13 @@ test('ab.mjs v2 E2E: Product-vs-Frontier (--frontier-model, p1-rules-only --modu
   writeFileSync(join(repo, 'src/app.mjs'), 'export const x = 0;\n');
 
   const logFile = join(root, 'calls.jsonl');
+  const localFilesUrl = new URL('../src/packs/local-files.mjs', import.meta.url).href;
   const fakePi = join(root, 'fake-pi-pvf.mjs');
   writeFileSync(
     fakePi,
     `#!/usr/bin/env node
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { parseConfigText } from ${JSON.stringify(localFilesUrl)};
 const args = process.argv.slice(2);
 const model = args[args.indexOf('--model') + 1];
 const hasExt = args.includes('-e');
@@ -1883,7 +1885,7 @@ const stack = args.includes('--modulator-stack') ? args[args.indexOf('--modulato
 appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({
   model, hasExt, noReview, mode, stack,
   disabled: process.env.MODULATOR_USER_CONFIG
-    ? JSON.parse(readFileSync(process.env.MODULATOR_USER_CONFIG, 'utf8')).disabled_rules.join(',') : null,
+    ? parseConfigText(readFileSync(process.env.MODULATOR_USER_CONFIG, 'utf8')).disabled_rules.join(',') : null,
   silentEnv: process.env.PI_MODULATOR_SILENT_RULES || null,
   hasRepoConfig: existsSync('.modulator'),
 }) + '\\n');
@@ -2601,6 +2603,7 @@ function makeOverrideUseEditToolsRule(tell = 'Team override: always use native e
 
 function writeRealActivationFakePi(fakePiPath, logFile) {
   const packsUrl = new URL('../src/packs/index.mjs', import.meta.url).href;
+  const localFilesUrl = new URL('../src/packs/local-files.mjs', import.meta.url).href;
   const detectorsUrl = new URL('../src/detectors/index.mjs', import.meta.url).href;
   const piAdapterUrl = new URL('../src/adapters/pi/index.mjs', import.meta.url).href;
 
@@ -2609,6 +2612,7 @@ function writeRealActivationFakePi(fakePiPath, logFile) {
     `#!/usr/bin/env node
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createTrustStore, discoverPacks, resolvePacks } from ${JSON.stringify(packsUrl)};
+import { parseConfigText } from ${JSON.stringify(localFilesUrl)};
 import { createDefaultRegistry } from ${JSON.stringify(detectorsUrl)};
 import { buildPiAdapterCapabilities } from ${JSON.stringify(piAdapterUrl)};
 
@@ -2616,7 +2620,7 @@ const args = process.argv.slice(2);
 const model = args[args.indexOf('--model') + 1];
 const stateDir = process.env.MODULATOR_STATE_DIR || null;
 const userConfig = process.env.MODULATOR_USER_CONFIG;
-const disableEnv = userConfig ? JSON.parse(readFileSync(userConfig, 'utf8')).disabled_rules.join(',') : null;
+const disableEnv = userConfig ? parseConfigText(readFileSync(userConfig, 'utf8')).disabled_rules.join(',') : null;
 const silentEnv = process.env.PI_MODULATOR_SILENT_RULES || null;
 
 if (stateDir) {

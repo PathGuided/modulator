@@ -114,12 +114,13 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
     writeJson(join(packsDir, 'universal', 'pack.json'), universal);
     writeJson(join(packsDir, 'stack', 'typescript-node', 'pack.json'), stackTs);
     writeJson(join(repoDir, '.modulator', 'pack.json'), team);
-    writeJson(join(repoDir, '.modulator', 'config.json'), {
-      schema_version: 'pathguided-modulator-config/v2',
-      stacks: ['typescript-node'],
-      disabled_rules: ['widen-narrow-read'],
-      local_only: true,
-    });
+    writeFileSync(join(repoDir, '.modulator', 'config.yaml'), [
+      'stacks:',
+      '  - typescript-node',
+      'disabled_rules:',
+      '  - widen-narrow-read',
+      '',
+    ].join('\n'));
 
     const discovered = discoverPacks({ packsDir, repoPath: repoDir, registry });
     assert.equal(discovered.ok, true, discovered.errors.join('; '));
@@ -135,7 +136,7 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
     assert.equal(discovered.packs[0].digest, computePackDigest(universal));
     assert.equal(discovered.packs[2].repo_path, canonicalizeRepoPath(repoDir));
     assert.deepEqual(discovered.config.disabled_rules, ['widen-narrow-read']);
-    assert.equal(discovered.config.local_only, true);
+    assert.deepEqual(discovered.config.stacks, ['typescript-node']);
   });
 
   describe('stack detection', () => {
@@ -382,13 +383,19 @@ describe('Pack discovery, `.modulator/` loading, and digest verification (loader
         retries: { max_review_depth: 0.5, max_refusals_per_unresolved_state: 0 },
         parent_task_limits: { max_spend_usd: 0.25, max_elapsed_ms: null },
       },
+      mode: 'silent',
+      local_only: true,
+      use_universal: false,
       redaction: { extra_patterns: ['['] },
     });
     assert.deepEqual(config.issues.map((issue) => issue.path).sort(), [
       'config.budgets.retries.max_refusals_per_unresolved_state',
       'config.budgets.retries.max_review_depth',
-      'config.budgets.start.stable_prefix',
-      'config.redaction.extra_patterns[0]',
+      'config.budgets.start',
+      'config.local_only',
+      'config.mode',
+      'config.redaction',
+      'config.use_universal',
     ]);
   });
 
@@ -837,13 +844,11 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
       capabilities: limitedCaps,
       userCeilings: { start: { max_bytes: 512 }, retries: { max_review_depth: 2 } },
       repoBudgets: {
-        start: { max_bytes: 2048, stable_prefix: false },
-        mid_session: { default_cooldown_turns: 0 },
         retries: { max_tool_refusals_per_session: 3 },
         parent_task_limits: { max_spend_usd: 0.5 },
       },
     });
-    assert.equal(res.ok, true);
+    assert.equal(res.ok, true, res.errors.join('; '));
     const { effective } = res.effectiveBudgets;
     assert.equal(effective.start.max_bytes, 512);
     assert.equal(effective.start.stable_prefix, true);
@@ -851,7 +856,8 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
     assert.equal(effective.retries.max_review_depth, 0);
     assert.equal(effective.retries.max_tool_refusals_per_session, 0);
     assert.equal(effective.parent_task_limits.max_spend_usd, 0.5);
-    assert.equal(resolvePacks([], { repoBudgets: { start: { max_bytes: -1 } } }).ok, false);
+    assert.equal(resolvePacks([], { repoBudgets: { start: { max_bytes: 2048 } } }).ok, false);
+    assert.equal(resolvePacks([], { repoBudgets: { parent_task_limits: { max_spend_usd: -1 } } }).ok, false);
   });
 
   // node --test --test-name-pattern='timeout exemption' test/packs.test.mjs
