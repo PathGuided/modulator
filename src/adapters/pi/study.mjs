@@ -155,7 +155,7 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
       onExtraCheck(check, result) {
         log({
           type: 'extra_check', check, model: result?.model ?? null, usage: result?.usage ?? null,
-          found: (result?.picks ?? result?.witnesses)?.length ?? null, skipped: result?.skipped ?? null,
+          found: result?.found ?? (result?.picks ?? result?.witnesses)?.length ?? null, skipped: result?.skipped ?? null,
           ...(check === 'witness replay' && result?.witnesses ? { invalid: result.invalid ?? 0 } : {}),
           ...(result?.classification ? { classification: result.classification } : {}),
           ...(result?.postRepairOutcome ? { post_repair: result.postRepairOutcome } : {}),
