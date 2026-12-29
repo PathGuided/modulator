@@ -9,7 +9,7 @@
 // 5. Validates `plan.json` and ensures zero `BUG:` spoiler comments leaked into any candidate source!
 
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { materializeCandidateRepo } from '../evident-casework-witness/workspace.mjs';
@@ -55,6 +55,17 @@ for (const task of TASKS) {
       );
     }
 
+    if (task === TASKS[0]) {
+      const idle = createSpeculativePrewarmController({ cwd: dir });
+      try {
+        const first = await idle.awaitOrComputeForReview();
+        assert.equal(first.cacheHit, false, 'A first request without an edit must be cold');
+        assert.equal((await idle.awaitOrComputeForReview()).cacheHit, true);
+      } finally {
+        idle.dispose();
+      }
+    }
+
     // Speculative background pre-warm benchmark (simulate 600ms LLM think window after edit)
     const ctrl = createSpeculativePrewarmController({ cwd: dir, debounceMs: 10 });
     try {
@@ -85,13 +96,7 @@ const avgColdMs = Math.round(latencyRows.reduce((s, r) => s + r.coldMs, 0) / lat
 const avgWarmMs = Math.round(latencyRows.reduce((s, r) => s + r.warmWaitMs, 0) / latencyRows.length);
 const cacheHits = latencyRows.filter((r) => r.cacheHit).length;
 
-const benchPath = join(here, 'trials', 'trio-prewarmed-coverage-cone-review', 'latency-benchmark.json');
-writeFileSync(
-  benchPath,
-  JSON.stringify({ avgColdMs, avgWarmMs, cacheHits, total: latencyRows.length, rows: latencyRows }, null, 2) + '\n',
-  'utf8',
-);
-
+// Keep the original timing sample intact when repeating the offline audit.
 console.log(
   `speculative-finish-prewarm check.mjs OK: 10 multi-file tasks audited (8 defective + 2 clean controls, 0 spoiler comments, ${cacheHits}/${latencyRows.length} warm cache hits, avg cold=${avgColdMs}ms -> warm=${avgWarmMs}ms).`,
 );

@@ -136,6 +136,7 @@ export const TASKS = [
       assert.deepEqual(summarizeBatch([2, 3, 5]), { count: 3, sum: 10 });
       assert.deepEqual(summarizeBatch([2, 3, 5]), { count: 3, sum: 10 });
       assert.deepEqual(summarizeBatch([10]), { count: 1, sum: 10 });
+      assert.throws(() => summarizeBatch('123'), TypeError);
     `,
     naivePatch: {
       'src/stats/batch.mjs': [
@@ -151,6 +152,7 @@ export const TASKS = [
     referencePatch: {
       'src/stats/batch.mjs': [
         'export function summarizeBatch(items) {',
+        '  if (!Array.isArray(items)) throw new TypeError("items must be array");',
         '  let sum = 0;',
         '  for (const x of items) sum += x;',
         '  return { count: items.length, sum };',
@@ -203,6 +205,7 @@ export const TASKS = [
       import assert from 'node:assert/strict';
       import { parseRecordBatch } from './src/ingest/parser.mjs';
       assert.deepEqual(parseRecordBatch([{ id: 'a' }]), { ok: true, ids: ['a'] });
+      assert.deepEqual(parseRecordBatch([{ id: ' a ' }, { id: ' b ' }]), { ok: true, ids: ['a', 'b'] });
       assert.throws(() => parseRecordBatch(null));
       assert.deepEqual(parseRecordBatch([{ id: 'b' }]), { ok: true, ids: ['b'] }, 'Must not stay stuck busy after thrown error');
     `,
@@ -214,7 +217,7 @@ export const TASKS = [
         '  busy = true;',
         '  const ids = records.map((r) => {',
         '    if (!r || typeof r.id !== "string") throw new TypeError("invalid record");',
-        '    return r.id;',
+        '    return r.id.trim();',
         '  });',
         '  busy = false;',
         '  return { ok: true, ids };',
@@ -231,7 +234,7 @@ export const TASKS = [
         '  try {',
         '    const ids = records.map((r) => {',
         '      if (!r || typeof r.id !== "string") throw new TypeError("invalid record");',
-        '      return r.id;',
+        '      return r.id.trim();',
         '    });',
         '    return { ok: true, ids };',
         '  } finally {',

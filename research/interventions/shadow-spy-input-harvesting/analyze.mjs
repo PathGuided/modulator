@@ -91,7 +91,7 @@ const result = {
   date: obsDoc.date || new Date().toISOString().slice(0, 10),
   scores,
   byModel,
-  finding: `Pooled 8-task Shadow Spy Input Harvesting study across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash (72 episodes, $${sumUsd(scores).toFixed(5)}): stock=${pSt.passes}/24 ($${pSt.usd.toFixed(5)}), prose-checklist=${pPr.passes}/24 ($${pPr.usd.toFixed(5)}, ${pPr.holds} holds, ${pPr.cleanHolds}/6 clean holds), shadow-spy-harvest-fuzz=${pSp.passes}/24 ($${pSp.usd.toFixed(5)}, ${pSp.holds} holds, ${pSp.cleanHolds}/6 clean holds, ${pSp.violations} dynamic violations reproduced).`,
+  finding: `The spy found ${pSp.violations} violations in 24 potentially unblinded builds. Pooled 8-task Shadow Spy Input Harvesting study across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash (72 episodes, $${sumUsd(scores).toFixed(5)}): stock=${pSt.passes}/24 ($${pSt.usd.toFixed(5)}), prose-checklist=${pPr.passes}/24 ($${pPr.usd.toFixed(5)}, ${pPr.holds} holds, ${pPr.cleanHolds}/6 clean holds), shadow-spy-harvest-fuzz=${pSp.passes}/24 ($${pSp.usd.toFixed(5)}, ${pSp.holds} holds, ${pSp.cleanHolds}/6 clean holds, ${pSp.violations} dynamic violations reproduced). Original grades did not check array validation on ssih-03 or ID trimming on ssih-04.`,
   next: 'Combine spy-harvested inputs with Casework boundary/combination recipes on multi-module brownfield builds.',
 };
 

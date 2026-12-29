@@ -40,7 +40,9 @@ for (const model of plan.models) {
     telemetry.set(`${model}::${arm}`, {
       passes: cellRows.filter((r) => r.mark === 'P').length,
       defectsLocalized: failRows.filter((r) => r.mark === 'P').length,
-      cleanFalseAlarms: cleanRows.filter((r) => r.mark === 'F').length,
+      controlFlags: cleanRows.filter((r) => r.verdict === 'needs_fix').length,
+      invalidControls: cleanRows.filter((r) => !['pass', 'needs_fix'].includes(r.verdict)).length,
+      controlsPassed: cleanRows.every((r) => r.mark === 'P' && r.verdict === 'pass'),
       usd,
       elapsedMs,
     });
@@ -65,17 +67,17 @@ for (const model of plan.models) {
   const cT = telemetry.get(`${model}::prewarmed-coverage-cone-review`);
 
   let decision = 'hold';
-  if (a.status === 'promising') decision = 'advance';
+  if (a.status === 'promising' && cT.controlsPassed) decision = 'advance';
   else if (a.status === 'harmful' || cT.passes < sT.passes) decision = 'retire';
 
   byModel[model] = {
     decision,
-    finding: `${model}: stock-diff-review=${sT.passes}/10 (bugs ${sT.defectsLocalized}/8, clean FP ${sT.cleanFalseAlarms}/2, $${sT.usd.toFixed(5)}), prewarmed-cone=${cT.passes}/10 (bugs ${cT.defectsLocalized}/8, clean FP ${cT.cleanFalseAlarms}/2, $${cT.usd.toFixed(5)}).`,
+    finding: `${model}: stock-diff-review=${sT.passes}/10 (bugs ${sT.defectsLocalized}/8, control flags ${sT.controlFlags}/2, invalid controls ${sT.invalidControls}/2, $${sT.usd.toFixed(5)}), prewarmed-cone=${cT.passes}/10 (bugs ${cT.defectsLocalized}/8, control flags ${cT.controlFlags}/2, invalid controls ${cT.invalidControls}/2, $${cT.usd.toFixed(5)}).`,
     next: decision === 'advance'
       ? 'Strong candidate for background pre-warm + coverage-cone handoff into isolated review.'
       : decision === 'retire'
         ? 'Keep 0%-coverage cone off for this reviewer route.'
-        : 'Test on larger 15-30 file brownfield diffs where untargeted diff review loses attention.',
+        : 'Repeat with neutral paths, unambiguous controls and valid verdicts on both controls.',
   };
 }
 
@@ -84,7 +86,8 @@ const pool = (arm) => {
   return {
     passes: list.reduce((s, x) => s + x.passes, 0),
     bugs: list.reduce((s, x) => s + x.defectsLocalized, 0),
-    cleanFp: list.reduce((s, x) => s + x.cleanFalseAlarms, 0),
+    flags: list.reduce((s, x) => s + x.controlFlags, 0),
+    invalid: list.reduce((s, x) => s + x.invalidControls, 0),
   };
 };
 const pS = pool('stock-diff-review');
@@ -99,8 +102,8 @@ const result = {
   date: obsDoc.date || new Date().toISOString().slice(0, 10),
   scores,
   byModel,
-  finding: `Pooled 60-episode isolated review study ($${totalUsd.toFixed(5)}): stock-diff-review=${pS.passes}/30 (bugs ${pS.bugs}/24, clean FP ${pS.cleanFp}/6), prewarmed-coverage-cone-review=${pC.passes}/30 (bugs ${pC.bugs}/24, clean FP ${pC.cleanFp}/6).${benchNote}`,
-  next: 'Evaluate on larger multi-module diffs where cold finish latency is 5-30s and reviewer attention is stretched.',
+  finding: `The cone scored ${pC.passes}/30 under the original labels, with ${pC.invalid} invalid control response. Paths may have exposed task labels. 60 isolated reviews ($${totalUsd.toFixed(5)}): stock-diff-review=${pS.passes}/30 (bugs ${pS.bugs}/24, control flags ${pS.flags}/6, invalid controls ${pS.invalid}/6), prewarmed-coverage-cone-review=${pC.passes}/30 (bugs ${pC.bugs}/24, control flags ${pC.flags}/6, invalid controls ${pC.invalid}/6). The stock flag on sfp-09 matches the specified negative slice behavior missing from the fixture. HY4.1 returned invalid JSON on that control with the cone.${benchNote}`,
+  next: 'Repeat with neutral paths and corrected controls before drawing conclusions about false alarms.',
 };
 
 summarize(plan, result);

@@ -34,6 +34,7 @@ for (const model of plan.models) {
       passes: cell.filter((x) => x.mark === 'P').length,
       trapPasses: cell.filter((x) => x.category === 'defect_trap' && x.mark === 'P').length,
       cleanPasses: cell.filter((x) => x.category === 'false_alarm_control' && x.mark === 'P').length,
+      cleanWarnings: cell.filter((x) => x.category === 'false_alarm_control' && x.midEditBytes > 0).length,
       cleanHolds: cell.filter((x) => x.category === 'false_alarm_control').reduce((s, x) => s + (x.holds || 0), 0),
       holds: cell.reduce((s, x) => s + (x.holds || 0), 0),
       midEditBytes: cell.reduce((s, x) => s + (x.midEditBytes || 0), 0),
@@ -63,14 +64,15 @@ for (const model of plan.models) {
   const mid = telemetry.get(`${model}::mid-edit-static-guards`);
   const svs = telemetry.get(`${model}::shadow-verified-silence`);
   let decision = 'hold';
-  if (a.status === 'promising' && svs.passes >= mid.passes) decision = 'advance';
+  if (a.status === 'promising' && svs.passes >= mid.passes &&
+      svs.midEditBytes < mid.midEditBytes && svs.cleanHolds < mid.cleanWarnings) decision = 'advance';
   else if (a.status === 'harmful' || svs.passes < st.passes) decision = 'retire';
 
   byModel[model] = {
     decision,
     finding: `${model}: stock=${st.passes}/8 ($${st.usd.toFixed(5)}), mid-edit-static=${mid.passes}/8 ($${mid.usd.toFixed(5)}, ${mid.midEditBytes}B mid-edit), shadow-verified-silence=${svs.passes}/8 ($${svs.usd.toFixed(5)}, 0B mid-edit, ${svs.holds} holds, ${svs.cleanHolds}/4 clean holds, ${svs.suppressed} static alarms suppressed dynamically, ${svs.cacheHits}/8 warm cache hits).`,
     next: decision === 'advance'
-      ? 'Graduate static-suspect -> dynamic-suppress architecture across Modulator post-edit guards.'
+      ? 'Replicate with neutral workspace paths before expanding the guard set.'
       : decision === 'retire'
         ? 'Do not replace synchronous guards on this route.'
         : 'Replicate on larger multi-module repositories with higher baseline miss rates.',
@@ -95,7 +97,7 @@ const result = {
   date: obsDoc.date || new Date().toISOString().slice(0, 10),
   scores,
   byModel,
-  finding: `Pooled 8-task Shadow-Verified Silence study across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash (72 episodes, $${sumUsd(scores).toFixed(5)}): stock=${pSt.passes}/24 ($${pSt.usd.toFixed(5)}), mid-edit-static-guards=${pMid.passes}/24 ($${pMid.usd.toFixed(5)}, ${pMid.midEditBytes}B mid-edit noise), shadow-verified-silence=${pSvs.passes}/24 ($${pSvs.usd.toFixed(5)}, 0B mid-edit, ${pSvs.holds} holds, ${pSvs.cleanHolds}/12 clean-control holds, ${pSvs.suppressed} static suspicions suppressed dynamically).`,
+  finding: `Shadow verification passed ${pSvs.passes}/24 versus ${pSt.passes}/24 stock in potentially unblinded builds. Pooled 8-task Shadow-Verified Silence study across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash (72 episodes, $${sumUsd(scores).toFixed(5)}): stock=${pSt.passes}/24 ($${pSt.usd.toFixed(5)}), mid-edit-static-guards=${pMid.passes}/24 ($${pMid.usd.toFixed(5)}, ${pMid.midEditBytes}B mid-edit noise), shadow-verified-silence=${pSvs.passes}/24 ($${pSvs.usd.toFixed(5)}, 0B mid-edit, ${pSvs.holds} holds, ${pSvs.cleanHolds}/12 clean-control holds, ${pSvs.suppressed} static suspicions suppressed dynamically).`,
   next: 'Evaluate shadow-verified suppression over the full built-in guard set on larger brownfield repos.',
 };
 

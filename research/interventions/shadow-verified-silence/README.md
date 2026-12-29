@@ -22,6 +22,8 @@ Standalone prototype in [`prototype/shadow-silence.mjs`](./prototype/shadow-sile
 
 ## Live Paired Trial Results (`trio-shadow-verified-silence`)
 
+The original directory names included task and arm labels that Pi can include in the prompt. These results describe potentially unblinded runs. Future runs use neutral directories.
+
 72 live multi-turn Pi episodes (8 tasks × 3 arms × 3 pinned OpenRouter models, `thinking: low`, `$0.03123` total spend):
 
 | Model | `stock-build` | `mid-edit-static-guards` | `shadow-verified-silence` | Mid-Edit Noise (Static vs Shadow) | Clean-Control Holds (Shadow) | Static Alarms Dynamically Suppressed | Warm `diff_sha256` Hits | Decision |
@@ -34,9 +36,9 @@ Standalone prototype in [`prototype/shadow-silence.mjs`](./prototype/shadow-sile
 ## Key Findings
 
 1. **Matches/beats mid-edit static guards with zero mid-edit noise:** Both primary target workhorse models (**DeepSeek V4.1 Flash** and **Muse Ember 1.1**) jumped from `6/8` stock to **`8/8` (`+2` net gains, `0` losses)** while cutting mid-edit context injection from **`~3.1 KB` to `0B`**.
-2. **Eliminates mid-edit distraction regressions:** On **HY4.1 Flash**, `mid-edit-static-guards` regressed `svs-02-seam-alert-topic` (`8/8` -> `7/8`), whereas `shadow-verified-silence` preserved `8/8`.
+2. **One difference on the seam task.** On **HY4.1 Flash**, `mid-edit-static-guards` regressed `svs-02-seam-alert-topic` (`8/8` -> `7/8`), whereas `shadow-verified-silence` preserved `8/8`.
 3. **100% clean-control suppression & 100% warm cache hits:** Across all 12 clean-control runs, `shadow-verified-silence` suppressed **`21/21`** buffered static false alarms dynamically (`0/12` clean holds) and hit the pre-warmed `diff_sha256` shadow cache on **`24/24` (`100%`)** finish checks.
-4. **Cost tradeoff:** Because finish-time holds on the 4 defect traps add one extra repair turn after the agent thought it was done, `shadow-verified-silence` spent slightly more than `mid-edit-static-guards` on DeepSeek (`$0.00269` vs `$0.00256`) and Ember (`$0.00635` vs `$0.00584`), well within `maxCostPerPassRatio <= 1.35` on both models (cost-per-pass `1.03x` on DeepSeek, `1.28x` on Ember vs stock). On larger repos with many edits and clean tasks, the `0B` mid-edit savings tilt the economics even further toward Shadow-Verified Silence.
+4. **Cost tradeoff:** Because finish-time holds on the 4 defect traps add one extra repair turn after the agent thought it was done, `shadow-verified-silence` spent slightly more than `mid-edit-static-guards` on DeepSeek (`$0.00269` vs `$0.00256`) and Ember (`$0.00635` vs `$0.00584`), well within `maxCostPerPassRatio <= 1.35` on both models (cost-per-pass `1.03x` on DeepSeek, `1.28x` on Ember vs stock). The two advance decisions warrant replication with neutral paths before wider use.
 
 ## Reproducing
 

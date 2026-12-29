@@ -36,7 +36,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   const resolved = resolveSessionModel({ piAgent, modelRuntime, reference: ref });
   assert.ok(!resolved.error, resolved.error);
 
-  const dir = materializeGitWorkspace(task.files, `svs-${job.task}-${job.arm}-`);
+  const dir = materializeGitWorkspace(task.files);
   const startMs = Date.now();
   let turns = 0;
   let holds = 0;

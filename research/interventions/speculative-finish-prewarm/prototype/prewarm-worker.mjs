@@ -284,10 +284,11 @@ export function createSpeculativePrewarmController({ cwd, debounceMs = 25 } = {}
           bundle: cached,
         };
       }
+      const pending = job.matches(currentSha);
       const joined = await job.finish(currentSha, timeoutMs, compute);
       if (joined && joined.diffSha === currentSha) {
         return {
-          cacheHit: true,
+          cacheHit: pending,
           waitMs: Date.now() - waitStart,
           bundle: joined,
         };

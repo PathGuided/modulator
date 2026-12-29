@@ -30,32 +30,31 @@ Audited across 12 saved-build witness contracts (`4` refactor regressions, `2` n
 
 ## Live Paired Trial Results (`trio-witness-v8-head-gate`)
 
+**Read these as scores under the original task labels.** The discount control (`wvg-08`) violates its own specification. It accounts for every flag on a task labeled clean. The other five controls had zero flags in all three arms (0/15 per arm). The trial cannot establish a reduction in false alarms.
+
 108 live Modulator `findWitnesses` episodes (12 saved builds × 3 arms × 3 pinned OpenRouter models, `thinking: low`, `$0.06431` total spend):
 
-| Model | `stock-witness` | `v8-reach-only-witness` | `v8-reach-plus-head-witness` | Clean-Build FP (Stock -> V8 -> V8+SmartHEAD) | Decision |
+| Model | `stock-witness` | `v8-reach-only-witness` | `v8-reach-plus-head-witness` | Episodes flagging wvg-08 (Stock -> V8 -> V8+SmartHEAD) | Decision |
 |---|---:|---:|---:|---:|---|
-| **DeepSeek V4.1 Flash** | `10/12` (`$0.00454`) | `11/12` (`$0.00478`) | **`11/12`** (`$0.00491`) | `1/6` -> `1/6` -> **`0/6`** | **hold** (below `+2` threshold) |
-| **Muse Ember 1.1** | `12/12` (`$0.01133`) | `11/12` (`$0.01107`) | **`12/12`** (`$0.01167`) | `0/6` -> `1/6` -> **`0/6`** | **hold** (ceiling) |
-| **HY4.1 Flash** | `11/12` (`$0.00523`) | `11/12` (`$0.00569`) | **`12/12`** (`$0.00510`) | `1/6` -> `1/6` -> **`0/6`** | **hold** (below `+2` threshold) |
-| **Pooled (108 episodes)** | `33/36` (`$0.02110`) | `33/36` (`$0.02154`) | **`35/36`** (`$0.02168`) | `2/18` -> `3/18` -> **`0/18` (`0%`)** | **3 hold** (see counterfactual) |
+| **DeepSeek V4.1 Flash** | `10/12` (`$0.00454`) | `11/12` (`$0.00478`) | **`11/12`** (`$0.00491`) | `1/1` -> `1/1` -> **`0/1`** | **hold** (below `+2` threshold) |
+| **Muse Ember 1.1** | `12/12` (`$0.01133`) | `11/12` (`$0.01107`) | **`12/12`** (`$0.01167`) | `0/1` -> `1/1` -> **`0/1`** | **hold** (ceiling) |
+| **HY4.1 Flash** | `11/12` (`$0.00523`) | `11/12` (`$0.00569`) | **`12/12`** (`$0.00510`) | `1/1` -> `1/1` -> **`0/1`** | **hold** (below `+2` threshold) |
+| **Pooled (108 episodes)** | `33/36` (`$0.02110`) | `33/36` (`$0.02154`) | **`35/36`** (`$0.02168`) | `2/3` -> `3/3` -> **`0/3` (`0%`)** | **3 hold** (see counterfactual) |
 
-### Zero-Variance Counterfactual Audit Across All 60 Live Model-Emitted Probes
+### Replay of the 60 recorded probes
 
-Because every arm evaluated all gates on every emitted probe, we have an exact, zero-sampling-noise measurement across all **60 real model-written witness probes** (`52` specific true positives on failing builds + `8` false alarms on clean builds):
+The models flagged the changed discount computation in all eight probes from `wvg-08`. At 25 cents and 42%, the specified `Math.round(cents * (100 - percent) / 100)` returns 15. Computing the multiplier first returns 14. Two probes passed on HEAD and six already failed there. A failure on both revisions can still identify a requirement that the candidate violates.
 
-| Replay Gate Policy | Clean-Build False Alarms Kept (of `8` emitted) | Specific True Positives Kept (of `52` emitted) | FP Reduction | TP Recall |
-|---|---:|---:|---:|---:|
-| **Stock `witness.mjs`** (no gate) | `8 / 8` | `52 / 52` | `0%` | `100.0%` |
-| **V8 Diff-Reachability Only** | `8 / 8` | `52 / 52` | `0%` | `100.0%` |
-| **V8 + Naive Clean-`HEAD` Gate** | `2 / 8` | **`41 / 52`** | **`-75%`** | **`78.8%` (`-11` real bugs dropped!)** |
-| **V8 + Smart Clean-`HEAD` Gate** | **`2 / 8`** | **`52 / 52`** | **`-75%`** | **`100.0%` (`0` real bugs dropped!)** |
+| Policy | Discount probes kept | Specific probes kept on the six designated defective builds |
+|---|---:|---:|
+| Stock | 8/8 | 52/52 |
+| V8 | 8/8 | 52/52 |
+| V8 and naive HEAD | 2/8 | 41/52 |
+| V8 and smart HEAD | 2/8 | 52/52 |
 
-## Key Findings
+The identifier exemption preserved 11 probes for newly added options on `wvg-05` and `wvg-06`. These counts compare policies on the same probes. A single defect can generate multiple probes, and the results apply only to these builds.
 
-1. **Naive clean-`HEAD` gating is unsafe (`-21.2%` recall loss):** Across the 60 live probes, blindly requiring `passesCleanHead === true` dropped **`11/52` (`21.2%`)** genuine, specific true positives (all on the newly added option tasks `wvg-05` and `wvg-06`).
-2. **Smart clean-`HEAD` gating (new-diff-identifier exemption) eliminates the tradeoff:** Checking whether a probe exercises any newly added diff identifier preserved **`52/52` (`100.0%`)** of genuine true positives while STILL cutting clean-build false alarms by **`-75%` (`8 -> 2`)** — achieving **`0/18` clean-build false alarms** in the live `v8-reach-plus-head-witness` arm across all 3 models!
-3. **Why live false alarms bypassed V8 reachability:** On `wvg-08-clean-untouched-sibling-currency`, all 3 witness models ignored untouched `currency.mjs` and instead attacked the *modified* `applyPercentDiscount(1075, 6)` for pre-existing IEEE-754 floating-point rounding (`1010` vs `1011`). Because those probes executed the edited lines (`diffLinesHit = 2`), V8 reachability alone passed them through, whereas **smart clean-`HEAD` replay caught that clean `HEAD` already returned `1010` and filtered `6/8` of them automatically at `$0` LLM cost** (the remaining `2/8` genuinely differed from `HEAD` by 1 ULP under IEEE-754 reassociation).
-4. **Why per-model decisions are `hold`:** Even though `v8-reach-plus-head-witness` achieved `35/36` (`0/18` clean FP, `$0` extra LLM cost) and beat stock on DeepSeek (`10 -> 11`) and HY4.1 (`11 -> 12`), individual model gains were `+1` (below the pre-registered `minNetGains: 2` bar) because clean stock FP rates on these 6 clean tasks were only `0–1/6`. On dirtier brownfield repos with higher witness FP rates (like `evident-casework-witness`, where raw clean FP hit `11/12` in raw Casework!), the `-75%` FP cut with `100%` TP recall is high-leverage and essentially free.
+All three models remain on **hold**. The largest per-model gain under the original labels was one task, below the required two. A new trial needs a corrected discount control before it can measure false-positive reduction. The synthetic currency probe in the offline audit targets the untouched formatter, so it does not validate discount rounding.
 
 ## Reproducing
 

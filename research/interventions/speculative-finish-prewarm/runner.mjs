@@ -173,7 +173,7 @@ async function main() {
   const precomputed = new Map();
   try {
     for (const task of TASKS) {
-      const dir = materializeCandidateRepo(task.baseFiles, task.candidatePatch, `sfp-run-${task.id}-`);
+      const dir = materializeCandidateRepo(task.baseFiles, task.candidatePatch);
       const diffText = execFileSync('git', ['diff', 'HEAD', '--', 'src/'], { cwd: dir, encoding: 'utf8' });
       const bundle = await runPrewarmBundle(dir);
       precomputed.set(task.id, { dir, diffText, coneText: bundle.coneText, bundle });
