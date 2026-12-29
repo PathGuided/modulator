@@ -1,9 +1,9 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -406,4 +406,43 @@ test('native file tools can read, write, edit, and list inside active workbenchD
   }
   const finishRes = await pi.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
   assert.equal(finishRes.accepted, true, `expected finish to be accepted after workbench write, got: ${finishRes.reason}`);
+});
+
+// node --test --test-name-pattern='workbench access' test/workbench-falsifier.test.mjs
+test('workbench access follows session-relative targets and stays at the original directory', async t => {
+  const { cwd, outer } = makeRepo(t, { 'src/app.mjs': 'export const ok = 1;' });
+  const scratchDir = join(outer, 'scratch');
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const pi = createPiHookController({ adapter, engine, cwd, scratchDir, role: 'build' });
+  await pi.onSessionStart({ session_id: 'paths', model: 'openrouter-meta/meta/muse-ember-1.1' }, { cwd });
+  const wb = pi.getWorkbenchDir();
+  const probe = relative(cwd, join(wb, 'probe.mjs'));
+  const allowed = async path => (await adapter.runApprovalCheck({
+    tool: 'write', input: { path }, event: { session_id: 'paths' },
+  })).approved;
+  assert.equal(await allowed(probe), true);
+
+  const offload = async path => {
+    const ctx = adapter.createDeliveryContext({ toolResult: { text: 'output\n'.repeat(400), isError: false } });
+    await adapter.applyDecision(
+      { mode: 'active', actions: [{ record_id: 'r', rule_id: 'offload', action_type: 'change', target: 'output', transform: 'store_and_reference' }] },
+      { type: 'tool_result', session_id: 'paths', tool: 'read', call_id: 'c', path }, ctx,
+    );
+    return ctx.toolResult.storedArtifactPath;
+  };
+  assert.ok(await offload('src/app.mjs'));
+  assert.equal(await offload(probe), undefined);
+
+  const other = join(outer, 'other');
+  mkdirSync(other);
+  symlinkSync(other, join(cwd, 'linked'), 'junction');
+  assert.equal(await allowed('linked/file.txt'), false);
+  renameSync(wb, join(scratchDir, 'previous'));
+  symlinkSync(other, wb, 'junction');
+  assert.equal(await allowed(join(wb, 'probe.mjs')), false);
+  const standalone = createPiAdapter({ cwd, workbenchDir: wb });
+  const result = await standalone.runApprovalCheck({ tool: 'read', input: { path: probe } });
+  assert.equal(result.approved, false);
 });

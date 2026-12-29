@@ -110,22 +110,21 @@ function resolveModifiedJsSources(cwd, editedSources = []) {
   const out = new Set(editedSources.map((s) => String(s ?? '').replace(/^\.\//, '')).filter(isJsSource));
   if (out.size > 0) return [...out];
   try {
-    const diffOut = execFileSync('git', ['diff', '--no-ext-diff', '--name-only', 'HEAD', '--'], {
+    const diffOut = execFileSync('git', ['diff', '--no-ext-diff', '--relative', '--name-only', '-z', 'HEAD', '--'], {
       cwd,
       encoding: 'utf8',
       timeout: 2000,
       detached: !hangupStopsRun,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    const untrackedOut = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], {
+    const untrackedOut = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], {
       cwd,
       encoding: 'utf8',
       timeout: 2000,
       detached: !hangupStopsRun,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    for (const raw of `${diffOut}\n${untrackedOut}`.split('\n')) {
-      const rel = raw.trim().replace(/^\.\//, '');
+    for (const rel of (diffOut + untrackedOut).split('\0')) {
       if (isJsSource(rel)) out.add(rel);
     }
   } catch {

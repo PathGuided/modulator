@@ -214,14 +214,18 @@ function holdsAttachedSpec(spec, absPath) {
   }
 }
 
-// Active build sessions with `workbench-compaction-bridge` advertise a dedicated external
-// scratch workbench folder; allow native file tools strictly inside that folder while still
-// blocking `..` traversal or symlinks escaping it.
-function holdsActiveWorkbench(workbenchDir, cwd, rawPath) {
+// Pi expands relative paths from the session directory. Compare that resolved
+// target literally so checking the workbench cannot change what the tool opens.
+function holdsActiveWorkbench(workbenchDir, cwd, { ok, absPath }) {
+  if (ok || !absPath) return false;
   const wb = typeof workbenchDir === 'function' ? workbenchDir() : workbenchDir;
   if (typeof wb !== 'string' || !wb.trim()) return false;
-  if (cwd && !isPathOutsideCheckout(wb, checkoutRoot(cwd))) return false;
-  return resolveInsideCheckout(wb, rawPath).ok;
+  try {
+    if (!lstatSync(wb).isDirectory() || !isPathOutsideCheckout(wb, checkoutRoot(cwd))) return false;
+    return resolveInsideCheckout(wb, absPath, { literal: true }).ok;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -240,7 +244,7 @@ export function defaultSafetyApprovalCheck({
     const rawPath = typeof input.path === 'string' ? input.path : typeof input.file === 'string' ? input.file : null;
     if (rawPath) {
       const check = resolveInsideCheckout(cwd, rawPath);
-      const inWorkbench = !check.ok && holdsActiveWorkbench(workbenchDir, cwd, rawPath);
+      const inWorkbench = holdsActiveWorkbench(workbenchDir, cwd, check);
       const readable = tool === 'read' &&
         (storedOutputs?.has(check.absPath) || holdsAttachedSpec(attachedSpec, check.absPath));
       if (!check.ok && !inWorkbench && !readable) {
@@ -387,9 +391,9 @@ export function createPiAdapter(options = {}) {
   // Storing one would give the model a reference instead of the text.
   function isRequestedText(event, cwd) {
     if (event.tool !== 'read') return event.tool === 'modulator_review_diff';
-    if (event.path && holdsActiveWorkbench(workbenchDir, cwd, event.path)) return true;
-    const { absPath } = resolveInsideCheckout(cwd, event.path);
-    return storedOutputsFor(event.session_id).has(absPath) || holdsAttachedSpec(attachedSpec(), absPath);
+    const check = resolveInsideCheckout(cwd, event.path);
+    return holdsActiveWorkbench(workbenchDir, cwd, check) ||
+      storedOutputsFor(event.session_id).has(check.absPath) || holdsAttachedSpec(attachedSpec(), check.absPath);
   }
 
   async function runApprovalCheck({ tool, input, originalInput = null, isTransformed = false, transform = null, event = null }) {

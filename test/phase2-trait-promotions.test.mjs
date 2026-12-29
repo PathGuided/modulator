@@ -421,7 +421,7 @@ test('cross-clause-reuse-check fires once on fresh-instance-only stateful class 
   // Shell-only edits (`editedSources: []`, resolved via `git diff`) also trigger the check,
   // and a post-error reuse probe inside `$WORKBENCH` satisfies it cleanly!
   const shellHit = buildCrossClauseReuseNote({ cwd, editedSources: [] });
-  assert.ok(shellHit, 'expected git-diff fallback to detect stateful throwing classes edited via shell');
+  assert.deepEqual(shellHit?.classes.sort(), ['Lexer (src/Lexer.mjs)', 'Parser (src/Parser.mjs)']);
   const wbDir = join(outer, 'wb-probe');
   mkdirSync(wbDir, { recursive: true });
   writeFileSync(
@@ -439,4 +439,15 @@ test('cross-clause-reuse-check fires once on fresh-instance-only stateful class 
     null,
     'expected post-error instance reuse probe in workbenchDir to satisfy cross-clause-reuse-check',
   );
+});
+
+// node --test --test-name-pattern='nested session' test/phase2-trait-promotions.test.mjs
+test('cross-clause-reuse-check finds tracked shell edits relative to a nested session', t => {
+  const { cwd, write } = makeRepo(t, {
+    'pkg/lexer.mjs': 'export class Lexer {}',
+    'pkg/lexer.test.mjs': 'const lexer = new Lexer();',
+  });
+  write('pkg/lexer.mjs', 'export class Lexer { lex() { this.called = true; throw new Error(); } }');
+  const note = buildCrossClauseReuseNote({ cwd: join(cwd, 'pkg') });
+  assert.deepEqual(note?.classes, ['Lexer (lexer.mjs)']);
 });

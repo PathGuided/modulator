@@ -695,11 +695,24 @@ export function createPiHookController({
 
   // Compaction and test feedback share the current model, mode and project overrides.
   const workbenchEnabled = () => role === 'build' && adapter.getMode() === 'active' && guardOn('workbench-compaction-bridge');
+  let workbench = null;
   function getWorkbenchDir() {
     if (!workbenchEnabled()) return null;
-    return provisionWorkbenchDir(controllerScratchDir, { workbenchDir: explicitWorkbenchDir, cwd: sessionCwd });
+    const dir = workbench?.dir ?? provisionWorkbenchDir(controllerScratchDir, {
+      workbenchDir: explicitWorkbenchDir, cwd: sessionCwd,
+    });
+    if (!dir) return null;
+    try {
+      // Replacing the directory or redirecting a parent must not move the session's grant.
+      if (!lstatSync(dir).isDirectory()) return null;
+      const root = canonicalizeRepoPath(dir);
+      workbench ??= { dir, root };
+      return root === workbench.root ? dir : null;
+    } catch {
+      return null;
+    }
   }
-  adapter.setWorkbenchDir?.(() => getWorkbenchDir());
+  adapter.setWorkbenchDir?.(getWorkbenchDir);
 
   /** Add the note of a built-in guard, unless it is off, already reported this or reached its limit. */
   function addGuardNote(notes, id, build) {
@@ -1032,6 +1045,7 @@ export function createPiHookController({
   async function onSessionStart(event = {}, ctx = {}) {
     if (started) abandonPending('Session changed before delivery');
     sessionCwd = ctx.cwd ?? cwd;
+    workbench = null;
     const rawSessionId =
       event.session_id ??
       ctx.sessionManager?.getSessionId?.() ??
