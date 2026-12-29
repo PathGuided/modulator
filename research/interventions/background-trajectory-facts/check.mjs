@@ -8,7 +8,7 @@ import {
   captureChangedLinesFromGit,
   intersectWithTrajectory,
   runShadowAffectedTests,
-} from '../../../src/adapters/pi/background-facts.mjs';
+} from './prototype/background-facts.mjs';
 import { ARMS, TASKS } from './tasks.mjs';
 import { applyPatchToDir, gradeTaskDir, gradeTaskInMemory, materializeGitWorkspace } from './workspace.mjs';
 import { rmSync } from 'node:fs';

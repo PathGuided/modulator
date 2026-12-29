@@ -12,11 +12,15 @@ import { digest } from '../../trials/registry.mjs';
 import { createEngine } from '../../../src/core/index.mjs';
 import { createDefaultRegistry } from '../../../src/detectors/index.mjs';
 import {
-  buildWorkspaceProgramGraph,
   createPiAdapter,
   createPiHookController,
-  findCrossFileImpacts,
 } from '../../../src/adapters/pi/index.mjs';
+import {
+  buildWorkspaceProgramGraph,
+  createBackgroundFactsWorker,
+  findCrossFileImpacts,
+  formatBackgroundFactsPacket,
+} from './prototype/background-facts.mjs';
 import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { TASKS } from './tasks.mjs';

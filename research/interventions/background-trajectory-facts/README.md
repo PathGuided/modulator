@@ -14,9 +14,9 @@ In our [72-episode paired live Pi evaluation](trials/multifile-shadow-trajectory
 - **Trajectory-Conditioned Program Analysis (intersecting static dependency graphs with live agent read/edit/test events):** Unlike post-hoc batch static analyzers (`CodeQL`, `BkCheck`, `UBITect`), Modulator observes every `read`, `edit`, and `bash` test event in real time. Intersecting a multi-language import/barrel/seam/test graph with the agent's live trajectory suppresses already-inspected callers and verified tests.
 - **Latency-Hiding Speculative Shadow Verification (`diff_sha256`-keyed):** Coding agents spend 70–90% of wall-clock time waiting on LLM inference. Running incremental graph refresh + affected-test shadow execution + Node `NODE_V8_COVERAGE` diff-branch coverage asynchronously during LLM think time achieved `24/24` warm cache hits (`0ms` finish wait) and cleanly aborted superseded edits.
 
-## 3. Implementation & Scaling Benchmark
+## 3. Research Prototype & Scaling Benchmark
 
-Implemented in [`src/adapters/pi/background-facts.mjs`](../../../src/adapters/pi/background-facts.mjs) and wired opt-in (`backgroundFacts` / `PI_MODULATOR_BACKGROUND_FACTS=1`) into [`src/adapters/pi/pi-hooks.mjs`](../../../src/adapters/pi/pi-hooks.mjs).
+Prototyped under [`prototype/background-facts.mjs`](prototype/background-facts.mjs) (study-only; no production `src/` changes).
 
 On `pi-modulator` itself (**1,006 indexed files**):
 - Cold full-workspace graph build (once, in background): **`439ms`**

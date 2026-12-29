@@ -76,31 +76,3 @@ export {
   extractSpecPathsFromCommand,
   isCandidateSpecPath,
 } from './late-spec-recall.mjs';
-
-export {
-  BACKGROUND_FACTS_MARK,
-  buildWorkspaceProgramGraph,
-  captureChangedLinesFromGit,
-  computeAffectedTestCone,
-  createBackgroundFactsWorker,
-  extractUnexecutedDiffLinesFromV8Coverage,
-  findCrossFileImpacts,
-  findReverseImporters,
-  formatBackgroundFactsPacket,
-  intersectWithTrajectory,
-  isLineCoveredByReads,
-  parseChangedLinesFromGitDiff,
-  runShadowAffectedTests,
-} from './background-facts.mjs';
-
-export {
-  CASEWORK_VERIFIER_MARK,
-  createBackgroundCaseworkWorker,
-  crystallizeCaseworkRecipe,
-  evaluateCaseworkWithEvidentGates,
-  formatCaseworkVerifierHoldMessage,
-  loadCaseworkRecipes,
-  measureV8DiffReachability,
-  resolveCaseworkBinary,
-  runCaseworkRecipeInCopy,
-} from './casework-verifier.mjs';
