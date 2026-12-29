@@ -7,9 +7,10 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, extname, join } from 'node:path';
+import { extname, join } from 'node:path';
 import { isTestFilePath } from '../../habit-guards.mjs';
 import { hangupStopsRun } from '../../hangup.mjs';
+import { readSmallFileInsideCheckout } from './observations.mjs';
 
 const JS_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.tsx', '.jsx']);
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', 'vendor', 'tmp']);
@@ -210,7 +211,7 @@ export function detectCallerFrameMutationHazards(filePath, content) {
   for (const bind of ingressBindings) {
     const targets = new Set([bind.target]);
     const tEsc = escapeRe(bind.target);
-    const aliasRe = new RegExp(`\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${tEsc}\\b`);
+    const aliasRe = new RegExp(`\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${tEsc}(?=\\s*(?:[;,}]|$))`);
     for (const ln of cleanLines) {
       const am = aliasRe.exec(ln);
       if (am) targets.add(am[1]);
@@ -263,30 +264,27 @@ export function detectCallerFrameMutationHazards(filePath, content) {
     }
   }
 
-  for (let idx = 0; idx < cleanLines.length; idx += 1) {
-    const ln = cleanLines[idx];
-    for (const p of paramNames) {
-      if (p === 'this' || p === 'state' || p === 'self') continue;
-      const pe = escapeRe(p);
-      const directMutM = new RegExp(
-        `\\b(${pe}(?:\\.[A-Za-z_$][\\w$]*)?)\\s*\\.\\s*(${INPLACE_METHOD_RE_SRC})\\s*\\(`,
-      ).exec(ln);
-      if (directMutM) {
-        const extExpr = directMutM[1];
-        const key = `${extExpr}:${extExpr}`;
-        if (!recordedKeys.has(key)) {
-          recordedKeys.add(key);
-          hazards.push({
-            filePath: rel,
-            target: extExpr,
-            extExpr,
-            ingressLine: idx + 1,
-            mutationLine: idx + 1,
-            mutationOp: `.${directMutM[2]}()`,
-            rebindLine: null,
-          });
-        }
-      }
+  // Match the receiver from its root so this.items.push() cannot match a parameter named items.
+  const directMutation = new RegExp(
+    `(?<![\\w$.])([A-Za-z_$][\\w$]*)(\\.[A-Za-z_$][\\w$]*)?\\s*\\.\\s*(${INPLACE_METHOD_RE_SRC})\\s*\\(`,
+    'g',
+  );
+  for (const [idx, ln] of cleanLines.entries()) {
+    for (const [, root, field, method] of ln.matchAll(directMutation)) {
+      if (!paramNames.has(root) || root === 'this' || root === 'state' || root === 'self') continue;
+      const extExpr = root + (field ?? '');
+      const key = `${extExpr}:${extExpr}`;
+      if (recordedKeys.has(key)) continue;
+      recordedKeys.add(key);
+      hazards.push({
+        filePath: rel,
+        target: extExpr,
+        extExpr,
+        ingressLine: idx + 1,
+        mutationLine: idx + 1,
+        mutationOp: `.${method}()`,
+        rebindLine: null,
+      });
     }
   }
 
@@ -385,10 +383,7 @@ export function hasRetainedCallerReferenceTest(testTexts = []) {
   return false;
 }
 
-/**
- * Post-edit guard (`EDIT_GUARDS`) surfacing newly introduced or remaining caller-frame
- * reference-aliasing hazards in the edited module and its immediate directory siblings.
- */
+/** Only the edited module has a before image for distinguishing new hazards from existing ones. */
 export function buildCallerFrameMutationNote(cwd, editedRelPath, beforeText, afterText) {
   if (!cwd || !editedRelPath || afterText == null) return null;
   const rel = normalizeRel(editedRelPath);
@@ -399,29 +394,7 @@ export function buildCallerFrameMutationNote(cwd, editedRelPath, beforeText, aft
       (h) => `${h.filePath}:${h.target}:${h.extExpr}:${h.mutationOp}`,
     ),
   );
-  const candidateHazards = [...detectCallerFrameMutationHazards(rel, afterText)];
-
-  const relDir = dirname(rel);
-  if (relDir && relDir !== '.') {
-    try {
-      const absDir = join(cwd, relDir);
-      const entries = readdirSync(absDir, { withFileTypes: true }).slice(0, 16);
-      for (const ent of entries) {
-        if (!ent.isFile() || ent.isSymbolicLink() || ent.name.startsWith('.')) continue;
-        const sibRel = `${relDir}/${ent.name}`;
-        if (sibRel === rel || !isJsSourcePath(sibRel)) continue;
-        const absSib = join(cwd, sibRel);
-        const st = lstatSync(absSib);
-        if (st.size <= MAX_SCAN_BYTES) {
-          candidateHazards.push(...detectCallerFrameMutationHazards(sibRel, readFileSync(absSib, 'utf8')));
-        }
-      }
-    } catch {
-      // Ignore unreadable sibling directories.
-    }
-  }
-
-  const fresh = candidateHazards.filter(
+  const fresh = detectCallerFrameMutationHazards(rel, afterText).filter(
     (h) => !beforeKeys.has(`${h.filePath}:${h.target}:${h.extExpr}:${h.mutationOp}`),
   );
   if (fresh.length === 0) return null;
@@ -531,14 +504,8 @@ export function buildUnverifiedCallerReferenceTestNote({ cwd, editedSources = []
   const flaggedFiles = [];
   const activeHazards = [];
   for (const rel of sources.slice(0, 20)) {
-    let text = '';
-    try {
-      const abs = join(cwd, rel);
-      if (lstatSync(abs).size > MAX_SCAN_BYTES) continue;
-      text = readFileSync(abs, 'utf8');
-    } catch {
-      continue;
-    }
+    const text = readSmallFileInsideCheckout(cwd, rel, MAX_SCAN_BYTES)?.text;
+    if (!text) continue;
     const hazards = detectCallerFrameMutationHazards(rel, text);
     if (hazards.length > 0) {
       flaggedFiles.push(rel);

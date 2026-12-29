@@ -1,7 +1,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -103,6 +103,49 @@ test('detectCallerFrameMutationHazards flags uncloned external ingress + in-plac
 
   // Unrelated comment edit on pre-existing hazard emits null (no duplicate spam).
   assert.equal(buildCallerFrameMutationNote(cwd, 'lib/option-scope.mjs', buggy, `${buggy}\n// comment\n`), null);
+});
+
+// node --test --test-name-pattern='caller-frame regression' test/caller-frame-guard.test.mjs
+test('caller-frame regression: distinguish direct mutations and aliases from copies', () => {
+  const scan = (binding, mutation) => detectCallerFrameMutationHazards('stack.js', [
+    'class Stack {',
+    '  constructor(items) {',
+    `    this.items = ${binding};`,
+    '  }',
+    '  add(x) {',
+    `    ${mutation}`,
+    '  }',
+    '}',
+  ].join('\n'));
+
+  assert.deepEqual(scan('[...items]', 'this.items.push(x);'), []);
+  assert.deepEqual(scan('items', 'const copy = this.items.slice(); copy.push(x);'), []);
+  assert.deepEqual(scan('items', 'this.items.push(x);').map(h => h.target), ['this.items']);
+  assert.deepEqual(scan('items', 'const ref = this.items; ref.push(x);').map(h => h.target), ['this.items']);
+  const direct = detectCallerFrameMutationHazards('stack.js', 'function add(items) { items.push(1); }');
+  assert.deepEqual(direct.map(h => h.target), ['items']);
+});
+
+test('caller-frame regression: unrelated edits ignore unchanged sibling hazards', (t) => {
+  const before = 'export const version = 1;';
+  const { cwd } = makeRepo(t, {
+    'lib/index.js': before,
+    'lib/legacy.js': 'function add(items) { items.push(1); }',
+  });
+  assert.equal(buildCallerFrameMutationNote(cwd, 'lib/index.js', before, before + ' // comment'), null);
+});
+
+test('caller-frame regression: post-test checks stay inside the checkout for direct and shell edits', (t) => {
+  const { cwd, outer, write } = makeRepo(t, { 'index.js': '' });
+  const src = 'function add(items) { items.push(1); }';
+  writeFileSync(join(outer, 'external.js'), src);
+  assert.equal(buildUnverifiedCallerReferenceTestNote({ cwd, editedSources: ['../external.js'] }), null);
+  if (process.platform !== 'win32') {
+    symlinkSync('../external.js', join(cwd, 'link.js'));
+    assert.equal(buildUnverifiedCallerReferenceTestNote({ cwd }), null);
+  }
+  write('local.js', src);
+  assert.ok(buildUnverifiedCallerReferenceTestNote({ cwd }));
 });
 
 test('pi hook controller surfaces post-edit and post-green caller-reference checks and recognizes $WORKBENCH probes (including shell-only edits)', async (t) => {

@@ -190,3 +190,154 @@ test('pi hook controller emits workbench falsification note after passing test r
   const emptyNote = buildWorkbenchFalsificationNote({ cwd: outer, workbenchDir: null });
   assert.equal(emptyNote, null);
 });
+
+// node --test --test-name-pattern='polyglot|declaration mirror' test/workbench-falsifier.test.mjs
+test('buildDiffAndInventoryMirror supports polyglot Go, Python, Rust, and Java sibling modules and testdata dirs', (t) => {
+  const { cwd, write } = makeRepo(t, {
+    'pkg/router.go': 'package pkg\nfunc Route() {}\n',
+    'pkg/metrics.go': 'package pkg\nfunc Record() {}\n',
+    'src/lib.rs': 'pub fn parse() -> i32 { 1 }\n',
+    'src/codec.rs': 'pub fn encode() {}\n',
+    'py/engine.py': 'def run():\n    return 1\n',
+    'py/schema.py': 'def validate():\n    return True\n',
+    'testdata/cases.json': '[]\n',
+    'java/Parser.java': 'class Parser {}\n',
+    'java/Codec.java': 'class Codec {}\n',
+    'goldens/output.txt': '42\n',
+  });
+  write('java/Parser.java', 'public class Parser {}\n');
+  write('pkg/router.go', 'package pkg\nfunc RouteGroup() {}\n');
+  write('src/lib.rs', 'pub fn parse_strict() -> i32 { 2 }\n');
+  write('py/engine.py', 'def run_strict():\n    return 2\n');
+
+  const mirror = buildDiffAndInventoryMirror(cwd);
+  assert.match(mirror, /func RouteGroup/);
+  assert.match(mirror, /pub fn parse_strict/);
+  assert.match(mirror, /def run_strict/);
+  assert.match(mirror, /pkg\/metrics\.go/);
+  assert.match(mirror, /src\/codec\.rs/);
+  assert.match(mirror, /py\/schema\.py/);
+  assert.match(mirror, /public class Parser/);
+  assert.match(mirror, /java\/Codec\.java/);
+  assert.match(mirror, /Fixture\/corpus dirs discovered: .*testdata/);
+  assert.match(mirror, /Fixture\/corpus dirs discovered: .*goldens/);
+});
+
+test('declaration mirror includes C prototypes, Kotlin functions, SQL objects and shell functions', t => {
+  const { cwd, write } = makeRepo(t, {
+    'parse.h': '', 'Parser.kt': '', 'items.sql': '', 'parse.sh': '',
+  });
+  write('parse.h', 'int parse(int n);\n');
+  write('Parser.kt', 'fun parse(n: Int) = n\n');
+  write('items.sql', 'CREATE TABLE items (id int);\n');
+  write('parse.sh', 'parse() { echo ok; }\n');
+
+  const mirror = buildDiffAndInventoryMirror(cwd);
+  assert.match(mirror, /parse\.h: int parse\(int n\)/);
+  assert.match(mirror, /Parser\.kt: fun parse\(n: Int\)/);
+  assert.match(mirror, /items\.sql: CREATE TABLE items/);
+  assert.match(mirror, /parse\.sh: parse\(\)/);
+});
+
+// node --test --test-name-pattern='native Pi' test/workbench-falsifier.test.mjs
+test('native Pi steers include one workbench manifest across compaction and passing tests', async t => {
+  const { cwd, outer, write } = makeRepo(t, { 'src/app.mjs': 'export const n = 1;\n' });
+  const scratchDir = join(outer, 'scratch');
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const steers = [];
+  const pi = createPiHookController({
+    adapter, engine, cwd, scratchDir, role: 'build', mode: 'active',
+    onUserSteer: content => steers.push(content),
+  });
+  await pi.onSessionStart(
+    { session_id: 'wb-steer', role: 'build', mode: 'active', model: 'openrouter-meta/meta/muse-ember-1.1' },
+    { cwd },
+  );
+  writeFileSync(join(pi.getWorkbenchDir(), 'probe.py'), 'print(1)\n');
+  const compactWith = (...entries) => pi.onSessionCompact({}, {
+    sessionManager: { getEntries: () => entries, buildContextEntries: () => entries },
+  });
+  async function run(toolCallId, toolName, input) {
+    const call = { toolCallId, toolName, input };
+    await pi.onToolCall(call);
+    await pi.onToolResult({ ...call, isError: false, exitCode: 0, content: [{ type: 'text', text: 'ok' }] });
+    pi.onTurnEnd();
+    return steers.splice(0).join('\n');
+  }
+  write('src/app.mjs', 'export const n = 2;\n');
+  await run('e1', 'edit', { path: 'src/app.mjs', oldText: '1', newText: '2' });
+  const summary = { type: 'compaction', summary: 'Edited app' };
+  compactWith(summary);
+  const first = await run('t1', 'bash', { command: 'node --test' });
+  assert.equal(first.split(WORKBENCH_MANIFEST_MARK).length - 1, 1);
+  assert.match(first, /probe\.py/);
+  assert.match(first, /Post-compaction re-anchor/);
+  assert.match(first, /workbench-falsification-check/);
+  assert.match(first, /export const n = 2/);
+
+  compactWith(summary, { type: 'custom_message', customType: 'modulator-reminder', content: first });
+  assert.ok(!(await run('r1', 'read', { path: 'src/app.mjs' })).includes(WORKBENCH_MANIFEST_MARK));
+  const anchored = { type: 'compaction', summary: first };
+  compactWith(anchored);
+  assert.ok(!(await run('r2', 'read', { path: 'src/app.mjs' })).includes(WORKBENCH_MANIFEST_MARK));
+  // Pi retains older checkpoints in the raw entries but only projects the newest summary.
+  compactWith(summary, anchored);
+  assert.ok((await run('r3', 'read', { path: 'src/app.mjs' })).includes(WORKBENCH_MANIFEST_MARK));
+});
+
+test('pi hook controller surfaces neutral workbench at Turn 0 and delivers immediate post-compaction manifest on Pi compaction', async (t) => {
+  const { cwd, outer } = makeRepo(t, {
+    'src/app.mjs': 'export const ok = true;\n',
+  });
+  const scratchDir = join(outer, 'scratch');
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const pi = createPiHookController({ adapter, engine, cwd, scratchDir, role: 'build', mode: 'active' });
+  await pi.onSessionStart(
+    { session_id: 'wb-compact-sess', role: 'build', mode: 'active', model: 'openrouter-meta/meta/muse-ember-1.1' },
+    { cwd },
+  );
+
+  // Neutral 1-sentence start section exposes workbenchDir on Ember build sessions.
+  const startEvent = {};
+  await pi.onBeforeAgentStart(startEvent);
+  assert.match(startEvent.systemPromptOptions?.sections?.workbench ?? '', /persistent scratch workbench directory/i);
+
+  // Simulate builder writing a probe in workbench before native Pi compaction (which lacks WORKBENCH_MANIFEST_MARK).
+  const wbDir = provisionWorkbenchDir(scratchDir, { cwd });
+  writeFileSync(join(wbDir, 'probe.py'), 'print("probe")\n');
+  pi.onSessionCompact({}, {
+    sessionManager: {
+      getEntries: () => [],
+      buildContextEntries: () => [{ type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'Compacted summary' }] } }],
+    },
+  });
+
+  // Very next tool result (even a plain read, before any tests pass!) immediately surfaces the workbench manifest + re-anchor.
+  const readCall = { toolName: 'read', toolCallId: 'r1', input: { path: 'src/app.mjs' } };
+  await pi.onToolCall(readCall);
+  const res = await pi.onToolResult({ ...readCall, isError: false, content: [{ type: 'text', text: 'export const ok = true;\n' }] });
+  const text = (res?.content ?? []).map((b) => b.text).join('\n');
+  assert.ok(text.includes(WORKBENCH_MANIFEST_MARK), 'expected immediate post-compaction workbench manifest');
+  assert.match(text, /\[executable\] probe\.py/);
+  assert.match(text, /Post-compaction re-anchor:/);
+
+  // If compaction already embedded WORKBENCH_MANIFEST_MARK (e.g. harness compaction), do NOT duplicate it.
+  pi.onSessionCompact({}, {
+    sessionManager: {
+      getEntries: () => [],
+      buildContextEntries: () => [{
+        type: 'message',
+        message: { role: 'user', content: [{ type: 'text', text: `${WORKBENCH_MANIFEST_MARK} already present` }] },
+      }],
+    },
+  });
+  const readCall2 = { toolName: 'read', toolCallId: 'r2', input: { path: 'src/app.mjs' } };
+  await pi.onToolCall(readCall2);
+  const res2 = await pi.onToolResult({ ...readCall2, isError: false, content: [{ type: 'text', text: 'export const ok = true;\n' }] });
+  const text2 = (res2?.content ?? []).map((b) => b.text).join('\n');
+  assert.ok(!text2.includes(WORKBENCH_MANIFEST_MARK), 'should not duplicate manifest when compaction already embedded it');
+});
