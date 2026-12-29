@@ -93,6 +93,10 @@ import { buildOchiaiFailingTestNote } from './ochiai-test-triage.mjs';
 import { buildTimeoutLivenessNote } from './timeout-liveness-triage.mjs';
 import { buildCharnovOscillationSnapshot } from './charnov-oscillation-reset.mjs';
 import { buildCrossClauseReuseNote } from './cross-clause-reuse-check.mjs';
+import {
+  buildWorkbenchFalsificationNote,
+  provisionWorkbenchDir,
+} from './workbench-falsifier.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -549,6 +553,8 @@ export function createPiHookController({
   witness = null,
   // Opt-in spec-first executable finish verifier: { mode, modelReference, prepare(params), evaluate(prepared, params), replay(held, params) }.
   specVerifier = null,
+  workbenchDir: explicitWorkbenchDir = null,
+  scratchDir: controllerScratchDir = null,
   disabledRules = [], // Also turns off built-in guards, see `config/builtin-guards.mjs`.
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
@@ -649,6 +655,8 @@ export function createPiHookController({
   const fisheyeOutlinesSeen = new Set(); // Once per file revision.
   const guardKeysSeen = new Map(); // What each built-in guard already reported.
   const packCoveredBanners = new Set();
+  const workbenchDir = explicitWorkbenchDir ?? provisionWorkbenchDir(controllerScratchDir);
+  let postCompactionWorkbenchPending = false;
 
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
@@ -1216,6 +1224,7 @@ export function createPiHookController({
     compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
+    if (role === 'build') postCompactionWorkbenchPending = true;
   }
 
   /**
@@ -1882,6 +1891,16 @@ export function createPiHookController({
           for (const name of note?.classes ?? []) reportedReuseClasses.add(name);
           return note;
         });
+        if (ranTests(true)) {
+          addGuardNote(allNotes, 'workbench-compaction-bridge', () =>
+            buildWorkbenchFalsificationNote({
+              cwd: sessionCwd,
+              workbenchDir,
+              phase: postCompactionWorkbenchPending ? 'post_compaction' : 'green_milestone',
+            }),
+          );
+          postCompactionWorkbenchPending = false;
+        }
       }
       for (const tr of testRuns) {
         if (Array.isArray(tr.passed_cases)) {

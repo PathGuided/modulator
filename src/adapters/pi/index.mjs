@@ -51,3 +51,12 @@ export {
   createSubsessionWatchdog,
   startSubsessionWatchdog,
 } from './subsession-watchdog.mjs';
+
+export {
+  WORKBENCH_MANIFEST_MARK,
+  buildCompactionWorkbenchBlock,
+  buildDiffAndInventoryMirror,
+  buildWorkbenchFalsificationNote,
+  buildWorkbenchManifest,
+  provisionWorkbenchDir,
+} from './workbench-falsifier.mjs';

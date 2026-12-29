@@ -60,7 +60,7 @@ function reviewEveryBuild(loaded, maxPasses) {
  * - `cleanup()`, which removes the copy. It is always called, and its result is not awaited.
  */
 export async function startModulator({
-  role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
+  role, mode, cwd, repoPath, stacks, stateDir, scratchDir, workbenchDir = null, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
   useUserConfig = false, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
@@ -159,6 +159,8 @@ export async function startModulator({
       rule.when?.detector === 'elixir_source_edited' ||
       rule.expect?.detector === 'elixir_compile_or_test_passed_for_head'),
     fileRules: fileCheckRules(resolution.activeRules),
+    scratchDir,
+    workbenchDir,
     observeTypeScript: resolution.activeRules.some(({ rule }) =>
       ['ts_source_edited', 'node_esm_ts_import_error'].includes(rule.when?.detector) ||
       ['ts_typecheck_passed_for_head', 'esm_import_fixed_cleanly'].includes(rule.expect?.detector)),
