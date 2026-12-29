@@ -112,6 +112,15 @@ test('a file inside the project is refused, but not because the home folder is t
   assert.equal(run(['set', 'role', 'build'], { flags: { repo: outer } }).status, 'created');
 });
 
+test('an empty --config turns the user config off, but other empty flags are refused', (t) => {
+  const { repo, path } = workspace(t, { user: { role: 'build' } });
+  const cli = (...args) => execFileSync(process.execPath, [join(import.meta.dirname, '../src/cli/modulator.mjs'), 'config', 'show', '--repo', repo, '--json', ...args],
+    { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, MODULATOR_USER_CONFIG: path } });
+  assert.equal(JSON.parse(cli()).settings.role.value, 'build');
+  assert.equal(JSON.parse(cli('--config', '')).settings.role.value, 'chat');
+  assert.throws(() => cli('--adapter', ''), /--adapter requires a non-empty value/);
+});
+
 test('show names the source of each setting, and validate reports problems of both files', (t) => {
   const { path, repo, run, write } = workspace(t, {
     user: { role: 'build', opinions: ['test-first'], review_model: 'acme/one', disabled_rules: ['batch-calls', 'gone-rule-of-old'] },
