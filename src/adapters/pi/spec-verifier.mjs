@@ -1,16 +1,10 @@
 // Opt-in Spec-First Executable Finish Verifier (`PI_MODULATOR_AB_VERIFIER`).
 //
-// Authors language-agnostic, repository-native executable specification probes strictly from a
-// clean disposable copy of `HEAD` (`baseSha`) + `<task>` (never seeing builder edits or builder
-// tests), either synchronously at finish (`finish`) or concurrently during Turn 0 (`intake`).
-// At finish, evaluates every frozen probe through a 5-filter $0-LLM epistemic interruption gate:
-//   1. Normative `<task>` quote grounding with list-marker bridging, carve-out attachment, and
-//      disputed/inferred boundary abstention.
-//   2. `(HEAD, CAND)` pre-existing baseline differential.
-//   3. Mandatory Positive-Control / Option-Activation proof (`positive_control_cmd` exits 0 on `CAND`).
-//   4. `2/2` deterministic reproduction on `CAND`.
-//   5. Single-finding focus cap (`maxHolds = 1`) with compact failing assertion window, target cone,
-//      conditional stale-read `Current Disk Anchor`, and explicit builder abstention authority.
+// Intake authors probes from the starting commit and task during Turn 0. Finish authors
+// probes from the task and a disposable copy of the candidate, including uncommitted edits.
+// Before holding completion, check the quoted requirement, compare with the starting commit,
+// confirm the feature is active and reproduce the failure on two fresh candidate copies.
+// Group the selected findings into one hold. The builder's profile limits the number shown.
 // After the single repair pass, replays `(run_cmd, positive_control_cmd, withheld_cmd, passingAtF0)`
 // once to classify `repaired_general`, `repaired_overfit`, `masked_inactive`, `unresolved_target`,
 // or `spoiled_f0_passing` without trapping the builder in multi-round churn.
@@ -18,7 +12,7 @@
 import { realpathSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
-import { resolveBehavioralProfile, resolveWorkloadThinking } from '../../config/family-policy.mjs';
+import { resolveBehavioralProfile } from '../../config/family-policy.mjs';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { clipText, resolveExternalBaseDir } from './isolated-review.mjs';
 import { extraCheckModel, hasChange, parseControlSafeModelJson, splitThinking } from './spawn-review.mjs';
@@ -208,7 +202,7 @@ export function specVerifierPrompt({
     '   - `positive_control_cmd`: runs a basic valid invocation of the SAME entrypoint and active option/flag/mode, exiting 0 ONLY when the entrypoint loads and the feature/option produces active non-noop behavior.',
     '   - `withheld_cmd` (optional, or ""): checks a second distinct input from the same equivalence class for post-repair generality measurement.',
     inspectCandidate
-      ? '6. Run both `positive_control_cmd` and `run_cmd` in this candidate copy before reporting: KEEP an obligation ONLY if `positive_control_cmd` exits 0 AND `run_cmd` exits non-zero on a genuine violation of `<task>`. Drop every probe where `run_cmd` already passes or cannot load. If the candidate satisfies `<task>`, return `{"obligations": []}`.'
+      ? '6. Run both `positive_control_cmd` and `run_cmd` in the candidate copy. Exclude probes that cannot load or whose positive control fails. Report up to ' + MAX_SPEC_OBLIGATIONS + ' probes. Prioritize genuine violations of `<task>`, then include passing probes for other requirements so they can be replayed after a repair. If everything passes, report the passing probes. Return `{"obligations": []}` only when there is no valid probe.'
       : '6. Brand-new features in `<task>` do not exist on `HEAD` yet, so do not discard a probe merely because `run_cmd` fails on `HEAD`; verify on `HEAD` that your probe syntax and runner invocation are valid (and for `legacy_preservation` obligations, verify `run_cmd` exits 0 on `HEAD`).',
   ].join('\n');
 
@@ -347,8 +341,7 @@ function limitTo(remainingMs, signal) {
 }
 
 /**
- * Author specification probes from a clean disposable copy of `HEAD` (`baseSha`) + `<task>`.
- * Identical probe generator for both synchronous `finish` and concurrent Turn-0 `intake`.
+ * Author probes in a disposable candidate copy at finish or a clean starting checkout at intake.
  */
 export async function prepareSpecProbes({
   root,
@@ -370,14 +363,9 @@ export async function prepareSpecProbes({
   const split = splitThinking(reference);
   const verifierProfile = resolveBehavioralProfile(split.model);
   const builderProfile = resolveBehavioralProfile(buildModel ?? split.model);
-  // Slow-explorer verifiers (DeepSeek, Hy) use their validated 'review' workload thinking (e.g. 'low')
-  // unless an explicit suffix was passed, preventing multi-minute high-thinking timeouts.
-  const baseChoice = extraCheckModel(reference, buildThinking, { workload: 'witness' });
-  const thinking =
-    !split.thinking && verifierProfile.traits.verifierBias === 'slow_explorer'
-      ? resolveWorkloadThinking(baseChoice.model, 'review', buildThinking).thinking ?? baseChoice.thinking
-      : baseChoice.thinking;
-  const model = baseChoice.model;
+  // Apply the review workload to slow explorers without bypassing the extra-check ceiling.
+  const workload = verifierProfile.traits.verifierBias === 'slow_explorer' ? 'review' : 'witness';
+  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload });
 
   if (!task.trim()) {
     return { status: 'skipped', model, skipped: 'there is no spec and no user message to derive probes from' };
@@ -795,9 +783,8 @@ export async function evaluateSpecProbesAtFinish(prepared, {
 
     if (admissibleFailing.length === 0) {
       let verifierOutcome = 'abstained_no_hold';
-      // In diff-aware finish mode, a clean candidate legitimately returns 0 failing probes (`probes.length === 0` or `passingAtF0`).
-      if (!prepared.incomplete && (passingAtF0.length === prepared.probes.length)) {
-        verifierOutcome = prepared.probes.length > 0 || prepared.inspectCandidate ? 'verified_pass' : 'abstained_no_hold';
+      if (!prepared.incomplete && passingAtF0.length === prepared.probes.length) {
+        verifierOutcome = 'verified_pass';
       } else {
         const priority = ['inactive_check_gap', 'disputed_boundary', 'pre_existing_baseline', 'probe_gap'];
         const hit = priority.find((cls) => checks.some((c) => c.classification === cls));
@@ -875,24 +862,35 @@ export async function replaySpecVerifierAfterRepair(heldState, {
     const runOpts = { root, baseSha: effectiveBase, baseline, scratchDir, signal: limit, env, probeTimeoutMs };
 
     const spoiledIds = [];
+    let inconclusive = false;
     for (const prior of passingAtF0) {
       const rTarget = await runProbe(prior, runOpts);
       const rPos = rTarget.status === 'passed'
         ? await runProbe(prior, { ...runOpts, customCmd: prior.positiveControlCmd })
         : null;
-      if (rTarget.status !== 'passed' || rPos?.status !== 'passed') {
+      if (rTarget.status === 'probe-invalid' || rPos?.status === 'probe-invalid') {
+        inconclusive = true;
+      } else if (rTarget.status !== 'passed' || rPos?.status !== 'passed') {
         spoiledIds.push(prior.id);
       }
     }
 
-    const perTarget = [];
+    let unresolvedCount = 0;
+    let maskedCount = 0;
+    let overfitCount = 0;
     for (const item of targets) {
       const minReplay = await runProbe(item, runOpts);
       const posReplay = await runProbe(item, { ...runOpts, customCmd: item.positiveControlCmd });
       const withheldReplay = item.withheldCmd
         ? await runProbe(item, { ...runOpts, customCmd: item.withheldCmd })
         : null;
-      perTarget.push({ item, minReplay, posReplay, withheldReplay });
+      // Classify each target independently. An invalid sibling cannot erase a confirmed failure.
+      if (minReplay.status === 'probe-invalid') inconclusive = true;
+      else if (minReplay.status !== 'passed') unresolvedCount++;
+      else if (posReplay.status === 'probe-invalid') inconclusive = true;
+      else if (posReplay.status !== 'passed') maskedCount++;
+      else if (withheldReplay?.status === 'probe-invalid') inconclusive = true;
+      else if (withheldReplay && withheldReplay.status !== 'passed') overfitCount++;
     }
 
     if (spoiledIds.length > 0) {
@@ -906,19 +904,6 @@ export async function replaySpecVerifierAfterRepair(heldState, {
       };
     }
 
-    if (perTarget.some(({ minReplay, posReplay, withheldReplay }) =>
-      minReplay.status === 'probe-invalid' ||
-      (minReplay.status === 'passed' && posReplay.status === 'passed' && withheldReplay?.status === 'probe-invalid'))) {
-      return {
-        model: prepared.model,
-        found: 0,
-        postRepairOutcome: 'replay_inconclusive',
-        classification: 'replay_inconclusive',
-        verifierOutcome: 'accepted_after_hold_inconclusive',
-      };
-    }
-
-    const unresolvedCount = perTarget.filter(({ minReplay }) => minReplay.status !== 'passed').length;
     if (unresolvedCount > 0) {
       return {
         model: prepared.model,
@@ -929,7 +914,6 @@ export async function replaySpecVerifierAfterRepair(heldState, {
       };
     }
 
-    const maskedCount = perTarget.filter(({ posReplay }) => posReplay.status !== 'passed').length;
     if (maskedCount > 0) {
       return {
         model: prepared.model,
@@ -940,7 +924,6 @@ export async function replaySpecVerifierAfterRepair(heldState, {
       };
     }
 
-    const overfitCount = perTarget.filter(({ withheldReplay }) => withheldReplay && withheldReplay.status !== 'passed').length;
     if (overfitCount > 0) {
       return {
         model: prepared.model,
@@ -948,6 +931,16 @@ export async function replaySpecVerifierAfterRepair(heldState, {
         postRepairOutcome: 'repaired_overfit',
         classification: 'repaired_overfit',
         verifierOutcome: 'repaired_overfit',
+      };
+    }
+
+    if (inconclusive) {
+      return {
+        model: prepared.model,
+        found: 0,
+        postRepairOutcome: 'replay_inconclusive',
+        classification: 'replay_inconclusive',
+        verifierOutcome: 'accepted_after_hold_inconclusive',
       };
     }
 

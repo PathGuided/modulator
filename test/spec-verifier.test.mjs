@@ -189,6 +189,28 @@ describe('Spec-First Executable Finish Verifier', () => {
   });
 
   // node --test --test-name-pattern='unavailable probe|invalid withheld' test/spec-verifier.test.mjs
+  it('caps inherited verifier reasoning and honors the review workload and explicit levels', async () => {
+    const root = join(scratch, 'reasoning');
+    const baseSha = initTestRepo(root, { 'README.md': 'Before' });
+    for (const [model, expected] of [
+      ['deepseek/deepseek-v4-pro', 'high'],
+      ['deepseek/deepseek-v4.1-flash', 'low'],
+      ['deepseek/deepseek-v4.1-flash:medium', 'medium'],
+    ]) {
+      let observed;
+      const prepared = await prepareSpecProbes({
+        root, baseSha, scratchDir: scratch, task: 'Update the README.', model, thinking: 'max',
+        async runSearch({ thinking, onMessage }) {
+          observed = thinking;
+          onMessage(makeAssistantMessage('{"obligations":[]}'));
+          return {};
+        },
+      });
+      prepared.dispose?.();
+      assert.equal(observed, expected, model);
+    }
+  });
+
   it('distinguishes an unavailable probe file from a valid empty reply', async () => {
     const root = join(scratch, 'missing');
     const baseSha = initTestRepo(root, { 'README.md': 'Before' });
@@ -250,6 +272,61 @@ describe('Spec-First Executable Finish Verifier', () => {
       },
     }, { root, baseSha });
     assert.equal(result.postRepairOutcome, 'replay_inconclusive');
+  });
+
+  it('keeps confirmed failures when another held probe is inconclusive', async () => {
+    const root = join(scratch, 'mixed-replay');
+    const baseSha = initTestRepo(root, { 'README.md': 'Before' });
+    writeFileSync(join(root, 'README.md'), 'After');
+    const dir = join(scratch, 'probes', 'authored');
+    mkdirSync(dir, { recursive: true });
+    const probe = (id, runCmd, withheldCmd = '') => ({
+      id, path: join(dir, id + '.sh'), code: 'test -s README.md',
+      runCmd, positiveControlCmd: 'test -f README.md', withheldCmd,
+    });
+    const result = await replaySpecVerifierAfterRepair({
+      prepared: { model: 'fixture/model' },
+      targets: [probe('invalid', 'exit 127'), probe('unresolved', 'exit 1'), probe('partial', 'exit 0', 'exit 127')],
+    }, { root, baseSha });
+    assert.equal(result.postRepairOutcome, 'unresolved_target');
+    assert.equal(result.found, 1);
+  });
+
+  it('replays a passing candidate obligation after the builder fixes another one', async () => {
+    const root = join(scratch, 'candidate-replay');
+    const baseSha = initTestRepo(root, { 'flags.json': '{}' });
+    const flags = join(root, 'flags.json');
+    writeFileSync(flags, '{"audit":true,"retry":false}');
+    const task = 'The audit flag must be true. The retry flag must be true.';
+    const prepared = await prepareSpecProbes({
+      root, baseSha, scratchDir: scratch, task, inspectCandidate: true,
+      async runSearch({ cwd, onMessage }) {
+        assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'flags.json'))), { audit: true, retry: false });
+        const obligations = ['retry', 'audit'].map(id => {
+          const file = id + '.cjs';
+          writeFileSync(join(cwd, file), [
+            'const flags = require("./flags.json");',
+            'if (process.argv[2] === "control") process.exit(Object.keys(flags).length ? 0 : 1);',
+            'require("node:assert/strict").equal(flags.' + id + ', true);',
+          ].join('\n'));
+          return {
+            id, file, run_cmd: 'node ' + file, positive_control_cmd: 'node ' + file + ' control',
+            target_file: 'flags.json', spec_quote: 'The ' + id + ' flag must be true.',
+          };
+        });
+        onMessage(makeAssistantMessage(JSON.stringify({ obligations })));
+        return {};
+      },
+    });
+    assert.equal(prepared.status, 'ready', prepared.skipped);
+    const held = await evaluateSpecProbesAtFinish(prepared, { root, task, baseSha, changedFiles: ['flags.json'] });
+    assert.equal(held.hold, true);
+    assert.deepEqual(held.targets.map(probe => probe.id), ['retry']);
+    assert.deepEqual(held.passingAtF0.map(probe => probe.id), ['audit']);
+    writeFileSync(flags, '{"audit":false,"retry":true}');
+    const replay = await replaySpecVerifierAfterRepair({ prepared, ...held }, { root, baseSha });
+    assert.equal(replay.postRepairOutcome, 'spoiled_f0_passing');
+    assert.deepEqual(replay.spoiledIds, ['audit']);
   });
 
   it('authors probes strictly from clean HEAD (zero builder diff/test leakage) and gates on positive control + post-repair anti-masking', async () => {

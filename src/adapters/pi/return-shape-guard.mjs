@@ -255,6 +255,7 @@ export function buildReturnShapeConsumerNote(cwd, editedRelPath, beforeText, aft
   if (!fileMap.has(rel)) fileMap.set(rel, afterText);
 
   const blocks = [];
+  const changes = [];
   for (const { fnName, droppedKeys } of violations) {
     const bindings = resolveTransitiveCallers(rel, fnName, fileMap);
     const dedup = new Map();
@@ -347,10 +348,11 @@ export function buildReturnShapeConsumerNote(cwd, editedRelPath, beforeText, aft
     const hits = [...dedup.values()].slice(0, 6);
     if (hits.length === 0) continue;
     const usedDropped = [...new Set(hits.flatMap((h) => h.keys))];
+    changes.push([fnName, usedDropped]);
     blocks.push(
       `[Return-shape contract] Exported function '${fnName}' dropped top-level return key(s) [${usedDropped.join(', ')}] still projected by ${hits.length} caller site(s):\n${hits.map((h) => `  - ${h.filePath}:${h.line}: ${h.snippet}`).join('\n')}`,
     );
   }
 
-  return blocks.length > 0 ? blocks.join('\n') : null;
+  return blocks.length > 0 ? { key: JSON.stringify([editedRelPath, changes]), text: blocks.join('\n') } : null;
 }

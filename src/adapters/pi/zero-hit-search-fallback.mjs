@@ -91,7 +91,9 @@ export function extractZeroHitSearchQuery({ toolName, inputObj = {}, command = '
     const pat = inputObj.pattern ?? inputObj.query ?? '';
     return typeof pat === 'string' && pat.trim().length >= 3 ? pat.trim() : null;
   }
-  if (toolName === 'bash' && exitCode === 1 && (!trimmed || /^\(no output\)$/i.test(trimmed))) {
+  // Pi appends an exit status to empty shell results. Keep any actual diagnostic disqualifying.
+  const output = trimmed === 'Exit code 1' ? '' : trimmed.replace(/(?:^|\r?\n)Command exited with code 1$/, '').trimEnd();
+  if (toolName === 'bash' && exitCode === 1 && (!output || /^\(no output\)$/i.test(output))) {
     const cmd = String(command ?? '').trim();
     if (/[\n;&|]/.test(cmd)) return null;
     const m = /^(?:rg|ripgrep|grep|git\s+grep)\b(.*)$/.exec(cmd);
@@ -155,5 +157,8 @@ export function buildZeroHitSearchFallbackNote(cwd, query, topK = 6) {
   const rows = scored
     .slice(0, topK)
     .map((s) => `  - ${s.doc.file}:${s.doc.lineNo}: ${s.doc.signature}`);
-  return `[Zero-hit search symbol candidates for ${JSON.stringify(query)}]\n${rows.join('\n')}`;
+  return {
+    key: query.trim(),
+    text: `[Zero-hit search symbol candidates for ${JSON.stringify(query)}]\n${rows.join('\n')}`,
+  };
 }
