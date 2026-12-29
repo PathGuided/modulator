@@ -1952,10 +1952,10 @@ export function createPiHookController({
       !timedOut
     ) {
       const testRuns = Array.isArray(observations.test_runs) ? observations.test_runs : [];
-      // Test observations also include standalone typechecks and lint commands.
+      // Test observations also include Mix compilation, typechecks and lint commands.
       const ranTests = passed => testRuns.some(tr => tr.passed === passed &&
         analyzeVerificationCommand(tr.command, { cwd: sessionCwd })?.testRunSegments.some(
-          run => run.kind === 'test_run' && !['lint', 'typecheck'].includes(run.scriptName),
+          run => run.kind === 'test_run' && !run.isMixCompile && !['lint', 'typecheck'].includes(run.scriptName),
         ));
       if (isError && rawText) {
         addGuardNote(allNotes, 'ochiai-failing-test-triage', () => ranTests(false) &&
