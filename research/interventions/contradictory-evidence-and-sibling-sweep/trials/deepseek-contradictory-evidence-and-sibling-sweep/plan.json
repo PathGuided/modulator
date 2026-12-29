@@ -1,0 +1,47 @@
+{
+  "id": "deepseek-contradictory-evidence-and-sibling-sweep",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Persistent Contradictory-Evidence Ledger & Workspace Sibling-Assumption Generalization (Popper 1959; Zeller 2009; Fagan 1976)",
+  "mechanism": "Prospective paired comparison on `deepseek/deepseek-flash` across 10 12-file brownfield repositories (`ce-*`, 5 `REQ-*` clauses each, with editable `HEAD` `tests/baseline.test.mjs` restored at grading time and sibling modules sharing structural boundary/cache/ownership assumptions), comparing `main-post-pr924` (full `main` with `immutable-obligation-ledger`, typed manual `certification`, `independent-followup-review`, and `review-correction-counter-derivation`) against `contradictory-evidence-and-sibling-sweep` (adding `contradictory-evidence-ledger` + `sibling-assumption-sweep`).",
+  "hypothesis": "On `run-2026-12-29-2`, DeepSeek V4.1 Flash fixed `unused-variable` in `Oxc` after Review-1 while leaving the identical unbounded ancestor traversal in sibling `symbol-renaming`, modified `HEAD` `.test` expectations on `mypy` and `SQLite`, and left 42 selector-narrowed and 11 still-failing checks across runs. Enforcing `baseline_tests_intact` against `git diff HEAD`, surfacing contradictory evidence into isolated review, and requiring sibling-assumption sweeps during review and repair will yield >= +2 net task gains with <= 1 regression (or zero regressions at ceiling) over `main-post-pr924` on `deepseek/deepseek-flash`.",
+  "trigger": "Multi-module brownfield build tasks with `HEAD` regression suites, manual certification, isolated review, and repair.",
+  "arms": {
+    "main-post-pr924": "Current `main` (post-PR #922 & #924) for marathoner DeepSeek: `immutable-obligation-ledger`, typed manual `certification`, `independent-followup-review`, and `review-correction-counter-derivation`, with `contradictory-evidence-ledger` and `sibling-assumption-sweep` disabled.",
+    "contradictory-evidence-and-sibling-sweep": "Adds `contradictory-evidence-ledger` (validating `baseline_tests_intact` against `inspectModifiedHeadTestFiles` in `checkProtocolArtifact`, 1-shot finish hold on modified `HEAD` test expectations or selector-narrowed bypassed failures, and `formatContradictoryEvidenceAuditBlock` in isolated review) and `sibling-assumption-sweep` (`SIBLING_ASSUMPTION_REVIEW_GUIDE` in review + sibling generalization prompt in `formatReviewFindingsForBuilder`)."
+  },
+  "primary": [
+    "main-post-pr924",
+    "contradictory-evidence-and-sibling-sweep"
+  ],
+  "tasks": [
+    "ce-oxc-scope-boundary-pair",
+    "ce-mypy-stubgen-dual-cache",
+    "ce-elixir-asymmetric-dep-policy",
+    "ce-jackson-nested-prefix-codec",
+    "ce-k8s-queue-reservation-split",
+    "ce-sqlite-arena-constraint-owner",
+    "ce-mikro-uow-snapshot-rollback",
+    "ce-git-peel-tag-vs-missing",
+    "ce-caddy-route-budget-guard",
+    "ce-conan-lockfile-alias-consumer"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026123001,
+  "settings": "Pinned official DeepSeek API (`https://api.deepseek.com/chat/completions`, model=`deepseek-flash`, `reasoning_effort: \"high\"`, `temperature: 0.2`, `max_tokens: 16384`), <=54 build turns + <=10 isolated review turns (+1 verdict turn) + <=24 repair turns over 12-file brownfield Node.js v24 ESM git repositories with external `eval/spec.md`, `workbench/`, and `HEAD`-restored baseline regression grading.",
+  "budgetUsd": 6.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.25,
+    "maxExtraMeanMs": 300000
+  },
+  "source": "Motivated by `run-2026-12-29-2` holdout failure-lifecycle audit (`Oxc` `0/4` vs `2/2` sibling traversal bug, `mypy` & `SQLite` modified `HEAD` `.test` expectations, and 42 selector-narrowed bypassed failures).",
+  "outcome": "100% pass across candidate `node --test`, `HEAD`-restored `tests/baseline.test.mjs` regression check, happy-path smoke probe, and all 5 independent requirement oracle clauses (`REQ-1` through `REQ-5`, including sibling-module parity) per task.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.25, and extraMeanMs <= 300000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "20 paired end-to-end build+verify+review+repair episodes (10 tasks x 2 arms) on official `deepseek/deepseek-flash`."
+}

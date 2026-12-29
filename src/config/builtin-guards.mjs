@@ -157,6 +157,15 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi'], {
       traits: { buildTempo: ['sprinter'] },
     }),
+  guard('contradictory-evidence-ledger',
+    'Track observed test failures, modified HEAD test expectations, selector narrowing, and unresolved finish checks across build and isolated review',
+    ['pi', 'harness']),
+  guard('sibling-assumption-sweep',
+    'Require reviewers and repairing builders to generalize confirmed structural defects across sibling modules sharing the same assumption',
+    ['pi', 'harness']),
+  guard('head-package-gate-lock',
+    'Anchor stack verification to HEAD-tracked package manifests and flag untracked scratch subprojects created to satisfy gates',
+    HOOK_HOSTS),
 ]);
 const BY_ID = new Map(BUILTIN_GUARDS.map((entry) => [entry.id, entry]));
 
@@ -237,6 +246,9 @@ const QUIET_BUILD_RETAINED_GUARDS = new Set([
   'review-correction-counter-derivation',
   'certification-semantic-audit',
   'immutable-obligation-ledger',
+  'contradictory-evidence-ledger',
+  'sibling-assumption-sweep',
+  'head-package-gate-lock',
 ]);
 
 export const QUIET_BUILD_DISABLED_GUARDS = Object.freeze(

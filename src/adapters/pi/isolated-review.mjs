@@ -664,7 +664,12 @@ export function citesSource(root, evidence, { maxDrift = DEFAULT_CITE_SNAP_DRIFT
  */
 export function formatReviewFindingsForBuilder(
   reviewResult,
-  { cwd = null, omitSuggestedCorrection = false, counterDerivation = false } = {},
+  {
+    cwd = null,
+    omitSuggestedCorrection = false,
+    counterDerivation = false,
+    siblingAssumptionSweep = false,
+  } = {},
 ) {
   if (!reviewResult) return '';
   if (reviewResult.verdict === 'pass') return '';
@@ -676,6 +681,11 @@ export function formatReviewFindingsForBuilder(
     lines.push(...describeFindingsInFull(listFindings(reviewResult), cwd, { omitSuggestedCorrection }));
     if (reviewResult.summary && reviewResult.findings?.length) {
       lines.push(`Summary: ${clipText(oneLine(reviewResult.summary), MAX_SUMMARY_CHARS)}`);
+    }
+    if (siblingAssumptionSweep) {
+      lines.push(
+        'For every confirmed defect, identify the underlying faulty assumption (for example: scope or ancestor traversal crossing a declaration boundary, uncloned caller reference, partial cache invalidation across representations, or shared allow/deny option validation) and search all modified and sibling modules in the workspace for parallel occurrences of that same pattern before re-verifying, rather than patching only the cited file and line.',
+      );
     }
     lines.push(
       counterDerivation
@@ -714,6 +724,7 @@ export async function runIsolatedReview({
   prompt = '',
   reviewBrief = null,
   priorFindings = [],
+  remainingGaps = [],
   baseSha = null,
   baseline = null,
   budgetLimits = {},
@@ -932,6 +943,7 @@ export async function runIsolatedReview({
         maxReviewPasses,
         isFinalReviewPass: currentReviewPasses + 1 >= maxReviewPasses,
         priorFindings: Array.isArray(priorFindings) ? priorFindings : [],
+        remainingGaps: Array.isArray(remainingGaps) ? remainingGaps : [],
         parentSessionId,
         model,
         role: 'review',

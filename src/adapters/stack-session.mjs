@@ -255,7 +255,7 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
       }
       return unrecorded;
     },
-    beforeCall(cwd, tool, command, powerShell = false) {
+    beforeCall(cwd, tool, command, powerShell = false, options = {}) {
       if (!cwd || tool !== 'bash' || !command) return null;
       const digests = {};
       if (powerShell) {
@@ -281,12 +281,12 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
       const mix = digests.powerShellMix;
       if (elixir && (mix?.status?.verifiesInputs || mix?.summary?.verifiesInputs || mix?.hidden?.verifiesInputs ||
           isMixCheck(command, cwd))) {
-        digests.elixir = computeElixirInputDigest(cwd).digest;
+        digests.elixir = computeElixirInputDigest(cwd, options).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
         digests.ts = computeTsInputDigest(cwd, { force: Boolean(ts.lastDigest || ts.hadInputs) }).digest;
       }
-      const files = digestBeforeFileCheck(cwd, fileChecks, command);
+      const files = digestBeforeFileCheck(cwd, fileChecks, command, options);
       if (files) digests.files = files;
       return Object.keys(digests).length > 0 ? digests : null;
     },

@@ -339,6 +339,27 @@ test('removing the conflict markers opens the finish gate', async t => {
   assert.equal((await build(setup(t), complete)).outcome, 'finished');
 });
 
+test('harness review receives baseline evidence and respects disabled review guards', async t => {
+  for (const enabled of [true, false]) {
+    const repo = setup(t);
+    writeFileSync(join(repo.cwd, 'add.test.mjs'), 'assert.equal(add(1, 2), 3);\n');
+    git(repo.cwd, 'add', '.');
+    git(repo.cwd, 'commit', '-qm', 'Add baseline assertion');
+    const reviewer = scripted([text(PASS)]);
+    const builder = scripted([
+      bash("echo 'assert.equal(add(1, 2), 4);' > add.test.mjs"), text('Done.'), text('Done.'),
+    ]);
+    const result = await build(repo, builder.complete, {
+      reviewer: { complete: reviewer.complete, model: 'mock/reviewer' },
+      disabledRules: ['rothermel-verify', ...(enabled ? [] : ['sibling-assumption-sweep', 'contradictory-evidence-ledger'])],
+    });
+    assert.equal(result.reviewed, true, result.reason);
+    const context = reviewer.contexts[0];
+    assert.equal(context.messages[0].content.includes('assert.equal(add(1, 2), 3)'), enabled);
+    assert.equal(context.systemPrompt.includes('search sibling modules'), enabled);
+  }
+});
+
 test('an unread diff is still reviewed but keeps the build blocked', async t => {
   const pass = `printf '%s\\n' "import test from 'node:test'; test('ok', () => {});" > add.test.mjs`;
   const { complete, steps } = scripted([

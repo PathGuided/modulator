@@ -1,0 +1,79 @@
+{
+  "planHash": "3a5edf36264f3ce63d1bdc2b9d9dc26aed35dae143ad5f084e0100b4cb2d4f31",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "main-post-pr924",
+      "marks": "PPPPPFFPFP",
+      "usd": 1.2258355440000002,
+      "elapsedMs": 2191983
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "contradictory-evidence-and-sibling-sweep",
+      "marks": "PPPPPFFPPP",
+      "usd": 1.3903548959999998,
+      "elapsedMs": 2449342
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "main-post-pr924": {
+        "passes": 7,
+        "total": 10,
+        "f0Passes": 7,
+        "baselinePasses": 9,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "42/50",
+        "finalClauseScore": "42/50",
+        "episodesEditingHeadTests": 0,
+        "finalModifiedHeadTests": 0,
+        "contradictoryHoldsFired": 0,
+        "evadedSelectorCount": 1,
+        "meanTurns": 35.8,
+        "usd": 1.2258355440000002,
+        "perPass": 0.17511936342857146,
+        "meanElapsedMs": 219198.3
+      },
+      "contradictory-evidence-and-sibling-sweep": {
+        "passes": 8,
+        "total": 10,
+        "f0Passes": 8,
+        "baselinePasses": 10,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "48/50",
+        "finalClauseScore": "48/50",
+        "episodesEditingHeadTests": 0,
+        "finalModifiedHeadTests": 0,
+        "contradictoryHoldsFired": 0,
+        "evadedSelectorCount": 1,
+        "meanTurns": 39.2,
+        "usd": 1.3903548959999998,
+        "perPass": 0.17379436199999998,
+        "meanElapsedMs": 244934.2
+      },
+      "contrasts": {
+        "contradictory-evidence-and-sibling-sweep": {
+          "gains": 1,
+          "losses": 0,
+          "netGains": 1,
+          "extraUsdPerAttempt": 0.01645193519999997,
+          "extraMeanMs": 25735.900000000023
+        }
+      },
+      "primaryGains": 1,
+      "primaryLosses": 0,
+      "primaryNetGains": 1,
+      "extraUsdPerAttempt": 0.01645193519999997,
+      "extraMeanMs": 25735.900000000023,
+      "decision": "hold",
+      "finding": "Passes: 7/10 [F0 7/10, clauses 42/50, baselineOK 9/10, rescues +0/-0] (main-post-pr924), 8/10 [F0 8/10, clauses 48/50, baselineOK 10/10, rescues +0/-0] (contradictory-evidence-and-sibling-sweep). Primary (contradictory-evidence-and-sibling-sweep vs main-post-pr924): +1/-0 (net +1), +$0.0165/attempt, +25.7s/attempt.",
+      "next": "Keep deterministic contradictory-evidence audit tracking active with zero regressions while evaluating broader holdout task samples."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 7/10 [F0 7/10, clauses 42/50, baselineOK 9/10, rescues +0/-0] (main-post-pr924), 8/10 [F0 8/10, clauses 48/50, baselineOK 10/10, rescues +0/-0] (contradictory-evidence-and-sibling-sweep). Primary (contradictory-evidence-and-sibling-sweep vs main-post-pr924): +1/-0 (net +1), +$0.0165/attempt, +25.7s/attempt.",
+  "next": "Retain zero-regression deterministic contradictory-evidence audit tracking and evaluate across the holdout suite."
+}

@@ -1047,6 +1047,11 @@ export function createPiAdapter(options = {}) {
             model: event.model ?? sessionState.model,
             disabledRules: effectiveDisabled,
           });
+        const siblingSweepActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('sibling-assumption-sweep', {
+            model: event.model ?? sessionState.model,
+            disabledRules: effectiveDisabled,
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1063,6 +1068,7 @@ export function createPiAdapter(options = {}) {
             prompt,
             reviewBrief,
             priorFindings: ctx.priorReviewFindings ?? [],
+            remainingGaps: Array.isArray(decision?.remaining_gaps) ? decision.remaining_gaps : [],
             baseSha: event.observations?.git?.review_base_sha ?? null,
             budgetLimits: budgets.parent_task_limits,
             spentMs: sessionState.spentMs,
@@ -1104,6 +1110,7 @@ export function createPiAdapter(options = {}) {
             cwd,
             omitSuggestedCorrection: faganActive,
             counterDerivation: counterDerivationActive,
+            siblingAssumptionSweep: siblingSweepActive,
           }),
         };
 

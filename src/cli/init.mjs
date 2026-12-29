@@ -76,7 +76,7 @@ function piArgs({ reviewModel, secondLook, witness, mode, config }, sh) {
 /** What a build may start in active mode. The witness check replaces a review by the build's own model. */
 function describeChecks({ reviewModel, secondLook, witness }, repairReview = false) {
   return [
-    (reviewModel || !witness) && (repairReview ? 'two reviews and a third to check a repair' : 'up to two reviews per session'),
+    (reviewModel || !witness) && (repairReview ? 'two reviews and up to two more to check repairs' : 'up to two reviews per session'),
     secondLook && 'one second look',
     witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : isSelfReference(witness[0]) ? "the build's own model" : witness[0]}`,
   ].filter(Boolean).join(' and ');

@@ -68,14 +68,14 @@
   ],
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
-      "decision": "advance",
+      "decision": "hold",
       "finding": "deepseek/deepseek-v4.1-flash-1214: stock=6/8 ($0.00196), mid-edit-static=8/8 ($0.00256, 3101B mid-edit), shadow-verified-silence=8/8 ($0.00269, 0B mid-edit, 4 holds, 0/4 clean holds, 7 static alarms suppressed dynamically, 8/8 warm cache hits).",
-      "next": "Replicate with neutral workspace paths before expanding the guard set."
+      "next": "Replicate with neutral workspace paths before advancing."
     },
     "meta/muse-ember-1.1": {
-      "decision": "advance",
+      "decision": "hold",
       "finding": "meta/muse-ember-1.1: stock=6/8 ($0.00373), mid-edit-static=8/8 ($0.00584, 3087B mid-edit), shadow-verified-silence=8/8 ($0.00635, 0B mid-edit, 4 holds, 0/4 clean holds, 7 static alarms suppressed dynamically, 8/8 warm cache hits).",
-      "next": "Replicate with neutral workspace paths before expanding the guard set."
+      "next": "Replicate with neutral workspace paths before advancing."
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",

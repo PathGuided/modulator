@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
+import { formatContradictoryEvidenceAuditBlock, isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
 import { captureGitObservation, isGitDiffCommand, resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
@@ -16,10 +16,8 @@ import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { isGuardEnabled } from '../config/builtin-guards.mjs';
 import { startModulator } from './modulator.mjs';
 import {
-  FOLLOW_UP_REVIEW_PROMPT,
   formatFollowUpReviewGuidance,
-  LEGACY_FOLLOW_UP_REVIEW_PROMPT,
-  REVIEW_PROMPT,
+  harnessReviewPrompt,
   splitReport,
 } from './review.mjs';
 import { reminderKey, secondLookAbstention, SESSION_VERSION } from './saved-session.mjs';
@@ -33,19 +31,16 @@ const CHECK_HINT = 'A check counts only when its exit code is the command\'s: ru
 
 const ROLE_PROMPT = {
   build: `Implement the spec you are given. Leave your changes uncommitted in the working tree; they are compared with the starting commit. When the work is done and checked, reply with a short report: what changed, which checks you ran and their results, and anything incomplete.`,
-  review: REVIEW_PROMPT,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview, independentFollowUp = true }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview, independentFollowUp, siblingSweep }) {
   const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
     `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     protocol?.planning ? `After the plan is accepted, a reply without a tool call ends the task.` : `A reply without a tool call ends the task.`,
-    role === 'review' && repairReview
-      ? (independentFollowUp ? FOLLOW_UP_REVIEW_PROMPT : LEGACY_FOLLOW_UP_REVIEW_PROMPT)
-      : ROLE_PROMPT[role],
+    role === 'review' ? harnessReviewPrompt({ repairReview, independentFollowUp, siblingSweep }) : ROLE_PROMPT[role],
     protocol?.instructions,
     startText,
   ].filter(Boolean).join('\n\n');
@@ -130,7 +125,7 @@ export async function runSession({
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
-  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, priorFindings, isFinalReviewPass }) {
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, priorFindings, isFinalReviewPass, remainingGaps }) {
     const independentFollowUp = isGuardEnabled('independent-followup-review', {
       model: reviewer.model,
       disabledRules: activeDisabledRules,
@@ -141,13 +136,16 @@ export async function runSession({
       ? Math.min(maxElapsedMs, parentRemainingMs)
       : parentRemainingMs;
     const unverifiedBrief = reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`;
+    const audit = isGuardEnabled('contradictory-evidence-ledger', { model, disabledRules: activeDisabledRules })
+      ? formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps }))
+      : '';
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, configEnv, stateDir, spend,
       startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
       task: (independentFollowUp
-        ? [task, unverifiedBrief, guidance]
-        : [guidance, task, unverifiedBrief]
+        ? [task, audit, unverifiedBrief, guidance]
+        : [guidance, task, audit, unverifiedBrief]
       ).filter(Boolean).join('\n\n'),
     });
     const decided = result.outcome === 'pass' || result.outcome === 'needs-fix';
@@ -196,6 +194,7 @@ export async function runSession({
   });
   const system = systemPrompt({
     role, cwd, transcriptPath, startText, fileTools, protocol, repairReview,
+    siblingSweep: isGuardEnabled('sibling-assumption-sweep', { model, disabledRules: activeDisabledRules }),
     independentFollowUp: isGuardEnabled('independent-followup-review', {
       model,
       disabledRules: activeDisabledRules,

@@ -15,6 +15,7 @@ import {
   INITIAL_REVIEW_BOUNDARY_GUIDE,
   LEGACY_FOLLOW_UP_AUDIT_GUIDE,
   REVIEW_AUDIT_GUIDE,
+  SIBLING_ASSUMPTION_REVIEW_GUIDE,
 } from '../../harness/review.mjs';
 import {
   SECOND_LOOK_MAX_CHARS, SECOND_LOOK_TIMEOUT_MS, extractInterfaceCone, formatSecondLookMessage, parseSecondLookPicks, specSections,
@@ -487,6 +488,10 @@ async function reviewOnce(params) {
       model: reviewerId,
       disabledRules: params.disabledRules ?? [],
     });
+    const siblingSweep = isGuardEnabled('sibling-assumption-sweep', {
+      model: reviewerId,
+      disabledRules: params.disabledRules ?? [],
+    });
     const guidance = hasPriorFindings
       ? formatFollowUpReviewGuidance({ ...params, independent: independentFollowUp })
       : '';
@@ -497,6 +502,7 @@ async function reviewOnce(params) {
       (!guidance || independentFollowUp) && task &&
         'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
       guidance && !independentFollowUp ? LEGACY_FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
+      (!guidance || independentFollowUp) && siblingSweep && SIBLING_ASSUMPTION_REVIEW_GUIDE,
       params.shell && [
         isFollowUp
           ? independentFollowUp

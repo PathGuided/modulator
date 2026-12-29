@@ -98,7 +98,7 @@ A smaller build as text, shortened:
 [skill] modulator-build
 spec.md
 
-Modulator · this build can run two self-reviews and a third to check a repair. Your provider bills each review. Use /modulator review-off to skip reviews
+Modulator · this build can run two self-reviews and up to two more to check repairs. Your provider bills each review. Use /modulator review-off to skip reviews
 
 read src/app.ts
 edit src/app.ts

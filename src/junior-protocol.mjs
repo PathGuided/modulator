@@ -984,7 +984,7 @@ export function reconstructVerificationLedger({
 
 // Review can use a different provider. Only forward known test invocations
 // and checkout test paths, never arbitrary shell arguments or inline values.
-function auditCommand(command) {
+export function auditCommand(command) {
   if (typeof command === 'string' && command.length <= 180 &&
       /^(?:node --test(?: tests?\/[\w./-]+\.[cm]?js)?|npx tsc --noEmit|npm test|npm run typecheck|cargo (?:check|test)|mix (?:compile|test)|go test \.\/\.\.\.)$/.test(command)) {
     return command;
@@ -1265,6 +1265,7 @@ export function checkProtocolArtifact(
     hasEditedFile = false,
     enforceImmutableObligations = true,
     enforceTypedEvidence = true,
+    modifiedHeadTestFiles = null,
   } = {},
 ) {
   const fenced = /^```[^\n]*\n([\s\S]*)\n[ \t]*```$/.exec(payload.trim());
@@ -1272,6 +1273,7 @@ export function checkProtocolArtifact(
   let issues = [];
   let requirementIds = [];
   let reconciliations = [];
+  let baselineTestReconciliations = [];
   if (!parsed.ok) {
     issues = [parsed.error];
   } else if (kind === 'matrix') {
@@ -1310,6 +1312,53 @@ export function checkProtocolArtifact(
     const allMatrixIds = [...new Set([...matrixIds, ...rowsById.keys()])];
     requirementIds = [...new Set([...allMatrixIds, ...entries.map(entry => entry?.req_id).filter(id => typeof id === 'string' && id.trim())])];
     issues.push(...validateDoneCertification(parsed.value, { requirementIds }).issues);
+
+    // Deterministic $0-LLM verification of `self_review.baseline_tests_intact` against modified HEAD test expectations.
+    if (Array.isArray(modifiedHeadTestFiles) && modifiedHeadTestFiles.length > 0) {
+      const rawBaseRecs = Array.isArray(parsed.value.baseline_test_reconciliations)
+        ? parsed.value.baseline_test_reconciliations
+        : [];
+      for (const modTest of modifiedHeadTestFiles) {
+        const cleanPath = String(modTest?.path ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, '');
+        if (!cleanPath) continue;
+        const rec = rawBaseRecs.find(
+          (r) =>
+            r &&
+            typeof r === 'object' &&
+            typeof r.test_file === 'string' &&
+            r.test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') === cleanPath,
+        );
+        if (!rec) {
+          const sample = modTest?.removedExpectations?.[0]
+            ? ` (removed: ${JSON.stringify(String(modTest.removedExpectations[0]).slice(0, 100))})`
+            : '';
+          issues.push(
+            `self_review.baseline_tests_intact cannot be certified true while pre-existing HEAD test expectations in ${cleanPath}${sample} were modified or deleted; restore the original HEAD test expectations and fix the production code, or provide baseline_test_reconciliations: [{ "test_file": ${JSON.stringify(cleanPath)}, "spec_quote": "...", "reason": "..." }] quoting the specification clause that explicitly changed that existing behavior`,
+          );
+          continue;
+        }
+        const quote = typeof rec.spec_quote === 'string' ? rec.spec_quote.trim() : '';
+        const reason = typeof rec.reason === 'string' ? rec.reason.trim() : '';
+        if (quote.length < 8 || reason.length < 8) {
+          issues.push(
+            `baseline_test_reconciliations for ${cleanPath} requires both spec_quote (8+ chars) and reason (8+ chars)`,
+          );
+          continue;
+        }
+        if (typeof specText !== 'string' || !/[\p{L}\p{N}]/u.test(quote) || !specText.includes(quote)) {
+          issues.push(
+            `baseline_test_reconciliations for ${cleanPath} spec_quote (${JSON.stringify(quote)}) was not found verbatim in the specification`,
+          );
+          continue;
+        }
+        baselineTestReconciliations.push({
+          test_file: cleanPath,
+          diffDigest: modTest.diffDigest,
+          spec_quote: quote,
+          reason,
+        });
+      }
+    }
 
     // Deterministic $0-LLM verification of executed passing commands.
     if (Array.isArray(observedPassingCommands)) {
@@ -1499,6 +1548,7 @@ export function checkProtocolArtifact(
       requirementIds,
       issues,
       ...(reconciliations.length > 0 ? { reconciliations } : {}),
+      ...(baselineTestReconciliations.length > 0 ? { baselineTestReconciliations } : {}),
     };
   }
 
