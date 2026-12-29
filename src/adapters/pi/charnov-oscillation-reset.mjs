@@ -3,41 +3,42 @@
 // top-level declarations) when a `local_oscillator` builder (`fixationMode === 'local_oscillator'`)
 // enters stuck-repair oscillation, breaking polluted CoT fixation without losing falsifiers.
 
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { hangupStopsRun } from '../../hangup.mjs';
 
 const RE_DIFF_FILE = /^\+\+\+\s+b\/(.+)$/;
 const RE_ADDED_DECL =
   /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+function|function|class|const|interface|type)|(?:async\s+)?function\s+[A-Za-z_$]|class\s+[A-Za-z_$]|pub\s+(?:async\s+)?(?:fn|struct|enum)|func\s+|def\s+)([^\n{;]{0,90})/;
 
+function runGit(cwd, args, maxBuffer) {
+  try {
+    return execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      timeout: 3000,
+      maxBuffer,
+      detached: !hangupStopsRun,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return '';
+  }
+}
+
 export function buildCharnovOscillationSnapshot(cwd) {
   if (!cwd) return '';
-  const stat = spawnSync('git', ['diff', '--no-ext-diff', '--no-color', '--stat', 'HEAD', '--'], {
-    cwd,
-    encoding: 'utf8',
-    timeout: 3000,
-    maxBuffer: 1024 * 1024,
-    detached: !hangupStopsRun,
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  const statLines = (stat.status === 0 && stat.stdout ? stat.stdout.trim().split('\n') : [])
+  const statOut = runGit(cwd, ['diff', '--no-ext-diff', '--no-color', '--stat', 'HEAD', '--'], 1024 * 1024);
+  const statLines = (statOut ? statOut.trim().split('\n') : [])
     .filter(Boolean)
     .slice(0, 8);
   if (statLines.length === 0) return '';
 
-  const u0 = spawnSync('git', ['diff', '--no-ext-diff', '--no-color', '-U0', 'HEAD', '--'], {
-    cwd,
-    encoding: 'utf8',
-    timeout: 3000,
-    maxBuffer: 2 * 1024 * 1024,
-    detached: !hangupStopsRun,
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  const u0Out = runGit(cwd, ['diff', '--no-ext-diff', '--no-color', '-U0', 'HEAD', '--'], 2 * 1024 * 1024);
 
   const declsByFile = new Map();
-  if (u0.status === 0 && u0.stdout) {
+  if (u0Out) {
     let curFile = null;
-    for (const ln of u0.stdout.split('\n')) {
+    for (const ln of u0Out.split('\n')) {
       const fm = ln.match(RE_DIFF_FILE);
       if (fm) {
         curFile = fm[1].trim().replace(/^"|"$/g, '');

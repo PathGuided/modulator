@@ -2,7 +2,7 @@
 // Checks syntax / unclosed delimiters on newly written source files without executing user code.
 // Pure Node.js ESM, stdlib-only.
 
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { extname } from 'node:path';
@@ -73,15 +73,23 @@ export function hasUnclosedDelimiter(text, elixir = false) {
 }
 
 function jsSyntaxError(text, type) {
-  const check = spawnSync(process.execPath, ['--check', `--input-type=${type}`], {
-    input: text,
-    encoding: 'utf8',
-    env: {},
-    timeout: 1500,
-    maxBuffer: 32 * 1024,
-  });
-  if (check.status === 0) return null;
-  return check.status === 1 ? /^SyntaxError: (.+)$/m.exec(check.stderr)?.[1] ?? 'syntax error' : 'syntax error';
+  try {
+    execFileSync(process.execPath, ['--check', `--input-type=${type}`], {
+      input: text,
+      encoding: 'utf8',
+      env: {},
+      timeout: 1500,
+      maxBuffer: 32 * 1024,
+      stdio: ['pipe', 'ignore', 'pipe'],
+    });
+    return null;
+  } catch (err) {
+    if (err?.status === 1) {
+      const stderr = typeof err.stderr === 'string' ? err.stderr : Buffer.from(err.stderr ?? '').toString('utf8');
+      return /^SyntaxError: (.+)$/m.exec(stderr)?.[1] ?? 'syntax error';
+    }
+    return 'syntax error';
+  }
 }
 
 /**

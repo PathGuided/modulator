@@ -2,7 +2,7 @@
 // After the self-review passes, one tool-less request to another model names the
 // parts of the spec or task most likely to hide a remaining defect. The builder
 // gets them as a targeted check, not as findings, and the build never waits on it.
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix, relative, resolve, sep } from 'node:path';
 import { clipText } from '../adapters/pi/isolated-review.mjs';
@@ -1225,13 +1225,18 @@ export function changeSnapshot(cwd, { maxChars = SECOND_LOOK_MAX_CHARS, deadline
   const git = (args, codes = [0]) => {
     const remaining = Math.ceil(deadline - Date.now());
     if (remaining <= 0) throw new Error('The time limit for reading the change was reached.');
-    const run = spawnSync('git', args, {
-      cwd, encoding: 'utf8', timeout: Math.min(remaining, 10_000), maxBuffer: 8 * 1024 * 1024, detached: !hangupStopsRun,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    if (run.error) throw run.error;
-    if (!codes.includes(run.status)) throw new Error(`git ${args[0]} exited with ${run.status ?? run.signal}`);
-    return run.stdout;
+    try {
+      return execFileSync('git', args, {
+        cwd, encoding: 'utf8', timeout: Math.min(remaining, 10_000), maxBuffer: 8 * 1024 * 1024, detached: !hangupStopsRun,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    } catch (err) {
+      if (!err?.code && typeof err?.status === 'number' && codes.includes(err.status)) {
+        return typeof err.stdout === 'string' ? err.stdout : Buffer.from(err.stdout ?? '').toString('utf8');
+      }
+      if (err?.code) throw err;
+      throw new Error(`git ${args[0]} exited with ${err?.status ?? err?.signal}`);
+    }
   };
   const flags = ['--no-ext-diff', '--no-textconv', '--no-color'];
   append(git(['diff', ...flags, 'HEAD', '--']));
