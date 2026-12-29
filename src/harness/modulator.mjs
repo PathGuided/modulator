@@ -111,7 +111,7 @@ export async function startModulator({
     initialAccounting: { reviewPasses: saved?.events.filter(event => event.review_result).length ?? 0 },
   });
   const engine = createEngine({
-    modelProfiles: useUserConfig ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],
+    modelProfiles: useUserConfig && !quietBuild ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],
     ...enginePackOptions(discovered, resolution),
     disabledRules,
     registry,
@@ -211,7 +211,7 @@ export async function startModulator({
     // Restored review results are replayed into the same event list.
     canReviewAgain: () => events.filter(event => event.review_result).length <
       Math.min(maxPasses, budgets.retries.max_review_passes_per_session),
-    reviewRequired: mode === 'active' && selfReview && resolution.activeRules.some(
+    reviewRequired: mode === 'active' && effectiveSelfReview && resolution.activeRules.some(
       ({ pack_layer, rule }) => pack_layer === 'universal' && rule.id === 'fresh-self-review',
     ),
     startText: Object.values(start.systemPromptOptions?.sections ?? {}).join('\n\n'),

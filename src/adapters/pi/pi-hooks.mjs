@@ -72,7 +72,7 @@ import {
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { GENERATED_EDIT_RULE_PACKS, resolveCodegenProvenance } from './codegen-provenance.mjs';
 import { buildStage1ConflictNote } from './conflict-diff3.mjs';
-import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
+import { buildNonVacuousTestNote, reportsZeroTests } from './nonvacuous-test-guard.mjs';
 import { buildExceptionContractNote } from './exception-contract-guard.mjs';
 import { buildFisheyeOutlineNote, computeFisheyeReadSnap } from './fisheye-read.mjs';
 import { buildJsonWireBoundaryNote } from './json-wire-guard.mjs';
@@ -574,6 +574,7 @@ export function createPiHookController({
   workbenchDir: explicitWorkbenchDir = null,
   scratchDir: controllerScratchDir = null,
   disabledRules = [], // Also turns off built-in guards, see `config/builtin-guards.mjs`.
+  buildDisabledRules = disabledRules,
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
 } = {}) {
@@ -691,7 +692,8 @@ export function createPiHookController({
   // Failing test commands observed in this build, checked at finish for deleted ephemeral scratch files.
   const observedFailedTestCommands = new Map();
 
-  const guardOn = (id) => isGuardEnabled(id, { model, disabledRules });
+  const roleDisabledRules = () => role === 'build' ? buildDisabledRules : disabledRules;
+  const guardOn = (id) => isGuardEnabled(id, { model, disabledRules: roleDisabledRules() });
 
   // Compaction and test feedback share the current model, mode and project overrides.
   const workbenchEnabled = () => role === 'build' && adapter.getMode() === 'active' && guardOn('workbench-compaction-bridge');
@@ -1175,7 +1177,7 @@ export function createPiHookController({
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
       eventType: 'start',
-      disabledRules,
+      disabledRules: roleDisabledRules(),
       role,
       elapsedMs: elapsedMs(),
       maxElapsedMs,
@@ -2131,7 +2133,7 @@ export function createPiHookController({
       const verifiedCommand = shellPassed && (tail ?? shellCommand);
       if (verifiedCommand) {
         const cls = classifyVerifiedTestsFromCommand(verifiedCommand, sessionCwd);
-        if (cls.isTestRun) {
+        if (cls.isTestRun && !reportsZeroTests(rawText)) {
           for (const rel of rothermelEditedSinceCheck) {
             const snap = readBoundedCheckoutText(sessionCwd, rel);
             if (snap != null) rothermelLastCheckedContent.set(rel, snap);
@@ -2416,7 +2418,7 @@ export function createPiHookController({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
       priorReviewFindings: answer?.reportedFixes?.length ? priorRepairFindings(pendingReview.result, answer.reportedFixes) : [],
-      disabledRules,
+      disabledRules: roleDisabledRules(),
     });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
 

@@ -64,6 +64,16 @@ test('event capture, model profiles, behavioral profiles, preset and spec verifi
   assert.deepEqual([none.captureEvents, none.modelProfiles, none.behavioralProfiles, none.preset, none.specVerifier, none.specVerifierModel], [false, null, null, 'default', null, null]);
 });
 
+test('the user preset overrides the project unless the command chooses a preset', t => {
+  const { path, resolve } = workspace(t, { repo: { preset: 'default' }, user: { preset: 'quiet' } });
+  const saved = resolve();
+  assert.deepEqual([saved.preset, saved.sources.preset], ['quiet', path]);
+  const explicit = resolve({ cliFlags: { preset: 'default' } });
+  assert.deepEqual([explicit.preset, explicit.sources.preset], ['default', 'command line']);
+  const project = resolve({ adapterId: 'harness', useUserConfig: false });
+  assert.deepEqual([project.preset, project.sources.preset], ['default', '.modulator/config.json']);
+});
+
 test('the mode of the project comes before the one of the user, and a mode that does not exist is an error', t => {
   const { resolve } = workspace(t, { repo: { mode: 'silent' }, user: { mode: 'off' } });
   assert.deepEqual([resolve().mode, resolve().sources.mode], ['silent', '.modulator/config.json']);

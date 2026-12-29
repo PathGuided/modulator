@@ -714,7 +714,9 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings)
   const profiles = settings.modelProfiles && ok
     ? loadModelProfiles(adapter.adapter_id, checkout, registry, process.env, message => io.stderr(message + '\n'))
     : [];
-  const reminders = profileRules(profiles.filter(p => !model || model === p.target.model), {
+  const applicable = profiles.filter(p => (!model || model === p.target.model) &&
+    !(settings.preset === 'quiet' && p.target.role === 'build'));
+  const reminders = profileRules(applicable, {
     registry, capabilities, blocked: new Set(resolution.explain.map(r => r.rule_id)),
   }).map(({ rule, pack_id, pack_digest, profileModel }) =>
     ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));

@@ -616,6 +616,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2MatrixRows: any[] = [];
 		let previousReviewPasses = 0;
 		let v2Settings: ReturnType<typeof resolveSessionConfig> | null = null;
+		let v2BuildDisabledRules: string[] | undefined;
 		let v2UserConfigTold = false;
 		const v2SessionNextSeq = new Map<string, number>();
 		const v2StoredOutputs = new Map<string, Set<string>>();
@@ -1057,19 +1058,18 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const baseAllowReviewCalls = v2AllowReviewCalls &&
 				(budgets?.retries?.max_review_passes_per_session ?? 1) > 0 &&
 				(budgets?.retries?.max_review_depth ?? 1) > 0;
-			const quietBuild = settings.preset === "quiet" && v2Role === "build" && v2ReviewDepth === 0;
+			// A session can enter build from chat or review without restarting the engine.
+			const quietBuild = !study && settings.preset === "quiet" && v2ReviewDepth === 0;
+			v2BuildDisabledRules = quietBuild
+				? resolveQuietBuildDisabledRules(discovered.packs, settings.disabledRules)
+				: undefined;
 			const studyPreset = study
 				? study.applyPreset({
 					packs: discovered.packs,
 					disabledRules: settings.disabledRules,
 					allowReviewCalls: baseAllowReviewCalls,
 				})
-				: quietBuild
-					? {
-						disabledRules: resolveQuietBuildDisabledRules(discovered.packs, settings.disabledRules),
-						allowReviewCalls: false,
-					}
-					: { disabledRules: settings.disabledRules, allowReviewCalls: baseAllowReviewCalls };
+				: { disabledRules: settings.disabledRules, allowReviewCalls: baseAllowReviewCalls && !quietBuild };
 			const effectiveDisabledRules = studyPreset.disabledRules;
 			const repairPackDigest = reserveRepairReview(discovered.packs);
 			v2Discovery = discovered;
@@ -1302,8 +1302,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const activation = randomUUID();
 			const store = v2RecordStore;
 			v2Engine = createEngine({
-				modelProfiles: study ? [] : modelProfiles,
+				modelProfiles: study ? [] : modelProfiles.filter(profile => !quietBuild || profile.target.role !== "build"),
 				...enginePackOptions(discovered, resolution),
+				buildDisabledRules: v2BuildDisabledRules,
 				disabledRules: effectiveDisabledRules,
 				...study?.engine,
 				registry: v2Registry,
@@ -1339,6 +1340,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				adapter: v2Adapter,
 				engine: v2Engine,
 				disabledRules: effectiveDisabledRules,
+				buildDisabledRules: v2BuildDisabledRules,
 				cwd: ctx.cwd,
 				role: v2Role,
 				mode: v2Mode,
@@ -1392,6 +1394,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 				ctx,
 			);
+			if (v2BuildDisabledRules && v2Role === "build") refreshV2ExplainForModel(ctx);
 			syncRoleThinking(ctx);
 			study?.activated();
 		};
@@ -1412,14 +1415,16 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		const refreshV2ExplainForModel = (ctx: ExtensionContext) => {
 			if (!v2Settings || !v2Discovery || !v2Registry || !v2TrustStore || !v2Adapter) return;
+			const settings = v2Settings;
 			v2Resolution = resolvePacks(v2Discovery.packs, {
 				registry: v2Registry,
 				capabilities: v2Adapter.getCapabilities(),
 				trustStore: v2TrustStore,
 				repoPath: ctx.cwd,
 				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
-				disabledRules: v2Settings.disabledRules,
-				disabledRulesSource: v2Settings.disabledRulesSource,
+				disabledRules: v2Role === "build" && v2BuildDisabledRules ? v2BuildDisabledRules : settings.disabledRules,
+				disabledRulesSource: (id: string) => settings.disabledRules.includes(id)
+					? settings.disabledRulesSource(id) : "quiet preset",
 				model: formatModelLabel(ctx.model),
 				repoBudgets: v2Discovery.config?.budgets ?? null,
 				sessionId: getSessionId(ctx),
@@ -2189,6 +2194,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2MatrixIds = [];
 					v2MatrixRows = [];
 					await v2Controller?.onInput({ text }, ctx);
+					if (v2BuildDisabledRules) refreshV2ExplainForModel(ctx);
 					syncRoleThinking(ctx);
 					tellUserConfigProblems(ctx);
 					tellReviewBilled(ctx);
@@ -2715,6 +2721,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2FinishAccepted = false;
 						if (v2Controller) {
 							await v2Controller.handleCommand(v2Role, ctx);
+							if (v2BuildDisabledRules) refreshV2ExplainForModel(ctx);
 							syncRoleThinking(ctx);
 						} else {
 							await initializeV2(ctx, { explicitMode: v2Mode });

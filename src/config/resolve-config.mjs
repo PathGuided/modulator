@@ -73,10 +73,10 @@ export function resolveSessionConfig({
   if (wantedPreset && !PRESET_VALUES.includes(wantedPreset)) {
     throw new Error(`Invalid preset "${explicitPreset.value}" from ${explicitPreset.source}. Use default or quiet.`);
   }
-  const resolvedPreset = wantedPreset || repo.preset || user.config.preset || 'default';
+  const resolvedPreset = wantedPreset || user.config.preset || repo.preset || 'default';
   const preset = PRESET_HOSTS.has(adapterId) ? resolvedPreset : 'default';
   sources.preset = PRESET_HOSTS.has(adapterId)
-    ? (wantedPreset ? explicitPreset.source : repo.preset ? REPO_CONFIG_SOURCE : user.config.preset ? user.path : 'default')
+    ? (wantedPreset ? explicitPreset.source : user.config.preset ? user.path : repo.preset ? REPO_CONFIG_SOURCE : 'default')
     : 'default';
 
   const notices = resolveNotices(user);

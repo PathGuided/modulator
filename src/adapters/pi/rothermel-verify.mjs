@@ -211,7 +211,7 @@ function testInvocation(tokens) {
   if (pytest) return pytest;
   const unittest = pythonToolInvocation(words, 'unittest', { moduleOnly: true });
   if (unittest && !unittest.args.some(arg => /^(?:--help|-[vqfcb]*h.*)$/.test(arg))) {
-    return unittest;
+    return { args: unittest.args, tool: 'unittest' };
   }
   return null;
 }
@@ -222,7 +222,7 @@ const NODE_VALUE_OPTIONS = new Set([
   '--test-reporter', '--test-reporter-destination', '--test-timeout', '--test-concurrency',
 ]);
 const VITEST_VALUE_OPTIONS = new Set(['-c', '--config', '--reporter', '--maxWorkers', '--environment']);
-const TEST_PATH = /^([^-].*?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|(?:^|\/)test_[^/]+\.py|_test\.go))(?:::.+|:\d+)?$/;
+const TEST_PATH = /^(?!-)((?:.*\/)?test_[^/]+\.py|.+?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|_test\.go))(?:::.+|:\d+)?$/;
 
 // A successful tail says nothing about the runner. Only unwrap a fixed sequence
 // that saves the runner's status immediately and exits with that same value.
@@ -263,7 +263,9 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
     const { args, tool } = run;
     const node = tool === 'node';
     const vitest = tool === 'vitest';
-    let scoped = false;
+    // Unittest also accepts dotted names and discovery filters that are not file paths.
+    let scoped = tool === 'unittest' && args.some(arg =>
+      !/^(?:discover|-[vqfcb]+|--(?:verbose|quiet|failfast|catch|buffer|locals))$/.test(arg));
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
       if (TEST_FILTER.test(arg)) {

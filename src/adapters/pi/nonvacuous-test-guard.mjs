@@ -126,6 +126,10 @@ export function analyzeTestCommandMasking(command) {
   return { isTestCommand: true, masked: false, reason: null };
 }
 
+export function reportsZeroTests(text) {
+  return RE_VACUOUS_ZERO_OUTPUT.test(text) && !RE_NONZERO_EXECUTED.test(text);
+}
+
 export function buildNonVacuousTestNote(command, outputText) {
   const analysis = analyzeTestCommandMasking(command);
   if (!analysis.isTestCommand) return null;
@@ -141,7 +145,7 @@ export function buildNonVacuousTestNote(command, outputText) {
     };
   }
 
-  if (RE_VACUOUS_ZERO_OUTPUT.test(text) && !RE_NONZERO_EXECUTED.test(text)) {
+  if (reportsZeroTests(text)) {
     return {
       key: `vacuous|${command.slice(0, 120)}`,
       text:
