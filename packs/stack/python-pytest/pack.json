@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-python-pytest",
   "layer": "stack",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "owner": "pathguided",
-  "digest": "sha256:a9d9aeb155ec80a4ed945c2b619651c97206eaf18e58e2cb47ed00f998471802",
+  "digest": "sha256:eac3d4bc6515ea20dae7ca15a2a3094bcc41bef08d6a309dfe5bb03369424cdb",
   "description": "Conservative stack pack for Python projects that configure pytest.",
   "rules": [
     {
@@ -81,7 +81,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "The Python check is still open. Fix what your changes broke. In the project folder, run the tests that cover your changes, for example `pytest tests/test_module.py` or `uv run pytest tests/test_module.py`, in a tool call of its own and without `; echo`. On unchanged code, rerun each failed selection with the same pytest arguments until it passes or pass the whole suite. A failed full run on unchanged code requires a full pass. Run the whole suite only if the user asks."
+        "refuse": "The Python check is still open. Fix what your changes broke. In the project folder, run the tests that cover your changes, for example `pytest tests/test_module.py` or `uv run pytest tests/test_module.py`, in a tool call of its own and without `; echo`. On unchanged code, rerun each failed selection with the same pytest arguments until it passes or pass the whole suite. A failed full run on unchanged code requires a full pass. Otherwise, run the whole suite only if the user asks."
       },
       "limit": {
         "per_session": 1

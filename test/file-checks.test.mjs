@@ -414,6 +414,7 @@ for (const [failure, command, recovery] of [
     const { refused, reason } = await s.finish();
     assert.equal(refused, true);
     assert.match(reason, recovery);
+    assert.match(reason, /otherwise, run the whole suite only if the user asks/i);
     assert.doesNotMatch(reason, /no passing test run|whole suite is not needed/i);
   });
 }
