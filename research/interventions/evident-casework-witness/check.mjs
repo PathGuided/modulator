@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
-import { crystallizeCaseworkRecipe } from '../../../src/adapters/pi/casework-verifier.mjs';
+import { crystallizeCaseworkRecipe } from './prototype/casework-verifier.mjs';
 import { ARMS, CLEAN_BUILDS, ITEMS } from './tasks.mjs';
 import { materializeCandidateRepo, runRepoUnitTests } from './workspace.mjs';
 

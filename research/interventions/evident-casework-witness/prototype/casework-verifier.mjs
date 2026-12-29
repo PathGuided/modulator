@@ -27,12 +27,12 @@ import { tmpdir } from 'node:os';
 import { extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { isTestFilePath } from '../../habit-guards.mjs';
-import { createBackgroundJob } from './background-job.mjs';
-import { captureChangedLinesFromGit } from './background-facts.mjs';
-import { checkoutRoot, resolveInsideCheckout } from './observations.mjs';
-import { auditSpecObligationQuote } from './spec-verifier.mjs';
-import { copyCleanBaseProject, copyProject, isolatedEnv } from './witness.mjs';
+import { isTestFilePath } from '../../../../src/habit-guards.mjs';
+import { createBackgroundJob } from '../../background-trajectory-facts/prototype/background-job.mjs';
+import { captureChangedLinesFromGit } from '../../background-trajectory-facts/prototype/background-facts.mjs';
+import { checkoutRoot, resolveInsideCheckout } from '../../../../src/adapters/pi/observations.mjs';
+import { auditSpecObligationQuote } from '../../../../src/adapters/pi/spec-verifier.mjs';
+import { copyCleanBaseProject, copyProject, isolatedEnv } from '../../../../src/adapters/pi/witness.mjs';
 
 const execFileAsync = promisify(execFile);
 

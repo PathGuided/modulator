@@ -9,14 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { assignments } from '../../trials/paired.mjs';
 import { digest } from '../../trials/registry.mjs';
-import { createEngine } from '../../../src/core/index.mjs';
-import { createDefaultRegistry } from '../../../src/detectors/index.mjs';
-import {
-  buildWorkspaceProgramGraph,
-  createPiAdapter,
-  createPiHookController,
-  findCrossFileImpacts,
-} from '../../../src/adapters/pi/index.mjs';
+import { buildWorkspaceProgramGraph, findCrossFileImpacts } from './prototype/background-facts.mjs';
+import { createStudyHooks } from './prototype/study-hooks.mjs';
 import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { TASKS } from './tasks.mjs';
@@ -34,32 +28,6 @@ const MODEL_SELECTORS = {
   'mistralai/mistral-5-nano': 'openrouter-mistral-contributor/mistralai/mistral-5-nano',
   'meta/muse-ember-1.1': 'openrouter-meta/meta/muse-ember-1.1',
 };
-
-// Isolate Bet 1 from unrelated built-in JS guards so the paired contrast measures Bet 1 cleanly.
-const ISOLATED_DISABLED_RULES = [
-  'rothermel-verify',
-  'fresh-self-review',
-  'caller-frame-mutation-guard',
-  'cross-clause-reuse-check',
-  'workbench-compaction-bridge',
-  'return-shape-guard',
-  'exception-contract-guard',
-  'http-route-guard',
-  'pubsub-guard',
-  'sink-taint-guard',
-  'unread-coherence',
-  'acquire-release-guard',
-  'hoare-shared-guard',
-  'gray-async-toctou-guard',
-  'retry-guard',
-  'schema-query-guard',
-  'json-wire-guard',
-  'dimensional-guard',
-  'nonvacuous-test-guard',
-  'ochiai-failing-test-triage',
-  'codegen-provenance',
-  'esm-linker-facts',
-];
 
 const TASK_BY_ID = new Map(TASKS.map((t) => [t.id, t]));
 const smokeOnly = process.argv.includes('--smoke');
@@ -97,38 +65,15 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   const dir = materializeGitWorkspace(task.files, `btf-${job.task}-${job.arm}-`);
   const startMs = Date.now();
   let turns = 0;
-  let holds = 0;
   let midEditBytes = 0;
-  let lastBgStats = null;
-  let lastBgSnapshot = null;
+  let hooks;
   const abort = new AbortController();
   const timeout = setTimeout(() => abort.abort(), 90_000);
 
   try {
-    const adapter = createPiAdapter({ allowReviewCalls: false });
-    const engine = createEngine({
-      packs: [],
-      registry: createDefaultRegistry(),
-      capabilities: adapter.getCapabilities(),
-    });
-    const controller = createPiHookController({
-      cwd: dir,
-      adapter,
-      engine,
-      role: 'build',
-      mode: 'active',
-      disabledRules: ISOLATED_DISABLED_RULES,
-      backgroundFacts: job.arm === 'background-trajectory-facts'
-        ? { shadowTests: true, debounceMs: 0, holdAtFinish: true, includeUncoveredDiffLines: true }
-        : false,
-      onFinishResult: (res) => {
-        if (res?.hold === 'background-facts') holds += 1;
-        if (res?.backgroundFacts) lastBgSnapshot = res.backgroundFacts;
-      },
-    });
-
+    hooks = createStudyHooks({ cwd: dir, arm: job.arm, trialId });
     const extensionFactory = (pi) => {
-      controller.attachToPi(pi);
+      hooks.attachToPi(pi);
       // Enforce maxTurns=14 cleanly
       pi.on('turn_start', () => {
         turns += 1;
@@ -172,13 +117,6 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     });
 
     const cutoff = abort.signal.aborted;
-    const st = controller.getState();
-    lastBgStats = st.backgroundFacts?.stats ?? null;
-    if (!lastBgSnapshot && st.backgroundFacts?.latest) {
-      lastBgSnapshot = st.backgroundFacts.latest;
-    }
-    await controller.endExtraChecks();
-
     const usd = Number(res.usage?.spend_usd ?? 0);
     spentRef.usd += usd;
     const elapsedMs = Date.now() - startMs;
@@ -197,16 +135,17 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       usd: Number(usd.toFixed(6)),
       elapsedMs,
       turns,
-      holds,
       midEditBytes,
-      cacheHit: lastBgSnapshot?.cacheHit ?? null,
-      finishWaitMs: lastBgSnapshot?.finishWaitMs ?? null,
-      bgStats: lastBgStats,
+      ...hooks.telemetry(),
       error: res.error ?? null,
     };
   } finally {
     clearTimeout(timeout);
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      await hooks?.dispose();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 }
 

@@ -14,9 +14,9 @@ In our [72-episode paired live Pi evaluation](trials/multifile-shadow-trajectory
 - **Trajectory-Conditioned Program Analysis (intersecting static dependency graphs with live agent read/edit/test events):** Unlike post-hoc batch static analyzers (`CodeQL`, `BkCheck`, `UBITect`), Modulator observes every `read`, `edit`, and `bash` test event in real time. Intersecting a multi-language import/barrel/seam/test graph with the agent's live trajectory suppresses already-inspected callers and verified tests.
 - **Latency-Hiding Speculative Shadow Verification (`diff_sha256`-keyed):** Coding agents spend 70–90% of wall-clock time waiting on LLM inference. Running incremental graph refresh + affected-test shadow execution + Node `NODE_V8_COVERAGE` diff-branch coverage asynchronously during LLM think time achieved `24/24` warm cache hits (`0ms` finish wait) and cleanly aborted superseded edits.
 
-## 3. Implementation & Scaling Benchmark
+## 3. Research Prototype & Scaling Benchmark
 
-Implemented in [`src/adapters/pi/background-facts.mjs`](../../../src/adapters/pi/background-facts.mjs) and wired opt-in (`backgroundFacts` / `PI_MODULATOR_BACKGROUND_FACTS=1`) into [`src/adapters/pi/pi-hooks.mjs`](../../../src/adapters/pi/pi-hooks.mjs).
+Prototyped under [`prototype/background-facts.mjs`](prototype/background-facts.mjs) (study-only; no production `src/` changes).
 
 On `pi-modulator` itself (**1,006 indexed files**):
 - Cold full-workspace graph build (once, in background): **`439ms`**
@@ -39,7 +39,7 @@ Pure zero-dependency Node.js ESM + built-in `NODE_V8_COVERAGE` is already fast e
 
 ### Post-Trial Empirical Refinement & Target Trio Replication (`trials/workhorse-trio-refined-shadow-facts/`)
 
-Telemetry from Trial 1 revealed that `background-trajectory-facts` held finish once on all `24/24` episodes—including clean controls `btf-07` and `btf-08`—because unread callers still triggered a hold even when `shadow.status === 'passed'` with 100% diff-line execution. We updated `formatBackgroundFactsPacket` (`suppressCallersCoveredByShadowPass = true`, covered in `test/background-facts.test.mjs`) and ran a fresh 72-episode prospective replication (`planHash = 49a7f1cd9a3891fb17dffdb1ac7d21f3851891ba3edf8bcc1e5ada2347e4f890`, `$0.03658` spend) on the three target workhorse models (**DeepSeek V4.1 Flash**, **Muse Ember 1.1**, **HY4.1 Flash**):
+Telemetry from Trial 1 revealed that `background-trajectory-facts` held finish once on all `24/24` episodes—including clean controls `btf-07` and `btf-08`—because unread callers still triggered a hold even when `shadow.status === 'passed'` with 100% diff-line execution. We updated `formatBackgroundFactsPacket` (`suppressCallersCoveredByShadowPass = true`, covered in `research/interventions/background-trajectory-facts/study-hooks.test.mjs`) and ran a fresh 72-episode prospective replication (`planHash = 49a7f1cd9a3891fb17dffdb1ac7d21f3851891ba3edf8bcc1e5ada2347e4f890`, `$0.03658` spend) on the three target workhorse models (**DeepSeek V4.1 Flash**, **Muse Ember 1.1**, **HY4.1 Flash**):
 
 | Pinned Model | `stock-build` | `cold-static-dump` | `background-trajectory-facts` (Refined) | Finish Holds (Clean Controls) | Warm Cache Hits / Wait | Verdict |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -58,7 +58,7 @@ Key takeaways from Trial 2
 ## Offline Verification
 
 ```bash
-node --test test/background-facts.test.mjs
+node --test research/interventions/background-trajectory-facts/study-hooks.test.mjs
 node research/interventions/background-trajectory-facts/check.mjs
 TRIAL_ID=workhorse-trio-refined-shadow-facts node research/interventions/background-trajectory-facts/analyze.mjs
 ```

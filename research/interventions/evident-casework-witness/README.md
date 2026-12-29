@@ -6,10 +6,10 @@ The earlier incomplete [`casework-contract-checks`](../casework-contract-checks/
 1. **Spec overreach (false alarms on clean builds)** when a witness asserts behavior not required by the normative specification or unchanged from `HEAD`.
 2. **Weak/vacuous harnesses (false negatives)** when a check passes without executing the candidate's edited diff.
 
-We built [`src/adapters/pi/casework-verifier.mjs`](../../../src/adapters/pi/casework-verifier.mjs) implementing:
+We built a research prototype in [`prototype/casework-verifier.mjs`](prototype/casework-verifier.mjs) (study-only; no production `src/` changes) implementing:
 - **Evident 3-gate deterministic validation** (normative spec-quote entailment via `auditSpecObligationQuote`, differential `HEAD`/control validation, and dynamic `NODE_V8_COVERAGE` diff-reachability via `measureV8DiffReachability`),
 - **KNighter patch-grounded recipe crystallization** (`crystallizeCaseworkRecipe`: requires `pre-fix = fails 3/3` AND `post-fix = passes + reaches diff`), and
-- **Background `$0`-LLM Casework sweep** (`createBackgroundCaseworkWorker`, wired opt-in into [`src/adapters/pi/pi-hooks.mjs`](../../../src/adapters/pi/pi-hooks.mjs)).
+- **Background `$0`-LLM Casework sweep** (`createBackgroundCaseworkWorker`).
 
 We then ran a pre-registered 108-episode prospective paired trial ([`trials/evident-casework-saved-builds/`](trials/evident-casework-saved-builds/plan.json)) on **DeepSeek V4.1 Flash**, **Muse Ember 1.1**, and **HY4.1 Flash** across 12 saved builds (8 defective + 4 clean passing builds across boundary, optional-dir, combinatorial, and isolation contracts), with equal-weight specificity grading.
 
@@ -40,7 +40,6 @@ We then ran a pre-registered 108-episode prospective paired trial ([`trials/evid
 ## Offline Verification
 
 ```bash
-node --test test/casework-verifier.test.mjs
 node research/interventions/evident-casework-witness/check.mjs
 node research/interventions/evident-casework-witness/analyze.mjs
 ```

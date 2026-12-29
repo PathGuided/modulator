@@ -23,10 +23,10 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { isTestFilePath } from '../../habit-guards.mjs';
-import { copyProject } from './witness.mjs';
+import { isTestFilePath } from '../../../../src/habit-guards.mjs';
+import { copyProject } from '../../../../src/adapters/pi/witness.mjs';
 import { createBackgroundJob } from './background-job.mjs';
-import { checkoutRoot, isPathOutsideCheckout, resolveInsideCheckout } from './observations.mjs';
+import { checkoutRoot, isPathOutsideCheckout, resolveInsideCheckout } from '../../../../src/adapters/pi/observations.mjs';
 
 const execFileAsync = promisify(execFile);
 
