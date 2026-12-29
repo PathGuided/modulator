@@ -699,6 +699,7 @@ export function createPiHookController({
     if (!workbenchEnabled()) return null;
     return provisionWorkbenchDir(controllerScratchDir, { workbenchDir: explicitWorkbenchDir, cwd: sessionCwd });
   }
+  adapter.setWorkbenchDir?.(() => getWorkbenchDir());
 
   /** Add the note of a built-in guard, unless it is off, already reported this or reached its limit. */
   function addGuardNote(notes, id, build) {
@@ -1799,7 +1800,8 @@ export function createPiHookController({
     const editCommand = shellCommand ?? (hostTool === 'powershell' ? rawCommand?.trim() : null);
     const tail = editCommand ? passingTailAfterEdit(editCommand, sessionCwd) : null;
     const succeeded = !cancelled && !timedOut && !isError;
-    const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && pathVal;
+    const inCheckout = Boolean(pathVal && resolveInsideCheckout(sessionCwd, pathVal).ok);
+    const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && inCheckout;
     const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
     if (tail !== null || directEdit) {
       hasEditedFile = true;
@@ -1841,7 +1843,7 @@ export function createPiHookController({
       !timedOut &&
       guardOn('stuck-repair-tabu-ledger')
     ) {
-      if ((toolName === 'edit' || toolName === 'write') && !isError && pathVal) {
+      if ((toolName === 'edit' || toolName === 'write') && !isError && inCheckout) {
         editedFilesSinceLastVerify.add(pathVal);
       }
       if (toolName === 'bash') {
@@ -1924,11 +1926,12 @@ export function createPiHookController({
         );
       } else if (!isError && hasEditedFile) {
         addGuardNote(allNotes, 'cross-clause-reuse-check', () => {
-          if (!allSessionEditedPaths.size || !ranTests(true)) return null;
+          if (!ranTests(true)) return null;
           const note = buildCrossClauseReuseNote({
             cwd: sessionCwd,
             editedSources: [...allSessionEditedPaths],
             reported: reportedReuseClasses,
+            workbenchDir: getWorkbenchDir(),
           });
           for (const name of note?.classes ?? []) reportedReuseClasses.add(name);
           return note;
@@ -1981,7 +1984,7 @@ export function createPiHookController({
       !cancelled &&
       !timedOut &&
       !isError &&
-      pathVal
+      inCheckout
     ) {
       if (toolName === 'read') {
         const startLine = Number.isInteger(inputObj.offset) && inputObj.offset >= 1 ? inputObj.offset : 1;
@@ -2062,7 +2065,7 @@ export function createPiHookController({
       !timedOut &&
       !isError &&
       (toolName === 'edit' || toolName === 'write') &&
-      pathVal
+      inCheckout
     ) {
       addGuardNote(allNotes, 'codegen-provenance', () => {
         const hit = resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null);

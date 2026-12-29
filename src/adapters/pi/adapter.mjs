@@ -214,13 +214,24 @@ function holdsAttachedSpec(spec, absPath) {
   }
 }
 
+// Active build sessions with `workbench-compaction-bridge` advertise a dedicated external
+// scratch workbench folder; allow native file tools strictly inside that folder while still
+// blocking `..` traversal or symlinks escaping it.
+function holdsActiveWorkbench(workbenchDir, cwd, rawPath) {
+  const wb = typeof workbenchDir === 'function' ? workbenchDir() : workbenchDir;
+  if (typeof wb !== 'string' || !wb.trim()) return false;
+  if (cwd && !isPathOutsideCheckout(wb, checkoutRoot(cwd))) return false;
+  return resolveInsideCheckout(wb, rawPath).ok;
+}
+
 /**
  * Built-in adapter safety check for direct and transformed tool inputs.
  * `storedOutputs` holds the real paths of output files the session may read outside the checkout.
  * `attachedSpec` is the spec it may read there: its `realPath` and `markdown` when it was attached.
+ * `workbenchDir` is the optional external workbench directory (or getter) where native file tools may operate.
  */
 export function defaultSafetyApprovalCheck({
-  tool, input, cwd, enforceCheckoutBoundary = true, storedOutputs = null, attachedSpec = null,
+  tool, input, cwd, enforceCheckoutBoundary = true, storedOutputs = null, attachedSpec = null, workbenchDir = null,
 }) {
   if (!isPlainObject(input)) {
     return { approved: false, reason: 'Tool input must be a plain object' };
@@ -229,9 +240,10 @@ export function defaultSafetyApprovalCheck({
     const rawPath = typeof input.path === 'string' ? input.path : typeof input.file === 'string' ? input.file : null;
     if (rawPath) {
       const check = resolveInsideCheckout(cwd, rawPath);
+      const inWorkbench = !check.ok && holdsActiveWorkbench(workbenchDir, cwd, rawPath);
       const readable = tool === 'read' &&
         (storedOutputs?.has(check.absPath) || holdsAttachedSpec(attachedSpec, check.absPath));
-      if (!check.ok && !readable) {
+      if (!check.ok && !inWorkbench && !readable) {
         const specChanged = tool === 'read' && check.absPath && check.absPath === attachedSpec?.realPath;
         return {
           approved: false,
@@ -340,6 +352,7 @@ export function createPiAdapter(options = {}) {
   const storedOutputs = options.storedOutputs ?? new Map();
   // A function, because the user can attach, replace or clear the spec at any time.
   const attachedSpec = options.attachedSpec ?? (() => null);
+  let workbenchDir = options.workbenchDir ?? null;
   let lastEffects = null;
 
   function ensureSessionState(sessionId) {
@@ -374,6 +387,7 @@ export function createPiAdapter(options = {}) {
   // Storing one would give the model a reference instead of the text.
   function isRequestedText(event, cwd) {
     if (event.tool !== 'read') return event.tool === 'modulator_review_diff';
+    if (event.path && holdsActiveWorkbench(workbenchDir, cwd, event.path)) return true;
     const { absPath } = resolveInsideCheckout(cwd, event.path);
     return storedOutputsFor(event.session_id).has(absPath) || holdsAttachedSpec(attachedSpec(), absPath);
   }
@@ -383,7 +397,7 @@ export function createPiAdapter(options = {}) {
     const { cwd } = sessionState;
     const builtIn = defaultSafetyApprovalCheck({
       tool, input, cwd, enforceCheckoutBoundary,
-      storedOutputs: storedOutputsFor(event?.session_id), attachedSpec: attachedSpec(),
+      storedOutputs: storedOutputsFor(event?.session_id), attachedSpec: attachedSpec(), workbenchDir,
     });
     let result = builtIn;
     if (builtIn.approved && customApprovalCheck) {
@@ -1140,6 +1154,10 @@ export function createPiAdapter(options = {}) {
 
     setAllowReviewCalls(enabled) {
       allowReviewCalls = Boolean(enabled);
+    },
+
+    setWorkbenchDir(value) {
+      workbenchDir = value ?? null;
     },
 
     getStartPrefixSections(sessionId) {

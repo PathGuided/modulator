@@ -341,3 +341,69 @@ test('pi hook controller surfaces neutral workbench at Turn 0 and delivers immed
   const text2 = (res2?.content ?? []).map((b) => b.text).join('\n');
   assert.ok(!text2.includes(WORKBENCH_MANIFEST_MARK), 'should not duplicate manifest when compaction already embedded it');
 });
+
+test('native file tools can read, write, edit, and list inside active workbenchDir without dirtying Rothermel or allowing traversal escapes', async (t) => {
+  const { cwd, outer, write } = makeRepo(t, {
+    'src/app.mjs': 'export const ok = 1;\n',
+    'test/app.test.mjs': "import { ok } from '../src/app.mjs';\nif (ok < 1) throw new Error('bad');\n",
+  });
+  const scratchDir = join(outer, 'scratch');
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active', allowReviewCalls: false });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const pi = createPiHookController({ adapter, engine, cwd, scratchDir, role: 'build', mode: 'active' });
+  await pi.onSessionStart(
+    { session_id: 'wb-native-tools', role: 'build', mode: 'active', model: 'openrouter-meta/meta/muse-ember-1.1' },
+    { cwd },
+  );
+
+  const wbDir = pi.getWorkbenchDir();
+  assert.ok(wbDir, 'expected workbenchDir on Ember build session');
+  const probePath = join(wbDir, 'probe.mjs');
+
+  // 1. Edit a checkout source file and run passing tests first.
+  write('src/app.mjs', 'export const ok = 2;\n');
+  await pi.onToolCall({ toolName: 'edit', toolCallId: 'e-src', input: { path: 'src/app.mjs', oldText: '1', newText: '2' } });
+  await pi.onToolResult({ toolName: 'edit', toolCallId: 'e-src', isError: false, content: [{ type: 'text', text: 'ok' }] });
+
+  await pi.onToolCall({ toolName: 'bash', toolCallId: 't-pass', input: { command: 'node --test' } });
+  await pi.onToolResult({
+    toolName: 'bash',
+    toolCallId: 't-pass',
+    isError: false,
+    exitCode: 0,
+    content: [{ type: 'text', text: '✔ app (1ms)\n' }],
+  });
+
+  // 2. Native `write`, `edit`, `read`, and `ls` inside `wbDir` must be approved (not blocked by checkout boundary).
+  for (const [idx, call] of [
+    { toolName: 'write', input: { path: probePath, content: 'console.log("v1");\n' } },
+    { toolName: 'edit', input: { path: probePath, oldText: 'v1', newText: 'v2' } },
+    { toolName: 'read', input: { path: probePath } },
+    { toolName: 'ls', input: { path: wbDir } },
+  ].entries()) {
+    const blocked = await pi.onToolCall({ ...call, toolCallId: `wb-${idx}` });
+    assert.equal(blocked, undefined, `expected ${call.toolName} inside workbenchDir to be approved`);
+    if (call.toolName === 'write') writeFileSync(probePath, call.input.content);
+    await pi.onToolResult({ ...call, toolCallId: `wb-${idx}`, isError: false, content: [{ type: 'text', text: 'ok' }] });
+  }
+
+  // 3. Traversal escaping `wbDir` (`..` to sibling outside checkout) MUST still be blocked fail-closed!
+  const escapePath = join(wbDir, '..', 'secret.txt');
+  const blockedEscape = await pi.onToolCall({
+    toolName: 'read',
+    toolCallId: 'wb-escape',
+    input: { path: escapePath },
+  });
+  assert.equal(blockedEscape?.block, true, 'expected path escaping workbenchDir to be blocked');
+  assert.match(blockedEscape?.reason ?? '', /escapes repository checkout/);
+
+  // 4. Writing/editing inside `wbDir` AFTER passing tests must NOT trigger a false `rothermel-verify` hold
+  //    or inject `missing_observations` into recorded events!
+  const events = pi.getEmittedEvents();
+  for (const ev of events) {
+    assert.equal(ev.observations?.missing_observations, undefined, `unexpected missing_observations on seq ${ev.seq}`);
+  }
+  const finishRes = await pi.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+  assert.equal(finishRes.accepted, true, `expected finish to be accepted after workbench write, got: ${finishRes.reason}`);
+});

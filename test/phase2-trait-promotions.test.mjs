@@ -417,4 +417,26 @@ test('cross-clause-reuse-check fires once on fresh-instance-only stateful class 
 
   await pi.onSessionStart({ session_id: 'next', model: 'openrouter-meta/meta/muse-ember-1.1' }, { cwd });
   assert.doesNotMatch(await passed('t3'), /Cross-clause stateful reuse check/);
+
+  // Shell-only edits (`editedSources: []`, resolved via `git diff`) also trigger the check,
+  // and a post-error reuse probe inside `$WORKBENCH` satisfies it cleanly!
+  const shellHit = buildCrossClauseReuseNote({ cwd, editedSources: [] });
+  assert.ok(shellHit, 'expected git-diff fallback to detect stateful throwing classes edited via shell');
+  const wbDir = join(outer, 'wb-probe');
+  mkdirSync(wbDir, { recursive: true });
+  writeFileSync(
+    join(wbDir, 'reuse-probe.mjs'),
+    [
+      "import assert from 'node:assert/strict';",
+      "import { Lexer } from './src/Lexer.mjs';",
+      "import { Parser } from './src/Parser.mjs';",
+      'const lx = new Lexer(); assert.throws(() => lx.lex("x", 0)); lx.lex("ok", 5);',
+      'const ps = new Parser(); assert.throws(() => ps.lex("x", 0)); ps.lex("ok", 5);',
+    ].join('\n'),
+  );
+  assert.equal(
+    buildCrossClauseReuseNote({ cwd, editedSources: [], workbenchDir: wbDir }),
+    null,
+    'expected post-error instance reuse probe in workbenchDir to satisfy cross-clause-reuse-check',
+  );
 });
