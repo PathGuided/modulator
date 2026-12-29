@@ -1,0 +1,88 @@
+{
+  "planHash": "702f62c68d290ea9440503766190404e54d23ec24a9154c5b75baf3162383e6d",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-build",
+      "marks": "PPPPPFPP",
+      "usd": 0.001929,
+      "elapsedMs": 50656
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "prose-invariant-checklist",
+      "marks": "PPPPPPPP",
+      "usd": 0.00287,
+      "elapsedMs": 89488
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shadow-spy-harvest-fuzz",
+      "marks": "PPPPPFPP",
+      "usd": 0.001847,
+      "elapsedMs": 49305
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "PPPPPFPP",
+      "usd": 0.006162,
+      "elapsedMs": 65216
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-invariant-checklist",
+      "marks": "PPPPPPPP",
+      "usd": 0.01351,
+      "elapsedMs": 135915
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shadow-spy-harvest-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.011148,
+      "elapsedMs": 115304
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-build",
+      "marks": "PPPPPPPP",
+      "usd": 0.002428,
+      "elapsedMs": 153842
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prose-invariant-checklist",
+      "marks": "PPPPPPPP",
+      "usd": 0.005414,
+      "elapsedMs": 281339
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shadow-spy-harvest-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.004719,
+      "elapsedMs": 225749
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-v4.1-flash-1214: stock=7/8 ($0.00193), prose-checklist=8/8 ($0.00287, 8 holds, 2/2 clean holds), shadow-spy-harvest=7/8 ($0.00185, 0 holds, 0/2 clean holds, 9 calls harvested, 0 violations reproduced).",
+      "next": "Test on harder brownfield tasks with lower stock baseline where unit tests do not hint at immutability or state reuse."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=7/8 ($0.00616), prose-checklist=8/8 ($0.01351, 8 holds, 2/2 clean holds), shadow-spy-harvest=8/8 ($0.01115, 0 holds, 0/2 clean holds, 9 calls harvested, 0 violations reproduced).",
+      "next": "Test on harder brownfield tasks with lower stock baseline where unit tests do not hint at immutability or state reuse."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "tencent/hy4.1-flash: stock=8/8 ($0.00243), prose-checklist=8/8 ($0.00541, 8 holds, 2/2 clean holds), shadow-spy-harvest=8/8 ($0.00472, 0 holds, 0/2 clean holds, 9 calls harvested, 0 violations reproduced).",
+      "next": "Test on harder brownfield tasks with lower stock baseline where unit tests do not hint at immutability or state reuse."
+    }
+  },
+  "finding": "The spy found 0 violations in 24 potentially unblinded builds. Pooled 8-task Shadow Spy Input Harvesting study across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash (72 episodes, $0.05003): stock=22/24 ($0.01052), prose-checklist=24/24 ($0.02179, 24 holds, 6/6 clean holds), shadow-spy-harvest-fuzz=23/24 ($0.01771, 0 holds, 0/6 clean holds, 0 dynamic violations reproduced). Original grades did not check array validation on ssih-03 or ID trimming on ssih-04.",
+  "next": "Combine spy-harvested inputs with Casework boundary/combination recipes on multi-module brownfield builds."
+}

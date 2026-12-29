@@ -1,0 +1,47 @@
+{
+  "id": "trio-shadow-spy-harvest",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Dynamic input harvesting and zero-LLM property/invariant fuzzing",
+  "mechanism": "During a background shadow test run, attach a transparent Node ESM --import spy hook to record guaranteed-valid (args, returned) invocations of edited exports from the repo's own passing unit tests, then automatically run three zero-spec-overreach dynamic invariants (caller-input immutability, repeated-call/post-error state isolation, and empty-array NaN / empty-options null-deref perturbations) and hold at finish ONLY on deterministically reproduced violations.",
+  "hypothesis": "Shadow spy input harvesting + automatic dynamic invariant fuzzing catches subtle caller-mutation, state-leak, and empty/optional-boundary bugs missed by happy-path unit tests, outperforming both stock-build and a matched prose invariant checklist with 0 false alarms on clean controls.",
+  "trigger": "Evaluated at finish against edited source files and the repo's unit tests (0 mid-edit bytes; 1-shot finish hold on reproduced violations).",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build loop.",
+    "prose-invariant-checklist": "Matched 1-shot finish prose reminder asking the builder to check caller-input immutability, repeated-call/post-error state isolation, and empty/optional boundary handling.",
+    "shadow-spy-harvest-fuzz": "Runs $0-LLM runShadowSpyHarvestAndFuzz (prototype/spy-harvester.mjs) and holds finish at most once ONLY when a concrete dynamic invariant violation is reproduced on harvested real inputs."
+  },
+  "primary": [
+    "stock-build",
+    "shadow-spy-harvest-fuzz"
+  ],
+  "tasks": [
+    "ssih-01-caller-array-sort",
+    "ssih-02-caller-config-mutate",
+    "ssih-03-repeat-accumulator-leak",
+    "ssih-04-post-error-flag-leak",
+    "ssih-05-silent-nan-average",
+    "ssih-06-optional-nested-deref",
+    "ssih-07-clean-tag-normalize",
+    "ssih-08-clean-word-count"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261242,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "In-process Pi multi-turn sessions via openModelRuntime on pinned OpenRouter routes (DeepSeek V4.1 Flash, Muse Ember 1.1, HY4.1 Flash), thinking=low, maxTurns=12, allow_fallbacks=false.",
+  "source": "8 multi-file ESM tasks (2 caller-mutation, 2 state-leak, 2 boundary-resilience, 2 clean controls) audited offline in check.mjs.",
+  "outcome": "Per episode: P if immutable unit+hidden invariant tests pass; F otherwise; I on error. Tracks harvested calls, reproduced violations, clean-control false holds, and USD spend.",
+  "decision": "Advance per model when shadow-spy-harvest-fuzz meets plan.criteria against stock-build and matches or beats prose-invariant-checklist with 0 clean-control false holds.",
+  "limits": "Targets synchronous exported JS/TS functions exercised by fast unit tests (72 episodes total across the 3 target workhorse models)."
+}

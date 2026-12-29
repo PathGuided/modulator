@@ -1,0 +1,48 @@
+{
+  "id": "trio-prewarmed-coverage-cone-review",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Speculative background finish pre-warming and coverage-cone-guided isolated code review",
+  "mechanism": "Speculatively pre-warm finish checks (node --check syntax, affected tests, and exact V8 0%-executed diff-line coverage cone) keyed by diff_sha256 during LLM think time, hiding finish latency (~0ms warm wait) and handing the pre-warmed 0%-coverage cone directly into isolated code review.",
+  "hypothesis": "Pre-warming hides finish verification latency to ~0ms on diff_sha256 cache hits AND handing the 0%-executed diff-line cone into isolated review improves multi-file defect localization over stock diff review without triggering false alarms on clean untested branches.",
+  "trigger": "Background pre-warm triggers on each edit; isolated review consumes the pre-warmed 0%-coverage cone at review start.",
+  "arms": {
+    "stock-diff-review": "Isolated code review given the specification and full multi-file git diff without any pre-warmed coverage cone.",
+    "prewarmed-coverage-cone-review": "Isolated code review given the exact same specification and multi-file git diff PLUS the $0-LLM pre-warmed V8 0%-executed diff-line coverage cone."
+  },
+  "primary": [
+    "stock-diff-review",
+    "prewarmed-coverage-cone-review"
+  ],
+  "tasks": [
+    "sfp-01-fail-billing-cap",
+    "sfp-02-fail-auth-expired",
+    "sfp-03-fail-queue-deadletter",
+    "sfp-04-fail-cache-evict",
+    "sfp-05-fail-pagination-cursor",
+    "sfp-06-fail-rate-burst",
+    "sfp-07-fail-csv-escape",
+    "sfp-08-fail-webhook-skew",
+    "sfp-09-clean-multi-format",
+    "sfp-10-clean-multi-config"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261244,
+  "budgetUsd": 0.35,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Isolated in-process Pi review sessions on pinned OpenRouter routes (DeepSeek V4.1 Flash, Muse Ember 1.1, HY4.1 Flash), thinking=low, tools=[], allow_fallbacks=false. Separate deterministic latency benchmark measures cold vs diff_sha256 warm pre-warm wait.",
+  "source": "10 multi-file ESM saved-build review tasks (8 subtle defects inside 0%-executed branches across 4-file diffs + 2 clean 4-file controls with 0%-executed correct branches), audited offline in check.mjs.",
+  "outcome": "Per review episode: P on defective builds iff verdict==='needs_fix' and bug file identified; P on clean builds iff verdict==='pass'. Also records cold vs pre-warmed latency hiding benchmark.",
+  "decision": "Advance per model when prewarmed-coverage-cone-review meets plan.criteria against stock-diff-review with 0 false alarms on clean untested controls.",
+  "limits": "10 4-file ESM saved-build diffs (60 live review episodes across 3 target models)."
+}
