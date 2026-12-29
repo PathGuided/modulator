@@ -75,15 +75,16 @@ export function captureStudyPreFinishPatch({ cwd, stateDir, baseSha = null, patc
   }
 }
 
-export function piStudyOptions({ stateDir, cwd, env = process.env }) {
+export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'default' }) {
   const stage = env.PI_MODULATOR_AB_STAGE;
   if (!stage) return null;
   if (!['build', 'review', 'repair'].includes(stage) || !cwd || !isPathOutsideCheckout(stateDir, checkoutRoot(cwd))) {
     throw new Error('Invalid study stage or state directory');
   }
-  const presetRaw = env.PI_MODULATOR_AB_PRESET?.trim().toLowerCase() || null;
+  const normalizedPreset = typeof preset === 'string' ? preset.trim().toLowerCase() : '';
+  const presetRaw = !normalizedPreset || normalizedPreset === 'default' ? null : normalizedPreset;
   if (presetRaw && presetRaw !== 'quiet') {
-    throw new Error(`Invalid study preset "${env.PI_MODULATOR_AB_PRESET}". Expected "quiet".`);
+    throw new Error(`Invalid study preset "${preset}". Expected "default" or "quiet".`);
   }
   const arm = env.PI_MODULATOR_TIMING_ARM;
   const silentRuleIds = env.PI_MODULATOR_SILENT_RULES?.split(',').filter(Boolean) ?? [];

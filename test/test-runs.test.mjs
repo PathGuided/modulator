@@ -15,6 +15,8 @@ import { recordTestRun } from '../src/detectors/helpers.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
+import { buildNonVacuousTestNote } from '../src/adapters/pi/nonvacuous-test-guard.mjs';
+import { classifyVerifiedTestsFromCommand } from '../src/adapters/pi/rothermel-verify.mjs';
 import { exitCodeProves, extractTestFileTargets, powerShellToPosix, readPowerShellResult, testCheckKey } from '../src/shell-command.mjs';
 
 const { analyzeVerificationCommand, extractTestRunObservation, findRetiredScratchTestChecks } = pi;
@@ -147,6 +149,25 @@ test('launchers of python -m unittest count as test runs, with and without a pip
     'uv run unittest', 'poetry run unittest', 'python -m unittest --help', 'python -m unittest discover -h',
     'pipenv run python -m unittest -h', 'uv run -m unittest discover --help', 'python -m unittest -vh',
   ]) assert.equal(read(command, 'Ran 5 tests in 0.002s\n\nOK'), undefined, command);
+});
+
+test('rothermel-verify and nonvacuous-test-guard recognize python -m unittest runs and vacuous 0-test outputs', () => {
+  assert.deepEqual(classifyVerifiedTestsFromCommand('python3 -m unittest'), {
+    isTestRun: true,
+    isFullSuite: true,
+    testPaths: [],
+  });
+  assert.deepEqual(classifyVerifiedTestsFromCommand('uv run python -m unittest tests/test_alpha.py'), {
+    isTestRun: true,
+    isFullSuite: false,
+    testPaths: ['tests/test_alpha.py'],
+  });
+  assert.equal(classifyVerifiedTestsFromCommand('python -m unittest --help').isTestRun, false);
+  assert.equal(classifyVerifiedTestsFromCommand('uv run unittest').isTestRun, false);
+
+  const vacuous = buildNonVacuousTestNote('python3 -m unittest', 'Ran 0 tests in 0.000s\n\nOK');
+  assert.match(vacuous?.text ?? '', /0 tests executed/i);
+  assert.equal(buildNonVacuousTestNote('python3 -m unittest', 'Ran 4 tests in 0.003s\n\nOK'), null);
 });
 
 // node --test --test-name-pattern='pytest project aliases' test/test-runs.test.mjs

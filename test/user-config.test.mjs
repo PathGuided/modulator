@@ -128,25 +128,33 @@ test('self resolves to the model of the build, and its own thinking level comes 
 
 test('the project config cannot name a model or an opinion', t => {
   const ws = workspace(t);
-  ws.write('repo/.modulator/config.json', { schema_version: 'pathguided-modulator-config/v2', ...MODELS, witness_models: ['a/one'], opinions: ['test-first'] });
+  ws.write('repo/.modulator/config.json', {
+    schema_version: 'pathguided-modulator-config/v2', ...MODELS, witness_models: ['a/one'], opinions: ['test-first'],
+    spec_verifier: 'intake', spec_verifier_model: 'self', behavioral_profiles: '/private/traits.json',
+    model_profiles: { file: '/private/models.json', context: 'exact' },
+  });
   assert.deepEqual(ws.load({ HOME: ws.outer }).config, {});
   const { config, errors } = loadRepoConfig(ws.checkout);
   assert.equal(config, null);
-  for (const key of ['review_model', 'second_look_model', 'witness_models', 'opinions']) {
+  for (const key of ['review_model', 'second_look_model', 'witness_models', 'opinions', 'spec_verifier', 'spec_verifier_model', 'behavioral_profiles', 'model_profiles']) {
     assert.ok(errors.some(error => error.includes(`cannot set "${key}"`)), key);
   }
+  ws.write('repo/.modulator/config.json', { schema_version: 'pathguided-modulator-config/v2', preset: 'quiet' });
+  assert.deepEqual(loadRepoConfig(ws.checkout).config.preset, 'quiet');
 });
 
 test('opinions, rules and the mode are read, and what cannot be used is left out with a reason', t => {
   const ws = workspace(t);
   const load = data => ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', data) });
   const all = {
-    schema_version: 'pathguided-modulator-user-config/v2', mode: 'silent', role: 'build', notices: 'off',
+    schema_version: 'pathguided-modulator-user-config/v2', mode: 'silent', role: 'build', preset: 'quiet', notices: 'off',
     opinions: ['functional-js', 'minimal-changes'], disabled_rules: ['batch-calls', 'fisheye-read'],
+    spec_verifier: 'intake', spec_verifier_model: 'self:low', behavioral_profiles: '/private/traits.json',
   };
   const { schema_version, ...settings } = all;
   assert.deepEqual([load(all).config, load(all).warnings], [settings, []]);
   assert.deepEqual(load({ opinions: 'functional-js, test-first' }).config, { opinions: ['functional-js', 'test-first'] });
+  assert.deepEqual(load({ behavioral_profiles: { file: '/private/traits.json' } }).config, { behavioral_profiles: '/private/traits.json' });
 
   const secret = 'sk-ant-do-not-print-0123456789';
   const typo = load({ opinions: ['functonal-js', 'test-first', secret] });
@@ -156,7 +164,11 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
   // A reserved ID would stop every session, so it is dropped here.
   const rules = load({ disabled_rules: ['spend-ceiling', 'batch-calls'] });
   assert.deepEqual([rules.config, rules.warnings.length], [{ disabled_rules: ['batch-calls'] }, 1]);
-  for (const data of [{ mode: 'loud' }, { role: 'review' }, { notices: 'quiet' }, { opinions: 7 }, { disabled_rules: { a: 1 } }]) {
+  for (const data of [
+    { mode: 'loud' }, { role: 'review' }, { preset: 'loud' }, { notices: 'quiet' },
+    { spec_verifier: 'bogus' }, { spec_verifier_model: 'not-a-model' }, { behavioral_profiles: 'relative.json' },
+    { opinions: 7 }, { disabled_rules: { a: 1 } },
+  ]) {
     assert.deepEqual([load(data).config, load(data).warnings.length], [{}, 1], JSON.stringify(data));
   }
   assert.ok(listOpinions().includes('defensive-boundaries'));

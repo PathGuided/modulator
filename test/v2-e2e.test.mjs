@@ -991,10 +991,8 @@ test('intake authors probes with the first user prompt before Pi records it', as
   ];
   const run = await runV2PiSession({
     workspace, provider: 'fixture', modelId: 'builder',
-    env: {
-      MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet',
-      PI_MODULATOR_AB_VERIFIER: 'intake',
-    },
+    config: { role: 'build', preset: 'quiet', spec_verifier: 'intake' },
+    env: { PI_MODULATOR_AB_STAGE: 'build' },
     prompts: [task],
     responses: Array(3).fill(ctx => {
       const prompt = messageText(ctx.messages.find(message => message.role === 'user'));
@@ -1017,7 +1015,8 @@ test('a quiet study keeps the first build patch across a stack reload without ca
   let reviews = 0;
   const run = await runV2PiSession({
     workspace,
-    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet' },
+    config: { role: 'build', preset: 'quiet' },
+    env: { PI_MODULATOR_AB_STAGE: 'build' },
     prompts: ['Update README', '/modulator stack elixir', 'Update README again'],
     responses: ['First', 'Second'].flatMap(content => [
       callTools(['write', { path: 'README.md', content }]),
@@ -2151,10 +2150,12 @@ test('an isolated reviewer reads its settings and Git state apart from the build
     schema_version: SCHEMA_VERSIONS.BEHAVIORAL_PROFILE,
     profiles: [{ id: 'rejected', pattern: 'model', traits: { buildTempo: 'sprinter' } }],
   }));
+  const userCfg = join(other.dir, 'user-config.json');
+  writeFileSync(userCfg, JSON.stringify({ behavioral_profiles: bundle }));
   setCustomBehavioralOverrides([{ id: 'parent', pattern: 'model', traits: { buildTempo: 'marathoner' } }]);
   t.after(() => setCustomBehavioralOverrides([]));
   const build = {
-    MODULATOR_BEHAVIORAL_PROFILES: bundle,
+    MODULATOR_USER_CONFIG: userCfg,
     MODULATOR_ROLE: 'build', MODULATOR_MODE: 'off', PI_MODULATOR_AB_STAGE: 'build',
     GIT_DIR: join(other.dir, '.git'), GIT_WORK_TREE: other.dir,
   };

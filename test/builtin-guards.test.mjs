@@ -326,7 +326,7 @@ test('zero-hit-search-fallback ranks IDF morphological symbols on empty grep/rg 
   assert.match(note.text, /src\/budget\/tracker\.ts:1:.*enforceMaxRenderBudget/);
 });
 
-test('10-dimension behavioral profiles layer sub-model overrides and private MODULATOR_BEHAVIORAL_PROFILES bundles', (t) => {
+test('10-dimension behavioral profiles layer sub-model overrides and private behavioral_profiles config bundles', (t) => {
   t.after(() => setCustomBehavioralOverrides([]));
   assert.equal(BEHAVIORAL_TRAIT_KEYS.length, 10);
 
@@ -388,14 +388,18 @@ test('10-dimension behavioral profiles layer sub-model overrides and private MOD
   // Inside-checkout path must be rejected fail-closed.
   const inRepoPath = join(cwd, 'in-repo-profiles.json');
   writeFileSync(inRepoPath, JSON.stringify(bundle));
+  const inRepoUserCfg = join(outer, 'user-in-repo.json');
+  writeFileSync(inRepoUserCfg, JSON.stringify({ behavioral_profiles: inRepoPath }));
   const warnings = [];
   assert.equal(
-    loadBehavioralProfileOverrides(cwd, { MODULATOR_BEHAVIORAL_PROFILES: inRepoPath }, (w) => warnings.push(w)).length,
+    loadBehavioralProfileOverrides(cwd, { MODULATOR_USER_CONFIG: inRepoUserCfg }, (w) => warnings.push(w)).length,
     0,
   );
   assert.equal(warnings.length, 1);
 
-  const loaded = loadBehavioralProfileOverrides(cwd, { MODULATOR_BEHAVIORAL_PROFILES: bundlePath });
+  const validUserCfg = join(outer, 'user-valid.json');
+  writeFileSync(validUserCfg, JSON.stringify({ behavioral_profiles: bundlePath }));
+  const loaded = loadBehavioralProfileOverrides(cwd, { MODULATOR_USER_CONFIG: validUserCfg });
   assert.equal(loaded.length, 1);
   const novel = resolveBehavioralProfile('openrouter/acme/novel-coder-7b');
   assert.equal(novel.known, true);
@@ -405,18 +409,22 @@ test('10-dimension behavioral profiles layer sub-model overrides and private MOD
   assert.equal(isGuardEnabled('stuck-repair-tabu-ledger', { model: 'openrouter/acme/novel-coder-7b' }), true);
 });
 
-test('explain resolves rules with the current behavioral bundle and restores the caller profile', async t => {
+test('explain resolves rules with the configured behavioral_profiles bundle and restores the caller profile', async t => {
   const { outer, cwd } = project(t);
   const path = join(outer, 'traits.json');
   writeFileSync(path, JSON.stringify({
     schema_version: SCHEMA_VERSIONS.BEHAVIORAL_PROFILE,
     profiles: [{ id: 'formal', pattern: 'novel-coder', traits: { directiveStyle: 'formal_algorithmic' } }],
   }), { mode: 0o600 });
+  const userCfg = join(outer, 'user-config.json');
+  writeFileSync(userCfg, JSON.stringify({ behavioral_profiles: path }), { mode: 0o600 });
+  const priorCfg = process.env.MODULATOR_USER_CONFIG;
   t.after(() => {
-    delete process.env.MODULATOR_BEHAVIORAL_PROFILES;
+    if (priorCfg === undefined) delete process.env.MODULATOR_USER_CONFIG;
+    else process.env.MODULATOR_USER_CONFIG = priorCfg;
     setCustomBehavioralOverrides([]);
   });
-  process.env.MODULATOR_BEHAVIORAL_PROFILES = path;
+  process.env.MODULATOR_USER_CONFIG = userCfg;
   let out = '', err = '';
   const code = await runCli(['explain', '--repo', cwd, '--state-dir', join(outer, 'state'), '--model', 'novel-coder', '--json'], {
     stdout: s => { out += s; }, stderr: s => { err += s; },

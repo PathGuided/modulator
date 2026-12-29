@@ -1998,7 +1998,8 @@ export function createPiHookController({
       !cancelled &&
       !timedOut &&
       !isError &&
-      inCheckout
+      pathVal &&
+      (inCheckout || (toolName === 'read' && storedReads.has(pathVal)))
     ) {
       if (toolName === 'read') {
         const startLine = Number.isInteger(inputObj.offset) && inputObj.offset >= 1 ? inputObj.offset : 1;
@@ -2006,7 +2007,7 @@ export function createPiHookController({
           cwd: sessionCwd, path: pathVal, startLine, limit: inputObj.limit, rawText,
           truncation: event.details?.truncation, result: deliveryCtx.toolResult,
         });
-        if (returnedLines > 0 && guardOn('fisheye-read')) {
+        if (inCheckout && returnedLines > 0 && guardOn('fisheye-read')) {
           const outline = buildFisheyeOutlineNote(
             sessionCwd,
             pathVal,
@@ -2016,8 +2017,8 @@ export function createPiHookController({
           );
           if (outline) allNotes.push(outline);
         }
-        if (rawText) addGuardNote(allNotes, 'diff3-conflict', () => buildStage1ConflictNote(sessionCwd, pathVal, rawText));
-      } else if (toolName === 'write') {
+        if (inCheckout && rawText) addGuardNote(allNotes, 'diff3-conflict', () => buildStage1ConflictNote(sessionCwd, pathVal, rawText));
+      } else if (toolName === 'write' && inCheckout) {
         readDirectory.delete(pathVal); // The earlier lines are gone.
         const written = readBoundedCheckoutText(sessionCwd, pathVal);
         if (written != null) recordWrittenText(readDirectory, pathVal, written, [inputObj.content]);

@@ -3,10 +3,11 @@
 // project's `.modulator/config.json`, then detection and defaults. Two settings differ on purpose:
 // - `mode`: the project comes before the user config, so that a team can roll Modulator out in silent mode.
 // - `disabled_rules`: every source adds to the list.
+import nodePath from 'node:path';
 import { parseCommaList, parseStackChoice } from '../adapters/env.mjs';
 import { RUN_MODE_SET } from '../contracts/index.mjs';
 import { loadRepoConfig } from '../packs/loader.mjs';
-import { loadUserConfig, resolveNotices } from './user-config.mjs';
+import { isWitnessReference, loadUserConfig, PRESET_VALUES, resolveNotices, SPEC_VERIFIER_MODES } from './user-config.mjs';
 
 export const REPO_CONFIG_SOURCE = '.modulator/config.json';
 const MODELS = Object.freeze({
@@ -22,6 +23,9 @@ const HOST_MODELS = Object.freeze({
   codex: ['review', 'secondLook'],
   harness: ['review', 'secondLook', 'witness'],
 });
+const SPEC_VERIFIER_HOSTS = new Set(['pi', 'harness']);
+const PRESET_HOSTS = new Set(['pi', 'harness']);
+const BEHAVIORAL_PROFILE_HOSTS = new Set(['pi', 'hermes', 'harness']);
 
 /**
  * Work out the settings of one session and where each comes from.
@@ -64,10 +68,35 @@ export function resolveSessionConfig({
   const mode = wantedMode || repo.mode || user.config.mode || 'active';
   sources.mode = wantedMode ? explicitMode.source : repo.mode ? REPO_CONFIG_SOURCE : user.config.mode ? user.path : 'default';
 
+  const explicitPreset = chosen('preset');
+  const wantedPreset = text(explicitPreset);
+  if (wantedPreset && !PRESET_VALUES.includes(wantedPreset)) {
+    throw new Error(`Invalid preset "${explicitPreset.value}" from ${explicitPreset.source}. Use default or quiet.`);
+  }
+  const resolvedPreset = wantedPreset || repo.preset || user.config.preset || 'default';
+  const preset = PRESET_HOSTS.has(adapterId) ? resolvedPreset : 'default';
+  sources.preset = PRESET_HOSTS.has(adapterId)
+    ? (wantedPreset ? explicitPreset.source : repo.preset ? REPO_CONFIG_SOURCE : user.config.preset ? user.path : 'default')
+    : 'default';
+
   const notices = resolveNotices(user);
   sources.notices = notices.source;
   sources.captureEvents = user.config.capture_events ? user.path : 'default';
   sources.modelProfiles = user.config.model_profiles ? user.path : 'default';
+
+  const explicitBehavioral = chosen('behavioralProfiles');
+  let behavioralProfiles = null;
+  if (explicitBehavioral != null) {
+    const rawBp = String(explicitBehavioral.value ?? '').trim();
+    if (rawBp && !nodePath.isAbsolute(rawBp)) {
+      throw new Error(`Invalid behavioral profiles path "${explicitBehavioral.value}" from ${explicitBehavioral.source}. Use an absolute file path.`);
+    }
+    behavioralProfiles = BEHAVIORAL_PROFILE_HOSTS.has(adapterId) ? (rawBp || null) : null;
+    sources.behavioralProfiles = explicitBehavioral.source;
+  } else {
+    behavioralProfiles = BEHAVIORAL_PROFILE_HOSTS.has(adapterId) ? (user.config.behavioral_profiles ?? null) : null;
+    sources.behavioralProfiles = BEHAVIORAL_PROFILE_HOSTS.has(adapterId) && user.config.behavioral_profiles ? user.path : 'default';
+  }
   const explicitReviewShell = chosen('reviewShell');
   const reviewShell = explicitReviewShell != null
     ? (explicitReviewShell.value === true || text(explicitReviewShell) === 'on')
@@ -102,6 +131,56 @@ export function resolveSessionConfig({
   if (adapterId !== 'pi' && user.config.review_shell) {
     notes.push(`"review_shell" in ${user.path} has no effect here, because this host has no such setting`);
   }
+  if (!PRESET_HOSTS.has(adapterId) && user.config.preset && user.config.preset !== 'default') {
+    notes.push(`"preset" in ${user.path} has no effect here, because this host has no such setting`);
+  }
+  if (!BEHAVIORAL_PROFILE_HOSTS.has(adapterId) && user.config.behavioral_profiles) {
+    notes.push(`"behavioral_profiles" in ${user.path} has no effect here, because this host has no such setting`);
+  }
+  let specVerifier = null;
+  let specVerifierModel = null;
+  if (!SPEC_VERIFIER_HOSTS.has(adapterId)) {
+    if (user.config.spec_verifier) {
+      notes.push(`"spec_verifier" in ${user.path} has no effect here, because this host has no such check`);
+    }
+    if (user.config.spec_verifier_model) {
+      notes.push(`"spec_verifier_model" in ${user.path} has no effect here, because this host has no such check`);
+    }
+    sources.specVerifier = 'default';
+    sources.specVerifierModel = 'default';
+  } else {
+    const explicitVerifier = chosen('specVerifier');
+    if (explicitVerifier != null) {
+      const wantedVerifier = text(explicitVerifier);
+      if (wantedVerifier === '' || wantedVerifier === 'off' || wantedVerifier === 'none') {
+        specVerifier = null;
+      } else if (!SPEC_VERIFIER_MODES.includes(wantedVerifier)) {
+        throw new Error(`Invalid spec verifier "${explicitVerifier.value}" from ${explicitVerifier.source}. Use finish, intake, generic-recheck or off.`);
+      } else {
+        specVerifier = wantedVerifier;
+      }
+      sources.specVerifier = explicitVerifier.source;
+    } else {
+      specVerifier = user.config.spec_verifier ?? null;
+      sources.specVerifier = user.config.spec_verifier ? user.path : 'default';
+    }
+
+    const explicitVerifierModel = chosen('specVerifierModel');
+    if (explicitVerifierModel != null) {
+      const rawVm = String(explicitVerifierModel.value ?? '').trim();
+      if (rawVm && !isWitnessReference(rawVm)) {
+        throw new Error(`Invalid spec verifier model "${explicitVerifierModel.value}" from ${explicitVerifierModel.source}. Use provider/model[:thinking] or self[:thinking].`);
+      }
+      specVerifierModel = rawVm || (specVerifier ? 'self' : null);
+      sources.specVerifierModel = explicitVerifierModel.source;
+    } else if (user.config.spec_verifier_model) {
+      specVerifierModel = user.config.spec_verifier_model;
+      sources.specVerifierModel = user.path;
+    } else {
+      specVerifierModel = specVerifier ? 'self' : null;
+      sources.specVerifierModel = 'default';
+    }
+  }
   sources.models = {};
   for (const [check, key] of Object.entries(MODELS)) {
     const saved = [user.config[key] ?? []].flat().join(',');
@@ -116,11 +195,14 @@ export function resolveSessionConfig({
   }
 
   return {
-    mode, role, stacks, opinions, models,
+    mode, role, preset, stacks, opinions, models,
+    specVerifier,
+    specVerifierModel,
     notices: notices.value,
     captureEvents: user.config.capture_events === 'on',
     reviewShell,
     modelProfiles: user.config.model_profiles ?? null,
+    behavioralProfiles,
     disabledRules: [...disabled.keys()],
     disabledRulesSource: (id) => disabled.get(id) ?? 'config',
     budgets: repo.budgets ?? null,

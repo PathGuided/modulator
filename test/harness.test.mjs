@@ -431,12 +431,6 @@ test('a committed change must be uncommitted so it can be reviewed', async t => 
 
 // node --test --test-name-pattern='verifier spending|verifier intake' test/harness.test.mjs
 test('verifier spending shares the build limit and stops authoring at the cap', async t => {
-  const prior = process.env.PI_MODULATOR_AB_VERIFIER;
-  t.after(() => {
-    if (prior === undefined) delete process.env.PI_MODULATOR_AB_VERIFIER;
-    else process.env.PI_MODULATOR_AB_VERIFIER = prior;
-  });
-  process.env.PI_MODULATOR_AB_VERIFIER = 'finish';
   for (const limit of [0.02, 1]) {
     const repo = setup(t);
     configure(repo, { disabled_rules: ['fresh-self-review'] });
@@ -444,6 +438,7 @@ test('verifier spending shares the build limit and stops authoring at the cap', 
     let calls = 0;
     const result = await build(repo, scripted([fix('+'), text('Done.')]).complete, {
       spend,
+      specVerifier: 'finish',
       async verifierSearch({ onMessage }) {
         calls++;
         onMessage({ role: 'assistant', content: [text({ obligations: [] })] });
@@ -457,12 +452,6 @@ test('verifier spending shares the build limit and stops authoring at the cap', 
 });
 
 test('a turn limit cancels verifier intake and accounts for its final usage before return', { timeout: 10000 }, async t => {
-  const prior = process.env.PI_MODULATOR_AB_VERIFIER;
-  t.after(() => {
-    if (prior === undefined) delete process.env.PI_MODULATOR_AB_VERIFIER;
-    else process.env.PI_MODULATOR_AB_VERIFIER = prior;
-  });
-  process.env.PI_MODULATOR_AB_VERIFIER = 'intake';
   const repo = setup(t);
   const spend = { usd: 0, limit: 1 };
   const started = Promise.withResolvers();
@@ -472,7 +461,7 @@ test('a turn limit cancels verifier intake and accounts for its final usage befo
     await started.promise;
     return script.complete(ctx);
   }, {
-    maxTurns: 1, spend, signal: AbortSignal.timeout(5000),
+    maxTurns: 1, spend, specVerifier: 'intake', signal: AbortSignal.timeout(5000),
     async verifierSearch({ signal }) {
       started.resolve();
       await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
@@ -758,7 +747,7 @@ for (const suffix of ['\n', '']) {
       .filter(message => message.role === 'toolResult');
     assert.match(tail.content[0].text, /return 104;/);
     assert.doesNotMatch(tail.content[0].text, /Use offset=/, 'the final page covers the entire tail');
-    assert.match(tiny.content[0].text, /entry_104/, 'the tiny page still expands to its declaration');
+    assert.match(tiny.content[0].text, /^\}/, 'the single-line page returns the requested closing brace');
     assert.equal(next.isError, !suffix);
     assert.doesNotMatch(next.content[0].text, /entry_104|Use offset=/, 'the next page cannot repeat the tail');
     assert.equal(beyond.isError, true);

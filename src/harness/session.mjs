@@ -89,10 +89,11 @@ const textOf = message => message.content.filter(block => block.type === 'text')
  * model profiles that the user config names.
  */
 export async function runSession({
-  role, task, cwd, repoPath = cwd, complete, repairComplete = complete, model, contextWindow = null, mode = 'active', stacks = [],
+  role, task, cwd, repoPath = cwd, complete, repairComplete = complete, model, contextWindow = null, mode = 'active', preset = 'default', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
   repairReview = false, saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
+  specVerifier = null, behavioralProfiles = undefined,
   opinions = [], disabledRules = [], useUserConfig = false, verifierSearch = undefined, workbenchDir = null,
 }) {
   if (saved) ({ task } = saved);
@@ -146,7 +147,9 @@ export async function runSession({
   const reminderCalls = { ...saved?.reminderCalls };
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview, disabledRules: activeDisabledRules } = await startModulator({
-    role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), workbenchDir, model, sessionId, reviewDepth, reviewRunner, onWarning,
+    role, mode, preset, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig,
+    specVerifier, behavioralProfiles,
+    stateDir, scratchDir: join(runDir, 'scratch'), workbenchDir, model, sessionId, reviewDepth, reviewRunner, onWarning,
     fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook), task,
     verifierSearch, verifierLimits: () => ({ spend, signal, remainingMs: remainingMs() }),
     onUserSteer: (text, details) => {

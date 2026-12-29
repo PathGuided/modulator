@@ -1,17 +1,22 @@
 // Safe loader for user/profiler-supplied 10-dimension behavioral profile bundles
-// (`MODULATOR_BEHAVIORAL_PROFILES=/abs/path/to/profiles.json`), enforcing the same
-// outside-checkout private-file security boundary as `loadModelProfiles`.
+// (`behavioral_profiles` in `~/.config/modulator/config.json` or an explicit CLI path),
+// enforcing the same outside-checkout private-file security boundary as `loadModelProfiles`.
 
 import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { setCustomBehavioralOverrides, validateBehavioralProfileBundle } from '../contracts/model-id.mjs';
 import { checkStoreFile } from '../packs/local-files.mjs';
-import { passesThrough } from './user-config.mjs';
+import { loadUserConfig, passesThrough } from './user-config.mjs';
 
-export function loadBehavioralProfileOverrides(checkout, env = process.env, warn = console.warn) {
-  const rawPath = typeof env?.MODULATOR_BEHAVIORAL_PROFILES === 'string'
-    ? env.MODULATOR_BEHAVIORAL_PROFILES.trim()
-    : '';
+export function loadBehavioralProfileOverrides(
+  checkout,
+  env = process.env,
+  warn = console.warn,
+  { filePath = undefined } = {},
+) {
+  const rawPath = filePath !== undefined
+    ? (typeof filePath === 'string' ? filePath.trim() : '')
+    : (loadUserConfig({ checkout, env }).config.behavioral_profiles ?? '');
   if (!rawPath) {
     setCustomBehavioralOverrides([]);
     return [];
@@ -28,7 +33,7 @@ export function loadBehavioralProfileOverrides(checkout, env = process.env, warn
     setCustomBehavioralOverrides(check.profiles);
     return check.profiles;
   } catch {
-    warn('Modulator ignored an invalid or inaccessible MODULATOR_BEHAVIORAL_PROFILES file.');
+    warn('Modulator ignored an invalid or inaccessible behavioral_profiles file.');
     setCustomBehavioralOverrides([]);
     return [];
   }

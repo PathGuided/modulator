@@ -498,9 +498,7 @@ async function reviewOnce(params) {
   // A parent's Git directory or index would redirect probes to its checkout, and a study
   // variable would make the review a part of the study.
   const env = Object.fromEntries(Object.entries(process.env)
-    .filter(([key]) => !key.startsWith('GIT_') && !key.startsWith('PI_MODULATOR_')));
-  // The shared process already has the traits checked against the original project.
-  delete env.MODULATOR_BEHAVIORAL_PROFILES;
+    .filter(([key]) => !key.startsWith('GIT_') && !key.startsWith('PI_MODULATOR_') && !key.startsWith('MODULATOR_')));
   Object.assign(env, {
     MODULATOR_ROLE: 'review', MODULATOR_MODE: 'active', MODULATOR_REVIEW_DEPTH: String(reviewDepth),
     // It does not read the user config again, because the check that this file is outside the

@@ -222,14 +222,18 @@ All settings are optional:
 | --- | --- | --- |
 | `mode` | `active`, `silent` or `off` | Every harness |
 | `role` | `build` runs the finish checks in every new session, `chat` only after a build command. The default is `chat`. | Every harness except `modulator-harness`, which names the role in its command |
+| `preset` | `default` or `quiet` (`quiet` disables proactive mid-build reminders and automatic self-review while keeping reactive error recovery and runaway-command limits) | Pi, `modulator-harness` |
 | `notices` | `off` hides the lines in the chat about what Modulator does. The default is `on`. | Every harness that shows them |
 | `opinions` | [Style preferences](../packs/opinion/README.md) for builds | Every harness |
 | `disabled_rules` | IDs of rules and [built-in guards](#built-in-guards) to turn off. They add to the project's list. | Every harness |
 | `review_model` | Another model for the review of a build | Pi, `dsh`, Claude Code, Codex |
 | `second_look_model` | A model that looks for remaining mistakes after the review | Pi, `dsh`, Claude Code, Codex |
 | `witness_models` | One or two models that test a finished build. `self` is the build's own model. | Pi, `dsh`, Claude Code, [`modulator witness`](#standalone-witness-check-modulator-witness) |
+| `spec_verifier` | `finish`, `intake` or `generic-recheck` to run opt-in specification verification probes during a build | Pi, `modulator-harness` |
+| `spec_verifier_model` | `provider/model[:thinking]` or `self[:thinking]` for `spec_verifier` (default: `self`) | Pi, `modulator-harness` |
 | `capture_events` | `on` saves [raw replay logs](#local-storage-and-privacy). The default is `off`. | Every harness that records them |
 | `model_profiles` | `{"file": "/absolute/path", "context": "name"}` loads [model profiles](../research/trials/model-profiles.md#activate-a-reviewed-export). | Every harness that uses them |
+| `behavioral_profiles` | `"/absolute/path"` loads a custom 10-dimension behavioral trait profile bundle outside the checkout. | Pi, Hermes, `modulator-harness` |
 
 **A saved model runs in every `build` of those harnesses, and its provider bills you.** `modulator-harness` reads this file only with `--use-user-config`.
 
@@ -346,8 +350,14 @@ Settings belong in [your own config](#your-own-config), the [project's config](#
 | --- | --- | --- |
 | `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. [A notice](#notice-in-the-default-role) says so if you did not choose a role. |
 | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
+| `--modulator-preset <default\|quiet>` | `preset` in config, otherwise `default` | Use `quiet` to keep only reactive error-recovery and runaway-command safety rules in `build` without self-review. |
 | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
 | `--modulator-witness <model[,model]>` | `witness_models` in your own config, otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the witness check](#witness-check-in-pi). |
+| `--modulator-spec-verifier <finish\|intake\|generic-recheck\|off>` | `spec_verifier` in your own config, otherwise off | Run opt-in executable specification probes derived from the task (`intake` authors probes before seeing edits; `finish` authors probes against a disposable copy at finish). |
+| `--modulator-spec-verifier-model <model>` | `spec_verifier_model` in your own config, otherwise `self` | Choose `provider/model[:thinking]` or `self[:thinking]` for `--modulator-spec-verifier`. |
+| `--modulator-behavioral-profiles <path>` | `behavioral_profiles` in your own config, otherwise off | Load a custom 10-dimension behavioral trait profile JSON bundle from an absolute path outside the checkout. |
+| `--modulator-state-dir <dir>` | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` | Choose a folder outside the checkout for local state, records, events and scratch. |
+| `--modulator-user-config <path>` | your own config file | Use another personal `config.json` file outside the checkout for one session (an empty string `""` turns user config off). |
 | `--modulator-no-review` | off | Skip automatic isolated review at `build` completion. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). |
 | `--modulator-review-model <provider/model[:thinking]>` | the build's model | Use another model for the isolated review of a `build`. Pi must be signed in to its provider, which bills the review and receives the attached spec, your messages, the diff and the files that the reviewer reads. The build's model still decides whether the review runs: frontier models get none. |
 | `--modulator-review-shell` | `review_shell` in your own config, otherwise off | Give the isolated Pi reviewer Bash access for [focused checks](roles-and-reviews.md#focused-checks-in-review). Only use this with trusted projects and reviewers. Commands can access the machine and network. |

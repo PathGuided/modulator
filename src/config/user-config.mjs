@@ -19,9 +19,17 @@ const RE_THINKING_SUFFIX = /:(?:off|minimal|low|medium|high|xhigh|max)$/;
 const WITNESS_KEY = 'witness_models';
 const MAX_WITNESS_MODELS = 2;
 const MAX_DISABLED_RULES = 200;
+export const PRESET_VALUES = Object.freeze(['default', 'quiet']);
+export const SPEC_VERIFIER_MODES = Object.freeze(['finish', 'intake', 'generic-recheck']);
 export const MAX_USER_CONFIG_BYTES = 64 * 1024;
 export const USER_CONFIG_SCHEMA_VERSION = 'pathguided-modulator-user-config/v2';
-export const USER_SETTINGS = Object.freeze(['mode', 'role', 'notices', 'opinions', ...USER_MODEL_KEYS, WITNESS_KEY, 'review_shell', 'disabled_rules', 'capture_events', 'model_profiles']);
+export const USER_SETTINGS = Object.freeze([
+  'mode', 'role', 'preset', 'notices', 'opinions',
+  ...USER_MODEL_KEYS, WITNESS_KEY,
+  'spec_verifier', 'spec_verifier_model',
+  'review_shell', 'disabled_rules', 'capture_events',
+  'model_profiles', 'behavioral_profiles',
+]);
 const RE_SLUG = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const OPINIONS_DIR = fileURLToPath(new URL('../../packs/opinion/', import.meta.url));
 
@@ -120,11 +128,21 @@ export function readUserSetting(key, raw) {
   if (key === 'mode') return RUN_MODE_SET.has(raw) ? { value: raw } : { problem: 'is not active, silent or off' };
   // A saved `review` would turn every session into a review, so only the command or a variable starts one.
   if (key === 'role') return ['chat', 'build'].includes(raw) ? { value: raw } : { problem: 'is not chat or build' };
+  if (key === 'preset') return PRESET_VALUES.includes(raw) ? { value: raw } : { problem: 'is not default or quiet' };
+  if (key === 'spec_verifier') return SPEC_VERIFIER_MODES.includes(raw) ? { value: raw } : { problem: 'is not finish, intake or generic-recheck' };
+  if (key === 'spec_verifier_model') {
+    const value = typeof raw === 'string' ? raw.trim() : '';
+    return isWitnessReference(value) ? { value } : { problem: 'is not a provider/model[:thinking] or self name' };
+  }
   if (key === 'notices' || key === 'capture_events' || key === 'review_shell') return ['on', 'off'].includes(raw) ? { value: raw } : { problem: 'is not on or off' };
   if (key === 'model_profiles') {
     const { file, context } = raw ?? {};
     return typeof file === 'string' && nodePath.isAbsolute(file) && typeof context === 'string' && context
       ? { value: { file, context } } : { problem: 'is not {"file": "/absolute/path", "context": "name"}' };
+  }
+  if (key === 'behavioral_profiles') {
+    const file = typeof raw === 'string' ? raw.trim() : typeof raw?.file === 'string' ? raw.file.trim() : '';
+    return file && nodePath.isAbsolute(file) ? { value: file } : { problem: 'is not an absolute file path' };
   }
   if (key === 'opinions') {
     const known = listOpinions();

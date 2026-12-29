@@ -97,14 +97,18 @@ test('show names the source of each setting, and validate reports problems of bo
   assert.deepEqual(settings, {
     mode: { value: 'active', source: project },
     role: { value: 'chat', source: 'default' },
+    preset: { value: 'default', source: 'default' },
     notices: { value: 'on', source: 'default' },
     capture_events: { value: 'off', source: 'default' },
     review_shell: { value: 'off', source: 'default' },
     model_profiles: { value: null, source: 'default' },
+    behavioral_profiles: { value: null, source: 'default' },
     opinions: { value: ['test-first'], source: path },
     review_model: { value: 'acme/one', source: path },
     second_look_model: { value: null },
     witness_models: { value: [] },
+    spec_verifier: { value: null, source: 'default' },
+    spec_verifier_model: { value: null, source: 'default' },
     disabled_rules: { value: ['edit-mismatch', 'batch-calls', 'gone-rule-of-old'], source: { 'edit-mismatch': project, 'batch-calls': path, 'gone-rule-of-old': path } },
     stacks: { value: ['go'], source: project },
   });
@@ -119,13 +123,34 @@ test('show names the source of each setting, and validate reports problems of bo
   for (const problem of [/"opinions"/, /"extra"/, /mode/]) assert.ok(bad.problems.some((text) => problem.test(text)), String(problem));
 });
 
-test('set saves event capture and model profiles, and refuses a value that a session would ignore', (t) => {
+test('set saves event capture, profiles, preset and spec verifier, and refuses values a session would ignore', (t) => {
   const { run, read } = workspace(t);
   run(['set', 'capture_events', 'on']);
   run(['set', 'review_shell', 'on']);
+  run(['set', 'preset', 'quiet']);
+  run(['set', 'spec_verifier', 'intake']);
+  run(['set', 'spec_verifier_model', 'self:low']);
+  run(['set', 'behavioral_profiles', '/private/traits.json']);
   run(['set', 'model_profiles', '{"file": "/private/profiles.json", "context": "exact"}']);
-  assert.deepEqual(read(), { capture_events: 'on', review_shell: 'on', model_profiles: { file: '/private/profiles.json', context: 'exact' } });
-  for (const [key, value] of [['capture_events', '1'], ['review_shell', 'true'], ['model_profiles', '/private/profiles.json'], ['model_profiles', '{"file": "profiles.json", "context": "exact"}']]) {
+  assert.deepEqual(read(), {
+    capture_events: 'on',
+    review_shell: 'on',
+    preset: 'quiet',
+    spec_verifier: 'intake',
+    spec_verifier_model: 'self:low',
+    behavioral_profiles: '/private/traits.json',
+    model_profiles: { file: '/private/profiles.json', context: 'exact' },
+  });
+  for (const [key, value] of [
+    ['capture_events', '1'],
+    ['review_shell', 'true'],
+    ['preset', 'loud'],
+    ['spec_verifier', 'bogus'],
+    ['spec_verifier_model', 'bad-model'],
+    ['behavioral_profiles', 'traits.json'],
+    ['model_profiles', '/private/profiles.json'],
+    ['model_profiles', '{"file": "profiles.json", "context": "exact"}'],
+  ]) {
     assert.throws(() => run(['set', key, value]), new RegExp(key));
   }
 });

@@ -60,7 +60,7 @@ import {
   getCustomBehavioralOverrides, resolveBehavioralProfile, resolveFamilyPolicy, setCustomBehavioralOverrides,
 } from '../config/family-policy.mjs';
 import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
-import { describeGuards } from '../config/builtin-guards.mjs';
+import { describeGuards, resolveQuietBuildDisabledRules } from '../config/builtin-guards.mjs';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
@@ -579,13 +579,17 @@ function makeRecordStore(flags, repoPath) {
 }
 
 /** The settings of a session and where each comes from. The rules below show the stacks and the disabled rules. */
-function formatSettings({ mode, role, opinions, models, sources, warnings, notes, userConfigPath }) {
+function formatSettings({ mode, role, preset, specVerifier, specVerifierModel, opinions, models, sources, warnings, notes, userConfigPath }) {
   const where = !userConfigPath ? 'off' : existsSync(userConfigPath) ? userConfigPath : `${userConfigPath} (not created)`;
   const chosen = Object.entries({ review: models.review, 'second look': models.secondLook, witness: models.witness })
     .map(([check, model], i) => model && `${check} ${model} (${sources.models[['review', 'secondLook', 'witness'][i]]})`).filter(Boolean);
+  if (specVerifier) {
+    chosen.push(`spec verifier ${specVerifier}:${specVerifierModel ?? 'self'} (${sources.specVerifier})`);
+  }
+  const presetPart = preset && preset !== 'default' ? `, preset ${preset} (${sources.preset})` : '';
   return [
     `User config: ${where}`,
-    `Settings: mode ${mode} (${sources.mode}), role ${role} (${sources.role}), stacks from ${sources.stacks}`,
+    `Settings: mode ${mode} (${sources.mode}), role ${role} (${sources.role})${presetPart}, stacks from ${sources.stacks}`,
     ...(opinions.length ? [`Opinions: ${opinions.join(', ')} (${sources.opinions})`] : []),
     ...(chosen.length ? [`Models for checks: ${chosen.join(', ')}`] : []),
     ...warnings.map((warning) => `Warning: ${warning}.`),
@@ -623,19 +627,24 @@ function cmdExplain(flags, io) {
   const headless = adapterId !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
   const checkout = checkoutRoot(repoPath);
+  const settings = resolveSessionConfig({
+    adapterId, cwd: repoPath, checkout, cliFlags: { stacks: flags.stack?.join(',') },
+  });
   const previous = getCustomBehavioralOverrides();
   try {
-    loadBehavioralProfileOverrides(checkout, process.env, message => io.stderr(message + '\n'));
-    return explainWithProfiles(flags, io, adapterId, repoPath, checkout);
+    loadBehavioralProfileOverrides(
+      checkout,
+      process.env,
+      message => io.stderr(message + '\n'),
+      { filePath: settings.behavioralProfiles },
+    );
+    return explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings);
   } finally {
     setCustomBehavioralOverrides(previous);
   }
 }
 
-function explainWithProfiles(flags, io, adapterId, repoPath, checkout) {
-  const settings = resolveSessionConfig({
-    adapterId, cwd: repoPath, checkout, cliFlags: { stacks: flags.stack?.join(',') },
-  });
+function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings) {
   const { stacks } = settings;
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
@@ -660,14 +669,21 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout) {
   const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered, settings);
   const { capabilities, adapterRules } = adapter;
   const packs = ['opencode', 'opencode2', 'kilo'].includes(adapter.id) ? optionalShippedStacks(discovered.packs, packsDir) : discovered.packs;
+  const effectiveDisabled = settings.preset === 'quiet'
+    ? resolveQuietBuildDisabledRules(packs, settings.disabledRules)
+    : settings.disabledRules;
   const resolution = resolvePacks(packs, {
     registry,
     capabilities,
     trustStore,
     repoPath,
     interactive: false,
-    disabledRules: [...settings.disabledRules, ...Object.keys(adapterRules)],
-    disabledRulesSource: (id) => Object.hasOwn(adapterRules, id) ? 'adapter' : settings.disabledRulesSource(id),
+    disabledRules: [...effectiveDisabled, ...Object.keys(adapterRules)],
+    disabledRulesSource: (id) => Object.hasOwn(adapterRules, id)
+      ? 'adapter'
+      : settings.disabledRules.includes(id)
+        ? settings.disabledRulesSource(id)
+        : `preset (${settings.sources.preset})`,
     builtInRules: BUILT_IN_RULES[adapter.id] ?? adapterRules,
     disabledAutomaticRules: { codex: CODEX_BUILT_IN_RULES, agy: AGY_BUILT_IN_RULES, omp: OMP_BUILT_IN_RULES, cursor: CURSOR_BUILT_IN_RULES, cline: CLINE_BUILT_IN_RULES, strix: STRIX_BUILT_IN_RULES }[adapter.id],
     model,
@@ -703,7 +719,7 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout) {
   }).map(({ rule, pack_id, pack_digest, profileModel }) =>
     ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));
 
-  const guards = describeGuards({ adapterId, model, disabledRules: settings.disabledRules });
+  const guards = describeGuards({ adapterId, model, disabledRules: effectiveDisabled });
   const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model) : null;
   const behavioralProfile = flags.model ? resolveBehavioralProfile(flags.model) : null;
   if (flags.json) {
@@ -720,7 +736,10 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout) {
           repo_path: discovered.repo_path,
           config_path: discovered.config_path,
           settings: {
-            mode: settings.mode, role: settings.role, opinions: settings.opinions, models: settings.models,
+            mode: settings.mode, role: settings.role, preset: settings.preset,
+            opinions: settings.opinions, models: settings.models,
+            spec_verifier: settings.specVerifier, spec_verifier_model: settings.specVerifierModel,
+            behavioral_profiles: settings.behavioralProfiles,
             sources: settings.sources, user_config_path: settings.userConfigPath,
             warnings: settings.warnings, notes: settings.notes,
           },

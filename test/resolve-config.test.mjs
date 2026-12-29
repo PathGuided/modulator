@@ -35,13 +35,33 @@ test('a flag comes before the files, and an empty flag turns saved opinions and 
   assert.deepEqual(resolve({ useUserConfig: false }).opinions, []);
 });
 
-test('event capture and model profiles come from the user config only', t => {
+test('event capture, model profiles, behavioral profiles, preset and spec verifier resolve cleanly', t => {
   const profiles = { file: '/private/profiles.json', context: 'exact' };
-  const { resolve, path } = workspace(t, { user: { capture_events: 'on', model_profiles: profiles } });
+  const { resolve, path } = workspace(t, {
+    user: {
+      capture_events: 'on',
+      model_profiles: profiles,
+      behavioral_profiles: '/private/traits.json',
+      preset: 'quiet',
+      spec_verifier: 'intake',
+      spec_verifier_model: 'other/verifier:low',
+    },
+  });
   const config = resolve();
-  assert.deepEqual([config.captureEvents, config.modelProfiles, config.sources.captureEvents], [true, profiles, path]);
+  assert.deepEqual(
+    [config.captureEvents, config.modelProfiles, config.behavioralProfiles, config.preset, config.specVerifier, config.specVerifierModel, config.sources.captureEvents],
+    [true, profiles, '/private/traits.json', 'quiet', 'intake', 'other/verifier:low', path],
+  );
+  const overridden = resolve({
+    cliFlags: { preset: 'default', specVerifier: 'off', behavioralProfiles: '' },
+  });
+  assert.deepEqual([overridden.preset, overridden.specVerifier, overridden.behavioralProfiles], ['default', null, null]);
+  assert.throws(() => resolve({ cliFlags: { preset: 'loud' } }), /Invalid preset/);
+  assert.throws(() => resolve({ cliFlags: { specVerifier: 'bogus' } }), /Invalid spec verifier/);
+  assert.throws(() => resolve({ cliFlags: { specVerifierModel: 'bad' } }), /Invalid spec verifier model/);
+  assert.throws(() => resolve({ cliFlags: { behavioralProfiles: 'relative.json' } }), /Invalid behavioral profiles path/);
   const none = workspace(t).resolve();
-  assert.deepEqual([none.captureEvents, none.modelProfiles], [false, null]);
+  assert.deepEqual([none.captureEvents, none.modelProfiles, none.behavioralProfiles, none.preset, none.specVerifier, none.specVerifierModel], [false, null, null, 'default', null, null]);
 });
 
 test('the mode of the project comes before the one of the user, and a mode that does not exist is an error', t => {

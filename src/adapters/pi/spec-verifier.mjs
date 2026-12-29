@@ -1,4 +1,4 @@
-// Opt-in Spec-First Executable Finish Verifier (`PI_MODULATOR_AB_VERIFIER`).
+// Opt-in Spec-First Executable Finish Verifier (`spec_verifier` in user config or `--modulator-spec-verifier`).
 //
 // Intake authors probes from the starting commit and task during Turn 0. Finish authors
 // probes from the task and a disposable copy of the candidate, including uncommitted edits.
@@ -13,6 +13,7 @@ import { realpathSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { resolveBehavioralProfile } from '../../config/family-policy.mjs';
+import { isWitnessReference } from '../../config/user-config.mjs';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { limitTo } from './deadline.mjs';
 import { clipText, resolveExternalBaseDir } from './isolated-review.mjs';
@@ -48,18 +49,29 @@ export const GENERIC_RECHECK_PROMPT = [
 const RE_CARVEOUT_TOKEN = /\b(?:except|unless|provided\s+that|only\s+(?:when|if)|however,\s+when)\b/i;
 
 /**
- * Read opt-in verifier settings from `env`. Default is `null` (disabled, zero runtime overhead).
+ * Normalize opt-in verifier configuration (`{ mode, model }` or mode string).
+ * Default is `null` (disabled, zero runtime overhead).
  */
-export function resolveSpecVerifierConfig(env = process.env) {
-  const rawMode = env?.PI_MODULATOR_AB_VERIFIER?.trim().toLowerCase() || null;
-  if (!rawMode) return null;
+export function resolveSpecVerifierConfig(config = null) {
+  if (!config) return null;
+  const rawMode = typeof config === 'string'
+    ? config.trim().toLowerCase()
+    : String(config.mode ?? config.specVerifier ?? '').trim().toLowerCase();
+  if (!rawMode || rawMode === 'off' || rawMode === 'none') return null;
   if (!VERIFIER_MODES.has(rawMode)) {
     throw new Error(
-      `Invalid PI_MODULATOR_AB_VERIFIER "${env.PI_MODULATOR_AB_VERIFIER}". Expected one of: ${[...VERIFIER_MODES].join(', ')}.`,
+      `Invalid spec_verifier "${rawMode}". Expected one of: ${[...VERIFIER_MODES].join(', ')}.`,
     );
   }
-  const modelReference = env?.PI_MODULATOR_AB_VERIFIER_MODEL?.trim() || 'self';
-  return { mode: rawMode, modelReference };
+  const rawModel = typeof config === 'object'
+    ? String(config.model ?? config.modelReference ?? config.specVerifierModel ?? '').trim()
+    : '';
+  if (rawModel && !isWitnessReference(rawModel)) {
+    throw new Error(
+      `Invalid spec_verifier_model "${rawModel}". Expected provider/model[:thinking] or self[:thinking].`,
+    );
+  }
+  return { mode: rawMode, modelReference: rawModel || 'self' };
 }
 
 function normalizeForEntailment(text) {
