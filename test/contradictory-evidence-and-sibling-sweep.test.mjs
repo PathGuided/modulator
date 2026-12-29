@@ -791,3 +791,119 @@ test('head-package-gate-lock blocks gateproj/mix.exs from satisfying Elixir veri
   const fin = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
   assert.equal(fin.accepted, true);
 });
+
+test('bootstrap bin/elixir failure followed by production fix and passing rerun resolves in contradictory-evidence ledger before isolated review', async (t) => {
+  const { outer, cwd, scratchDir, stateDir, write } = makeGitProject(t, {
+    'bin/elixir': '#!/bin/sh\nexit 0\n',
+    'lib/mix/mix.exs': 'defmodule Mix.MixProject do\n  use Mix.Project\n  def project, do: [app: :mix, version: "1.18.0"]\nend\n',
+    'lib/mix/lib/mix/dep.ex': 'defmodule Mix.Dep do\n  def policy, do: :broken\nend\n',
+    'lib/mix/test/test_helper.exs': 'ExUnit.start()\n',
+    'lib/mix/test/mix/dep_test.exs': 'defmodule Mix.DepTest do\n  use ExUnit.Case\nend\n',
+  });
+  chmodSync(join(cwd, 'bin/elixir'), 0o755);
+
+  const fakeBin = join(outer, 'bin');
+  mkdirSync(fakeBin, { recursive: true });
+  writeFileSync(join(fakeBin, 'mix'), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(fakeBin, 'mix'), 0o755);
+  const origPath = process.env.PATH;
+  process.env.PATH = `${fakeBin}:${origPath}`;
+  t.after(() => {
+    process.env.PATH = origPath;
+  });
+
+  const registry = createDefaultRegistry();
+  const trustStore = createTrustStore({ stateDir });
+  let reviewAuditBlock = null;
+  let reviewSnap = null;
+  let controller = null;
+  const adapter = createPiAdapter({
+    cwd,
+    scratchDir,
+    registry,
+    allowReviewCalls: true,
+    reviewRunner: async ({ remainingGaps }) => {
+      reviewSnap = controller.evaluateContradictoryEvidence({ remainingGaps });
+      reviewAuditBlock = formatContradictoryEvidenceAuditBlock(reviewSnap);
+      return { verdict: 'pass', findings: [] };
+    },
+  });
+  const discovered = discoverPacks({ repoPath: cwd, stacks: ['elixir'], detectStacks: false, registry });
+  const resolved = resolvePacks(discovered.packs, {
+    registry,
+    capabilities: adapter.getCapabilities(),
+    trustStore,
+    repoPath: cwd,
+    model: 'meta/muse-ember-1.1',
+    sessionId: 'elixir-bootstrap-repair-test',
+  });
+  const engine = createEngine({
+    ...enginePackOptions(discovered, resolved),
+    registry,
+    capabilities: adapter.getCapabilities(),
+  });
+  controller = createPiHookController({
+    adapter,
+    engine,
+    cwd,
+    scratchDir,
+    role: 'build',
+    mode: 'active',
+    observeElixir: true,
+  });
+  await controller.onSessionStart(
+    {
+      session_id: 'elixir-bootstrap-repair-test',
+      role: 'build',
+      mode: 'active',
+      model: 'meta/muse-ember-1.1',
+      allowReviewCalls: true,
+    },
+    { cwd },
+  );
+
+  const bootCmd = 'bin/elixir -r lib/mix/test/test_helper.exs lib/mix/test/mix/dep_test.exs';
+
+  // 1. Failing bootstrap Elixir check
+  const failBoot = { toolName: 'bash', toolCallId: 'b1', input: { command: bootCmd } };
+  await controller.onToolCall(failBoot);
+  await controller.onToolResult({
+    ...failBoot,
+    isError: true,
+    exitCode: 1,
+    content: [{ type: 'text', text: '  1) test policy (Mix.DepTest)\n2 tests, 1 failure' }],
+  });
+
+  // 2. Production source fix
+  const fixDep = {
+    toolName: 'edit',
+    toolCallId: 'b2',
+    input: { path: 'lib/mix/lib/mix/dep.ex', oldText: ':broken', newText: ':allow' },
+  };
+  await controller.onToolCall(fixDep);
+  write('lib/mix/lib/mix/dep.ex', 'defmodule Mix.Dep do\n  def policy, do: :allow\nend\n');
+  await controller.onToolResult({ ...fixDep, isError: false, content: [{ type: 'text', text: 'ok' }] });
+
+  // 3. Passing rerun of the exact same bootstrap Elixir command
+  const passBoot = { toolName: 'bash', toolCallId: 'b3', input: { command: bootCmd } };
+  await controller.onToolCall(passBoot);
+  await controller.onToolResult({
+    ...passBoot,
+    isError: false,
+    exitCode: 0,
+    content: [{ type: 'text', text: '2 tests, 0 failures' }],
+  });
+
+  assert.equal(
+    engine.getOpenObligations('elixir-bootstrap-repair-test').some((o) => o.rule_id === 'elixir-compile-and-test-before-finish'),
+    false,
+  );
+
+  // 4. Finish attempt runs isolated review cleanly without holding or reporting evaded_by_selector_narrowing
+  const fin = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+  assert.equal(fin.accepted, true);
+  assert.ok(reviewSnap, 'isolated review should run');
+  assert.equal(reviewSnap.byDisposition.resolved_by_prod_fix.length, 1);
+  assert.equal(reviewSnap.byDisposition.evaded_by_selector_narrowing.length, 0);
+  assert.equal(reviewAuditBlock, '');
+});

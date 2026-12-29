@@ -3418,6 +3418,14 @@ export function captureObservationsForEvent({
       command.trim() === tsContext.pendingEsmError.originalCommand,
   );
 
+  const isElixirCheck = Boolean(
+    eventType === 'tool_result' &&
+      tool === 'bash' &&
+      command &&
+      elixirContext &&
+      isMixCheck(command, cwd),
+  );
+
   const pathInCheckout = !path || (cwd ? resolveInsideCheckout(cwd, path).ok : false);
 
   const needsGit =
@@ -3425,7 +3433,12 @@ export function captureObservationsForEvent({
     eventType === 'start' ||
     (eventType === 'tool_result' &&
       ((['edit', 'write'].includes(tool) && !isError && pathInCheckout) ||
-        (tool === 'bash' && (isGitDiffCommand(command) || Boolean(cmdAnalysis) || Boolean(powerShellMix) || isPendingEsmRerun)))) ||
+        (tool === 'bash' &&
+          (isGitDiffCommand(command) ||
+            Boolean(cmdAnalysis) ||
+            Boolean(powerShellMix) ||
+            isPendingEsmRerun ||
+            isElixirCheck)))) ||
     (eventType === 'finish' && finishStatus === 'attempt' && (role === 'build' || role === 'review'));
 
   if (needsGit && cwd) {
