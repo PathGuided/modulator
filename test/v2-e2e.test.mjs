@@ -3312,7 +3312,8 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
   );
 });
 
-test('isolated review receives certification evidence only for the current matrix', async t => {
+// node --test --test-name-pattern='isolated review receives certification evidence' test/v2-e2e.test.mjs
+test('isolated review receives certification evidence only for the current matrix and keeps obligations submitted after editing', async t => {
   const testFile = 'test/routes.test.mjs';
   const command = 'node --test ' + testFile;
   const replacement = ['modulator_artifact', { kind: 'matrix', payload: JSON.stringify({
@@ -3347,6 +3348,8 @@ test('isolated review receives certification evidence only for the current matri
     for (const result of run.toolResults) assert.equal(result.isError, false, result.firstText);
     const prompt = reviewers.reviews()[0].prompt;
     assert.equal(prompt.includes("test('rejects empty route'"), !replace);
+    assert.match(prompt, /Reject empty routes.*"empty route"/);
+    assert.doesNotMatch(prompt, /pre-edit verification obligations|when the specification was first read|before any implementation/i);
     assert.doesNotMatch(prompt, /superseded_by REQ-2/);
   }
 });
