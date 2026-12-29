@@ -9,7 +9,7 @@
 
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { exitCodeProves, splitShellCommand } from './shell-command.mjs';
+import { exitCodeProves, parseShellCommand, splitShellCommand } from './shell-command.mjs';
 
 export const JUNIOR_PROTOCOL_SCHEMA_VERSION = 'pi-modulator-junior-protocol/v1';
 export const DEFAULT_MIN_SPEC_CHARS = 4000;
@@ -345,6 +345,43 @@ function normalizeCaseLabel(text) {
   return String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+// Only infer exclusions for one static invocation. Unknown flags can consume
+// the next word or change the arguments forwarded to the test binary.
+function literalGoRunFilter(command, cwd) {
+  if (typeof command !== 'string' || !command.includes('-run')) return null;
+  const segments = parseShellCommand(command, cwd)?.segments;
+  if (segments?.length !== 1) return null;
+  const [{ tokens, expands, dynamicPath, filters, masked }] = segments;
+  if (expands || dynamicPath || filters.length || masked) return null;
+  const start = tokens.findIndex(word => !/^[A-Za-z_]\w*=/.test(word));
+  if (tokens[start] !== 'go' || tokens[start + 1] !== 'test') return null;
+  let filter;
+  for (let i = start + 2; i < tokens.length; i++) {
+    const arg = tokens[i];
+    if (!arg.startsWith('-') || /^-(?:race|v|json|short|failfast)$/.test(arg)) continue;
+    if (/^-(?:count|timeout|mod|tags|p|parallel|vet)(?:=|$)/.test(arg)) {
+      if (!arg.includes('=')) i++;
+      continue;
+    }
+    if (filter !== undefined || !/^-run(?:=|$)/.test(arg)) return null;
+    filter = arg === '-run' ? tokens[++i] : arg.slice(5);
+  }
+  const parts = filter?.split('/');
+  return parts?.every(part => /^\^?[\w-]+\$?$/.test(part) || part === '^$') ? parts : null;
+}
+
+function goRunExcludes(parts, name) {
+  if (!parts || !/^Test(?:[A-Z0-9_]\w*)?(?:\/[\w-]+)*$/.test(name)) return false;
+  // Go runs parents to discover matching subtests. Compare only shared levels.
+  const levels = name.split('/');
+  return parts.some((part, i) => {
+    if (i >= levels.length) return false;
+    const literal = part.replace(/^\^|\$$/g, '');
+    if (part.startsWith('^')) return part.endsWith('$') ? levels[i] !== literal : !levels[i].startsWith(literal);
+    return part.endsWith('$') ? !levels[i].endsWith(literal) : !levels[i].includes(literal);
+  });
+}
+
 function stripLeadingEnvAssignments(segment) {
   return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
 }
@@ -378,7 +415,8 @@ function commandMatchesObserved(claimedCmd, observedCommands) {
  *   - normalize single edge cases, `edge_case_tests` aliases, and passing status aliases before storage;
  *   - when `cwd` and `matrixRows` are supplied, verify each matrix edge case maps to a real test file
  *     and test name on disk; when `observedPassingCommands` is supplied, verify `last_run_command`
- *     matches an observed passing command in this session.
+ *     matches an observed passing command in this session. Reject named Go cases
+ *     excluded by a literal -run selector.
  */
 export function checkProtocolArtifact(
   kind,
@@ -479,6 +517,7 @@ export function checkProtocolArtifact(
           return;
         }
         const validCases = new Set();
+        const goFilter = literalGoRunFilter(entry.last_run_command, cwd);
         for (let j = 0; j < claimed.length; j += 1) {
           const vc = claimed[j];
           const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
@@ -505,6 +544,10 @@ export function checkProtocolArtifact(
           }
           if (!testNamePresentInSource(fileText, testName)) {
             issues.push(`requirement ${entry.req_id} verified_cases[${j}] test_name (${JSON.stringify(testName)}) was not found in ${testFile}`);
+            continue;
+          }
+          if (testFile.endsWith('_test.go') && goRunExcludes(goFilter, testName)) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] last_run_command -run filter (${goFilter.join('/')}) excludes ${testName}`);
             continue;
           }
           validCases.add(normalizeCaseLabel(label));

@@ -653,6 +653,56 @@ test('evidence-linked certification verifies matrix edge cases on disk and obser
   }
 });
 
+// node --test --test-name-pattern='certification rejects Go' test/engine-build-review.test.mjs
+test('certification rejects Go cases excluded by a literal -run filter', (t) => {
+  const cwd = makeTempDir();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, 'store_test.go'), [
+    'package store',
+    'import "testing"',
+    'func TestRead(t *testing.T) {}',
+    'func TestWrite(t *testing.T) {',
+    '  t.Run("empty key", func(t *testing.T) {})',
+    '  t.Run("duplicate", func(t *testing.T) {})',
+    '}',
+  ].join('\n'));
+  const certify = (command, name) => {
+    const doc = JSON.parse(makeValidCertificationPayload());
+    doc.verified_requirements = [{
+      ...doc.verified_requirements[0],
+      last_run_command: command,
+      verified_cases: [{ case: 'store', test_file: 'store_test.go', test_name: name }],
+    }];
+    return checkProtocolArtifact('certification', JSON.stringify(doc), { cwd, observedPassingCommands: [command] });
+  };
+  for (const [command, name] of [
+    ["go test . -run 'TestRead'", 'TestWrite'],
+    ['go test . -run "^TestRead$"', 'TestWrite'],
+    ["CGO_ENABLED=0 go test -count 1 . -run='^$'", 'TestWrite'],
+    ['go test -run=^Write .', 'TestWrite'],
+    ["go test -run 'Test$' .", 'TestWrite'],
+    ["go test -race -count=1 . -run='^TestWrite$/^duplicate$'", 'TestWrite/empty_key'],
+    ['go test . -run="^TestWrite$/^duplicate$"', 'TestWrite/empty_key'],
+  ]) {
+    const result = certify(command, name);
+    assert.equal(result.ok, false, command);
+    assert.match(result.summary, /-run.*excludes.*TestWrite/);
+  }
+  for (const [command, name] of [
+    ['go test . -run rit', 'TestWrite'],
+    ["go test . -run='^TestWrite$'", 'TestWrite/empty_key'],
+    ["go test . -run '^TestWrite$/^empty_key$'", 'TestWrite'],
+    ['go test . -run Write/empty', 'TestWrite/empty_key'],
+    ["go test . -run 'Test(Read|Other)'", 'TestWrite'],
+    ['go test . -args -run TestRead', 'TestWrite'],
+    ['go test . -run TestRead $FLAGS', 'TestWrite'],
+    ['go test . -run "^TestRead$" "$FLAGS"', 'TestWrite'],
+    ['go test . -run TestRead && go test . -run TestWrite', 'TestWrite'],
+  ]) {
+    assert.equal(certify(command, name).ok, true, command);
+  }
+});
+
 // node --test --test-name-pattern='certification credits' test/engine-build-review.test.mjs
 test('certification credits only shell segments whose success follows from the exit status', () => {
   const certify = (observed, claimed = 'npm test') => checkProtocolArtifact('certification', JSON.stringify({

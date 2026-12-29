@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Certification rejects a named Go test or subtest when a simple `go test -run` filter excluded it, even if the command passed and the name appears in the test file.
 - The pytest finish refusal now explains when to rerun failed selections and when a full pass is required, even if other tests passed.
 - The scorecard now counts one response when a reviewer reassesses findings and keeps enough blockers to trigger the same triage rule again.
 - Pi now counts passing Node tests when a shell command saves the exit status, shows the end of an external log and exits with the saved status.
