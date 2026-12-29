@@ -60,3 +60,10 @@ export {
   buildWorkbenchManifest,
   provisionWorkbenchDir,
 } from './workbench-falsifier.mjs';
+
+export {
+  buildCallerFrameMutationNote,
+  buildUnverifiedCallerReferenceTestNote,
+  detectCallerFrameMutationHazards,
+  hasRetainedCallerReferenceTest,
+} from './caller-frame-guard.mjs';

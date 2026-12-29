@@ -94,6 +94,10 @@ import { buildTimeoutLivenessNote } from './timeout-liveness-triage.mjs';
 import { buildCharnovOscillationSnapshot } from './charnov-oscillation-reset.mjs';
 import { buildCrossClauseReuseNote } from './cross-clause-reuse-check.mjs';
 import {
+  buildCallerFrameMutationNote,
+  buildUnverifiedCallerReferenceTestNote,
+} from './caller-frame-guard.mjs';
+import {
   WORKBENCH_MANIFEST_MARK,
   buildCompactionWorkbenchBlock,
   buildWorkbenchFalsificationNote,
@@ -113,6 +117,7 @@ const EDIT_GUARDS = Object.entries({
   'acquire-release-guard': (cwd, path, _, next) => buildAcquireReleaseExitNote(cwd, path, next),
   'dimensional-guard': buildDimensionalSeamNote,
   'hoare-shared-guard': (cwd, path, _, next) => buildHoareSharedMutableNote(cwd, path, next),
+  'caller-frame-mutation-guard': buildCallerFrameMutationNote,
   'sink-taint-guard': buildCrossFileSinkTaintNote,
   'gray-async-toctou-guard': buildGrayAsyncToctouNote,
 });
@@ -1927,6 +1932,14 @@ export function createPiHookController({
           });
           for (const name of note?.classes ?? []) reportedReuseClasses.add(name);
           return note;
+        });
+        addGuardNote(allNotes, 'caller-frame-mutation-guard', () => {
+          if (!ranTests(true)) return null;
+          return buildUnverifiedCallerReferenceTestNote({
+            cwd: sessionCwd,
+            editedSources: [...allSessionEditedPaths],
+            workbenchDir: getWorkbenchDir(),
+          });
         });
         addGuardNote(allNotes, 'workbench-compaction-bridge', () => {
           if (!ranTests(true)) return null;
