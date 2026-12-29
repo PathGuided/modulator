@@ -1,0 +1,49 @@
+{
+  "id": "ember-negative-space-referents",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Negative-Space Partition & Referential Boundary Falsification (Thomas J. Ostrand & Marc J. Balcer 1988 The Category-Partition Method for Specifying and Generating Functional Tests, CACM 31(6); Glenford J. Myers 1979 The Art of Software Testing; Karl Popper 1959 Conjectures and Refutations)",
+  "mechanism": "Detects two-stage syntax-validation + entity-lookup resolver modules in <3ms ($0-LLM) and inspects passing test suites for single-bucket negative testing (where tests only assert happy-path + 1 malformed-syntax failure classification without pairing syntactically valid nonexistent, tombstoned, or dangling referents), surfacing [modulator: missing-negative-space-referent-twin] and holding finish at most once until distinct syntactic vs semantic-referent failure classifications are asserted.",
+  "hypothesis": "Higher multi-file resolver build pass rates on prolific happy-path sprinter builders (Muse Ember 1.1) by requiring paired negative-space twin tests—(a) syntactically malformed identifier vs (b) syntactically well-formed identifier referencing a nonexistent, deleted/revoked, or dangling semantic entity—exposing conflated exit/status codes, prototype-key leaks, and null/dangling dereference crashes without upfront prompt token bloat.",
+  "trigger": "Deterministic $0-LLM (<3ms) post-test inspection firing when node --test exits 0 on a workspace containing a two-stage grammar+store resolver with >=2 distinct failure codes while non-baseline tests assert <2 distinct failure classifications.",
+  "arms": {
+    "stock-build-loop": "Standard multi-turn 12-file ESM build loop with read_file, grep_files, edit_file, native node --test execution, and finish, with zero negative-space testing prose or runtime guards.",
+    "upfront-negative-space-prose": "Appends an upfront system-prompt testing instruction telling the builder to exercise inputs that are structurally/syntactically valid but semantically invalid (well-formed identifiers referencing nonexistent, deleted, revoked, or dangling entities) and verify distinct status/error handling from malformed syntax.",
+    "negative-space-twin-advisory": "Non-blocking $0-LLM (<3ms) post-passing-test [modulator: missing-negative-space-referent-twin] diagnostic naming the missing syntactically-valid/semantically-nonexistent failure classifications without holding finish.",
+    "negative-space-twin-witness-gate": "$0-LLM (<3ms) post-passing-test [modulator: missing-negative-space-referent-twin] diagnostic plus a 1-shot pre-finish [modulator: negative-space-referent-hold] gate requiring paired malformed-syntax vs well-formed-nonexistent/dangling referent assertions."
+  },
+  "primary": [
+    "stock-build-loop",
+    "negative-space-twin-witness-gate"
+  ],
+  "tasks": [
+    "content-cas-oid-inspector",
+    "semver-package-channel-resolver",
+    "json-pointer-patch-navigator",
+    "jwt-kid-keyset-verifier",
+    "urn-policy-principal-authorizer",
+    "cron-timezone-schedule-evaluator",
+    "graphql-fragment-spread-validator",
+    "db-foreign-key-batch-importer",
+    "uri-route-param-dispatcher",
+    "docker-digest-manifest-puller"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122941,
+  "settings": "Pinned single-provider OpenRouter route (meta for meta/muse-ember-1.1 with strict:false and allow_fallbacks=false), reasoning effort=high, temperature=0.2, max_tokens=16384, <=14 multi-turn build turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.025,
+    "maxExtraMeanMs": 60000
+  },
+  "source": "Modulator b6025668 Opus-vs-workhorse falsification analysis (Git malformed OID vs syntactically valid nonexistent OID and Conan valid vs invalid consumer/upstream references), Study 4 of the 4-study falsification program.",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace, happy+malformed-syntax probe, and negative-space semantic-referent oracle (nonexistent, tombstoned/revoked, dangling-target, and cross-scope referents), with zero protected baseline test modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.025, and extraMeanMs <= 60000ms; retire on net regression or >1 loss; otherwise hold. Advance triggers a linked follow-up verification trial on deepseek/deepseek-flash.",
+  "limits": "Evaluated on 10 unrelated 12-file Node.js v24 ESM resolver/validator services across 40 paired multi-turn episodes on meta/muse-ember-1.1 (with linked deepseek/deepseek-flash verification if promising)."
+}

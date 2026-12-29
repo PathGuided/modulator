@@ -1,0 +1,50 @@
+{
+  "id": "ember-compositional-invariant-retention",
+  "follows": "compositional-lifecycle-falsifier/ember-compositional-lifecycle",
+  "design": "prospective",
+  "stage": "build",
+  "field": "State-Transition & Invariant-Retention Compositional Falsification (Tsun S. Chow 1978 Testing Software Design Modeled by Finite-State Machines, IEEE TSE SE-4(3); Koen Claessen & John Hughes 2000 QuickCheck State-Machine Trace Composition, ICFP; Karl Popper 1959 Conjectures and Refutations)",
+  "mechanism": "Upgrades the $0-LLM (<3ms) compositional lifecycle falsifier to require post-rollback Phase-1 baseline-invariant retention verification alongside retry+commit on a single receiver instance (sync(baseline) -> mutate(draft) -> abort() -> assert.throws(baselineConflict) -> mutate(draft) -> commit()), directly targeting the shared-collaborator baseline-wipe bug exposed on cart-voucher-reprice-cancel-reapply in Trial 1.",
+  "hypothesis": "When collaborator reset helpers carry plausible staging-scoped names (clearHolds, releaseHolds, clearStagedAliases) without prompt-level invariant spoilers, builders routinely wipe Phase-1 refresh/sync state during rollback and miss the bug even with a naive 4-phase retry trace; requiring a post-rollback baseline-invariant falsifier + retry trace on one instance exposes the defect and increases multi-file pass rates on Muse Ember 1.1.",
+  "trigger": "Deterministic $0-LLM (<3ms) post-test phase+invariant scan firing when node --test exits 0 on a workspace with >=3 lifecycle roles on an exported class while 0 test blocks execute sync -> mutate -> abort -> [invariant rejection check + retry mutate] -> commit on a single receiver instance.",
+  "arms": {
+    "stock-build-loop": "Standard multi-turn 12-file ESM build loop with read_file, grep_files, edit_file, native node --test execution, and finish, with zero compositional testing prose or runtime guards.",
+    "upfront-compositional-prose": "Appends an upfront system-prompt testing instruction telling the builder to combine independently specified lifecycle operations (refresh/sync, mutation, rollback/abort, and retry/commit) in a single execution trace on the same instance.",
+    "compositional-trace-advisory": "Non-blocking $0-LLM (<3ms) post-passing-test [modulator: missing-post-rollback-baseline-falsifier] diagnostic prompting a single-instance sync -> mutate -> abort -> baseline-conflict-assertion -> retry -> commit falsifier trace without holding finish.",
+    "compositional-falsifier-gate": "$0-LLM (<3ms) post-passing-test [modulator: missing-post-rollback-baseline-falsifier] diagnostic plus a 1-shot pre-finish [modulator: compositional-falsifier-hold] gate requiring one post-rollback baseline-retention + retry+commit trace on a single instance."
+  },
+  "primary": [
+    "stock-build-loop",
+    "compositional-falsifier-gate"
+  ],
+  "tasks": [
+    "retention-entity-session-rollback",
+    "retention-package-alias-consumer-graph",
+    "retention-quota-ledger-lease-abort",
+    "retention-query-plan-schema-revert",
+    "retention-workflow-saga-rollback",
+    "retention-feature-flag-canary-abort",
+    "retention-stream-offset-abort-replay",
+    "retention-cart-voucher-cancel-reapply",
+    "retention-dns-zone-discard-publish",
+    "retention-auth-session-abort-rotation"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122912,
+  "settings": "Pinned single-provider OpenRouter route (meta for meta/muse-ember-1.1 with strict:false and allow_fallbacks=false), reasoning effort=high, temperature=0.2, max_tokens=16384, <=14 multi-turn build turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.025,
+    "maxExtraMeanMs": 60000
+  },
+  "source": "Follow-up to ember-compositional-lifecycle (where 9/10 tasks had prompt-level invariant spoilers + clearAll-named helpers yielding an 8/10 baseline ceiling, while cart-voucher-reprice-cancel-reapply with clearHolds() failed 0/4 across naive 4-phase traces).",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace, isolated single-phase probe, and cross-phase compositional baseline-retention + retry oracle, with zero protected baseline test modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.025, and extraMeanMs <= 60000ms; retire on net regression or >1 loss; otherwise hold. Advance triggers a linked verification trial on deepseek/deepseek-flash.",
+  "limits": "Evaluated on 10 un-primed 12-file Node.js v24 ESM stateful services across 40 paired multi-turn episodes on meta/muse-ember-1.1."
+}

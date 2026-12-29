@@ -1,0 +1,50 @@
+{
+  "id": "ember-unprimed-corpus-differential",
+  "follows": "corpus-differential-preservation-harness/ember-corpus-differential",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Differential & Metamorphic Corpus Falsification Testing (William M. McKeeman 1998 Differential Testing for Software, Digital Technical Journal 10(1); Tsong Yueh Chen et al. 1998 Metamorphic Testing; Karl Popper 1959 Conjectures and Refutations)",
+  "mechanism": "Detects code/query/config transformation modules in <3ms ($0-LLM) when passing tests only check inline toy strings without sweeping the repository's real multi-construct corpus/* files, and emits a non-blocking post-test [modulator: toy-literal-only-transform-tests] diagnostic (compared against upfront differential prose and a 1-shot blocking gate).",
+  "hypothesis": "Under natural un-primed transformation specifications (where lexical hazards are not telegraphed in the user prompt and corpus/* filenames are not advertised in the opening prompt) and without the single-turn cutoff JS-lexer outlier from Trial 1, the non-blocking $0-LLM [modulator: toy-literal-only-transform-tests] diagnostic drives builders to sweep existing repository corpus/* files, exposing regex/lexer corruption without the turn-cap losses of a blocking finish gate or the +37% output-token bloat of upfront prose.",
+  "trigger": "Deterministic $0-LLM (<3ms) post-test inspection firing when node --test exits 0 on a transformation workspace containing corpus/* files while non-baseline tests sweep <2 corpus files.",
+  "arms": {
+    "stock-build-loop": "Standard multi-turn 12-file ESM build loop with list_files, read_file, grep_files, edit_file, native node --test execution, and finish, with zero differential testing prose or runtime guards.",
+    "upfront-differential-prose": "Appends an upfront system-prompt testing instruction telling the builder to verify behavior preservation across real multi-construct files in the repository rather than only hand-written toy strings.",
+    "corpus-differential-advisory": "Non-blocking $0-LLM (<3ms) post-passing-test [modulator: toy-literal-only-transform-tests] diagnostic pointing the builder to sweep existing multi-construct repository files in corpus/* without holding finish.",
+    "corpus-differential-experiment-gate": "$0-LLM (<3ms) post-passing-test [modulator: toy-literal-only-transform-tests] diagnostic plus a 1-shot pre-finish [modulator: corpus-differential-hold] gate requiring a corpus/* differential sweep."
+  },
+  "primary": [
+    "stock-build-loop",
+    "corpus-differential-advisory"
+  ],
+  "tasks": [
+    "unprimed-esm-import-alias-codemod",
+    "unprimed-sql-positional-to-named-rewriter",
+    "unprimed-jsonc-comment-trailing-comma-stripper",
+    "unprimed-dotenv-variable-interpolation-expander",
+    "unprimed-markdown-heading-slug-toc-rewriter",
+    "unprimed-css-custom-property-theme-inliner",
+    "unprimed-template-html-whitespace-minifier",
+    "unprimed-csv-quoted-column-redactor",
+    "unprimed-ini-section-key-canonicalizer",
+    "unprimed-graphql-query-field-alias-normalizer"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122932,
+  "settings": "Pinned single-provider OpenRouter route (meta for meta/muse-ember-1.1 with strict:false and allow_fallbacks=false), reasoning effort=high, temperature=0.2, max_tokens=16384, <=14 multi-turn build turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.025,
+    "maxExtraMeanMs": 60000
+  },
+  "source": "Follow-up to ember-corpus-differential (where opening prompts advertised corpus/* filenames and userSpec named the lexical traps, yielding a 9/10 stock ceiling with 1 single-turn length cutoff across all 4 arms, while corpus-differential-advisory preserved 9/10 at +1.1% output tokens vs 7/10 on blocking gate and +37.2% output tokens on upfront prose).",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace, toy transformation probe, and multi-construct corpus/* behavior-preservation oracle, with zero protected test/corpus modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.025, and extraMeanMs <= 60000ms; retire on net regression or >1 loss; otherwise hold. Advance triggers a linked verification trial on deepseek/deepseek-flash.",
+  "limits": "Evaluated on 10 un-primed 12-file Node.js v24 ESM transformation tasks across 40 paired multi-turn episodes on meta/muse-ember-1.1."
+}

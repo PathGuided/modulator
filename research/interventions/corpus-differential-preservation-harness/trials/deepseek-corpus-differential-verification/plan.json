@@ -1,0 +1,50 @@
+{
+  "id": "deepseek-corpus-differential-verification",
+  "follows": "corpus-differential-preservation-harness/ember-unprimed-corpus-differential",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Differential & Metamorphic Corpus Falsification Testing (William M. McKeeman 1998 Differential Testing for Software, Digital Technical Journal 10(1); Tsong Yueh Chen et al. 1998 Metamorphic Testing; Karl Popper 1959 Conjectures and Refutations)",
+  "mechanism": "Cross-model DeepSeek V4.1 Flash verification comparing Turn-1 differential corpus reconnaissance (upfront-differential-prose, which gained +2 / -0 on Ember in un-primed Trial 2) against post-test $0-LLM [modulator: toy-literal-only-transform-tests] advisory and 1-shot experiment gate across 10 un-primed transformation workspaces.",
+  "hypothesis": "Because choosing between a shortcut regex and a state-machine lexer is an early architectural commitment (matching the OXC 56,845-rename DeepSeek vs Opus gap), Turn-1 corpus-differential reconnaissance (upfront-differential-prose) and/or post-test $0-LLM corpus discovery improves un-primed transformation pass rates on marathoner DeepSeek V4.1 Flash.",
+  "trigger": "Evaluates Turn-1 differential preservation instruction (primary[1]) alongside deterministic $0-LLM (<3ms) post-test corpus-sweep inspection when node --test exits 0 with <2 repository corpus/* files swept.",
+  "arms": {
+    "stock-build-loop": "Standard multi-turn 12-file ESM build loop with list_files, read_file, grep_files, edit_file, native node --test execution, and finish, with zero differential testing prose or runtime guards.",
+    "upfront-differential-prose": "Appends a Turn-1 system-prompt differential testing rule instructing the builder to verify behavior preservation across real multi-construct files in the repository rather than only hand-written toy strings.",
+    "corpus-differential-advisory": "Non-blocking $0-LLM (<3ms) post-passing-test [modulator: toy-literal-only-transform-tests] diagnostic pointing the builder to sweep existing multi-construct repository files in corpus/* without holding finish.",
+    "corpus-differential-experiment-gate": "$0-LLM (<3ms) post-passing-test [modulator: toy-literal-only-transform-tests] diagnostic plus a 1-shot pre-finish [modulator: corpus-differential-hold] gate requiring a corpus/* differential sweep."
+  },
+  "primary": [
+    "stock-build-loop",
+    "upfront-differential-prose"
+  ],
+  "tasks": [
+    "unprimed-esm-import-alias-codemod",
+    "unprimed-sql-positional-to-named-rewriter",
+    "unprimed-jsonc-comment-trailing-comma-stripper",
+    "unprimed-dotenv-variable-interpolation-expander",
+    "unprimed-markdown-heading-slug-toc-rewriter",
+    "unprimed-css-custom-property-theme-inliner",
+    "unprimed-template-html-whitespace-minifier",
+    "unprimed-csv-quoted-column-redactor",
+    "unprimed-ini-section-key-canonicalizer",
+    "unprimed-graphql-query-field-alias-normalizer"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122933,
+  "settings": "Official DeepSeek API (deepseek/deepseek-flash, https://api.deepseek.com, pin deepseek/official, strict:true, thinking enabled, reasoning_effort=high, requiresReasoningContentOnAssistantMessages=true, max_tokens=16384, peak pricing budgeted), <=14 multi-turn build turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 1.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.035,
+    "maxExtraMeanMs": 90000
+  },
+  "source": "Cross-model DeepSeek verification following ember-unprimed-corpus-differential (where upfront-differential-prose rose 6/10 -> 8/10 vs 5/10 on late post-test advisory on Muse Ember 1.1).",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace, toy transformation probe, and multi-construct corpus/* behavior-preservation oracle, with zero protected test/corpus modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.035, and extraMeanMs <= 90000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluated on 10 un-primed 12-file Node.js v24 ESM transformation tasks across 40 paired multi-turn episodes on official deepseek/deepseek-flash."
+}

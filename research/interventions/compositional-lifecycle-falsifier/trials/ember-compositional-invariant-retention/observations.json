@@ -1,0 +1,5099 @@
+{
+  "planHash": "885b3d316b74a635b3fd85cdd4f23e513d8ad24415c7dd777dceb5920c80881d",
+  "date": "2026-12-29",
+  "outcomes": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-dns-zone-discard-publish",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.00316586,
+      "elapsedMs": 27078,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00316586,
+        "input": 27756,
+        "output": 7850,
+        "reasoningTokens": 4734
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000294512,
+          "input": 1070,
+          "output": 650,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000203204,
+          "input": 1881,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010387,
+          "input": 2218,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001792898,
+          "input": 2725,
+          "output": 4998,
+          "reasoningTokens": 4520
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000156342,
+          "input": 3108,
+          "output": 345,
+          "reasoningTokens": 201
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00033512,
+          "input": 3275,
+          "output": 897,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000093736,
+          "input": 4201,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000050658,
+          "input": 4386,
+          "output": 61,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00013552,
+          "input": 4892,
+          "output": 252,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-query-plan-schema-revert",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.0035160200000000003,
+      "elapsedMs": 30112,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0035160200000000003,
+        "input": 32961,
+        "output": 8777,
+        "reasoningTokens": 5109
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000242078,
+          "input": 1087,
+          "output": 646,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000206984,
+          "input": 1935,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000098806,
+          "input": 2270,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000779788,
+          "input": 2757,
+          "output": 2097,
+          "reasoningTokens": 1970
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000985912,
+          "input": 2979,
+          "output": 2741,
+          "reasoningTokens": 2506
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000105264,
+          "input": 3172,
+          "output": 236,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00069205,
+          "input": 3439,
+          "output": 1884,
+          "reasoningTokens": 612
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000118772,
+          "input": 4683,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000077722,
+          "input": 4960,
+          "output": 123,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000208644,
+          "input": 5679,
+          "output": 403,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-workflow-saga-rollback",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.0023471319999999996,
+      "elapsedMs": 21847,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0023471319999999996,
+        "input": 29071,
+        "output": 5519,
+        "reasoningTokens": 2395
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000291292,
+          "input": 1064,
+          "output": 642,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000174994,
+          "input": 1428,
+          "output": 411,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000119412,
+          "input": 2067,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000910082,
+          "input": 2544,
+          "output": 2487,
+          "reasoningTokens": 2243
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00009619,
+          "input": 2745,
+          "output": 196,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000109092,
+          "input": 2973,
+          "output": 237,
+          "reasoningTokens": 95
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000325834,
+          "input": 3138,
+          "output": 873,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00009117,
+          "input": 4040,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000080782,
+          "input": 4257,
+          "output": 148,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000148284,
+          "input": 4815,
+          "output": 279,
+          "reasoningTokens": 48
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-dns-zone-discard-publish",
+      "arm": "compositional-falsifier-gate",
+      "mark": "P",
+      "usd": 0.0033688099999999994,
+      "elapsedMs": 28803,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0033688099999999994,
+        "input": 62507,
+        "output": 7588,
+        "reasoningTokens": 3223
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000117992,
+          "input": 1010,
+          "output": 282,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000211418,
+          "input": 1789,
+          "output": 418,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00011031,
+          "input": 2310,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000343594,
+          "input": 2660,
+          "output": 895,
+          "reasoningTokens": 750
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000713916,
+          "input": 3034,
+          "output": 1928,
+          "reasoningTokens": 1545
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000653924,
+          "input": 3375,
+          "output": 1763,
+          "reasoningTokens": 286
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000130532,
+          "input": 4851,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000134328,
+          "input": 5343,
+          "output": 233,
+          "reasoningTokens": 139
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000336392,
+          "input": 6792,
+          "output": 620,
+          "reasoningTokens": 475
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000299354,
+          "input": 6925,
+          "output": 786,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00008905,
+          "input": 7740,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000071686,
+          "input": 8108,
+          "output": 73,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000156314,
+          "input": 8570,
+          "output": 297,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-quota-ledger-lease-abort",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.002827094,
+      "elapsedMs": 23206,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.002827094,
+        "input": 35195,
+        "output": 6710,
+        "reasoningTokens": 3012
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000150588,
+          "input": 1070,
+          "output": 388,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000206914,
+          "input": 1934,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000098876,
+          "input": 2271,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000342358,
+          "input": 2763,
+          "output": 846,
+          "reasoningTokens": 741
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000690582,
+          "input": 3115,
+          "output": 1870,
+          "reasoningTokens": 1658
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00011455,
+          "input": 3294,
+          "output": 263,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000841546,
+          "input": 3589,
+          "output": 2306,
+          "reasoningTokens": 594
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000143994,
+          "input": 5292,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000074942,
+          "input": 5552,
+          "output": 121,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000162744,
+          "input": 6315,
+          "output": 269,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-query-plan-schema-revert",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.0026712600000000004,
+      "elapsedMs": 22090,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0026712600000000004,
+        "input": 33108,
+        "output": 6334,
+        "reasoningTokens": 2726
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000175182,
+          "input": 1027,
+          "output": 442,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202784,
+          "input": 1875,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00011402,
+          "input": 2353,
+          "output": 201,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001021684,
+          "input": 2697,
+          "output": 2825,
+          "reasoningTokens": 2457
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000075982,
+          "input": 2990,
+          "output": 139,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000102744,
+          "input": 3161,
+          "output": 231,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00056213,
+          "input": 3423,
+          "output": 1516,
+          "reasoningTokens": 250
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000120802,
+          "input": 4712,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000084022,
+          "input": 5060,
+          "output": 121,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00021191,
+          "input": 5810,
+          "output": 411,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-query-plan-schema-revert",
+      "arm": "compositional-falsifier-gate",
+      "mark": "P",
+      "usd": 0.0026445080000000003,
+      "elapsedMs": 21592,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0026445080000000003,
+        "input": 44177,
+        "output": 6205,
+        "reasoningTokens": 2168
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000140624,
+          "input": 1027,
+          "output": 393,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00015056,
+          "input": 1875,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010331,
+          "input": 2210,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000773838,
+          "input": 2697,
+          "output": 2092,
+          "reasoningTokens": 1621
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000545402,
+          "input": 3151,
+          "output": 1448,
+          "reasoningTokens": 193
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.0001184,
+          "input": 4429,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00021847,
+          "input": 4957,
+          "output": 476,
+          "reasoningTokens": 331
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000230064,
+          "input": 5125,
+          "output": 575,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000070136,
+          "input": 5729,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00009083,
+          "input": 6132,
+          "output": 125,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202874,
+          "input": 6845,
+          "output": 402,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-feature-flag-canary-abort",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.004315732000000001,
+      "elapsedMs": 34668,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.004315732000000001,
+        "input": 53206,
+        "output": 10144,
+        "reasoningTokens": 4815
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000242172,
+          "input": 1004,
+          "output": 638,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000201338,
+          "input": 1730,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000102074,
+          "input": 2068,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001621562,
+          "input": 2558,
+          "output": 4517,
+          "reasoningTokens": 4184
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000135086,
+          "input": 2800,
+          "output": 321,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001002642,
+          "input": 3153,
+          "output": 2754,
+          "reasoningTokens": 284
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00020359,
+          "input": 5646,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00012366,
+          "input": 6301,
+          "output": 185,
+          "reasoningTokens": 94
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.0004734,
+          "input": 8729,
+          "output": 823,
+          "reasoningTokens": 233
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000079334,
+          "input": 9342,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000130874,
+          "input": 9875,
+          "output": 212,
+          "reasoningTokens": 17
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-cart-voucher-cancel-reapply",
+      "arm": "compositional-falsifier-gate",
+      "mark": "F",
+      "usd": 0.0033656000000000003,
+      "elapsedMs": 24854,
+      "turnsUsed": 12,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": false,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": "compositional_interaction_broken",
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0033656000000000003,
+        "input": 51463,
+        "output": 7701,
+        "reasoningTokens": 3241
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000245112,
+          "input": 1051,
+          "output": 637,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000199354,
+          "input": 1826,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00009995,
+          "input": 2162,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000941512,
+          "input": 2653,
+          "output": 2555,
+          "reasoningTokens": 2272
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000178836,
+          "input": 2880,
+          "output": 430,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000149318,
+          "input": 3322,
+          "output": 307,
+          "reasoningTokens": 165
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000467652,
+          "input": 3487,
+          "output": 1283,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000118188,
+          "input": 4799,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000177308,
+          "input": 5297,
+          "output": 365,
+          "reasoningTokens": 166
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000531972,
+          "input": 7496,
+          "output": 1038,
+          "reasoningTokens": 474
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000076074,
+          "input": 8052,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000180324,
+          "input": 8438,
+          "output": 392,
+          "reasoningTokens": 148
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-dns-zone-discard-publish",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.002365786,
+      "elapsedMs": 19236,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.002365786,
+        "input": 31911,
+        "output": 5504,
+        "reasoningTokens": 1868
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000128538,
+          "input": 1010,
+          "output": 337,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000203064,
+          "input": 1794,
+          "output": 418,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00011066,
+          "input": 2315,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000673294,
+          "input": 2665,
+          "output": 1836,
+          "reasoningTokens": 1436
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000657916,
+          "input": 3024,
+          "output": 1770,
+          "reasoningTokens": 240
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000137464,
+          "input": 4577,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000258556,
+          "input": 5084,
+          "output": 590,
+          "reasoningTokens": 168
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00006484,
+          "input": 5529,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000131454,
+          "input": 5913,
+          "output": 260,
+          "reasoningTokens": 16
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-quota-ledger-lease-abort",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.0035342039999999996,
+      "elapsedMs": 30484,
+      "turnsUsed": 12,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0035342039999999996,
+        "input": 51154,
+        "output": 8344,
+        "reasoningTokens": 4425
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000171542,
+          "input": 1010,
+          "output": 435,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000211278,
+          "input": 1872,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.0001143,
+          "input": 2357,
+          "output": 201,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000964914,
+          "input": 2701,
+          "output": 2662,
+          "reasoningTokens": 2419
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000159842,
+          "input": 2893,
+          "output": 398,
+          "reasoningTokens": 155
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000776518,
+          "input": 3162,
+          "output": 2131,
+          "reasoningTokens": 907
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00011434,
+          "input": 4371,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00025116,
+          "input": 4834,
+          "output": 594,
+          "reasoningTokens": 418
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000363648,
+          "input": 6549,
+          "output": 647,
+          "reasoningTokens": 508
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000191952,
+          "input": 6682,
+          "output": 478,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000067888,
+          "input": 7189,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000146822,
+          "input": 7534,
+          "output": 303,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-workflow-saga-rollback",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.003169882,
+      "elapsedMs": 27091,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.003169882,
+        "input": 40331,
+        "output": 7580,
+        "reasoningTokens": 3743
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000171472,
+          "input": 1004,
+          "output": 436,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000197068,
+          "input": 1669,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000097734,
+          "input": 2006,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001382816,
+          "input": 2483,
+          "output": 3825,
+          "reasoningTokens": 3245
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00015289,
+          "input": 2980,
+          "output": 311,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000476684,
+          "input": 3323,
+          "output": 1267,
+          "reasoningTokens": 170
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000102182,
+          "input": 4446,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00020391,
+          "input": 4924,
+          "output": 441,
+          "reasoningTokens": 59
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000059754,
+          "input": 5332,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000083272,
+          "input": 5691,
+          "output": 117,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.0002421,
+          "input": 6473,
+          "output": 489,
+          "reasoningTokens": 261
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-stream-offset-abort-replay",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.00339182,
+      "elapsedMs": 29006,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00339182,
+        "input": 37296,
+        "output": 8274,
+        "reasoningTokens": 4581
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000169582,
+          "input": 997,
+          "output": 432,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202528,
+          "input": 1747,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000103124,
+          "input": 2083,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000309272,
+          "input": 2566,
+          "output": 766,
+          "reasoningTokens": 650
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001445626,
+          "input": 2977,
+          "output": 4030,
+          "reasoningTokens": 3701
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000082584,
+          "input": 3238,
+          "output": 158,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000094436,
+          "input": 3426,
+          "output": 204,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000605786,
+          "input": 3661,
+          "output": 1618,
+          "reasoningTokens": 217
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000129504,
+          "input": 5085,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00008087,
+          "input": 5428,
+          "output": 113,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000168508,
+          "input": 6088,
+          "output": 306,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-dns-zone-discard-publish",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.0026983840000000003,
+      "elapsedMs": 20581,
+      "turnsUsed": 8,
+      "finished": true,
+      "editsApplied": 2,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0026983840000000003,
+        "input": 26381,
+        "output": 6543,
+        "reasoningTokens": 3052
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000128188,
+          "input": 1010,
+          "output": 336,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000203064,
+          "input": 1794,
+          "output": 418,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00011066,
+          "input": 2315,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001169244,
+          "input": 2665,
+          "output": 3253,
+          "reasoningTokens": 2921
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000727986,
+          "input": 2925,
+          "output": 1990,
+          "reasoningTokens": 115
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000163388,
+          "input": 4823,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000066498,
+          "input": 5234,
+          "output": 61,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000129356,
+          "input": 5615,
+          "output": 239,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-auth-session-abort-rotation",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.0026411879999999996,
+      "elapsedMs": 22334,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0026411879999999996,
+        "input": 31623,
+        "output": 6371,
+        "reasoningTokens": 3260
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000241192,
+          "input": 1005,
+          "output": 635,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000203928,
+          "input": 1767,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000104454,
+          "input": 2102,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000413362,
+          "input": 2593,
+          "output": 1058,
+          "reasoningTokens": 918
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000892836,
+          "input": 3060,
+          "output": 2434,
+          "reasoningTokens": 2223
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00009362,
+          "input": 3215,
+          "output": 219,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000344196,
+          "input": 3464,
+          "output": 910,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000090468,
+          "input": 4403,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00007245,
+          "input": 4681,
+          "output": 114,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000184682,
+          "input": 5333,
+          "output": 354,
+          "reasoningTokens": 112
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-feature-flag-canary-abort",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.004778018,
+      "elapsedMs": 39429,
+      "turnsUsed": 12,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.004778018,
+        "input": 54387,
+        "output": 11848,
+        "reasoningTokens": 6717
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000248122,
+          "input": 1064,
+          "output": 643,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000197114,
+          "input": 1794,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00009785,
+          "input": 2132,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001559192,
+          "input": 2622,
+          "output": 4326,
+          "reasoningTokens": 3750
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000216076,
+          "input": 3132,
+          "output": 486,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.0006364,
+          "input": 3639,
+          "output": 1685,
+          "reasoningTokens": 95
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000141194,
+          "input": 5252,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000508732,
+          "input": 5529,
+          "output": 1365,
+          "reasoningTokens": 1181
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000865964,
+          "input": 6736,
+          "output": 2194,
+          "reasoningTokens": 1672
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000133268,
+          "input": 7228,
+          "output": 226,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000053652,
+          "input": 7483,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000120454,
+          "input": 7776,
+          "output": 229,
+          "reasoningTokens": 10
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-stream-offset-abort-replay",
+      "arm": "compositional-falsifier-gate",
+      "mark": "F",
+      "usd": 0.0038778779999999995,
+      "elapsedMs": 33046,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "isolatedPhasesOk": false,
+      "compositionalOk": false,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0038778779999999995,
+        "input": 59713,
+        "output": 9400,
+        "reasoningTokens": 5310
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000160878,
+          "input": 997,
+          "output": 432,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000150304,
+          "input": 1747,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000113554,
+          "input": 2222,
+          "output": 201,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000339068,
+          "input": 2566,
+          "output": 876,
+          "reasoningTokens": 757
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001585066,
+          "input": 2979,
+          "output": 4428,
+          "reasoningTokens": 4083
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000081744,
+          "input": 3231,
+          "output": 157,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000094576,
+          "input": 3418,
+          "output": 206,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000531912,
+          "input": 3655,
+          "output": 1433,
+          "reasoningTokens": 183
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000118514,
+          "input": 4928,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000116524,
+          "input": 5408,
+          "output": 194,
+          "reasoningTokens": 102
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000200358,
+          "input": 6648,
+          "output": 285,
+          "reasoningTokens": 177
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000225738,
+          "input": 6779,
+          "output": 580,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000073114,
+          "input": 7388,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000086528,
+          "input": 7747,
+          "output": 113,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-stream-offset-abort-replay",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.0027422180000000003,
+      "elapsedMs": 21621,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0027422180000000003,
+        "input": 32613,
+        "output": 6586,
+        "reasoningTokens": 3173
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000236128,
+          "input": 1057,
+          "output": 635,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000101844,
+          "input": 1418,
+          "output": 204,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000124592,
+          "input": 2141,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000414832,
+          "input": 2624,
+          "output": 1056,
+          "reasoningTokens": 944
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000875406,
+          "input": 2946,
+          "output": 2407,
+          "reasoningTokens": 2090
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000125354,
+          "input": 3219,
+          "output": 284,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000505896,
+          "input": 3534,
+          "output": 1358,
+          "reasoningTokens": 120
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000117908,
+          "input": 4795,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000073638,
+          "input": 5051,
+          "output": 118,
+          "reasoningTokens": 10
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00016662,
+          "input": 5828,
+          "output": 278,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-cart-voucher-cancel-reapply",
+      "arm": "upfront-compositional-prose",
+      "mark": "F",
+      "usd": 0.0030939799999999996,
+      "elapsedMs": 23489,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": false,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "compositional_interaction_broken",
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0030939799999999996,
+        "input": 30701,
+        "output": 7553,
+        "reasoningTokens": 3566
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000240608,
+          "input": 1111,
+          "output": 637,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000203484,
+          "input": 1885,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010408,
+          "input": 2221,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001054188,
+          "input": 2712,
+          "output": 2890,
+          "reasoningTokens": 2603
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000164672,
+          "input": 2947,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000934904,
+          "input": 3379,
+          "output": 2565,
+          "reasoningTokens": 945
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000139982,
+          "input": 4986,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00007373,
+          "input": 5291,
+          "output": 120,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000178332,
+          "input": 6169,
+          "output": 293,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-feature-flag-canary-abort",
+      "arm": "compositional-falsifier-gate",
+      "mark": "P",
+      "usd": 0.0058698759999999996,
+      "elapsedMs": 51089,
+      "turnsUsed": 14,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0058698759999999996,
+        "input": 70257,
+        "output": 14425,
+        "reasoningTokens": 8800
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000243572,
+          "input": 1004,
+          "output": 642,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000201618,
+          "input": 1734,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000102354,
+          "input": 2072,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.002456242,
+          "input": 2562,
+          "output": 6901,
+          "reasoningTokens": 5902
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000144606,
+          "input": 3421,
+          "output": 224,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000268572,
+          "input": 3668,
+          "output": 678,
+          "reasoningTokens": 561
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000819424,
+          "input": 4046,
+          "output": 2226,
+          "reasoningTokens": 1597
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000497842,
+          "input": 4630,
+          "output": 1265,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000118602,
+          "input": 5924,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000109262,
+          "input": 6424,
+          "output": 169,
+          "reasoningTokens": 82
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000361796,
+          "input": 7709,
+          "output": 733,
+          "reasoningTokens": 102
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000080436,
+          "input": 8363,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000091306,
+          "input": 8740,
+          "output": 127,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000374244,
+          "input": 9960,
+          "output": 766,
+          "reasoningTokens": 535
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-entity-session-rollback",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.0029057219999999995,
+      "elapsedMs": 24791,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0029057219999999995,
+        "input": 40914,
+        "output": 6833,
+        "reasoningTokens": 2930
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000242172,
+          "input": 1019,
+          "output": 635,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000201734,
+          "input": 1860,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010219,
+          "input": 2194,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000949468,
+          "input": 2681,
+          "output": 2597,
+          "reasoningTokens": 2327
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000097682,
+          "input": 2900,
+          "output": 219,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000588288,
+          "input": 3148,
+          "output": 1596,
+          "reasoningTokens": 286
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00012043,
+          "input": 4458,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00030576,
+          "input": 4954,
+          "output": 726,
+          "reasoningTokens": 295
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000063744,
+          "input": 5389,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000082058,
+          "input": 5773,
+          "output": 122,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000152196,
+          "input": 6538,
+          "output": 244,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-entity-session-rollback",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.0029915960000000004,
+      "elapsedMs": 30143,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0029915960000000004,
+        "input": 29991,
+        "output": 7303,
+        "reasoningTokens": 3762
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000147368,
+          "input": 1079,
+          "output": 377,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000205584,
+          "input": 1915,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000097336,
+          "input": 2249,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001212668,
+          "input": 2736,
+          "output": 3338,
+          "reasoningTokens": 3031
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000103772,
+          "input": 2987,
+          "output": 219,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000832424,
+          "input": 3235,
+          "output": 2301,
+          "reasoningTokens": 714
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000135106,
+          "input": 4792,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000083858,
+          "input": 5092,
+          "output": 139,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00017348,
+          "input": 5906,
+          "output": 282,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-query-plan-schema-revert",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.00351579,
+      "elapsedMs": 28813,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 6,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00351579,
+        "input": 56508,
+        "output": 8213,
+        "reasoningTokens": 4017
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000175182,
+          "input": 1027,
+          "output": 442,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202784,
+          "input": 1875,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010331,
+          "input": 2210,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001338738,
+          "input": 2697,
+          "output": 3706,
+          "reasoningTokens": 3312
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000089842,
+          "input": 2988,
+          "output": 179,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000104354,
+          "input": 3199,
+          "output": 228,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000477476,
+          "input": 3458,
+          "output": 1292,
+          "reasoningTokens": 199
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000102438,
+          "input": 4574,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000216066,
+          "input": 5057,
+          "output": 474,
+          "reasoningTokens": 276
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00027974,
+          "input": 6929,
+          "output": 381,
+          "reasoningTokens": 221
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00015884,
+          "input": 7112,
+          "output": 372,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000064456,
+          "input": 7513,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202564,
+          "input": 7869,
+          "output": 445,
+          "reasoningTokens": 6
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-workflow-saga-rollback",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.004202792,
+      "elapsedMs": 35304,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.004202792,
+        "input": 32859,
+        "output": 10685,
+        "reasoningTokens": 6998
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000171472,
+          "input": 1004,
+          "output": 436,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000197068,
+          "input": 1669,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000097734,
+          "input": 2006,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000346116,
+          "input": 2483,
+          "output": 863,
+          "reasoningTokens": 753
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00214516,
+          "input": 2776,
+          "output": 6044,
+          "reasoningTokens": 5218
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000134362,
+          "input": 3464,
+          "output": 211,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000417298,
+          "input": 3697,
+          "output": 1122,
+          "reasoningTokens": 88
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000106334,
+          "input": 4754,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000235968,
+          "input": 5060,
+          "output": 580,
+          "reasoningTokens": 428
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00035128,
+          "input": 5946,
+          "output": 782,
+          "reasoningTokens": 504
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-package-alias-consumer-graph",
+      "arm": "compositional-falsifier-gate",
+      "mark": "F",
+      "usd": 0.005878779999999999,
+      "elapsedMs": 49235,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 7,
+      "isolatedPhasesOk": false,
+      "compositionalOk": false,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.005878779999999999,
+        "input": 66848,
+        "output": 14610,
+        "reasoningTokens": 9690
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000173712,
+          "input": 1041,
+          "output": 435,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202084,
+          "input": 1865,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010282,
+          "input": 2203,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001775258,
+          "input": 2723,
+          "output": 4948,
+          "reasoningTokens": 4314
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000087042,
+          "input": 3253,
+          "output": 118,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000118656,
+          "input": 3402,
+          "output": 278,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000671282,
+          "input": 3711,
+          "output": 1820,
+          "reasoningTokens": 1646
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00068864,
+          "input": 4582,
+          "output": 1770,
+          "reasoningTokens": 1484
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000564526,
+          "input": 4820,
+          "output": 1517,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000140838,
+          "input": 6366,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00036154,
+          "input": 6866,
+          "output": 876,
+          "reasoningTokens": 745
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000712774,
+          "input": 8411,
+          "output": 1670,
+          "reasoningTokens": 1498
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202676,
+          "input": 8546,
+          "output": 484,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000076932,
+          "input": 9059,
+          "output": 47,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-feature-flag-canary-abort",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.004729562,
+      "elapsedMs": 64807,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.004729562,
+        "input": 32647,
+        "output": 12384,
+        "reasoningTokens": 8011
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000235218,
+          "input": 1004,
+          "output": 643,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000149394,
+          "input": 1734,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000076242,
+          "input": 2072,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.002938376,
+          "input": 2562,
+          "output": 8378,
+          "reasoningTokens": 7068
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000192346,
+          "input": 3708,
+          "output": 303,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00041613,
+          "input": 4034,
+          "output": 1101,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000108292,
+          "input": 5155,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000186756,
+          "input": 5475,
+          "output": 431,
+          "reasoningTokens": 303
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000426808,
+          "input": 6903,
+          "output": 881,
+          "reasoningTokens": 630
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-auth-session-abort-rotation",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.0026309140000000003,
+      "elapsedMs": 21412,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0026309140000000003,
+        "input": 28678,
+        "output": 6361,
+        "reasoningTokens": 2823
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000237738,
+          "input": 1065,
+          "output": 638,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000199564,
+          "input": 1829,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010009,
+          "input": 2164,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001007148,
+          "input": 2655,
+          "output": 2767,
+          "reasoningTokens": 2478
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000124796,
+          "input": 2898,
+          "output": 272,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000611878,
+          "input": 3200,
+          "output": 1653,
+          "reasoningTokens": 327
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000116276,
+          "input": 4523,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000073126,
+          "input": 4790,
+          "output": 119,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000160298,
+          "input": 5554,
+          "output": 265,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-auth-session-abort-rotation",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.0032131140000000004,
+      "elapsedMs": 28878,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0032131140000000004,
+        "input": 55663,
+        "output": 7368,
+        "reasoningTokens": 3315
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000243292,
+          "input": 1005,
+          "output": 641,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000204348,
+          "input": 1773,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000104874,
+          "input": 2108,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000966432,
+          "input": 2599,
+          "output": 2637,
+          "reasoningTokens": 2359
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000099946,
+          "input": 2818,
+          "output": 217,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000501628,
+          "input": 3065,
+          "output": 1365,
+          "reasoningTokens": 156
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010916,
+          "input": 4297,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000215974,
+          "input": 4772,
+          "output": 481,
+          "reasoningTokens": 358
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000258788,
+          "input": 5996,
+          "output": 458,
+          "reasoningTokens": 327
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000174922,
+          "input": 6127,
+          "output": 416,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000068218,
+          "input": 6572,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000084572,
+          "input": 6928,
+          "output": 122,
+          "reasoningTokens": 12
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00018096,
+          "input": 7603,
+          "output": 337,
+          "reasoningTokens": 100
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-stream-offset-abort-replay",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.00253019,
+      "elapsedMs": 20750,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00253019,
+        "input": 27625,
+        "output": 6060,
+        "reasoningTokens": 2728
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000169582,
+          "input": 997,
+          "output": 432,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202528,
+          "input": 1747,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000103124,
+          "input": 2083,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000930172,
+          "input": 2566,
+          "output": 2540,
+          "reasoningTokens": 2250
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000091196,
+          "input": 2788,
+          "output": 198,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000659572,
+          "input": 3017,
+          "output": 1801,
+          "reasoningTokens": 457
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000122204,
+          "input": 4359,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00007735,
+          "input": 4716,
+          "output": 121,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000174462,
+          "input": 5352,
+          "output": 321,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-quota-ledger-lease-abort",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.0027963,
+      "elapsedMs": 23071,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0027963,
+        "input": 29260,
+        "output": 6742,
+        "reasoningTokens": 3272
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000171542,
+          "input": 1010,
+          "output": 435,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000211278,
+          "input": 1872,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010324,
+          "input": 2209,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001111168,
+          "input": 2701,
+          "output": 3055,
+          "reasoningTokens": 2812
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000099292,
+          "input": 2893,
+          "output": 225,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000654228,
+          "input": 3150,
+          "output": 1784,
+          "reasoningTokens": 305
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00013408,
+          "input": 4653,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000079752,
+          "input": 5014,
+          "output": 118,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00023172,
+          "input": 5758,
+          "output": 478,
+          "reasoningTokens": 144
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-quota-ledger-lease-abort",
+      "arm": "compositional-falsifier-gate",
+      "mark": "P",
+      "usd": 0.0031618180000000003,
+      "elapsedMs": 24623,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0031618180000000003,
+        "input": 57316,
+        "output": 7239,
+        "reasoningTokens": 2883
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000164238,
+          "input": 1010,
+          "output": 439,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202854,
+          "input": 1876,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010352,
+          "input": 2213,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000905298,
+          "input": 2705,
+          "output": 2466,
+          "reasoningTokens": 2196
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000135972,
+          "input": 2937,
+          "output": 321,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000579024,
+          "input": 3290,
+          "output": 1566,
+          "reasoningTokens": 214
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000126286,
+          "input": 4666,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000249362,
+          "input": 5162,
+          "output": 573,
+          "reasoningTokens": 144
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000062156,
+          "input": 5615,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000089594,
+          "input": 5995,
+          "output": 124,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000331652,
+          "input": 6866,
+          "output": 716,
+          "reasoningTokens": 307
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000067024,
+          "input": 7301,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000144838,
+          "input": 7680,
+          "output": 293,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-entity-session-rollback",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.0021879480000000003,
+      "elapsedMs": 18458,
+      "turnsUsed": 8,
+      "finished": true,
+      "editsApplied": 2,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0021879480000000003,
+        "input": 25148,
+        "output": 5182,
+        "reasoningTokens": 1862
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000242172,
+          "input": 1019,
+          "output": 635,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000201734,
+          "input": 1860,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010219,
+          "input": 2194,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000750668,
+          "input": 2681,
+          "output": 2029,
+          "reasoningTokens": 1584
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000561922,
+          "input": 3097,
+          "output": 1506,
+          "reasoningTokens": 257
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00011259,
+          "input": 4346,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00005649,
+          "input": 4688,
+          "output": 67,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000160182,
+          "input": 5263,
+          "output": 298,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-workflow-saga-rollback",
+      "arm": "compositional-falsifier-gate",
+      "mark": "P",
+      "usd": 0.002815496,
+      "elapsedMs": 27199,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.002815496,
+        "input": 52588,
+        "output": 6648,
+        "reasoningTokens": 3027
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000162768,
+          "input": 1004,
+          "output": 436,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000144844,
+          "input": 1669,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000080326,
+          "input": 2006,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.0003372,
+          "input": 2483,
+          "output": 937,
+          "reasoningTokens": 823
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00077512,
+          "input": 2919,
+          "output": 2101,
+          "reasoningTokens": 1867
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000090518,
+          "input": 3112,
+          "output": 181,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00047967,
+          "input": 3325,
+          "output": 1300,
+          "reasoningTokens": 160
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000105122,
+          "input": 4488,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000103786,
+          "input": 4963,
+          "output": 172,
+          "reasoningTokens": 79
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000215854,
+          "input": 6067,
+          "output": 346,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000059118,
+          "input": 6442,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000085716,
+          "input": 6800,
+          "output": 126,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000175454,
+          "input": 7310,
+          "output": 355,
+          "reasoningTokens": 81
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-auth-session-abort-rotation",
+      "arm": "compositional-falsifier-gate",
+      "mark": "P",
+      "usd": 0.0033901200000000004,
+      "elapsedMs": 28997,
+      "turnsUsed": 14,
+      "finished": true,
+      "editsApplied": 6,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0033901200000000004,
+        "input": 54745,
+        "output": 8055,
+        "reasoningTokens": 3962
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000233188,
+          "input": 1005,
+          "output": 637,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000195364,
+          "input": 1769,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000115584,
+          "input": 2251,
+          "output": 201,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000296298,
+          "input": 2595,
+          "output": 748,
+          "reasoningTokens": 645
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001173956,
+          "input": 2966,
+          "output": 3256,
+          "reasoningTokens": 2957
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000089024,
+          "input": 3215,
+          "output": 181,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000094996,
+          "input": 3429,
+          "output": 205,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000427892,
+          "input": 3664,
+          "output": 1134,
+          "reasoningTokens": 110
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000103324,
+          "input": 4711,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000129802,
+          "input": 5169,
+          "output": 230,
+          "reasoningTokens": 87
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000160506,
+          "input": 5335,
+          "output": 384,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000062762,
+          "input": 5748,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000075686,
+          "input": 6085,
+          "output": 116,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000231738,
+          "input": 6803,
+          "output": 468,
+          "reasoningTokens": 154
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-cart-voucher-cancel-reapply",
+      "arm": "compositional-trace-advisory",
+      "mark": "F",
+      "usd": 0.0033499240000000002,
+      "elapsedMs": 28148,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 6,
+      "isolatedPhasesOk": true,
+      "compositionalOk": false,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "compositional_interaction_broken",
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0033499240000000002,
+        "input": 53974,
+        "output": 7848,
+        "reasoningTokens": 3019
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000244412,
+          "input": 1051,
+          "output": 635,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000199144,
+          "input": 1823,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00009974,
+          "input": 2159,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000954602,
+          "input": 2650,
+          "output": 2593,
+          "reasoningTokens": 2309
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000140616,
+          "input": 2879,
+          "output": 321,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000118098,
+          "input": 3231,
+          "output": 236,
+          "reasoningTokens": 94
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000537536,
+          "input": 3396,
+          "output": 1476,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000134032,
+          "input": 4901,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000089294,
+          "input": 5274,
+          "output": 143,
+          "reasoningTokens": 10
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000370832,
+          "input": 6094,
+          "output": 858,
+          "reasoningTokens": 597
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000223478,
+          "input": 6335,
+          "output": 538,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00007405,
+          "input": 6904,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00016409,
+          "input": 7277,
+          "output": 354,
+          "reasoningTokens": 5
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-entity-session-rollback",
+      "arm": "compositional-falsifier-gate",
+      "mark": "P",
+      "usd": 0.003969666,
+      "elapsedMs": 32397,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 3,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.003969666,
+        "input": 37858,
+        "output": 9989,
+        "reasoningTokens": 5787
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000225114,
+          "input": 1019,
+          "output": 636,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000201804,
+          "input": 1861,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010226,
+          "input": 2195,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000784338,
+          "input": 2682,
+          "output": 2125,
+          "reasoningTokens": 1685
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000823862,
+          "input": 3089,
+          "output": 2256,
+          "reasoningTokens": 2132
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00062429,
+          "input": 3656,
+          "output": 1647,
+          "reasoningTokens": 214
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000131394,
+          "input": 5112,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000869466,
+          "input": 5573,
+          "output": 2362,
+          "reasoningTokens": 1739
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000074194,
+          "input": 6160,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000132944,
+          "input": 6511,
+          "output": 269,
+          "reasoningTokens": 14
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-cart-voucher-cancel-reapply",
+      "arm": "stock-build-loop",
+      "mark": "F",
+      "usd": 0.003337628,
+      "elapsedMs": 27203,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": false,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "compositional_interaction_broken",
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.003337628,
+        "input": 42897,
+        "output": 8317,
+        "reasoningTokens": 4202
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000226654,
+          "input": 1051,
+          "output": 634,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00014692,
+          "input": 1823,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000082332,
+          "input": 2159,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000902636,
+          "input": 2650,
+          "output": 2544,
+          "reasoningTokens": 2286
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000165536,
+          "input": 2875,
+          "output": 393,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000969508,
+          "input": 3299,
+          "output": 2655,
+          "reasoningTokens": 1089
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000138956,
+          "input": 4847,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000371138,
+          "input": 5211,
+          "output": 936,
+          "reasoningTokens": 759
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000147206,
+          "input": 6105,
+          "output": 192,
+          "reasoningTokens": 65
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000046168,
+          "input": 6257,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000140574,
+          "input": 6620,
+          "output": 269,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-package-alias-consumer-graph",
+      "arm": "compositional-trace-advisory",
+      "mark": "P",
+      "usd": 0.005710726,
+      "elapsedMs": 47281,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 5,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.005710726,
+        "input": 71237,
+        "output": 13580,
+        "reasoningTokens": 8294
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000173712,
+          "input": 1041,
+          "output": 435,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000202084,
+          "input": 1865,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00022386,
+          "input": 2203,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00211392,
+          "input": 2723,
+          "output": 5841,
+          "reasoningTokens": 4922
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000200722,
+          "input": 3522,
+          "output": 389,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000730268,
+          "input": 3928,
+          "output": 1970,
+          "reasoningTokens": 1801
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000748676,
+          "input": 5009,
+          "output": 1881,
+          "reasoningTokens": 244
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00014464,
+          "input": 6669,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000448058,
+          "input": 7175,
+          "output": 1136,
+          "reasoningTokens": 998
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000284232,
+          "input": 8812,
+          "output": 440,
+          "reasoningTokens": 296
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000211284,
+          "input": 8947,
+          "output": 503,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00008022,
+          "input": 9479,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00014905,
+          "input": 9864,
+          "output": 291,
+          "reasoningTokens": 22
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-package-alias-consumer-graph",
+      "arm": "upfront-compositional-prose",
+      "mark": "P",
+      "usd": 0.003996792000000001,
+      "elapsedMs": 32839,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.003996792000000001,
+        "input": 35728,
+        "output": 10020,
+        "reasoningTokens": 6119
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000178262,
+          "input": 1101,
+          "output": 436,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000206354,
+          "input": 1926,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000098386,
+          "input": 2264,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001928978,
+          "input": 2784,
+          "output": 5375,
+          "reasoningTokens": 4734
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000106992,
+          "input": 3328,
+          "output": 160,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000149642,
+          "input": 3519,
+          "output": 368,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000632268,
+          "input": 3918,
+          "output": 1692,
+          "reasoningTokens": 457
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000115946,
+          "input": 5140,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000068106,
+          "input": 5365,
+          "output": 114,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000511858,
+          "input": 6383,
+          "output": 1228,
+          "reasoningTokens": 920
+        }
+      ]
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "retention-package-alias-consumer-graph",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.004010924,
+      "elapsedMs": 34476,
+      "turnsUsed": 10,
+      "finished": true,
+      "editsApplied": 4,
+      "isolatedPhasesOk": true,
+      "compositionalOk": true,
+      "wroteCompositionalTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.004010924,
+        "input": 37697,
+        "output": 9965,
+        "reasoningTokens": 5688
+      },
+      "calls": [
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000155604,
+          "input": 1041,
+          "output": 433,
+          "reasoningTokens": 3
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000201944,
+          "input": 1863,
+          "output": 401,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.00010268,
+          "input": 2201,
+          "output": 199,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001574218,
+          "input": 2721,
+          "output": 4374,
+          "reasoningTokens": 3754
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000125892,
+          "input": 3263,
+          "output": 227,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000203286,
+          "input": 3521,
+          "output": 496,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000168518,
+          "input": 4048,
+          "output": 341,
+          "reasoningTokens": 232
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.001169912,
+          "input": 5261,
+          "output": 3059,
+          "reasoningTokens": 1566
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000131152,
+          "input": 6725,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "meta/muse-ember-1.1",
+          "pin": "meta",
+          "provider": "Meta",
+          "usd": 0.000177718,
+          "input": 7053,
+          "output": 388,
+          "reasoningTokens": 133
+        }
+      ]
+    }
+  ]
+}
