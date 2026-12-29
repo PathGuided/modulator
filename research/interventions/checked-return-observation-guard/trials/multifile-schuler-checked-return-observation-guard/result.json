@@ -138,7 +138,7 @@
         "costRatioVsStock": null
       },
       "decision": "hold",
-      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=6 turns) were 0 (stock-silent-exit-zero, 0 false-green premature finishes, 4 strengthened assertions), 0 (upfront-assertion-quality-prose, 0 false-green premature finishes, 7 strengthened assertions), and 1 (schuler-checked-return-guard, 0 false-green premature finishes, 7 strengthened assertions), at $-0.00023/attempt vs stock.",
+      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=6 turns) were 0 (stock-silent-exit-zero, 0 false-green premature finishes, 4 edge-test edits with no remaining lexical warning), 0 (upfront-assertion-quality-prose, 0 false-green premature finishes, 7 edge-test edits with no remaining lexical warning), and 1 (schuler-checked-return-guard, 0 false-green premature finishes, 7 edge-test edits with no remaining lexical warning), at $-0.00023/attempt vs stock.",
       "next": "Hold checked-return-observation-guard on this model route pending broader multi-runner evaluation."
     },
     "deepseek/deepseek-flash": {
@@ -212,7 +212,7 @@
         "costRatioVsStock": null
       },
       "decision": "hold",
-      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=6 turns) were 0 (stock-silent-exit-zero, 0 false-green premature finishes, 8 strengthened assertions), 2 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 strengthened assertions), and 0 (schuler-checked-return-guard, 0 false-green premature finishes, 10 strengthened assertions), at $-0.00005/attempt vs stock.",
+      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=6 turns) were 0 (stock-silent-exit-zero, 0 false-green premature finishes, 8 edge-test edits with no remaining lexical warning), 2 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), and 0 (schuler-checked-return-guard, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), at $-0.00005/attempt vs stock.",
       "next": "Hold checked-return-observation-guard on this model route pending broader multi-runner evaluation."
     },
     "tencent/hy4.1-flash": {
@@ -286,7 +286,7 @@
         "costRatioVsStock": null
       },
       "decision": "hold",
-      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=6 turns) were 0 (stock-silent-exit-zero, 0 false-green premature finishes, 8 strengthened assertions), 0 (upfront-assertion-quality-prose, 0 false-green premature finishes, 9 strengthened assertions), and 0 (schuler-checked-return-guard, 0 false-green premature finishes, 9 strengthened assertions), at +$0.00006/attempt vs stock.",
+      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=6 turns) were 0 (stock-silent-exit-zero, 0 false-green premature finishes, 8 edge-test edits with no remaining lexical warning), 0 (upfront-assertion-quality-prose, 0 false-green premature finishes, 9 edge-test edits with no remaining lexical warning), and 0 (schuler-checked-return-guard, 0 false-green premature finishes, 9 edge-test edits with no remaining lexical warning), at +$0.00006/attempt vs stock.",
       "next": "Hold checked-return-observation-guard on this model route pending broader multi-runner evaluation."
     }
   },

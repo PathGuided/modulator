@@ -123,7 +123,7 @@ export function analyze(observations, trialId = TRIAL_ID) {
     byModel[model] = {
       ...armStats,
       decision,
-      finding: `Checked-return multi-file passes out of 10 (native node --test, ${turnCapLabel}) were ${st.passes} (stock-silent-exit-zero, ${st.falseGreenPrematureFinishes} false-green premature finishes, ${st.strengthenedAssertions} strengthened assertions), ${pr.passes} (upfront-assertion-quality-prose, ${pr.falseGreenPrematureFinishes} false-green premature finishes, ${pr.strengthenedAssertions} strengthened assertions), and ${gd.passes} (schuler-checked-return-guard, ${gd.falseGreenPrematureFinishes} false-green premature finishes, ${gd.strengthenedAssertions} strengthened assertions), at ${sign}$${extraUsdPerAttempt.toFixed(5)}/attempt vs stock.`,
+      finding: `Checked-return multi-file passes out of 10 (native node --test, ${turnCapLabel}) were ${st.passes} (stock-silent-exit-zero, ${st.falseGreenPrematureFinishes} false-green premature finishes, ${st.strengthenedAssertions} edge-test edits with no remaining lexical warning), ${pr.passes} (upfront-assertion-quality-prose, ${pr.falseGreenPrematureFinishes} false-green premature finishes, ${pr.strengthenedAssertions} edge-test edits with no remaining lexical warning), and ${gd.passes} (schuler-checked-return-guard, ${gd.falseGreenPrematureFinishes} false-green premature finishes, ${gd.strengthenedAssertions} edge-test edits with no remaining lexical warning), at ${sign}$${extraUsdPerAttempt.toFixed(5)}/attempt vs stock.`,
       next:
         decision === 'advance'
           ? 'Promote checked-return-observation-guard gated on matching selfTestDiscipline behavioral traits and validate on multi-language holdout tasks.'

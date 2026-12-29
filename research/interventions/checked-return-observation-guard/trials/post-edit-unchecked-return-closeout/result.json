@@ -138,7 +138,7 @@
         "costRatioVsStock": 1.3876558723694732
       },
       "decision": "retire",
-      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=10 turns) were 8 (stock-silent-exit-zero, 0 false-green premature finishes, 5 strengthened assertions), 7 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 strengthened assertions), and 6 (schuler-checked-return-guard, 0 false-green premature finishes, 10 strengthened assertions), at +$0.00010/attempt vs stock.",
+      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=10 turns) were 8 (stock-silent-exit-zero, 0 false-green premature finishes, 5 edge-test edits with no remaining lexical warning), 7 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), and 6 (schuler-checked-return-guard, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), at +$0.00010/attempt vs stock.",
       "next": "Exclude this model route/trait profile from checked-return-observation-guard."
     },
     "deepseek/deepseek-flash": {
@@ -212,7 +212,7 @@
         "costRatioVsStock": 0.8841336507466272
       },
       "decision": "hold",
-      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=10 turns) were 8 (stock-silent-exit-zero, 0 false-green premature finishes, 9 strengthened assertions), 9 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 strengthened assertions), and 9 (schuler-checked-return-guard, 0 false-green premature finishes, 10 strengthened assertions), at $-0.00004/attempt vs stock.",
+      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=10 turns) were 8 (stock-silent-exit-zero, 0 false-green premature finishes, 9 edge-test edits with no remaining lexical warning), 9 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), and 9 (schuler-checked-return-guard, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), at $-0.00004/attempt vs stock.",
       "next": "Hold checked-return-observation-guard on this model route pending broader multi-runner evaluation."
     },
     "tencent/hy4.1-flash": {
@@ -286,7 +286,7 @@
         "costRatioVsStock": 0.6879358257184894
       },
       "decision": "advance",
-      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=10 turns) were 7 (stock-silent-exit-zero, 0 false-green premature finishes, 10 strengthened assertions), 4 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 strengthened assertions), and 9 (schuler-checked-return-guard, 0 false-green premature finishes, 10 strengthened assertions), at $-0.00011/attempt vs stock.",
+      "finding": "Checked-return multi-file passes out of 10 (native node --test, <=10 turns) were 7 (stock-silent-exit-zero, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), 4 (upfront-assertion-quality-prose, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), and 9 (schuler-checked-return-guard, 0 false-green premature finishes, 10 edge-test edits with no remaining lexical warning), at $-0.00011/attempt vs stock.",
       "next": "Promote checked-return-observation-guard gated on matching selfTestDiscipline behavioral traits and validate on multi-language holdout tasks."
     }
   },
