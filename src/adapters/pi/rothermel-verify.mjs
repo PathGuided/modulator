@@ -7,8 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import vm from 'node:vm';
-import { resolveInsideCheckout } from './observations.mjs';
-import { normalizeTestFileArg, npxCommandIndex, parseShellCommand, pytestInvocation } from '../../shell-command.mjs';
+import { checkoutRoot, isPathOutsideCheckout, resolveInsideCheckout } from './observations.mjs';
+import { normalizeTestFileArg, npxCommandIndex, parseShellCommand, pytestInvocation, splitShellCommand } from '../../shell-command.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
 const SKIP_DIRS = new Set([
@@ -218,10 +218,38 @@ const NODE_VALUE_OPTIONS = new Set([
 const VITEST_VALUE_OPTIONS = new Set(['-c', '--config', '--reporter', '--maxWorkers', '--environment']);
 const TEST_PATH = /^([^-].*?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|_test\.go))(?:::.+|:\d+)?$/;
 
-export function classifyVerifiedTestsFromCommand(command) {
+// A successful tail says nothing about the runner. Only unwrap a fixed sequence
+// that saves the runner's status immediately and exits with that same value.
+function loggedNodeTest(command, cwd) {
+  if (!cwd || !command || command.length > 4096 || !command.includes('=$?') || /[^\x20-\x7e]/.test(command)) return null;
+  const list = splitShellCommand(command);
+  if (!list || list.nested) return null;
+  const parts = list.commands;
+  if (parts.length === 5 && parts[0].operator === '&&' && /^cd \/[\w./-]+$/.test(parts[0].text) &&
+      parts[0].text === `cd ${cwd}`) parts.shift();
+  if (parts.length !== 4 || parts.slice(0, 3).some(part => part.operator !== ';') || parts[3].operator) return null;
+
+  const [run, save, display, finish] = parts.map(part => part.text);
+  const status = /^(rc|code|exit_code|test_status)=\$\?$/.exec(save)?.[1];
+  if (!status || (finish !== `exit $${status}` && finish !== `exit "$${status}"`)) return null;
+  const match = /^((?:npm_config_offline=true )?node --test(?: [\w.][\w./-]*)*) > (\/[\w./-]+) 2>&1$/.exec(run);
+  if (!match) return null;
+  const [, runner, log] = match;
+  if (log.split('/').includes('..') || /^tail -(?:n )?\d+ (.+)$/.exec(display)?.[1] !== log) return null;
+  try {
+    const file = lstatSync(log);
+    if (!file.isFile() || file.nlink !== 1 || !isPathOutsideCheckout(log, checkoutRoot(cwd))) return null;
+  } catch {
+    return null;
+  }
+  return parseShellCommand(runner);
+}
+
+export function classifyVerifiedTestsFromCommand(command, cwd) {
   const testPaths = new Set();
   let isTestRun = false;
-  for (const { tokens, masked, expands, dynamicPath } of parseShellCommand(command)?.segments ?? []) {
+  const parsed = parseShellCommand(command) ?? loggedNodeTest(command, cwd);
+  for (const { tokens, masked, expands, dynamicPath } of parsed?.segments ?? []) {
     if (masked || expands || dynamicPath) continue;
     const run = testInvocation(tokens);
     if (!run) continue;
