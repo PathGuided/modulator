@@ -1,0 +1,47 @@
+{
+  "id": "deepseek-immutable-obligations-vs-reconstructed",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Goodhart-Resistant Specification Obligation Preservation & Zero-Tax Execution-Reconstructed Verification (Strathern 1997 / Goodhart 1975; Leveson 1995 Safeware; Fagan 1976)",
+  "mechanism": "Cross-family 2-arm prospective paired study on official `deepseek/deepseek-flash` across the same 10 complex 12-file brownfield repositories (`ob-*`) comparing `mutable-matrix-manual-cert` (`main` baseline) against `immutable-obligations-reconstructed-evidence` (frozen `v0` pre-edit obligation ledger + zero manual certification + `reconstructVerificationLedger` + `formatObligationEvidenceAuditBlock`).",
+  "hypothesis": "On official `deepseek/deepseek-flash`, replacing mutable manual certification with immutable `v0` obligation preservation and execution-reconstructed evidence (`immutable-obligations-reconstructed-evidence`) will avoid cross-family regressions (<= 1 loss) while improving or maintaining 5-clause specification oracle pass rate and reducing certification overhead.",
+  "trigger": "Complex multi-requirement build tasks (`shouldActivateJuniorProtocol`: 5+ `REQ-*` clauses) with pre-edit obligation matrix capture, build completion gating, and isolated review.",
+  "arms": {
+    "mutable-matrix-manual-cert": "Current `main` protocol: mutable `matrix` overwrite on resubmission, `'Submit a new matrix first if the recorded one no longer matches the task'` on certification rejection, untyped certification checks, manual `modulator_artifact({ kind: 'certification' })`, and standard `<spec>` isolated review.",
+    "immutable-obligations-reconstructed-evidence": "Immutable `v0` Obligations + Zero Manual Certification + Reconstructed Evidence: freezes initial `v0` obligations, removes manual `certification` entirely, reconstructs `{ permanentTests, workbenchProbes, staticChecks, editedTestFiles }` deterministically from observed execution (`reconstructVerificationLedger`), holds finish once if post-edit runtime repository tests did not run, and injects `formatObligationEvidenceAuditBlock` into isolated review."
+  },
+  "primary": [
+    "mutable-matrix-manual-cert",
+    "immutable-obligations-reconstructed-evidence"
+  ],
+  "tasks": [
+    "ob-daemon-dual-cache-enum",
+    "ob-asymmetric-acl-rule-compiler",
+    "ob-batch-coercion-caller-isolation",
+    "ob-polymorphic-nested-envelope",
+    "ob-arena-constraint-deferred-tx",
+    "ob-k8s-nomination-queue-wakeup",
+    "ob-git-multistore-oid-peel",
+    "ob-uow-refresh-savepoint-retry",
+    "ob-conan-cross-arch-alias-lock",
+    "ob-django-correlated-outerref"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122996,
+  "settings": "Official DeepSeek API (`https://api.deepseek.com/chat/completions`, model=`deepseek-flash`, `reasoning_effort=\"high\"`, `temperature=0.2`, `max_tokens=16384`), <=32 build turns + <=10 isolated review turns (+1 verdict turn) + <=16 repair turns over 12-file brownfield Node.js v24 ESM git repositories with external `eval/spec.md` and `workbench/`.",
+  "budgetUsd": 4.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.15,
+    "maxExtraMeanMs": 240000
+  },
+  "source": "Cross-family check of `immutable-obligations-reconstructed-evidence` on official `deepseek/deepseek-flash` alongside `ember-immutable-obligations-vs-reconstructed`.",
+  "outcome": "100% pass across protected baseline integrity, native `node --test`, happy-path smoke probe, and all 5 independent requirement oracle clauses (`REQ-1` through `REQ-5`) per task.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.15, and extraMeanMs <= 240000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "20 paired end-to-end build+verify+review+repair episodes (10 tasks x 2 arms) on official `deepseek/deepseek-flash`."
+}

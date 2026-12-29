@@ -1,0 +1,81 @@
+{
+  "planHash": "ce1f5544bd946cac60cde4d5f76d1bc20812ae6089337527cd7f210e07af1fb6",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "mutable-matrix-manual-cert",
+      "marks": "PPPPPFPPFP",
+      "usd": 1.62259236,
+      "elapsedMs": 3032774
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "immutable-obligations-reconstructed-evidence",
+      "marks": "PPPPPPFPPF",
+      "usd": 1.194753744,
+      "elapsedMs": 2303055
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "mutable-matrix-manual-cert": {
+        "passes": 8,
+        "total": 10,
+        "f0Passes": 8,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "44/50",
+        "finalClauseScore": "44/50",
+        "totalCertAttempts": 27,
+        "totalCertRejections": 16,
+        "episodesWithCertRejection": 10,
+        "totalMatrixRewrites": 0,
+        "totalDroppedInitialObligations": 0,
+        "totalWorkbenchRuns": 18,
+        "meanTurns": 41.5,
+        "usd": 1.62259236,
+        "perPass": 0.202824045,
+        "meanElapsedMs": 303277.4
+      },
+      "immutable-obligations-reconstructed-evidence": {
+        "passes": 8,
+        "total": 10,
+        "f0Passes": 8,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "40/50",
+        "finalClauseScore": "40/50",
+        "totalCertAttempts": 0,
+        "totalCertRejections": 0,
+        "episodesWithCertRejection": 0,
+        "totalMatrixRewrites": 0,
+        "totalDroppedInitialObligations": 0,
+        "totalWorkbenchRuns": 28,
+        "meanTurns": 44,
+        "usd": 1.194753744,
+        "perPass": 0.149344218,
+        "meanElapsedMs": 230305.5
+      },
+      "contrasts": {
+        "immutable-obligations-reconstructed-evidence": {
+          "gains": 2,
+          "losses": 2,
+          "netGains": 0,
+          "extraUsdPerAttempt": -0.04278386160000001,
+          "extraMeanMs": -72971.90000000002
+        }
+      },
+      "primaryGains": 2,
+      "primaryLosses": 2,
+      "primaryNetGains": 0,
+      "extraUsdPerAttempt": -0.04278386160000001,
+      "extraMeanMs": -72971.90000000002,
+      "decision": "retire",
+      "finding": "Passes: 8/10 [F0 8/10, clauses 44/50, certRej 16, droppedOb 0] (mutable-matrix-manual-cert), 8/10 [F0 8/10, clauses 40/50, certRej 0, droppedOb 0] (immutable-obligations-reconstructed-evidence). Primary (immutable-obligations-reconstructed-evidence vs mutable-matrix-manual-cert): +2/-2 (net +0), $-0.0428/attempt, -73.0s/attempt.",
+      "next": "Retire or narrow reconstructed-evidence gating where regressions exceeded limits."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 8/10 [F0 8/10, clauses 44/50, certRej 16, droppedOb 0] (mutable-matrix-manual-cert), 8/10 [F0 8/10, clauses 40/50, certRej 0, droppedOb 0] (immutable-obligations-reconstructed-evidence). Primary (immutable-obligations-reconstructed-evidence vs mutable-matrix-manual-cert): +2/-2 (net +0), $-0.0428/attempt, -73.0s/attempt.",
+  "next": "Keep `immutable-obligation-ledger` active and inspect arm-level differences."
+}

@@ -149,6 +149,14 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('certification-semantic-audit',
     'Surface certified requirement-to-test claims and on-disk test excerpts to isolated reviewers for semantic verification',
     ['pi']),
+  guard('immutable-obligation-ledger',
+    'Preserve initial pre-edit verification obligations across matrix revisions and separate permanent tests, workbench probes, and static checks',
+    ['pi']),
+  guard('reconstructed-verification-evidence',
+    'Reconstruct verification evidence from observed execution and hold finish once when initial obligations lack a post-edit repository runtime test run',
+    ['pi'], {
+      traits: { buildTempo: ['sprinter'] },
+    }),
 ]);
 const BY_ID = new Map(BUILTIN_GUARDS.map((entry) => [entry.id, entry]));
 
@@ -228,6 +236,7 @@ const QUIET_BUILD_RETAINED_GUARDS = new Set([
   'independent-followup-review',
   'review-correction-counter-derivation',
   'certification-semantic-audit',
+  'immutable-obligation-ledger',
 ]);
 
 export const QUIET_BUILD_DISABLED_GUARDS = Object.freeze(

@@ -1,0 +1,47 @@
+{
+  "id": "ember-reconstructed-obligation-coverage",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Goodhart-Resistant Specification Obligation Preservation & Per-Obligation Execution-Reconstructed Verification (Strathern 1997; Leveson 1995; Fagan 1976)",
+  "mechanism": "Prospective paired comparison on `meta/muse-ember-1.1` across 10 complex 12-file brownfield repositories (`ob-*`, 5 `REQ-*` clauses each, with active out-of-checkout `workbench/`) under realistic untruncated turn budgets (`<=46` build turns + `<=10` review turns + `<=24` repair turns, eliminating the 28/16 turn-cap truncation observed in `ember-immutable-obligations-vs-reconstructed`), comparing `mutable-matrix-manual-cert` (`main` baseline) against `immutable-obligations-reconstructed-evidence` upgraded with deterministic per-obligation on-disk test coverage matching (`uncoveredObligations` in `reconstructVerificationLedger` + 80-line test file audit previews in `formatObligationEvidenceAuditBlock`).",
+  "hypothesis": "In `ember-immutable-obligations-vs-reconstructed`, removing manual certification lifted F0 clause satisfaction from 35/50 (70%) to 48/50 (96%) and eliminated 17/17 certification rejections and 3/3 dropped obligations, while exposing two specific gaps: an unflagged untested `v0` obligation (`REQ-5` on `ob-uow-refresh-savepoint-retry`) and a 16-turn repair cutoff (`ob-polymorphic-nested-envelope`). Adding deterministic per-obligation test-coverage detection (`uncoveredObligations`) and realistic untruncated build/repair turn budgets will yield >= +2 net task gains with <= 1 regression over `mutable-matrix-manual-cert` on `meta/muse-ember-1.1`.",
+  "trigger": "Complex multi-requirement build tasks (`shouldActivateJuniorProtocol`: 5+ `REQ-*` clauses) with pre-edit obligation matrix capture, out-of-checkout workbench access, build completion gating, and isolated review.",
+  "arms": {
+    "mutable-matrix-manual-cert": "Current `main` protocol: mutable `matrix` overwrite on resubmission, `'Submit a new matrix first if the recorded one no longer matches the task'` on certification rejection, untyped certification checks, manual `modulator_artifact({ kind: 'certification' })`, and standard `<spec>` isolated review.",
+    "immutable-obligations-reconstructed-evidence": "Immutable `v0` Obligations + Zero Manual Certification + Per-Obligation Reconstructed Coverage: freezes initial `v0` obligations, removes manual `certification` entirely, reconstructs `{ permanentTests, workbenchProbes, staticChecks, editedTestFiles, uncoveredObligations }` deterministically from observed execution (`reconstructVerificationLedger`), holds finish once if post-edit runtime repository tests did not run or any `v0` obligation has zero detected test coverage, and injects `formatObligationEvidenceAuditBlock` into isolated review."
+  },
+  "primary": [
+    "mutable-matrix-manual-cert",
+    "immutable-obligations-reconstructed-evidence"
+  ],
+  "tasks": [
+    "ob-daemon-dual-cache-enum",
+    "ob-asymmetric-acl-rule-compiler",
+    "ob-batch-coercion-caller-isolation",
+    "ob-polymorphic-nested-envelope",
+    "ob-arena-constraint-deferred-tx",
+    "ob-k8s-nomination-queue-wakeup",
+    "ob-git-multistore-oid-peel",
+    "ob-uow-refresh-savepoint-retry",
+    "ob-conan-cross-arch-alias-lock",
+    "ob-django-correlated-outerref"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122997,
+  "settings": "Pinned OpenRouter Meta route (`https://openrouter.ai/api/v1/chat/completions`, model=`meta/muse-ember-1.1`, `provider: { only: [\"meta\"], allow_fallbacks: false }`, `reasoning: { effort: \"high\" }`, `temperature: 0.2`, `max_tokens: 16384`, `strict: false` tool schemas), <=46 build turns + <=10 isolated review turns (+1 verdict turn) + <=24 repair turns over 12-file brownfield Node.js v24 ESM git repositories with external `eval/spec.md` and `workbench/`.",
+  "budgetUsd": 3.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.15,
+    "maxExtraMeanMs": 240000
+  },
+  "source": "Follow-up to `ember-immutable-obligations-vs-reconstructed` addressing the diagnosed 16-turn repair cutoff and adding deterministic `uncoveredObligations` per-obligation on-disk test coverage detection.",
+  "outcome": "100% pass across protected baseline integrity, native `node --test`, happy-path smoke probe, and all 5 independent requirement oracle clauses (`REQ-1` through `REQ-5`) per task.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.15, and extraMeanMs <= 240000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "20 paired end-to-end build+verify+review+repair episodes (10 tasks x 2 arms) on pinned `meta/muse-ember-1.1`."
+}

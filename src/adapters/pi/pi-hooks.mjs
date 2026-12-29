@@ -3393,6 +3393,8 @@ export function createPiHookController({
         verificationEvidence: {
           passingCommands: [...observedPassingCommands],
           passingCommandsSinceLastEdit: [...observedPassingCommandsSinceLastEdit],
+          editedPaths: [...allSessionEditedPaths],
+          workbenchDir: getWorkbenchDir(),
           hasEditedFile,
         },
         lateSpecRecall: lateSpecRecall.getState(),
