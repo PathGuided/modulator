@@ -86,11 +86,14 @@ import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
 import { buildGrayAsyncToctouNote } from './gray-toctou-guard.mjs';
+import { buildReturnShapeConsumerNote } from './return-shape-guard.mjs';
+import { buildZeroHitSearchFallbackNote, extractZeroHitSearchQuery } from './zero-hit-search-fallback.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
 const EDIT_GUARDS = Object.entries({
   'exception-contract-guard': buildExceptionContractNote,
+  'return-shape-guard': buildReturnShapeConsumerNote,
   'json-wire-guard': buildJsonWireBoundaryNote,
   'http-route-guard': buildHttpRouteContractNote,
   'pubsub-contract-guard': buildPubSubContractNote,
@@ -102,7 +105,7 @@ const EDIT_GUARDS = Object.entries({
   'sink-taint-guard': buildCrossFileSinkTaintNote,
   'gray-async-toctou-guard': buildGrayAsyncToctouNote,
 });
-const NOT_AFTER_WRITE = new Set(['exception-contract-guard', 'json-wire-guard']);
+const NOT_AFTER_WRITE = new Set(['exception-contract-guard', 'return-shape-guard', 'json-wire-guard']);
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -1903,6 +1906,26 @@ export function createPiHookController({
       rawText
     ) {
       addGuardNote(allNotes, 'esm-linker-facts', () => buildEsmLinkerFactsNote(sessionCwd, rawText));
+    }
+
+    if (
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut &&
+      (toolName === 'grep' || SHELL_TOOLS.has(toolName))
+    ) {
+      const zeroQuery = extractZeroHitSearchQuery({
+        toolName,
+        inputObj,
+        command: checked.command ?? commandVal ?? '',
+        exitCode: checked.exitCode,
+        rawText,
+        isError,
+      });
+      if (zeroQuery) {
+        addGuardNote(allNotes, 'zero-hit-search-fallback', () => buildZeroHitSearchFallbackNote(sessionCwd, zeroQuery));
+      }
     }
 
     if (

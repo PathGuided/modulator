@@ -56,7 +56,7 @@ import {
 } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
-import { resolveFamilyPolicy } from '../config/family-policy.mjs';
+import { resolveBehavioralProfile, resolveFamilyPolicy } from '../config/family-policy.mjs';
 import { describeGuards } from '../config/builtin-guards.mjs';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
@@ -590,10 +590,24 @@ function formatSettings({ mode, role, opinions, models, sources, warnings, notes
   ];
 }
 
+function describeGuardSelector({ families, traits }) {
+  const parts = [];
+  if (Array.isArray(families) && families.length > 0) parts.push(families.join(', '));
+  if (traits) {
+    const clauses = Array.isArray(traits) ? traits : [traits];
+    parts.push(
+      clauses
+        .map((c) => Object.entries(c).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('|') : v}`).join(' & '))
+        .join(' | '),
+    );
+  }
+  return parts.join('; ') || 'model traits';
+}
+
 function formatGuards(guards) {
   const names = (state, describe = ({ id }) => id) => guards.filter(({ enabled }) => enabled === state).map(describe);
   const off = names(false, ({ id, source }) => `${id} (${source})`);
-  const byModel = names(null, ({ id, families }) => `${id} (${families.join(', ')})`);
+  const byModel = names(null, (entry) => `${entry.id} (${describeGuardSelector(entry)})`);
   return [
     `Built-in guards on, by file type and not by stack pack: ${names(true).join(', ') || 'none'}`,
     ...(byModel.length ? [`Built-in guards on for some model families: ${byModel.join(', ')}`] : []),
@@ -677,6 +691,7 @@ function cmdExplain(flags, io) {
 
   const guards = describeGuards({ adapterId, model, disabledRules: settings.disabledRules });
   const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model) : null;
+  const behavioralProfile = flags.model ? resolveBehavioralProfile(flags.model) : null;
   if (flags.json) {
     io.stdout(
       `${JSON.stringify(
@@ -698,6 +713,7 @@ function cmdExplain(flags, io) {
           guards,
           explain: resolution.explainReport,
           ...(familyPolicy ? { family_policy: familyPolicy } : {}),
+          ...(behavioralProfile ? { behavioral_profile: behavioralProfile } : {}),
           ...(settings.modelProfiles ? { profile_reminders: reminders } : {}),
           warnings: resolution.structuredWarnings,
           errors: combinedErrors,
@@ -719,6 +735,10 @@ function cmdExplain(flags, io) {
       const reasoningNames = (familyPolicy.workload_thinking ?? []).map((p) => `${p.workload}:${p.rule} (${p.source})`);
       const names = [...featureNames, ...reasoningNames].join(', ') || 'none';
       adapterLines.push(`Model family policy (${familyPolicy.family ?? 'unknown'}): ${names}`);
+    }
+    if (behavioralProfile) {
+      const traitPairs = Object.entries(behavioralProfile.traits).map(([k, v]) => `${k}=${v}`).join(', ');
+      adapterLines.push(`Behavioral traits (${behavioralProfile.family ?? 'fallback'}): ${traitPairs}`);
     }
     if (settings.modelProfiles) {
       adapterLines.push('Applicable model reminders: ' + (reminders.map(r => r.model + ' (' + r.role + ') ' + r.rule_id).join(', ') || 'none'));

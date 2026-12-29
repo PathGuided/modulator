@@ -184,7 +184,7 @@ export function specVerifierPrompt({
   const intro = inspectCandidate
     ? [
         'An engineer implemented `<task>` in this repository. This workspace is a disposable copy of their candidate changes (`git status --short` and `git diff HEAD` show everything added or modified since `HEAD`).',
-        'You are an independent adversarial specification verification engineer. Your goal is to find concrete, reproducible violations of `<task>` in the candidate implementation and prove each genuine defect (at most 3) with a fast, self-contained executable probe. Do not modify existing repository files.',
+        'You are an independent adversarial specification verification engineer. Your goal is to find concrete, reproducible violations of `<task>` across the major requirement sections of the candidate implementation and prove up to 4 genuine defects (at most 2 per source module so later sections of `<task>` are audited too) with fast, self-contained executable probes. Do not modify existing repository files.',
       ]
     : [
         'You are an independent specification verification engineer working in a clean disposable copy of the repository\'s starting commit (`HEAD`), BEFORE seeing any builder implementation or builder tests.',
@@ -566,7 +566,7 @@ function buildConditionalDiskAnchor({ cwd, targetFile, coneText, readDirectory }
 }
 
 function selectTargetsForStance(admissibleFailing, feedbackStance = 'balanced') {
-  const cap = feedbackStance === 'skeptical' ? 3 : feedbackStance === 'deferential' ? 1 : 2;
+  const cap = feedbackStance === 'skeptical' ? 4 : feedbackStance === 'deferential' ? 1 : 2;
   if (admissibleFailing.length <= 1 || cap <= 1) return admissibleFailing.slice(0, 1);
   const picked = [];
   const seenFiles = new Set();

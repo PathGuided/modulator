@@ -60,6 +60,19 @@ export const MODEL_GROUPS = deepFreeze({
   },
 });
 
+/**
+ * Allowed values for each behavioral trait dimension in `resolveBehavioralProfile`
+ * and `when.model.traits` / `when.model.exclude_traits`.
+ */
+export const BEHAVIORAL_TRAIT_VALUES = deepFreeze({
+  feedbackStance: ['skeptical', 'balanced', 'deferential'],
+  buildTempo: ['sprinter', 'balanced', 'marathoner', 'heavy_marathoner'],
+  verifierBias: ['overconfident_oracle', 'balanced', 'slow_explorer'],
+  directiveStyle: ['explicit_enumerated', 'structured_ledger', 'formal_algorithmic', 'concise', 'balanced'],
+});
+
+export const BEHAVIORAL_TRAIT_KEYS = deepFreeze(Object.keys(BEHAVIORAL_TRAIT_VALUES));
+
 export const CANONICAL_PHASES = deepFreeze(['chat', 'build', 'review', 'repair']);
 
 /** The phase of a review session that a build started, unlike one that the user started. */

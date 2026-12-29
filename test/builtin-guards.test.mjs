@@ -17,6 +17,9 @@ import { reviewerArgs } from '../src/adapters/claude-code/spawn-review.mjs';
 import { CODEX_HOST } from '../src/adapters/codex/index.mjs';
 import { BUILTIN_GUARDS, isGuardEnabled } from '../src/config/builtin-guards.mjs';
 import { resolveSessionConfig } from '../src/config/resolve-config.mjs';
+import { matchesModelCondition, SCHEMA_VERSIONS, validateRulePack } from '../src/contracts/index.mjs';
+import { buildReturnShapeConsumerNote } from '../src/adapters/pi/return-shape-guard.mjs';
+import { buildZeroHitSearchFallbackNote, extractZeroHitSearchQuery } from '../src/adapters/pi/zero-hit-search-fallback.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { extractInterfaceCone } from '../src/harness/second-look.mjs';
@@ -37,13 +40,33 @@ function project(t, files = {}) {
   return { outer, cwd, write };
 }
 
-test('disabled_rules comes before the model family', () => {
-  assert.equal(isGuardEnabled('fisheye-read'), true);
-  assert.equal(isGuardEnabled('fisheye-read', { disabledRules: ['fisheye-read'] }), false);
-  const model = 'deepseek/deepseek-v4.1-flash';
+test('disabled_rules comes before behavioral traits and the model family', () => {
+  assert.equal(isGuardEnabled('fisheye-read'), false);
+  assert.equal(isGuardEnabled('dimensional-guard'), false);
+  assert.equal(isGuardEnabled('sink-taint-guard'), true);
+  assert.equal(isGuardEnabled('sink-taint-guard', { disabledRules: ['sink-taint-guard'] }), false);
+  const deepseek = 'deepseek/deepseek-v4.1-flash';
+  const hy = 'openrouter-tencent/tencent/hy4.1-flash';
+  const ember = 'openrouter-meta/meta/muse-ember-1.1';
   assert.equal(isGuardEnabled('hoare-shared-guard'), false);
-  assert.equal(isGuardEnabled('hoare-shared-guard', { model }), true);
-  assert.equal(isGuardEnabled('hoare-shared-guard', { model, disabledRules: ['hoare-shared-guard'] }), false);
+  assert.equal(isGuardEnabled('hoare-shared-guard', { model: deepseek }), true);
+  assert.equal(isGuardEnabled('hoare-shared-guard', { model: deepseek, disabledRules: ['hoare-shared-guard'] }), false);
+  // Contraindicated traits turn off retire-mismatched guards automatically while keeping targeted traits active.
+  assert.equal(isGuardEnabled('exception-contract-guard', { model: deepseek }), true);
+  assert.equal(isGuardEnabled('exception-contract-guard', { model: hy }), false);
+  assert.equal(isGuardEnabled('nonvacuous-test-guard', { model: hy }), true);
+  assert.equal(isGuardEnabled('nonvacuous-test-guard', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('rothermel-verify', { model: ember }), true);
+  assert.equal(isGuardEnabled('rothermel-verify', { model: deepseek }), true);
+  assert.equal(isGuardEnabled('rothermel-verify', { model: hy }), false);
+  // Phase 2 trait-promoted guards:
+  assert.equal(isGuardEnabled('return-shape-guard', { model: hy }), true);
+  assert.equal(isGuardEnabled('return-shape-guard', { model: ember }), true);
+  assert.equal(isGuardEnabled('return-shape-guard', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('zero-hit-search-fallback', { model: deepseek }), true);
+  assert.equal(isGuardEnabled('zero-hit-search-fallback', { model: hy }), true);
+  assert.equal(isGuardEnabled('zero-hit-search-fallback', { model: ember }), false);
+  assert.equal(isGuardEnabled('stuck-repair-tabu-ledger', { model: hy }), true);
   assert.throws(() => isGuardEnabled('fisheye'), /Unknown built-in guard/);
 });
 
@@ -178,4 +201,88 @@ test('native reviewers get the saved model and explicit reasoning effort', (t) =
   };
   assert.deepEqual(reviewerArgs(config(CLAUDE_CODE_HOST).secondLook).slice(-4), ['--model', 'opus', '--effort', 'low']);
   assert.deepEqual(reviewerArgs(config(CODEX_HOST).review).slice(-5), ['--model', 'gpt-5', '--effort', 'high', '-']);
+});
+
+test('when.model.traits and when.model.exclude_traits validate fail-closed and match behavioral archetypes', () => {
+  const registry = createDefaultRegistry();
+  const makePack = (modelCond) => ({
+    schema_version: SCHEMA_VERSIONS.RULE_PACK,
+    pack_id: 'trait-test-pack',
+    layer: 'team',
+    version: '1.0.0',
+    owner: 'test',
+    rules: [
+      {
+        id: 'trait-gated-rule',
+        when: { event: 'tool_result', role: 'build', model: modelCond, detector: 'always' },
+        do: { tell: 'Targeted reminder.' },
+      },
+    ],
+  });
+
+  const valid = validateRulePack(
+    makePack({
+      exclude_group: 'frontier',
+      traits: [{ buildTempo: ['marathoner', 'heavy_marathoner'] }],
+      exclude_traits: { directiveStyle: 'concise' },
+    }),
+    registry,
+  );
+  assert.equal(valid.ok, true, valid.errors.join('; '));
+
+  const invalidTraitAxis = validateRulePack(makePack({ traits: { unknownTrait: 'fast' } }), registry);
+  assert.equal(invalidTraitAxis.ok, false);
+
+  const invalidTraitValue = validateRulePack(makePack({ traits: { buildTempo: 'supersonic' } }), registry);
+  assert.equal(invalidTraitValue.ok, false);
+
+  const cond = {
+    exclude_group: 'frontier',
+    traits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
+    exclude_traits: { directiveStyle: 'concise' },
+  };
+  assert.equal(matchesModelCondition(cond, 'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214'), true);
+  assert.equal(matchesModelCondition(cond, 'openrouter-tencent/tencent/hy4.1-flash'), true);
+  assert.equal(matchesModelCondition(cond, 'openrouter-meta/meta/muse-ember-1.1'), false);
+  assert.equal(matchesModelCondition(cond, 'moonshotai/kimi-k2'), false);
+  assert.equal(matchesModelCondition(cond, 'anthropic/claude-opus-4-6'), false);
+});
+
+test('return-shape-guard catches dropped return keys across barrel aliases and stays silent on additive extensions', (t) => {
+  const pre = 'export function computeQuote(w) {\n  return { baseCents: w * 10, fuelCents: 25, totalCents: w * 10 + 25 };\n}\n';
+  const postDrop = 'export function computeQuote(w) {\n  return { baseCents: w * 10, surcharges: { fuelCents: 25 }, totalCents: w * 10 + 25 };\n}\n';
+  const postAdd = 'export function computeQuote(w) {\n  return { baseCents: w * 10, fuelCents: 25, taxCents: 5, totalCents: w * 10 + 30 };\n}\n';
+
+  const { cwd } = project(t, {
+    'src/freight/quote.mjs': postDrop,
+    'src/freight/index.mjs': "export { computeQuote as quoteShipment } from './quote.mjs';\n",
+    'src/checkout/summary.mjs': "import { quoteShipment } from '../freight/index.mjs';\nexport function summarize(w) {\n  const q = quoteShipment(w);\n  return q.baseCents + q.fuelCents;\n}\n",
+    'src/checkout/safe.mjs': "import { quoteShipment } from '../freight/index.mjs';\nexport const total = (w) => quoteShipment(w).totalCents;\n",
+  });
+
+  const note = buildReturnShapeConsumerNote(cwd, 'src/freight/quote.mjs', pre, postDrop);
+  assert.ok(note, 'expected return-shape note when fuelCents is nested');
+  assert.match(note, /fuelCents/);
+  assert.match(note, /src\/checkout\/summary\.mjs:4/);
+  assert.doesNotMatch(note, /safe\.mjs/);
+
+  assert.equal(buildReturnShapeConsumerNote(cwd, 'src/freight/quote.mjs', pre, postAdd), null);
+});
+
+test('zero-hit-search-fallback ranks IDF morphological symbols on empty grep/rg and stays silent on hits', (t) => {
+  const { cwd } = project(t, {
+    'src/budget/tracker.ts': 'export function enforceMaxRenderBudget(tokens, limit) { return true; }\n',
+    'src/analyzer/diagnostics.ts': 'export function collectFootnoteDiagnostics(doc) { return []; }\n',
+  });
+
+  assert.equal(
+    extractZeroHitSearchQuery({ toolName: 'bash', command: 'rg renderBudgetLimit', exitCode: 0, rawText: 'src/a.ts:1:x' }),
+    null,
+  );
+  const q = extractZeroHitSearchQuery({ toolName: 'bash', command: 'rg renderBudgetLimit', exitCode: 1, rawText: '' });
+  assert.equal(q, 'renderBudgetLimit');
+
+  const note = buildZeroHitSearchFallbackNote(cwd, q);
+  assert.ok(note);
+  assert.match(note, /src\/budget\/tracker\.ts:1:.*enforceMaxRenderBudget/);
 });

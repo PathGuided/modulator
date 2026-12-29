@@ -3,71 +3,21 @@
 // controls automatically for the model families where they cleared paired validation,
 // without forcing them onto families where they do not help or regress, and with zero
 // user configuration.
-import { modelFamily } from './model-family.mjs';
+import {
+  DEFAULT_BEHAVIORAL_PROFILES,
+  FALLBACK_BEHAVIORAL_PROFILE,
+  modelFamily,
+  resolveBehavioralProfile,
+} from '../contracts/model-id.mjs';
+
+export {
+  DEFAULT_BEHAVIORAL_PROFILES,
+  FALLBACK_BEHAVIORAL_PROFILE,
+  resolveBehavioralProfile,
+};
 
 export const THINKING_LEVELS = Object.freeze(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 export const WORKLOADS = Object.freeze(['build', 'review', 'witness', 'second_look', 'repair']);
-
-/**
- * Behavioral trait profiles keyed by normalized model family.
- * Interventions condition their timing, gate strictness, focus cap, and wording on these
- * reusable behavioral traits rather than hardcoding vendor/model names inside rules or gates.
- */
-export const DEFAULT_BEHAVIORAL_PROFILES = Object.freeze({
-  Meta: Object.freeze({
-    feedbackStance: 'skeptical',
-    buildTempo: 'sprinter',
-    verifierBias: 'overconfident_oracle',
-    directiveStyle: 'explicit_enumerated',
-  }),
-  DeepSeek: Object.freeze({
-    feedbackStance: 'deferential',
-    buildTempo: 'marathoner',
-    verifierBias: 'slow_explorer',
-    directiveStyle: 'structured_ledger',
-  }),
-  Hy: Object.freeze({
-    feedbackStance: 'skeptical',
-    buildTempo: 'heavy_marathoner',
-    verifierBias: 'slow_explorer',
-    directiveStyle: 'formal_algorithmic',
-  }),
-  Mistral: Object.freeze({
-    feedbackStance: 'deferential',
-    buildTempo: 'sprinter',
-    verifierBias: 'overconfident_oracle',
-    directiveStyle: 'structured_ledger',
-  }),
-  GLM: Object.freeze({
-    feedbackStance: 'balanced',
-    buildTempo: 'marathoner',
-    verifierBias: 'overconfident_oracle',
-    directiveStyle: 'explicit_enumerated',
-  }),
-  Kimi: Object.freeze({
-    feedbackStance: 'balanced',
-    buildTempo: 'marathoner',
-    verifierBias: 'balanced',
-    directiveStyle: 'concise',
-  }),
-});
-
-export const FALLBACK_BEHAVIORAL_PROFILE = Object.freeze({
-  feedbackStance: 'balanced',
-  buildTempo: 'marathoner',
-  verifierBias: 'balanced',
-  directiveStyle: 'concise',
-});
-
-export function resolveBehavioralProfile(model) {
-  const family = modelFamily(model);
-  const traits = (family && DEFAULT_BEHAVIORAL_PROFILES[family]) || FALLBACK_BEHAVIORAL_PROFILE;
-  return {
-    model: typeof model === 'string' && model.trim() ? model.trim() : null,
-    family,
-    traits,
-  };
-}
 
 const EMBER_1_1 = /(?:^|\/)muse-ember-1\.1(?::free)?$/i;
 
