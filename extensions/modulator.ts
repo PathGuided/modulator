@@ -1698,6 +1698,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					let rows = "";
 					let matrixIds = v2MatrixIds;
 					let matrixRows = v2MatrixRows;
+					let reconciliations = v2ReconciledObligations;
 					let certification = v2LastCertification;
 					const modelLabel = formatModelLabel(lastCtx.model);
 					const disabledRules = v2BuildDisabledRules ?? v2Settings?.disabledRules ?? options.disabledRules ?? [];
@@ -1743,12 +1744,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							certification = null;
 							matrixIds = check.requirementIds;
 							matrixRows = Array.isArray(check.value?.requirements) ? check.value.requirements : [];
-							if (v2InitialMatrixRows.length === 0) {
-								v2InitialMatrixRows = structuredClone(matrixRows);
-							}
-							if (Array.isArray(check.reconciliations) && check.reconciliations.length > 0) {
-								v2ReconciledObligations = check.reconciliations;
-							}
+							reconciliations = check.reconciliations ?? [];
 						}
 						if (params.kind === "certification") {
 							certification = check.value;
@@ -1764,6 +1760,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					writeFileSync(outPath, `${text}\n`, { flag: "wx", mode: 0o600 });
 					v2MatrixIds = matrixIds;
 					v2MatrixRows = matrixRows;
+					if (params.kind === "matrix" && v2InitialMatrixRows.length === 0) {
+						v2InitialMatrixRows = structuredClone(matrixRows);
+					}
+					v2ReconciledObligations = reconciliations;
 					v2LastCertification = certification;
 					return {
 						content: [

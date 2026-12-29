@@ -18,7 +18,13 @@
 2. **`reconstructed-verification-evidence` (`src/junior-protocol.mjs`, `extensions/modulator.ts`, `src/config/builtin-guards.mjs` — trait-gated to `buildTempo: ['sprinter']`):**
    - Reconstructs `{ permanentTests, workbenchProbes, staticChecks, editedTestFiles, uncoveredObligations }` deterministically from observed session execution (`reconstructVerificationLedger`) and holds `modulator_complete_build` once in plain English (`evaluateReconstructedObligationGate`) when post-edit runtime repository tests did not run or any `v0` obligation has zero detected repository test coverage.
 
+## Running the study
+
+`node check.mjs` from this directory uses only the bundled fixtures. Run live trials only in a disposable sandbox with no personal files, narrowly scoped provider access and restricted network egress. Set `MODULATOR_STUDY_SANDBOX=1` there to acknowledge external isolation. The flag cannot create or verify it. Child processes have limited Node permissions and a separate environment. These precautions alone cannot contain untrusted code.
+
 ## Pre-Registered Controlled Trials (`90` Live Paired Episodes Across 4 Trials)
+
+**Historical scoring limitation.** The original grader reloaded the entry point for the final assessment but could reuse modules cached before repair. Post-repair grades and comparisons that depend on them are provisional. The saved observations cannot show which repairs changed those modules. Initial (F0) scores are unaffected by this cache issue. The table reports the original runs. Future grades use a fresh process for each snapshot.
 
 | Trial ID | Model | Design | Control (`mutable-matrix-manual-cert`) | Treatment (`immutable-obligations-reconstructed-evidence`) | Key Telemetry & Contrast | Decision |
 |---|---|---|---:|---:|---|---|

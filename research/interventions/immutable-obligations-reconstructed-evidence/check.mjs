@@ -82,6 +82,13 @@ for (const task of OBLIGATION_TASKS) {
       assert.equal(mGrade.happySmokeOk, true, `Mutant ${i + 1} of ${task.id} failed happySmoke`);
       assert.equal(mGrade.pass, false, `Mutant ${i + 1} of ${task.id} unexpectedly passed 5-clause oracle`);
       mutantsRejected += 1;
+      if (task === OBLIGATION_TASKS[0] && i === 0) {
+        // Repair edits dependencies in place between F0 and the final grade.
+        writeFilesToDir(mBox.repoDir, refFiles);
+        const repaired = await gradeTaskWorkspace(task, mBox.repoDir);
+        assert.equal(repaired.pass, true, `Same-directory repair used stale modules: ${repaired.detail}`);
+        assert.equal(repaired.clausesPassed, 5);
+      }
     } finally {
       mBox.cleanup();
     }

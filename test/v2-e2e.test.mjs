@@ -3315,6 +3315,13 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
 test('isolated review receives certification evidence only for the current matrix', async t => {
   const testFile = 'test/routes.test.mjs';
   const command = 'node --test ' + testFile;
+  const replacement = ['modulator_artifact', { kind: 'matrix', payload: JSON.stringify({
+    requirements: [{ id: 'REQ-2', clause: 'Reject empty paths', edge_or_fault_cases: ['empty path'], planned_test_file: testFile }],
+    reconciled_obligations: [{
+      original_id: 'REQ-1', original_case: 'empty route', disposition: 'superseded_by',
+      replacement_id: 'REQ-2', replacement_case: 'empty path',
+    }],
+  }) }];
   const matrix = clause => ['modulator_artifact', { kind: 'matrix', payload: JSON.stringify({
     requirements: [{ id: 'REQ-1', clause, edge_or_fault_cases: ['empty route'], planned_test_file: testFile }],
   }) }];
@@ -3333,13 +3340,14 @@ test('isolated review receives certification evidence only for the current matri
       workspace: ws, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add the route'],
       responses: [
         addRoute, callTools(matrix('Reject empty routes'), ['bash', { command }], certification),
-        ...(replace ? [callTools(matrix('Support empty routes'))] : []),
+        ...(replace ? [callTools(replacement), callTools(matrix('Support empty routes'))] : []),
         callTools(['modulator_complete_build', { summary: 'Added route', tests_run: [command] }]),
       ],
     });
     for (const result of run.toolResults) assert.equal(result.isError, false, result.firstText);
     const prompt = reviewers.reviews()[0].prompt;
     assert.equal(prompt.includes("test('rejects empty route'"), !replace);
+    assert.doesNotMatch(prompt, /superseded_by REQ-2/);
   }
 });
 

@@ -518,11 +518,12 @@ const STATIC_NPM_SCRIPTS =
 
 function isInsideDir(targetDir, candidatePath) {
   if (!targetDir || !candidatePath) return false;
+  const inside = (rel) => rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
   try {
-    const root = existsSync(targetDir) ? realpathSync(resolve(targetDir)) : resolve(targetDir);
-    const cand = existsSync(candidatePath) ? realpathSync(resolve(candidatePath)) : resolve(candidatePath);
-    const rel = relative(root, cand);
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+    // A probe may have been removed by review time. Compare both paths
+    // lexically before resolving aliases like macOS /var and /private/var.
+    if (inside(relative(targetDir, candidatePath))) return true;
+    return inside(relative(realpathSync(targetDir), realpathSync(candidatePath)));
   } catch {
     return false;
   }
@@ -533,26 +534,24 @@ function classifySingleSegment(tokens, segCwd, workbenchDir) {
   if (start < 0) return 'inspection';
   const rawHead = tokens[start];
   if (rawHead === 'cd' || rawHead === 'set') return 'control';
-  if (isCurrentDirectoryTool(rawHead, segCwd)) return 'runtime';
-
+  const localTool = isCurrentDirectoryTool(rawHead, segCwd);
   const normalized = withoutToolExtension(rawHead, segCwd);
   const tool = basename(normalized.replaceAll('\\', '/')).toLowerCase();
   const rest = tokens.slice(start + 1);
 
+  if (!localTool && (tool === 'git' || INSPECTION_ONLY_TOOLS.has(tool))) return 'inspection';
   if (workbenchDir) {
     if (segCwd && isInsideDir(workbenchDir, segCwd)) return 'workbench';
-    const wbNorm = resolve(workbenchDir).replaceAll('\\', '/');
-    const hitsWorkbench = rest.some((tok) => {
+    const hitsWorkbench = [rawHead, ...rest].some((tok) => {
       const clean = tok.replace(/^['"]|['"]$/g, '');
       if (!clean || clean.startsWith('-')) return false;
-      if (clean.replaceAll('\\', '/').startsWith(wbNorm)) return true;
+      if (isAbsolute(clean)) return isInsideDir(workbenchDir, clean);
       return segCwd ? isInsideDir(workbenchDir, resolve(segCwd, clean)) : false;
     });
     if (hitsWorkbench) return 'workbench';
   }
 
-  if (tool === 'git') return 'inspection';
-  if (INSPECTION_ONLY_TOOLS.has(tool)) return 'inspection';
+  if (localTool) return 'runtime';
 
   if (tool === 'node') {
     let idx = 0;
@@ -626,10 +625,8 @@ export function classifyVerificationCommandEvidence(command, { cwd = null, workb
   if (onlyChecksNodeSyntax(command, cwd)) return 'static_check';
 
   const parsed = parseShellCommand(command, cwd);
-  if (!parsed?.segments?.length) {
-    if (workbenchDir && command.includes(resolve(workbenchDir))) return 'workbench_probe';
-    return 'permanent_test';
-  }
+  // Unsupported shell lists (including fallback commands) cannot prove a passing run.
+  if (!parsed?.segments?.length) return 'non_verification';
 
   let segCwd = cwd ? resolve(cwd) : null;
   let sawRuntime = false;
@@ -638,12 +635,12 @@ export function classifyVerificationCommandEvidence(command, { cwd = null, workb
   let sawInspection = false;
 
   for (const seg of parsed.segments) {
-    if (seg.masked) continue;
     const start = seg.tokens.findIndex((word) => !/^[A-Za-z_]\w*=/.test(word));
     if (start >= 0 && seg.tokens[start] === 'cd' && seg.tokens[start + 1] && segCwd) {
       segCwd = resolve(segCwd, seg.tokens[start + 1]);
       continue;
     }
+    if (seg.masked || seg.tokens[start] === '!') continue;
     const kind = classifySingleSegment(seg.tokens, segCwd, workbenchDir);
     if (kind === 'runtime') sawRuntime = true;
     else if (kind === 'workbench') sawWorkbench = true;
@@ -985,6 +982,16 @@ export function reconstructVerificationLedger({
   };
 }
 
+// Review can use a different provider. Only forward known test invocations
+// and checkout test paths, never arbitrary shell arguments or inline values.
+function auditCommand(command) {
+  if (typeof command === 'string' && command.length <= 180 &&
+      /^(?:node --test(?: tests?\/[\w./-]+\.[cm]?js)?|npx tsc --noEmit|npm test|npm run typecheck|cargo (?:check|test)|mix (?:compile|test)|go test \.\/\.\.\.)$/.test(command)) {
+    return command;
+  }
+  return '[command omitted]';
+}
+
 /**
  * 1-shot pre-finish check for reconstructed verification mode: when initial verification
  * obligations exist and repository files were edited, ensure at least one runtime checkout
@@ -998,10 +1005,10 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
   if (!ledger.hasFreshPermanentTestRun) {
     const ranOnly = [];
     if (ledger.workbenchProbes.sinceLastEdit.length > 0) {
-      ranOnly.push(`exploratory workbench probe(s): ${ledger.workbenchProbes.sinceLastEdit.slice(0, 2).join('; ')}`);
+      ranOnly.push(`exploratory workbench probe(s): ${ledger.workbenchProbes.sinceLastEdit.slice(0, 2).map(auditCommand).join('; ')}`);
     }
     if (ledger.staticChecks.sinceLastEdit.length > 0) {
-      ranOnly.push(`static check(s): ${ledger.staticChecks.sinceLastEdit.slice(0, 2).join('; ')}`);
+      ranOnly.push(`static check(s): ${ledger.staticChecks.sinceLastEdit.slice(0, 2).map(auditCommand).join('; ')}`);
     }
     const detail = ranOnly.length > 0
       ? `Since your latest repository edit, only ${ranOnly.join(' and ')} ran — neither executes permanent repository tests.`
@@ -1060,9 +1067,9 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
 
   const evLines = [
     'Observed verification evidence reconstructed by category from session execution:',
-    `- Permanent repository runtime test commands (since last edit): ${ledger.permanentTests.sinceLastEdit.length ? ledger.permanentTests.sinceLastEdit.slice(0, 6).map((c) => JSON.stringify(c)).join(', ') : 'NONE'}`,
-    `- Exploratory workbench probes (outside repo — NOT permanent regression tests): ${ledger.workbenchProbes.all.length ? ledger.workbenchProbes.all.slice(0, 4).map((c) => JSON.stringify(c)).join(', ') : 'none'}`,
-    `- Static / compile / type checks (do NOT prove runtime behavior): ${ledger.staticChecks.all.length ? ledger.staticChecks.all.slice(0, 4).map((c) => JSON.stringify(c)).join(', ') : 'none'}`,
+    `- Permanent repository runtime test commands (since last edit): ${ledger.permanentTests.sinceLastEdit.length ? ledger.permanentTests.sinceLastEdit.slice(0, 6).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'NONE'}`,
+    `- Exploratory workbench probes (outside repo — NOT permanent regression tests): ${ledger.workbenchProbes.all.length ? ledger.workbenchProbes.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
+    `- Static / compile / type checks (do NOT prove runtime behavior): ${ledger.staticChecks.all.length ? ledger.staticChecks.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
     ...(Array.isArray(ledger.uncoveredObligations) && ledger.uncoveredObligations.length > 0
       ? [
           `- POTENTIALLY UNTESTED INITIAL OBLIGATIONS (zero matching terms detected in authored/modified repository test files — inspect production code and tests carefully!): ${ledger.uncoveredObligations.map((u) => `${u.id}: ${JSON.stringify(u.caseLabel)}`).join(', ')}`,
@@ -1199,7 +1206,7 @@ function stripLeadingEnvAssignments(segment) {
   return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
 }
 
-function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0 } = {}) {
+function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0, cwd, workbenchDir } = {}) {
   const claimed = stripLeadingEnvAssignments(claimedCmd.trim());
   if (!claimed) return false;
   for (const observed of observedCommands) {
@@ -1211,10 +1218,21 @@ function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0 
     if (!list || list.nested || list.commands.some(({ operator }) => ['||', '|', '&'].includes(operator))) continue;
     const lastChain = list.commands.findLastIndex(({ operator }) => operator === ';' || operator === '\n') + 1;
     const start = Math.max(fromSegment, lastChain);
-    const matches = (start === 0 && stripLeadingEnvAssignments(command) === claimed) ||
-      list.commands.slice(start).some(({ text }) => stripLeadingEnvAssignments(text) === claimed);
+    const whole = start === 0 && stripLeadingEnvAssignments(command) === claimed;
+    if (!whole && !list.commands.slice(start).some(({ text }) => stripLeadingEnvAssignments(text) === claimed)) continue;
     // A successful exit or exec can also stop the list before the check.
-    if (matches && exitCodeProves(command, command)) return true;
+    if (!exitCodeProves(command, command)) continue;
+    if (whole || !workbenchDir || !cwd) return true;
+    // A bare segment must retain its evidence category when quoted without
+    // preceding directory changes. Otherwise require the complete command.
+    const kind = classifyVerificationCommandEvidence(claimed, { cwd, workbenchDir });
+    let dir = cwd;
+    for (const [i, { text }] of list.commands.entries()) {
+      if (i >= start && stripLeadingEnvAssignments(text) === claimed &&
+          classifyVerificationCommandEvidence(text, { cwd: dir, workbenchDir }) === kind) return true;
+      const tokens = parseShellCommand(text, dir)?.segments[0]?.tokens;
+      if (tokens?.[0] === 'cd' && tokens[1]) dir = resolve(dir, tokens[1]);
+    }
   }
   return false;
 }
@@ -1296,15 +1314,16 @@ export function checkProtocolArtifact(
     // Deterministic $0-LLM verification of executed passing commands.
     if (Array.isArray(observedPassingCommands)) {
       let anyRanAfterLastEdit = false;
+      const context = enforceTypedEvidence ? { cwd, workbenchDir } : {};
       for (const entry of entries) {
         if (!entry?.req_id || typeof entry.last_run_command !== 'string' || !entry.last_run_command.trim()) continue;
-        if (!commandMatchesObserved(entry.last_run_command, observedPassingCommands)) {
+        if (!commandMatchesObserved(entry.last_run_command, observedPassingCommands, context)) {
           issues.push(
-            `requirement ${entry.req_id} last_run_command (${JSON.stringify(entry.last_run_command)}) does not match any passing command executed in this session`,
+            `requirement ${entry.req_id} last_run_command (${JSON.stringify(auditCommand(entry.last_run_command))}) does not match any passing command executed in this session`,
           );
         } else if (
           Array.isArray(observedPassingCommandsSinceLastEdit) &&
-          commandMatchesObserved(entry.last_run_command, observedPassingCommandsSinceLastEdit)
+          commandMatchesObserved(entry.last_run_command, observedPassingCommandsSinceLastEdit, context)
         ) {
           anyRanAfterLastEdit = true;
         }
@@ -1341,7 +1360,8 @@ export function checkProtocolArtifact(
           );
           return;
         }
-        if (claimed.length && onlyChecksNodeSyntax(entry.last_run_command, cwd)) {
+        if (claimed.length && onlyChecksNodeSyntax(entry.last_run_command, cwd) &&
+            (!enforceTypedEvidence || !claimed.every(vc => typeof vc?.evidence_kind === 'string' && vc.evidence_kind.trim() === 'static_check'))) {
           issues.push(`requirement ${entry.req_id} last_run_command only performs a syntax check and cannot run the named tests`);
           return;
         }
@@ -1373,7 +1393,7 @@ export function checkProtocolArtifact(
             const gapReason = typeof vc?.permanent_test_gap_reason === 'string' ? vc.permanent_test_gap_reason.trim() : '';
             if (cmdEvidenceKind !== 'workbench_probe') {
               issues.push(
-                `requirement ${entry.req_id} verified_cases[${j}] declares evidence_kind "workbench_probe" but last_run_command (${JSON.stringify(entry.last_run_command)}) did not execute in the workbench`,
+                `requirement ${entry.req_id} verified_cases[${j}] declares evidence_kind "workbench_probe" but last_run_command (${JSON.stringify(auditCommand(entry.last_run_command))}) did not execute in the workbench`,
               );
               continue;
             }
@@ -1387,6 +1407,10 @@ export function checkProtocolArtifact(
             continue;
           }
           if (evidenceKind === 'static_check') {
+            if (cmdEvidenceKind !== 'static_check') {
+              issues.push(`requirement ${entry.req_id} verified_cases[${j}] static_check requires a matching static command`);
+              continue;
+            }
             const staticReason = typeof vc?.static_only_reason === 'string' ? vc.static_only_reason.trim() : '';
             if (staticReason.length < 8) {
               issues.push(
@@ -1400,19 +1424,19 @@ export function checkProtocolArtifact(
           // Default `permanent_test` validation: must execute a runtime test on an executable checkout test file.
           if (enforceTypedEvidence && cmdEvidenceKind === 'static_check') {
             issues.push(
-              `requirement ${entry.req_id} last_run_command (${JSON.stringify(entry.last_run_command)}) only performs static type, lint, or compile checking and cannot prove runtime behavior for named test cases`,
+              `requirement ${entry.req_id} last_run_command (${JSON.stringify(auditCommand(entry.last_run_command))}) only performs static type, lint, or compile checking and cannot prove runtime behavior for named test cases`,
             );
             continue;
           }
           if (enforceTypedEvidence && cmdEvidenceKind === 'non_verification') {
             issues.push(
-              `requirement ${entry.req_id} last_run_command (${JSON.stringify(entry.last_run_command)}) is an inspection utility rather than an executable test run`,
+              `requirement ${entry.req_id} last_run_command (${JSON.stringify(auditCommand(entry.last_run_command))}) does not establish a passing test run. Cite a direct command whose exit status proves success`,
             );
             continue;
           }
           if (enforceTypedEvidence && cmdEvidenceKind === 'workbench_probe') {
             issues.push(
-              `requirement ${entry.req_id} last_run_command (${JSON.stringify(entry.last_run_command)}) ran only in the ephemeral workbench; promote the check into a permanent repository test file (or declare evidence_kind: "workbench_probe" with permanent_test_gap_reason)`,
+              `requirement ${entry.req_id} last_run_command (${JSON.stringify(auditCommand(entry.last_run_command))}) ran only in the ephemeral workbench; promote the check into a permanent repository test file (or declare evidence_kind: "workbench_probe" with permanent_test_gap_reason)`,
             );
             continue;
           }

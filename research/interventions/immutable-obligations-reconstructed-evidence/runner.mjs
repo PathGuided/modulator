@@ -414,6 +414,7 @@ function resolvePathTarget(rawPath, repoDir, evalDir = null, workbenchDir = null
   const abs = isAbsolute(String(rawPath)) ? resolve(String(rawPath)) : resolve(repoDir, String(rawPath));
   const repoRoot = resolve(repoDir);
   if (abs === repoRoot || abs.startsWith(repoRoot + sep)) {
+    if (relative(repoRoot, abs).split(sep).some(part => /^\.git$/i.test(part))) return null;
     return { abs, zone: 'repo', rel: relative(repoRoot, abs).split(sep).join('/') || '.' };
   }
   if (allowWorkbench && workbenchDir) {
@@ -645,7 +646,14 @@ function buildUserPromptForArm(arm, specPath, workbenchDir) {
   ].join('\n');
 }
 
+function requireStudySandbox() {
+  if (process.env.MODULATOR_STUDY_SANDBOX !== '1') {
+    throw new Error('Live model code requires an externally isolated, disposable study sandbox. See README.md.');
+  }
+}
+
 export async function runObligationEpisode({ job, auth, untruncatedTurns = false }) {
+  requireStudySandbox();
   const task = OBLIGATION_TASK_BY_ID.get(job.task);
   if (!task) throw new Error(`Unknown task ${job.task}`);
 
@@ -896,9 +904,8 @@ export async function runObligationEpisode({ job, auth, untruncatedTurns = false
             }
             state.currentMatrixIds = check.requirementIds;
             state.currentMatrixRows = rows;
-            if (Array.isArray(check.reconciliations) && check.reconciliations.length > 0) {
-              state.reconciledObligations = check.reconciliations;
-            }
+            state.reconciledObligations = check.reconciliations ?? [];
+            state.lastCertification = null;
           } else if (kind === 'certification') {
             state.lastCertification = check.value;
           }
@@ -1119,6 +1126,7 @@ export async function runObligationEpisode({ job, auth, untruncatedTurns = false
 }
 
 export async function runTrial(trialId, { concurrency = 6 } = {}) {
+  requireStudySandbox();
   const trialDir = join(HERE, 'trials', trialId);
   const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
   const { planHash, jobs } = assignments(plan);

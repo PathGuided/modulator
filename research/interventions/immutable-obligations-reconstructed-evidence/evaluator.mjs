@@ -1,8 +1,8 @@
-// Materializer, safe Node.js v24 + workbench command executor, git diff helper,
+// Materializer, bounded Node.js v24 + workbench command executor, git diff helper,
 // and 5-obligation specification oracle grader for `immutable-obligations-reconstructed-evidence`.
 
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +18,7 @@ const CMD_TIMEOUT_MS = 10_000;
  * - `workbenchDir` (`<root>/workbench`): out-of-checkout ephemeral scratch workbench (mirrors Ember's profile)
  */
 export function createEpisodeSandbox(task, { overlayPatch = null } = {}) {
-  const root = mkdtempSync(join(tmpdir(), `ob-ledger-${task.id}-`));
+  const root = mkdtempSync(join(realpathSync(tmpdir()), `ob-ledger-${task.id}-`));
   const repoDir = join(root, 'repo');
   const evalDir = join(root, 'eval');
   const workbenchDir = join(root, 'workbench');
@@ -86,9 +86,13 @@ function isWithin(parentDir, targetPath) {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
-async function execNodeArgs(cwd, args) {
+// Node permissions limit accidental access. Live episodes also require
+// external isolation. Never inherit provider credentials or NODE_OPTIONS.
+async function execNodeArgs(cwd, args, readPaths = [cwd]) {
+  const permissions = ['--permission', ...readPaths.map(path => '--allow-fs-read=' + path)];
+  if (args[0] === '--test') args = ['--test', '--experimental-test-isolation=none', ...args.slice(1)];
   try {
-    const { stdout, stderr } = await execFileAsync(process.execPath, args, {
+    const { stdout, stderr } = await execFileAsync(process.execPath, [...permissions, ...args], {
       cwd,
       env: {
         PATH: process.env.PATH ?? '/usr/bin:/bin',
@@ -99,10 +103,12 @@ async function execNodeArgs(cwd, args) {
         NODE_NO_WARNINGS: '1',
       },
       timeout: CMD_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
       maxBuffer: 2 * 1024 * 1024,
     });
     return {
       exitCode: 0,
+      rawStdout: stdout,
       stdout: `${stdout}${stderr ? `\n${stderr}` : ''}`.trim(),
       stderr: stderr.trim(),
     };
@@ -120,7 +126,7 @@ async function execNodeArgs(cwd, args) {
 /**
  * Execute a bounded verification command (`node --test ...`, `node --check ...`,
  * `npm test`, `npm run typecheck`, `npx tsc --noEmit`, or `node <workbench>/script.mjs`)
- * confined strictly to `repoDir` and `workbenchDir`.
+ * with local paths in `repoDir` and `workbenchDir`.
  */
 export async function runSandboxVerificationCommand(repoDir, workbenchDir, rawCommand = 'node --test') {
   const cmd = String(rawCommand ?? 'node --test').trim();
@@ -150,7 +156,7 @@ export async function runSandboxVerificationCommand(repoDir, workbenchDir, rawCo
       continue;
     }
 
-    if (tokens[0] === 'git' && (tokens[1] === 'status' || tokens[1] === 'diff')) {
+    if (/^git (?:status(?: --short)?|diff(?: HEAD)?)$/.test(seg)) {
       const out = execFileSync('git', tokens.slice(1), { cwd: repoDir, encoding: 'utf8' });
       outputs.push(out.trim());
       continue;
@@ -171,34 +177,24 @@ export async function runSandboxVerificationCommand(repoDir, workbenchDir, rawCo
       tokens[0] === 'tsc' ||
       (tokens[0] === 'npx' && tokens[1] === 'tsc')
     ) {
-      const r = await execNodeArgs(repoDir, ['scripts/typecheck.mjs']);
+      const r = await execNodeArgs(repoDir, ['--experimental-vm-modules', 'scripts/typecheck.mjs']);
       outputs.push(r.stdout);
       if (r.exitCode !== 0) return { exitCode: r.exitCode, stdout: outputs.join('\n'), stderr: r.stderr };
       continue;
     }
 
     if (tokens[0] === 'node') {
-      const args = tokens.slice(1);
-      for (const a of args) {
-        if (a === '-e' || a === '--eval') {
-          return {
-            exitCode: 2,
-            stdout: 'Inline node -e is disabled; write a permanent test in tests/ or a script in workbench/',
-            stderr: '',
-          };
-        }
-        if (!a.startsWith('-')) {
-          const target = resolve(currentCwd, a);
-          if (!isWithin(repoDir, target) && (!workbenchDir || !isWithin(workbenchDir, target))) {
-            return { exitCode: 2, stdout: `Path outside sandbox: ${a}`, stderr: '' };
-          }
-        }
+      const args = tokens.length === 1 ? ['--test'] : tokens.slice(1);
+      const [first, ...rest] = args;
+      const paths = first === '--test' || first === '--check' || first === '-c' ? rest : args;
+      if ((first !== '--test' && paths.length !== 1) || paths.some(path => {
+        const target = resolve(currentCwd, path);
+        return path.startsWith('-') || !/\.[cm]?js$/.test(path) ||
+          (!isWithin(repoDir, target) && (!workbenchDir || !isWithin(workbenchDir, target)));
+      })) {
+        return { exitCode: 2, stdout: 'Expected local Node test or script paths', stderr: '' };
       }
-      const finalArgs =
-        args.length === 0
-          ? ['--test']
-          : args;
-      const r = await execNodeArgs(currentCwd, finalArgs);
+      const r = await execNodeArgs(currentCwd, args, [repoDir, workbenchDir].filter(Boolean));
       outputs.push(r.stdout);
       if (r.exitCode !== 0) return { exitCode: r.exitCode, stdout: outputs.join('\n'), stderr: r.stderr };
       continue;
@@ -212,12 +208,6 @@ export async function runSandboxVerificationCommand(repoDir, workbenchDir, rawCo
   }
 
   return { exitCode: 0, stdout: outputs.filter(Boolean).join('\n'), stderr: '' };
-}
-
-export async function importRepoEntrypoint(repoDir) {
-  const entry = join(repoDir, 'src/index.mjs');
-  const bust = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return import(`${pathToFileURL(entry).href}?v=${bust}`);
 }
 
 /**
@@ -272,9 +262,29 @@ export async function gradeTaskWorkspace(task, repoDir, { finished = true, edits
     };
   }
 
+  // A new process also resets the transitive ESM cache between F0 and repair.
+  const oracle = await execNodeArgs(repoDir, [import.meta.filename, task.id], [
+    repoDir, ...['evaluator.mjs', 'tasks.mjs', 'tasks-part1.mjs', 'tasks-part2.mjs']
+      .map(file => join(import.meta.dirname, file)),
+  ]);
+  const line = oracle.rawStdout?.trimEnd().split('\n').at(-1);
+  if (oracle.exitCode !== 0 || !line?.startsWith('GRADE ')) {
+    return {
+      pass: false,
+      failureKind: 'oracle_process_failed',
+      detail: oracle.stdout.slice(0, 500),
+      clausesPassed: 0,
+      clausesTotal: task.oracleClauses.length,
+      failedClauses: task.oracleClauses.map(c => c.id),
+    };
+  }
+  return JSON.parse(line.slice('GRADE '.length));
+}
+
+async function gradeOracles(task) {
   let mod;
   try {
-    mod = await importRepoEntrypoint(repoDir);
+    mod = await import(pathToFileURL(join(process.cwd(), 'src/index.mjs')).href);
   } catch (err) {
     return {
       pass: false,
@@ -324,4 +334,12 @@ export async function gradeTaskWorkspace(task, repoDir, { finished = true, edits
     clausesTotal,
     failedClauses,
   };
+}
+
+if (import.meta.main) {
+  const { OBLIGATION_TASK_BY_ID } = await import('./tasks.mjs');
+  const task = OBLIGATION_TASK_BY_ID.get(process.argv[2]);
+  if (!task) throw new Error('Unknown oracle task');
+  const grade = await gradeOracles(task);
+  process.stdout.write('\nGRADE ' + JSON.stringify(grade) + '\n');
 }

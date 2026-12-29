@@ -255,6 +255,49 @@ test('certification separates static_check, workbench_probe, and permanent_test 
   assert.equal(typedWb.ok, true, typedWb.summary);
 });
 
+// node --test --test-name-pattern='certification preserves' test/immutable-obligations-and-evidence.test.mjs
+test('certification preserves command context and requires matching static evidence', (t) => {
+  const cwd = makeTempDir();
+  const workbenchDir = makeTempDir();
+  t.after(() => {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(workbenchDir, { recursive: true, force: true });
+  });
+  writeFileSync(join(cwd, 'rule.test.mjs'), "test('rejects ttl', () => {});\n");
+  const certify = (command, evidence, observed = command) => checkProtocolArtifact('certification', JSON.stringify({
+    verified_requirements: [{
+      req_id: 'R', status: 'verified', last_run_passed: true, last_run_command: command,
+      verified_cases: [{ case: 'deny', ...evidence }],
+    }],
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  }), {
+    cwd, workbenchDir, matrixRows: [{ id: 'R', edge_or_fault_cases: ['deny'] }],
+    observedPassingCommands: [observed],
+  });
+  const staticClaim = { evidence_kind: 'static_check', static_only_reason: 'Type declaration only' };
+  assert.equal(certify('git status', staticClaim).ok, false);
+  assert.equal(certify('node --check rule.test.mjs', staticClaim).ok, true);
+  const runtime = { test_file: 'rule.test.mjs', test_name: 'rejects ttl' };
+  assert.equal(certify('node --test', runtime, 'cd . && node --test').ok, true);
+  assert.equal(certify('node --test', runtime, `cd "${workbenchDir}" && node --test`).ok, false);
+});
+
+// node --test --test-name-pattern='reconstruction excludes' test/immutable-obligations-and-evidence.test.mjs
+test('reconstruction excludes masked runs and keeps inline values out of model messages', () => {
+  const cwd = process.cwd();
+  const workbenchDir = join(cwd, 'workbench');
+  const commands = ['npm test || true', 'git status\ngit diff', 'cd workbench && ./probe.sh', 'EXAMPLE=privateValue npx tsc --noEmit'];
+  const ledger = reconstructVerificationLedger({
+    cwd, workbenchDir, initialMatrixRows: [{ id: 'R', edge_or_fault_cases: ['deny'] }],
+    passingCommands: commands, passingCommandsSinceLastEdit: commands,
+  });
+  assert.equal(ledger.hasFreshPermanentTestRun, false);
+  assert.deepEqual(ledger.workbenchProbes.all, ['cd workbench && ./probe.sh']);
+  assert.deepEqual(ledger.staticChecks.all, [commands[3]]);
+  assert.doesNotMatch(formatObligationEvidenceAuditBlock(ledger), /privateValue/);
+  assert.doesNotMatch(evaluateReconstructedObligationGate(ledger, { hasEditedFile: true }).reason, /privateValue/);
+});
+
 test('immutable obligation ledger blocks silent deletion and N-to-1 obligation collapse while allowing 1-to-1 reconciliation', () => {
   const initialMatrixRows = [
     {
