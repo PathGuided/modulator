@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- The pytest finish refusal now explains when to rerun failed selections and when a full pass is required, even if other tests passed.
 - Batch reminders keep their original response deadline when a cooldown or session limit suppresses a repeat. The delivered reminder now gets credit for a later batch or records a miss.
 - When a rule triggers again after its deadline, an unknown response to the previous reminder stays unknown. It no longer counts as a miss.
 - Reviews now credit a caller read to the original reminder. Intervening searches no longer reset its deadline or cause an extra miss when the review finishes.

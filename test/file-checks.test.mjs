@@ -398,6 +398,26 @@ test('only the same pytest selection, a full run or another edit settles a failu
   assert.equal(s.isOpen(), false);
 });
 
+// node --test --test-name-pattern='pytest finish refusal' test/file-checks.test.mjs
+for (const [failure, command, recovery] of [
+  ['selection', 'pytest -k parser', /each failed selection.*same pytest arguments.*or pass the whole suite/i],
+  ['full run', 'pytest', /failed full run.*requires a full pass/i],
+]) {
+  test(`pytest finish refusal explains a failed ${failure} after other tests pass`, async t => {
+    installTools(t, 'pytest');
+    const { files, source } = COMMANDS['python-pytest'];
+    const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
+    await s.edit(source, '# changed\n');
+    await s.bash(command, { exitCode: 1, text: '1 failed in 0.12s\n' });
+    await s.bash('pytest -k other', { text: PYTEST_PASSED });
+
+    const { refused, reason } = await s.finish();
+    assert.equal(refused, true);
+    assert.match(reason, recovery);
+    assert.doesNotMatch(reason, /no passing test run|whole suite is not needed/i);
+  });
+}
+
 // node --test --test-name-pattern='pytest wrapper' test/file-checks.test.mjs
 test('a failed pytest wrapper still needs a full pass after a failed selection', async t => {
   installTools(t, 'pytest', 'make', 'tox');
