@@ -301,6 +301,7 @@ export function parseSpecVerifierReply(message) {
   return {
     ok: true,
     obligations,
+    reportedCount: rawList.length,
     salvaged: decoded.salvaged,
     parseError: decoded.parseError ?? null,
   };
@@ -420,6 +421,7 @@ export async function prepareSpecProbes({
       model,
       baseSha: cleanHead.baseSha,
       probes,
+      incomplete: parsed.salvaged || probes.length < parsed.reportedCount,
       salvaged: parsed.salvaged,
       ...(parsed.parseError ? { parseError: parsed.parseError } : {}),
       dispose,
@@ -682,12 +684,14 @@ export async function evaluateSpecProbesAtFinish(prepared, {
 
     if (admissibleFailing.length === 0) {
       let verifierOutcome = 'abstained_no_hold';
-      if (passingAtF0.length > 0) {
+      // Agent Eval only receives the aggregate. A passing subset cannot certify the full set.
+      if (!prepared.incomplete && passingAtF0.length === prepared.probes.length) {
         verifierOutcome = 'verified_pass';
       } else {
         const priority = ['inactive_check_gap', 'disputed_boundary', 'pre_existing_baseline', 'probe_gap'];
         const hit = priority.find((cls) => checks.some((c) => c.classification === cls));
         if (hit) verifierOutcome = hit;
+        else if (prepared.incomplete) verifierOutcome = 'probe_gap';
       }
       return {
         hold: false,

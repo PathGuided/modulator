@@ -165,6 +165,36 @@ describe('Spec-First Executable Finish Verifier', () => {
     assert.match(result.skipped, /probe file/);
   });
 
+  it('requires every reported probe and positive control to pass for an explicit pass', async () => {
+    const root = join(scratch, 'mixed');
+    const baseSha = initTestRepo(root, { 'README.md': 'Before' });
+    writeFileSync(join(root, 'README.md'), 'After');
+
+    for (const [second, outcome, passingCount] of [
+      ['inactive', 'inactive_check_gap', 1],
+      ['missing', 'probe_gap', 1],
+      ['clean', 'verified_pass', 2],
+    ]) {
+      const prepared = await prepareSpecProbes({
+        root, baseSha, scratchDir: scratch, task: 'Update the README.',
+        async runSearch({ cwd, onMessage }) {
+          const obligations = ['first', second].map(id => {
+            const file = id + '.mjs';
+            if (id !== 'missing') writeFileSync(join(cwd, file), 'process.exit(0)');
+            return { id, file, run_cmd: 'node ' + file,
+              positive_control_cmd: id === 'inactive' ? 'exit 1' : 'node ' + file };
+          });
+          onMessage(makeAssistantMessage(JSON.stringify({ obligations })));
+          return {};
+        },
+      });
+      const result = await evaluateSpecProbesAtFinish(prepared, { root, baseSha });
+      assert.equal(result.hold, false);
+      assert.equal(result.verifierOutcome, outcome, second);
+      assert.equal(result.passingCount, passingCount);
+    }
+  });
+
   it('reports an invalid withheld command as inconclusive after both primary checks pass', async () => {
     const root = join(scratch, 'repaired');
     const baseSha = initTestRepo(root, { 'README.md': 'Before' });
