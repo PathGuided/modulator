@@ -197,7 +197,7 @@ modulator config show
 | `modulator config unset <key>` | Removes a setting. |
 | `modulator config validate` | Checks this file and the project's `.modulator/config.yaml`. The exit code is 1 when either has a problem. |
 
-`set` and `unset` keep the other settings and save the previous version as `config.yaml.bak`. `path`, `show`, `init`, `set`, `unset` and `validate` accept `--json` and `--config <path>`.
+`set` and `unset` keep the other settings and save the previous version as `config.yaml.bak`. `path`, `show`, `init`, `set`, `unset` and `validate` accept `--json` and `--config <path>`. `show --config ""` shows what applies without your own file.
 
 | System | File |
 | --- | --- |
