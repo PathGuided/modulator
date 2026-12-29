@@ -2155,8 +2155,11 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true, isMixCompile: rest[1] === 'compile' };
   }
   const pytest = pytestInvocation(rest);
-  // Stdlib `python -m unittest` (and uv/poetry/pdm/pipenv wrappers), excluding a bare `unittest` word.
-  const unittest = !pytest && headBase !== 'unittest' ? pythonToolInvocation(rest, 'unittest') : null;
+  // A project manager can run an unrelated executable named unittest.
+  const unittest = pytest ? null : pythonToolInvocation(rest, 'unittest', { moduleOnly: true });
+  if (unittest?.args.some(arg => /^(?:--help|-[vqfcb]*h.*)$/.test(arg))) {
+    return { kind: 'other', raw: rawText };
+  }
   if (pytest || unittest || DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity
     if (((pytest ?? unittest)?.args ?? rest.slice(1)).every((t) => RE_SAFE_TOKEN.test(t) || t.includes(' '))) {

@@ -126,12 +126,13 @@ test('launchers of pytest count as test runs, with and without a pipe', () => {
   ]) assert.equal(read(command, '5 passed in 0.12s'), undefined, command);
 });
 
-// node --test --test-name-pattern='launchers of unittest' test/test-runs.test.mjs
+// node --test --test-name-pattern='launchers of python -m unittest' test/test-runs.test.mjs
 test('launchers of python -m unittest count as test runs, with and without a pipe', () => {
   const read = (command, outputText, exitCode = 0) => extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0 })?.passed;
   for (const command of [
     'python -m unittest', 'python3 -m unittest discover -s tests', '.venv/bin/python -m unittest tests/test_a.py',
-    'uv run python -m unittest discover -s tests', 'poetry run python -m unittest', 'pdm run python3 -m unittest',
+    'uv run python -m unittest discover -s tests', 'uv run -m unittest', 'poetry run python -m unittest',
+    'pdm run python3 -m unittest', 'pipenv run python -m unittest -v',
   ]) {
     assert.equal(read(command, ''), true, command);
     assert.equal(read(command, '', 1), false, command);
@@ -143,6 +144,8 @@ test('launchers of python -m unittest count as test runs, with and without a pip
   }
   for (const command of [
     'unittest', 'python unittest', 'python -c unittest', 'echo python3 -m unittest',
+    'uv run unittest', 'poetry run unittest', 'python -m unittest --help', 'python -m unittest discover -h',
+    'pipenv run python -m unittest -h', 'uv run -m unittest discover --help', 'python -m unittest -vh',
   ]) assert.equal(read(command, 'Ran 5 tests in 0.002s\n\nOK'), undefined, command);
 });
 

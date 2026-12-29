@@ -645,7 +645,7 @@ export function pytestInvocation(words, assignments) {
 }
 
 /** Identify the program after launcher options, keeping project selectors separate from tool arguments. */
-export function pythonToolInvocation(words, target) {
+export function pythonToolInvocation(words, target, { moduleOnly = false } = {}) {
   const toolName = word => isCurrentDirectoryTool(word) ? '' : posix.basename(withoutToolExtension(word).replaceAll('\\', '/')).toLowerCase();
   const project = [];
   let index = 0;
@@ -680,7 +680,7 @@ export function pythonToolInvocation(words, target) {
   }
   if (index >= words.length) return null;
   const program = toolName(words[index]);
-  if (program === target) return { project, args: words.slice(index + 1) };
+  if (!moduleOnly && program === target) return { project, args: words.slice(index + 1) };
   if (!/^(?:python[\d.]*|py)$/.test(program)) return null;
   for (index += 1; index < words.length; index += 1) {
     const module = /^-[bBdEIOPqRsSuvx]*m(.*)$/.exec(words[index]);
