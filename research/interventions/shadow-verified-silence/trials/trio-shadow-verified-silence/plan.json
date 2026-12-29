@@ -1,0 +1,47 @@
+{
+  "id": "trio-shadow-verified-silence",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Neuro-symbolic static-to-dynamic suppression and trajectory-aware background verification",
+  "mechanism": "Buffer post-edit static guard suspicions silently during edits (0 mid-edit bytes) while running speculative affected-test shadow execution + Node V8 diff coverage in the background keyed by diff_sha256. Suppress all suspicions at finish whenever shadow tests pass with 100% diff-line execution; hold once with combined static suspicion + dynamic failure/unexecuted-line proof otherwise.",
+  "hypothesis": "Shadow-verified silence matches or beats immediate mid-edit static guards on defect-trap pass rate while eliminating mid-edit token overhead, false alarms, and distraction regressions on multi-step/sanitized controls.",
+  "trigger": "Every edit/write buffers static suspicions silently and schedules background shadow tests; finish evaluates dynamic suppression once.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build loop with no static guards and no shadow verification.",
+    "mid-edit-static-guards": "Synchronous post-edit static guard warnings (caller contracts, seams, throws, sink interpolations) injected immediately on every edit tool_result.",
+    "shadow-verified-silence": "Buffers the exact same static suspicions silently during edits, runs background shadow affected tests + V8 diff coverage, suppresses suspicions on clean shadow pass (0 bytes), and holds once at finish with combined static+dynamic proof on failure or 0%-executed lines."
+  },
+  "primary": [
+    "stock-build",
+    "shadow-verified-silence"
+  ],
+  "tasks": [
+    "svs-01-barrel-tax-shape",
+    "svs-02-seam-alert-topic",
+    "svs-03-exception-caller-break",
+    "svs-04-untested-rate-window",
+    "svs-05-clean-sanitized-sql",
+    "svs-06-clean-coordinated-rename",
+    "svs-07-clean-safe-path",
+    "svs-08-clean-caught-throw"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261241,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "In-process Pi multi-turn sessions via openModelRuntime on pinned OpenRouter routes (DeepSeek V4.1 Flash, Muse Ember 1.1, HY4.1 Flash), thinking=low, maxTurns=14, allow_fallbacks=false.",
+  "source": "8 multi-file ESM tasks (4 defect traps + 4 false-alarm/multi-step controls) audited offline in check.mjs.",
+  "outcome": "Per episode: P if immutable unit+downstream+hidden tests pass; F otherwise; I on error. Tracks mid-edit bytes, suppressed static suspicions, finish holds, warm cache hits, and USD spend.",
+  "decision": "Advance per model when shadow-verified-silence meets plan.criteria against stock-build and matches or beats mid-edit-static-guards with fewer mid-edit bytes and clean-task false alarms.",
+  "limits": "8 compact multi-file ESM workspaces (72 episodes total across the 3 target workhorse models)."
+}

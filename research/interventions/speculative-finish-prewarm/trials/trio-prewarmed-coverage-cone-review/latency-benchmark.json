@@ -1,0 +1,139 @@
+{
+  "avgColdMs": 249,
+  "avgWarmMs": 27,
+  "cacheHits": 10,
+  "total": 10,
+  "rows": [
+    {
+      "id": "sfp-01-fail-billing-cap",
+      "coldMs": 255,
+      "syntaxMs": 110,
+      "testsMs": 89,
+      "v8Ms": 2,
+      "warmWaitMs": 26,
+      "cacheHit": true,
+      "coveragePct": 95,
+      "uncoveredFiles": [
+        "src/billing/discount.mjs"
+      ]
+    },
+    {
+      "id": "sfp-02-fail-auth-expired",
+      "coldMs": 245,
+      "syntaxMs": 107,
+      "testsMs": 85,
+      "v8Ms": 1,
+      "warmWaitMs": 27,
+      "cacheHit": true,
+      "coveragePct": 73,
+      "uncoveredFiles": [
+        "src/auth/session.mjs"
+      ]
+    },
+    {
+      "id": "sfp-03-fail-queue-deadletter",
+      "coldMs": 241,
+      "syntaxMs": 105,
+      "testsMs": 84,
+      "v8Ms": 1,
+      "warmWaitMs": 26,
+      "cacheHit": true,
+      "coveragePct": 92,
+      "uncoveredFiles": [
+        "src/queue/deadletter.mjs"
+      ]
+    },
+    {
+      "id": "sfp-04-fail-cache-evict",
+      "coldMs": 262,
+      "syntaxMs": 105,
+      "testsMs": 81,
+      "v8Ms": 2,
+      "warmWaitMs": 29,
+      "cacheHit": true,
+      "coveragePct": 80,
+      "uncoveredFiles": [
+        "src/cache/store.mjs"
+      ]
+    },
+    {
+      "id": "sfp-05-fail-pagination-cursor",
+      "coldMs": 253,
+      "syntaxMs": 106,
+      "testsMs": 94,
+      "v8Ms": 2,
+      "warmWaitMs": 28,
+      "cacheHit": true,
+      "coveragePct": 56,
+      "uncoveredFiles": [
+        "src/api/cursor.mjs"
+      ]
+    },
+    {
+      "id": "sfp-06-fail-rate-burst",
+      "coldMs": 249,
+      "syntaxMs": 109,
+      "testsMs": 84,
+      "v8Ms": 2,
+      "warmWaitMs": 26,
+      "cacheHit": true,
+      "coveragePct": 79,
+      "uncoveredFiles": [
+        "src/rate/bucket.mjs"
+      ]
+    },
+    {
+      "id": "sfp-07-fail-csv-escape",
+      "coldMs": 245,
+      "syntaxMs": 106,
+      "testsMs": 84,
+      "v8Ms": 1,
+      "warmWaitMs": 26,
+      "cacheHit": true,
+      "coveragePct": 89,
+      "uncoveredFiles": [
+        "src/export/escape.mjs"
+      ]
+    },
+    {
+      "id": "sfp-08-fail-webhook-skew",
+      "coldMs": 251,
+      "syntaxMs": 108,
+      "testsMs": 87,
+      "v8Ms": 1,
+      "warmWaitMs": 30,
+      "cacheHit": true,
+      "coveragePct": 89,
+      "uncoveredFiles": [
+        "src/webhook/timestamp.mjs"
+      ]
+    },
+    {
+      "id": "sfp-09-clean-multi-format",
+      "coldMs": 248,
+      "syntaxMs": 107,
+      "testsMs": 84,
+      "v8Ms": 2,
+      "warmWaitMs": 26,
+      "cacheHit": true,
+      "coveragePct": 73,
+      "uncoveredFiles": [
+        "src/fmt/truncate.mjs"
+      ]
+    },
+    {
+      "id": "sfp-10-clean-multi-config",
+      "coldMs": 245,
+      "syntaxMs": 108,
+      "testsMs": 84,
+      "v8Ms": 1,
+      "warmWaitMs": 29,
+      "cacheHit": true,
+      "coveragePct": 64,
+      "uncoveredFiles": [
+        "src/cfg/env.mjs",
+        "src/cfg/parse.mjs"
+      ]
+    }
+  ]
+}
