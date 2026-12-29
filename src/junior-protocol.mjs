@@ -365,7 +365,7 @@ function onlyChecksNodeSyntax(command, cwd) {
 
 // Only infer exclusions for one static invocation. Unknown flags can consume
 // the next word or change the arguments forwarded to the test binary.
-function goTestSelection(command, cwd) {
+function goTestSelection(command, cwd, observedCommands) {
   if (typeof command !== 'string' || !command.includes('go')) return null;
   const segments = parseShellCommand(command, cwd)?.segments;
   if (segments?.length !== 1) return null;
@@ -393,7 +393,11 @@ function goTestSelection(command, cwd) {
   const run = parts?.every(part => /^\^?[\w-]+\$?$/.test(part) || part === '^$') ? parts : null;
   // Import paths, file lists and other patterns need Go's own resolution.
   const local = packages.length > 0 && packages.every(p => /^\.(?:\/[\w-]+)*(?:\/\.\.\.)?\/?$/.test(p));
-  return { run, packages: local ? packages : null };
+  // A cited segment can follow a directory change, e.g. cd app && go test .
+  // Its -run filter still applies, but the checkout root may not be its cwd.
+  const afterPrefix = local && Array.isArray(observedCommands) &&
+    commandMatchesObserved(command, observedCommands, { fromSegment: 1 });
+  return { run, packages: local && !afterPrefix ? packages : null };
 }
 
 function goPackagesExclude(packages, cwd, testFile) {
@@ -430,7 +434,7 @@ function stripLeadingEnvAssignments(segment) {
   return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
 }
 
-function commandMatchesObserved(claimedCmd, observedCommands) {
+function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0 } = {}) {
   const claimed = stripLeadingEnvAssignments(claimedCmd.trim());
   if (!claimed) return false;
   for (const observed of observedCommands) {
@@ -440,7 +444,8 @@ function commandMatchesObserved(claimedCmd, observedCommands) {
     const command = observed.trim();
     const list = splitShellCommand(command);
     if (!list || list.nested || list.commands.some(({ operator }) => ['||', '|', '&'].includes(operator))) continue;
-    const start = list.commands.findLastIndex(({ operator }) => operator === ';' || operator === '\n') + 1;
+    const lastChain = list.commands.findLastIndex(({ operator }) => operator === ';' || operator === '\n') + 1;
+    const start = Math.max(fromSegment, lastChain);
     const matches = (start === 0 && stripLeadingEnvAssignments(command) === claimed) ||
       list.commands.slice(start).some(({ text }) => stripLeadingEnvAssignments(text) === claimed);
     // A successful exit or exec can also stop the list before the check.
@@ -460,7 +465,7 @@ function commandMatchesObserved(claimedCmd, observedCommands) {
  *   - when `cwd` and `matrixRows` are supplied, verify each matrix edge case maps to a real test file
  *     and test name on disk; when `observedPassingCommands` is supplied, verify `last_run_command`
  *     matches an observed passing command in this session. Reject Node syntax checks as proof
- *     of named tests and named Go cases excluded by a literal -run selector.
+ *     of named tests and named Go cases excluded by local packages or a literal -run selector.
  */
 export function checkProtocolArtifact(
   kind,
@@ -565,7 +570,7 @@ export function checkProtocolArtifact(
           return;
         }
         const validCases = new Set();
-        const selection = goTestSelection(entry.last_run_command, cwd);
+        const selection = goTestSelection(entry.last_run_command, cwd, observedPassingCommands);
         for (let j = 0; j < claimed.length; j += 1) {
           const vc = claimed[j];
           const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
