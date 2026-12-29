@@ -68,6 +68,25 @@ test('provisionWorkbenchDir and buildWorkbenchManifest classify executable, empi
   assert.match(manifest.summary, /\[prose\] todo\.md/);
 });
 
+// node --test --test-name-pattern='workbench limits|untracked module' test/workbench-falsifier.test.mjs
+test('workbench limits apply to flat directories and exclude checkout paths', t => {
+  const { cwd, outer } = makeRepo(t, { 'README.md': 'project' });
+  const inside = join(cwd, 'inside');
+  assert.equal(provisionWorkbenchDir(outer, { cwd, workbenchDir: inside }), null);
+  assert.equal(existsSync(inside), false);
+  const wb = provisionWorkbenchDir(outer, { cwd });
+  for (let i = 0; i < 12; i++) writeFileSync(join(wb, i + '.log'), 'passed');
+  const manifest = buildWorkbenchManifest(wb, { maxFiles: 2, maxChars: 100 });
+  assert.equal(manifest.files.length, 4);
+  assert.ok(manifest.summary.length <= 100);
+});
+
+test('an untracked module alone triggers the workbench note', t => {
+  const { cwd, write } = makeRepo(t, { 'README.md': 'project' });
+  write('new-module.mjs', 'export const value = 1;');
+  assert.match(buildWorkbenchFalsificationNote({ cwd }).text, /new-module\.mjs/);
+});
+
 test('buildDiffAndInventoryMirror reports diff stat, untouched sibling src files, and fixtures without spawnSync', (t) => {
   const src = readFileSync(new URL('../src/adapters/pi/workbench-falsifier.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /\bspawnSync\b/);

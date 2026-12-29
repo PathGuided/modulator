@@ -12,7 +12,6 @@ import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
 import { buildCompactionWorkbenchBlock, changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger, worktreeHunks } from './compaction.mjs';
-import { provisionWorkbenchDir } from '../adapters/pi/workbench-falsifier.mjs';
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
 import { FOLLOW_UP_REVIEW_PROMPT, formatFollowUpReviewGuidance, REVIEW_PROMPT, splitReport } from './review.mjs';
@@ -99,7 +98,6 @@ export async function runSession({
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
   mkdirSync(runDir, { recursive: true, mode: 0o700 });
-  const resolvedWorkbenchDir = workbenchDir ?? (role === 'build' ? provisionWorkbenchDir(join(runDir, 'scratch')) : null);
   const sessionId = `${role}-${basename(runDir)}`;
   const transcriptPath = join(runDir, 'transcript.json');
   // Pi's `--mode json` events, so tools that read Pi transcripts read these too.
@@ -148,7 +146,7 @@ export async function runSession({
   const reminderCalls = { ...saved?.reminderCalls };
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview, disabledRules: activeDisabledRules } = await startModulator({
-    role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
+    role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), workbenchDir, model, sessionId, reviewDepth, reviewRunner, onWarning,
     fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook), task,
     verifierSearch, verifierLimits: () => ({ spend, signal, remainingMs: remainingMs() }),
     onUserSteer: (text, details) => {
@@ -525,7 +523,7 @@ export async function runSession({
       window, role, note, reminders: steerDetails,
       changed: changedFiles(cwd, baseSha ?? 'HEAD'),
       hunks: worktreeHunks(cwd, baseSha ?? 'HEAD'),
-      workbench: role === 'build' && resolvedWorkbenchDir ? buildCompactionWorkbenchBlock(resolvedWorkbenchDir) : '',
+      workbench: buildCompactionWorkbenchBlock(controller.getWorkbenchDir()),
     });
     if (result) {
       ({ messages, tokens: context } = result);

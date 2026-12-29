@@ -1,11 +1,12 @@
-// Deterministic $0-LLM (<10ms) Persistent Workbench Manifest & Diff/Inventory Falsification Mirror.
+// Deterministic $0-LLM Persistent Workbench Manifest & Diff/Inventory Falsification Mirror.
 // Supports Opus-style 3-state working memory (narrative summary + executable scripts + empirical
 // baselines in a git-clean directory outside the checkout) and post-green / post-compaction
 // subsystem diff + sibling/fixture falsification nudges. Uses execFileSync only (embedded-engine safe).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, relative, sep } from 'node:path';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { checkoutRoot, isPathOutsideCheckout } from './observations.mjs';
 import { hangupStopsRun } from '../../hangup.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
@@ -22,13 +23,15 @@ const RE_EXPORT_DECL =
 
 /**
  * Provision a persistent git-clean workbench folder inside an external scratch directory.
- * Returns null if `scratchDir` is not provided.
+ * An explicit workbench replaces the default scratch subdirectory.
  */
-export function provisionWorkbenchDir(scratchDir) {
-  if (!scratchDir || typeof scratchDir !== 'string') return null;
-  const dir = join(scratchDir, 'workbench');
+export function provisionWorkbenchDir(scratchDir, { workbenchDir, cwd } = {}) {
+  const target = workbenchDir ?? (typeof scratchDir === 'string' && scratchDir && join(scratchDir, 'workbench'));
+  if (!target || typeof target !== 'string') return null;
+  const dir = resolve(target);
   try {
-    mkdirSync(dir, { recursive: true });
+    if (cwd && !isPathOutsideCheckout(dir, checkoutRoot(cwd))) return null;
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
     return dir;
   } catch {
     return null;
@@ -53,6 +56,7 @@ export function buildWorkbenchManifest(workbenchDir, { maxFiles = 16, maxChars =
       return;
     }
     for (const entry of entries) {
+      if (files.length >= maxFiles * 2) break;
       if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
       const full = join(dir, entry.name);
       if (entry.isDirectory()) {
@@ -76,7 +80,7 @@ export function buildWorkbenchManifest(workbenchDir, { maxFiles = 16, maxChars =
               .split(/\r?\n/)
               .find((l) => l.trim())
               ?.trim()
-              .slice(0, 72) ?? '';
+              .slice(0, 72).toWellFormed() ?? '';
           } catch {
             // binary or unreadable
           }
@@ -102,10 +106,8 @@ export function buildWorkbenchManifest(workbenchDir, { maxFiles = 16, maxChars =
     if (lines.join('\n').length + line.length + 1 > maxChars) break;
     lines.push(line);
   }
-  if (files.length > maxFiles) {
-    lines.push(`  ... and ${files.length - maxFiles} more file(s)`);
-  }
-  return { summary: lines.join('\n'), files, counts };
+  if (files.length > lines.length - 1) lines.push('  ... more files omitted');
+  return { summary: lines.join('\n').slice(0, maxChars).toWellFormed(), files, counts };
 }
 
 function runGit(cwd, args, maxBuffer = 1024 * 1024) {
@@ -152,7 +154,8 @@ export function buildDiffAndInventoryMirror(cwd, { maxChars = 1400 } = {}) {
       modifiedDecls.set(curFile, list);
     }
   }
-  for (const u of untrackedOut.split('\n').filter(Boolean)) modifiedFiles.add(u.trim());
+  const untracked = untrackedOut.split('\n').filter(Boolean);
+  for (const path of untracked) modifiedFiles.add(path);
   if (!statOut && modifiedFiles.size === 0) return '';
 
   // Discover untouched sibling source modules in the exact directories the builder edited
@@ -209,6 +212,7 @@ export function buildDiffAndInventoryMirror(cwd, { maxChars = 1400 } = {}) {
     lines.push('Current worktree diff summary:');
     for (const l of statOut.split('\n').slice(0, 8)) lines.push(`  ${l.trim()}`);
   }
+  if (untracked.length) lines.push(`Untracked files: ${untracked.slice(0, 8).join(', ')}`);
   if (modifiedDecls.size > 0) {
     lines.push('Modified declarations:');
     for (const [f, sigs] of [...modifiedDecls.entries()].slice(0, 4)) {
@@ -241,7 +245,7 @@ export function buildCompactionWorkbenchBlock(workbenchDir, { maxChars = 1800 } 
   parts.push(
     'Post-compaction re-anchor: re-read the original task requirements above verbatim before editing, check any untouched sibling modules, and re-run saved workbench scripts or baselines to verify ground truth on disk.',
   );
-  return parts.join('\n');
+  return parts.join('\n').slice(0, maxChars).toWellFormed();
 }
 
 /**
