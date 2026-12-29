@@ -126,6 +126,26 @@ test('launchers of pytest count as test runs, with and without a pipe', () => {
   ]) assert.equal(read(command, '5 passed in 0.12s'), undefined, command);
 });
 
+// node --test --test-name-pattern='launchers of unittest' test/test-runs.test.mjs
+test('launchers of python -m unittest count as test runs, with and without a pipe', () => {
+  const read = (command, outputText, exitCode = 0) => extractTestRunObservation({ command, outputText, exitCode, isError: exitCode > 0 })?.passed;
+  for (const command of [
+    'python -m unittest', 'python3 -m unittest discover -s tests', '.venv/bin/python -m unittest tests/test_a.py',
+    'uv run python -m unittest discover -s tests', 'poetry run python -m unittest', 'pdm run python3 -m unittest',
+  ]) {
+    assert.equal(read(command, ''), true, command);
+    assert.equal(read(command, '', 1), false, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, 'Ran 5 tests in 0.002s\n\nOK'), true, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, 'Ran 5 tests in 0.002s\n\nOK (skipped=1)'), true, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, 'Ran 0 tests in 0.000s\n\nOK'), null, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, 'Ran 5 tests in 0.002s\n\nFAILED (failures=1)'), false, command);
+    assert.equal(read(`${command} 2>&1 | tail -5`, ''), null, command);
+  }
+  for (const command of [
+    'unittest', 'python unittest', 'python -c unittest', 'echo python3 -m unittest',
+  ]) assert.equal(read(command, 'Ran 5 tests in 0.002s\n\nOK'), undefined, command);
+});
+
 // node --test --test-name-pattern='pytest project aliases' test/test-runs.test.mjs
 test('pytest project aliases share history without combining different projects', () => {
   for (const [short, long, other] of [
