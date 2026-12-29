@@ -25,6 +25,7 @@ import {
   mergeTraceIncompleteReasons,
 } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { summarizeSession } from '../src/cli/session-summary.mjs';
 import { computeScorecard } from '../src/eval/scorecard.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1287,6 +1288,47 @@ describe('Evidence and finish decisions across events', () => {
     assert.equal(repeat.decision.suppression_reason, 'session_limit');
     assert.equal(reminder.response.status, 'miss');
     assert.equal(reminder.response.deadline_turn, 7);
+  });
+
+  function editMismatches(secondPath, retryTurn, retryPath) {
+    const capabilities = createStubAdapterCapabilities();
+    const adapter = createStubAdapter({ capabilities });
+    const engine = create([{
+      id: 'edit-mismatch',
+      when: { event: 'tool_result', detector: 'edit_did_not_match' },
+      do: { tell: 'Check the target text.' },
+      expect: { detector: 'edit_succeeded', within_turns: 3 },
+      limit: { cooldown_turns: 2 },
+    }], { capabilities, registry: createDefaultRegistry() });
+    const mismatch = (turn, path) => runWithAdapter(engine, adapter, result(turn, {
+      tool: 'edit', path, is_error: true, output_excerpt: 'Text did not match',
+    }));
+    mismatch(1, 'lib.js');
+    mismatch(2, secondPath);
+    runWithAdapter(engine, adapter, result(retryTurn, { tool: 'edit', path: retryPath }));
+    return assertAllRecordsValid(engine);
+  }
+
+  // node --test --test-name-pattern='edit mismatch' test/core-engine.test.mjs
+  for (const [turn, status] of [[4, 'within_window'], [5, 'late_pass']]) {
+    it(`credits the delivered edit mismatch reminder after a suppressed repeat (${status})`, () => {
+      const records = editMismatches('./lib.js', turn, 'lib.js');
+      const [reminder, repeat] = records;
+      assert.equal(reminder.delivery.status, 'delivered');
+      assert.equal(repeat.decision.suppression_reason, 'cooldown');
+      assert.deepEqual(summarizeSession(records).failed_calls, { caught: 1, later_fixed: 1 });
+      assert.equal(reminder.response.status, status);
+      assert.equal(reminder.response.deadline_turn, 4);
+      assert.equal(repeat.response.status, 'none');
+    });
+  }
+
+  it('tracks an edit mismatch on a different file without crediting the first reminder', () => {
+    const records = editMismatches('other.js', 4, 'other.js');
+    const [reminder, repeat] = records;
+    assert.equal(reminder.response.status, 'incomplete');
+    assert.equal(repeat.response.status, 'within_window');
+    assert.deepEqual(summarizeSession(records).failed_calls, { caught: 1, later_fixed: 0 });
   });
 
   function editReminders(rewriteTurns, editTurn) {
