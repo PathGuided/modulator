@@ -1,0 +1,51 @@
+{
+  "id": "multifile-reynolds-caller-frame-isolation",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Program Verification & Alias Ownership (John C. Reynolds 2002 Separation Logic Frame Rule, LICS; Nicholas D. Matsakis & Felix S. Klock II 2014 Aliasing XOR Mutability, ACM HILT; David Clarke, John Potter & James Noble 1998 Ownership Types, OOPSLA)",
+  "mechanism": "Combines a $0-LLM (<3ms) post-edit caller-frame ownership slice (detecting stateful modules that detach DEFAULT_* constants while aliasing externally supplied caller collections/maps/sets across in-place mutations and pointer-rebind snapshot/restore) with a 1-shot pre-finish executable retained-reference witness gate requiring at least one test that retains an external caller reference across the mutating + restore path and asserts on it afterward.",
+  "hypothesis": "Higher multi-file snapshot-and-restore completion rates (passing both internal/default state probes and caller-owned reference isolation oracles) across Ember 1.1, DeepSeek Flash, and HY4.1 Flash compared to stock multi-turn builds, while distinguishing upfront aliasing-xor-mutability prose, passive $0-LLM advisory notes, and a 1-shot executable retained-reference witness gate across model behavioral profiles.",
+  "trigger": "Deterministic $0-LLM (<3ms) post-edit lexical ownership slice on src/* edits plus a 1-shot finish hold when either an uncloned caller-parameter mutation hazard remains or no non-baseline test retains an external caller container variable across an SUT call and asserts on it afterward.",
+  "arms": {
+    "stock-build-loop": "Standard multi-turn 12-file ESM build loop with read_file, grep_files, edit_file, native node --test execution, and finish, with zero ownership prose or runtime guards.",
+    "upfront-aliasing-xor-prose": "Appends Matsakis & Klock's three-boundary ownership firewall (Ingress, Egress, and Checkpoint/Restore detachment of caller-owned collections/maps/sets) to the upfront system prompt, testing the aliasing-xor-mutability mechanism in multi-file builds.",
+    "reynolds-caller-frame-advisory": "Non-blocking $0-LLM (<3ms) runtime post-edit [modulator: caller-frame-ownership] hazard slice and post-test [modulator: unverified-caller-reference] reminder without holding finish.",
+    "reynolds-caller-frame-witness-gate": "$0-LLM (<3ms) post-edit [modulator: caller-frame-ownership] hazard slice plus a 1-shot pre-finish [modulator: caller-frame-witness-hold] gate requiring an executable test that retains an external caller reference across the mutating and restore/rollback operation and asserts its unmutated state."
+  },
+  "primary": [
+    "stock-build-loop",
+    "reynolds-caller-frame-witness-gate"
+  ],
+  "tasks": [
+    "cli-flag-accumulator-savepoint",
+    "uow-entity-tag-savepoint",
+    "http-cors-origin-sandbox",
+    "dag-ready-queue-backtrack",
+    "wizard-selection-step-undo",
+    "sql-where-binding-checkpoint",
+    "event-batch-cursor-savepoint",
+    "rbac-grant-simulation-frame",
+    "lexical-scope-symbol-table",
+    "csv-column-mapping-staging"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122903,
+  "settings": "Official DeepSeek API (deepseek/deepseek-flash, https://api.deepseek.com) and pinned single-provider OpenRouter routes (meta for meta/muse-ember-1.1 with strict:false, tencent/fp8 for tencent/hy4.1-flash) with allow_fallbacks=false, reasoning effort=high, temperature=0.2, max_tokens=16384, <=12 multi-turn build turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 2.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.03,
+    "maxExtraMeanMs": 90000
+  },
+  "source": "Modulator 7da21221 (post-#880/#881/#882) cross-model failure pattern where two distinct model families restored internal object state via pointer rebinding while leaving caller-owned arrays mutated in place across self-review and default-array identity checks.",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace, multi-savepoint internal/default isolation probe, and caller-owned external reference frame oracle, with zero protected baseline test modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.03, and extraMeanMs <= 90000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluated on 10 unrelated 12-file Node.js v24 ESM snapshot-and-restore tasks (Array, Set, and Map caller containers) across 120 live multi-turn episodes (repeats: 1); lexical ingress-mutation slicing targets JS/TS syntax and requires per-language adapters for Python, Go, or Rust."
+}
