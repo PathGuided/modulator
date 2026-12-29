@@ -84,6 +84,22 @@ describe('Bet 2: Evident-Validated Casework Verifier & KNighter Recipe Crystalli
     assert.equal(formatCaseworkVerifierHoldMessage({ findings: [] }), null);
   });
 
+  it('rejects missing and partial reproduction evidence in both gates', { skip: process.platform === 'win32' }, async () => {
+    const cwd = join(scratch, 'candidate');
+    initRepo(cwd, { 'app.mjs': 'export const ok = true;' });
+    const bin = join(scratch, 'casework');
+    const recipe = { kind: 'boundary', limit: 1, command: ['node', 'app.mjs'] };
+    for (const reproduced of [undefined, '1/1', '0/0', '2/3']) {
+      const report = JSON.stringify({ status: 'failed', reproduced });
+      writeFileSync(bin, `#!/bin/sh\necho '${report}'\nexit 1\n`, { mode: 0o755 });
+      const result = await evaluateCaseworkWithEvidentGates({ cwd, recipe, caseworkBin: bin });
+      assert.equal(result.verdict, 'inconclusive_harness');
+      const validation = await crystallizeCaseworkRecipe({ preFixDir: cwd, postFixDir: cwd, recipe, caseworkBin: bin });
+      assert.equal(validation.valid, false);
+      assert.equal(validation.postFix, null);
+    }
+  });
+
   it('catches real boundary bug (3/3 confirmed) and enforces Gate 1 (spec grounding) & Gate 2 (baseline overreach)', { skip: !HAS_CASEWORK && 'casework binary not installed' }, async () => {
     const repo = join(scratch, 'boundary-repo');
     initRepo(repo, {

@@ -212,14 +212,16 @@ export async function createReviewShell({
 }
 
 /** A fresh copy of the project with the builder's current changes and the installed dependencies. */
-export async function copyProject({ root, baseSha, baseline, scratchDir, signal }) {
+export async function copyProject({ root, baseSha, baseline, scratchDir, signal, allowSnapshot = false }) {
   signal.throwIfAborted();
   const workspace = withoutIndexRefresh(() => createIsolatedWorkspace({ cwd: root, scratchDir, sessionId: 'copy', baseSha, baseline }));
   const remove = () => rm(workspace.containerPath, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
   try {
-    if (workspace.kind !== 'git_worktree') throw new Error('there is no Git commit to compare the change with');
+    if (!allowSnapshot && workspace.kind !== 'git_worktree') throw new Error('there is no Git commit to compare the change with');
     const path = realpathSync.native(workspace.workspacePath);
-    await copyDependencies(root, path, workspace.omittedLinks, signal);
+    if (workspace.kind === 'git_worktree') {
+      await copyDependencies(workspace.projectRoot, workspace.workspaceRoot, workspace.omittedLinks, signal);
+    }
     return { path, remove };
   } catch (error) {
     await remove();

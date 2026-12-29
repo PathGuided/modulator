@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -18,6 +18,7 @@ import {
   intersectWithTrajectory,
   runShadowAffectedTests,
 } from '../src/adapters/pi/index.mjs';
+import { createBackgroundJob } from '../src/adapters/pi/background-job.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 
@@ -196,6 +197,77 @@ describe('Bet 1: Background Trajectory-Conditioned Program-Fact & Shadow Verific
     assert.equal(shadow2.unexecutedDiffLines.length, 0);
   });
 
+  it('isolates shadow writes and measures new files relative to the Pi session', async () => {
+    initRepo(scratch, {
+      '.gitignore': '.env\n',
+      'app/test/new.test.mjs': [
+        'import { existsSync, writeFileSync } from "node:fs";',
+        'import { value } from "../new.mjs";',
+        'writeFileSync("output.txt", String(value));',
+        'if (existsSync(".env")) throw new Error("included ignored input");',
+      ].join('\n'),
+    });
+    const cwd = join(scratch, 'app');
+    writeFileSync(join(cwd, '.env'), 'IGNORED=true');
+    writeFileSync(join(cwd, 'new.mjs'), 'export const value = 1;\nexport function unused() { return 2; }\n');
+    const worker = createBackgroundFactsWorker({ cwd, debounceMs: 0 });
+    try {
+      const edit = { editedFiles: ['new.mjs'] };
+      const first = await worker.scheduleForEdit(edit);
+      assert.equal(first.shadow.status, 'passed');
+      assert.deepEqual(first.shadow.unexecutedDiffLines[0].lines, [2]);
+      assert.equal(existsSync(join(cwd, 'output.txt')), false);
+      writeFileSync(join(cwd, 'new.mjs'), 'export const value = 2;\n');
+      const second = await worker.consumeAtFinish(edit);
+      assert.notEqual(second.diffSha, first.diffSha);
+      assert.equal(second.shadow.executableDiffLines, 1);
+      assert.deepEqual(second.shadow.unexecutedDiffLines, []);
+    } finally {
+      worker.dispose();
+    }
+  });
+
+  it('credits a successful focused test when the Rothermel hold is disabled', async () => {
+    initRepo(scratch, {
+      'lib.mjs': 'export const value = 1;',
+      'lib.test.mjs': 'import { value } from "./lib.mjs";',
+    });
+    const adapter = createPiAdapter();
+    const engine = createEngine({ packs: [], registry: createDefaultRegistry(), capabilities: adapter.getCapabilities() });
+    const ctrl = createPiHookController({
+      cwd: scratch, adapter, engine, role: 'build', mode: 'active',
+      disabledRules: ['rothermel-verify'], backgroundFacts: { shadowTests: false },
+    });
+    try {
+      await ctrl.onSessionStart({ session_id: 'test-credit' }, {});
+      writeFileSync(join(scratch, 'lib.mjs'), 'export const value = 2;');
+      await ctrl.onToolResult({ toolName: 'edit', input: { path: 'lib.mjs' } });
+      await ctrl.onToolResult({ toolName: 'bash', input: { command: 'node --test lib.test.mjs' }, exitCode: 0 });
+      const result = await ctrl.onFinishAttempt({ finish_kind: 'completion_tool' }, {});
+      assert.equal(result.accepted, true);
+      assert.equal(ctrl.getState().backgroundFacts.latest.suppressedVerifiedTestsCount, 1);
+    } finally {
+      await ctrl.endExtraChecks();
+    }
+  });
+
+  it('settles failed background jobs and cancels a timed-out check without running it twice', async () => {
+    const stats = { errors: 0, aborted: 0 };
+    const job = createBackgroundJob(stats);
+    const failed = job.start('first', 1, async () => { throw new Error('copy failed'); });
+    assert.equal(await failed, null);
+    assert.equal(stats.errors, 1);
+    let runs = 0;
+    const pending = job.start('next', 0, signal => new Promise(resolve => {
+      runs++;
+      signal.addEventListener('abort', () => resolve(null), { once: true });
+    }));
+    assert.equal(await job.finish('next', 1, () => ++runs), null);
+    assert.equal(await pending, null);
+    assert.equal(stats.aborted, 1);
+    assert.equal(runs, 1);
+  });
+
   it('caches warm background work by diff_sha256, cancels stale edits, and hides latency at finish', async () => {
     const repo = join(scratch, 'cache-repo');
     const externalScratch = join(scratch, 'ext-cache');
@@ -320,9 +392,11 @@ describe('Bet 1: Background Trajectory-Conditioned Program-Fact & Shadow Verific
       finishWaitMs: 0,
       unreadCallers: [{ file: 'src/text/url.mjs', line: 3, kind: 'symbol_caller', symbol: 'slugify', hops: 1, editedFile: 'src/text/slug.mjs', excerpt: 'return `/articles/${slugify(title)}`;' }],
       unrunAffectedTests: [{ path: 'test/slug.test.mjs', reason: 'reverse-import', hops: 2, via: 'src/text/slug.mjs' }],
-      shadow: { status: 'passed', ranTests: ['test/slug.test.mjs'], failedTests: [], unexecutedDiffLines: [] },
+      shadow: { status: 'passed', ranTests: ['test/slug.test.mjs'], executableDiffLines: 1, failedTests: [], unexecutedDiffLines: [] },
     };
     assert.equal(formatBackgroundFactsPacket(snap), null, 'Shadow-verified clean build should emit 0 finish-hold bytes');
+    const unmeasured = { ...snap, shadow: { ...snap.shadow, executableDiffLines: 0 } };
+    assert.match(formatBackgroundFactsPacket(unmeasured), /src\/text\/url\.mjs/);
     // Still surfaces callers when explicitly requested for a review brief (`suppressCallersCoveredByShadowPass: false`)
     const reviewBrief = formatBackgroundFactsPacket(snap, { suppressCallersCoveredByShadowPass: false });
     assert.match(reviewBrief, /src\/text\/url\.mjs/);

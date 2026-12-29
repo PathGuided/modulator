@@ -14,7 +14,11 @@ if (obsDoc.planHash !== digest(plan)) {
   throw new Error(`observations.json planHash mismatch`);
 }
 
-const rows = obsDoc.observations;
+// Recompute interrupted outcomes without rewriting the original observations.
+const rows = obsDoc.observations.map(row => ({
+  ...row,
+  mark: row.error === 'aborted' && row.turns > 14 ? 'C' : row.error ? 'I' : row.unitOk === false ? 'F' : row.mark,
+}));
 const arms = Object.keys(plan.arms);
 const scores = [];
 const telemetry = new Map();

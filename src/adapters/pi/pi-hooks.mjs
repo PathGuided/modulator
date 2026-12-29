@@ -2243,7 +2243,7 @@ export function createPiHookController({
       addGuardNote(allNotes, 'nonvacuous-test-guard', () => buildNonVacuousTestNote(commandVal, rawText));
     }
 
-    if (guardOn('rothermel-verify') && role === 'build' && currentMode === 'active') {
+    if ((guardOn('rothermel-verify') || backgroundFactsConfig) && role === 'build' && currentMode === 'active') {
       if (directEdit) {
         rothermelEditedSinceCheck.add(pathVal);
         rothermelAllEditedSources.add(pathVal);
@@ -3576,6 +3576,8 @@ export function createPiHookController({
         verificationEvidence: {
           passingCommands: [...observedPassingCommands],
           passingCommandsSinceLastEdit: [...observedPassingCommandsSinceLastEdit],
+          editedPaths: [...allSessionEditedPaths],
+          workbenchDir: getWorkbenchDir(),
           hasEditedFile,
         },
         lateSpecRecall: lateSpecRecall.getState(),

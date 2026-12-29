@@ -171,6 +171,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       signal: abort.signal,
     });
 
+    const cutoff = abort.signal.aborted;
     const st = controller.getState();
     lastBgStats = st.backgroundFacts?.stats ?? null;
     if (!lastBgSnapshot && st.backgroundFacts?.latest) {
@@ -182,7 +183,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     spentRef.usd += usd;
     const elapsedMs = Date.now() - startMs;
     const grade = gradeTaskDir(task, dir);
-    const mark = res.error && !grade.ok && turns === 0 ? 'I' : (grade.ok ? 'P' : 'F');
+    const mark = cutoff ? 'C' : res.error ? 'I' : grade.ok ? 'P' : 'F';
 
     return {
       model: job.model,

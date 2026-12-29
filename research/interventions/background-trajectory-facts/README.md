@@ -45,11 +45,13 @@ Telemetry from Trial 1 revealed that `background-trajectory-facts` held finish o
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek/deepseek-v4.1-flash-1214` | `6/8` (`$0.00247`, `$0.00041`/pass) | `7/8` (`$0.00272`, `5843B`) | **`8/8` (`+2/-0`, `$0.00296`, `$0.00037`/pass)** | `4` (`0/2` clean) | `8/8` (`0ms`) | **`advance`** |
 | `meta/muse-ember-1.1` | `7/8` (`$0.00598`) | `6/8` (`-1`, `$0.00572`, `5468B`) | **`8/8` (`+1/-0` vs stock, `+2/-0` vs SAST, `$0.00788`)** | `5` (`0/2` clean) | `8/8` (`0ms`) | **`hold`** |
-| `tencent/hy4.1-flash` | `8/8` (`$0.00257`) | `8/8` (`$0.00307`, `6365B`) | `8/8` (`$0.00321`) | `2` (`0/2` clean) | `8/8` (`0ms`) | **`hold`** (ceiling) |
-| **Pooled** | **`21/24` (`87.5%`)** | **`21/24` (`87.5%`, `17.7 KiB` mid-edit)** | **`24/24` (`100.0%`, `+3/-0`)** | **`11` (`0/6` clean)** | **`24/24` (`0ms`)** | **1 advance, 2 hold** |
+| `tencent/hy4.1-flash` | `8/8` (`$0.00257`) | `8/8` (`$0.00307`, `6365B`) | `7/8` (`$0.00321`, 1 cutoff) | `2` (`0/2` clean) | `8/8` (`0ms`) | **`retire`** |
+| **Pooled** | **`21/24` (`87.5%`)** | **`21/24` (`87.5%`, `17.7 KiB` mid-edit)** | **`23/24` (`95.8%`, `+3/-1`)** | **`11` (`0/6` clean)** | **`24/24` (`0ms`)** | **1 advance, 1 hold, 1 retire** |
 
-Key takeaways from Trial 2:
-- **Zero regressions & `100%` (`48/48`) pass rate across both trials** (`+2/-0` on DeepSeek Flash with **10% lower cost per pass than stock**, `+1/-0` vs stock and `+2/-0` vs noisy SAST on Muse Ember 1.1).
+The original HY4.1 observation for `btf-01` recorded a passing patch after the session exceeded the 14-turn limit. The scorecard counts this as a cutoff (`C`), retaining its cost and cache telemetry. This accounts for the loss against stock and the HY4.1 retirement decision.
+
+Key takeaways from Trial 2
+- **47/48 passes across both trials** (`+2/-0` on DeepSeek Flash with **10% lower cost per pass than stock**, `+1/-0` vs stock and `+2/-0` vs noisy SAST on Muse Ember 1.1).
 - **Noisy mid-edit SAST regressed Muse Ember 1.1 (`7/8 → 6/8`)**, empirically confirming the harm of unfiltered mid-edit static analysis warnings.
 - **Refined shadow-pass gating eliminated 100% of clean-control holds (`0/6`)** and cut total holds by **54%** (`24 → 11`) while keeping `24/24` warm `diff_sha256` cache hits (`0ms` finish wait).
 

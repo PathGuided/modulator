@@ -62,9 +62,10 @@ export function gradeTaskDir(task, dir) {
     };
 
     const unitRes = runNode(['--test', task.unitTestFile]);
+    if (!unitRes.ok) return { ok: false, unitOk: false, stage: 'unit_failed', error: unitRes.error };
     const allRes = runNode(['--test', ...task.hiddenTestFiles]);
     if (!allRes.ok) {
-      return { ok: false, unitOk: unitRes.ok, stage: unitRes.ok ? 'downstream_regression' : 'unit_failed', error: allRes.error };
+      return { ok: false, unitOk: unitRes.ok, stage: 'downstream_regression', error: allRes.error };
     }
     if (task.hiddenCheck) {
       const checkFile = join(gradeCopy, '__hidden_check.mjs');

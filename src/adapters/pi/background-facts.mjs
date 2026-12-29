@@ -24,6 +24,8 @@ import { basename, dirname, extname, join, posix, relative, resolve } from 'node
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { isTestFilePath } from '../../habit-guards.mjs';
+import { copyProject } from './witness.mjs';
+import { createBackgroundJob } from './background-job.mjs';
 import { checkoutRoot, isPathOutsideCheckout, resolveInsideCheckout } from './observations.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -684,21 +686,25 @@ export function parseChangedLinesFromGitDiff(diffText) {
 }
 
 export function captureChangedLinesFromGit(cwd, baseRef = 'HEAD') {
+  const git = args => execFileSync('git', args, {
+    cwd, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const changed = new Map();
   try {
-    const out = execFileSync(
-      'git',
-      ['diff', '-U0', '--no-color', baseRef, '--'],
-      {
-        cwd,
-        encoding: 'utf8',
-        maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
-      },
-    );
-    return parseChangedLinesFromGitDiff(out);
-  } catch {
-    return new Map();
-  }
+    const diff = git(['diff', '--relative', '--no-ext-diff', '--no-textconv', '-U0', '--no-color', baseRef, '--']);
+    for (const [file, lines] of parseChangedLinesFromGitDiff(diff)) changed.set(file, lines);
+    // A new module is absent from git diff until staged.
+    for (const file of git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0')) {
+      if (!JS_EXTS.has(extname(file).toLowerCase()) || isTestFilePath(file)) continue;
+      const path = resolveInsideCheckout(cwd, file, { literal: true });
+      if (!path.ok || !lstatSync(path.absPath).isFile()) continue;
+      const lines = readFileSync(path.absPath, 'utf8').split(/\r?\n/);
+      changed.set(file, new Set(lines.map((_, index) => index + 1)));
+    }
+  } catch { /* No Git diff available. Never infer full coverage from an empty map. */ }
+  return changed;
 }
 
 /**
@@ -820,6 +826,7 @@ export function extractUnexecutedDiffLinesFromV8Coverage(covDir, cwd, changedLin
     }
   }
 
+  let executableDiffLines = 0;
   const unexecuted = [];
   for (const [rel, changedSet] of changedLinesByFile) {
     if (isTestFilePath(rel) || !JS_EXTS.has(extname(rel).toLowerCase())) continue;
@@ -831,6 +838,7 @@ export function extractUnexecutedDiffLinesFromV8Coverage(covDir, cwd, changedLin
     const missed = [];
     for (const ln of [...changedSet].sort((a, b) => a - b)) {
       if (!isLikelyExecutableJsLine(lines[ln - 1])) continue;
+      executableDiffLines += 1;
       if (!hitMap || (hitMap.get(ln) ?? 0) === 0) {
         missed.push({ line: ln, text: getLineText(lines, ln) });
       }
@@ -845,7 +853,7 @@ export function extractUnexecutedDiffLinesFromV8Coverage(covDir, cwd, changedLin
     }
   }
 
-  return { executedFiles, unexecuted };
+  return { executedFiles, unexecuted, executableDiffLines };
 }
 
 /**
@@ -876,7 +884,7 @@ export async function runShadowAffectedTests({
   const covDir = mkdtempSync(join(tmpdir(), 'modulator-bg-v8cov-'));
   const cleanEnv = {
     PATH: process.env.PATH ?? '/usr/bin:/bin',
-    HOME: process.env.HOME ?? covDir,
+    HOME: covDir,
     TMPDIR: covDir,
     NO_COLOR: '1',
     FORCE_COLOR: '0',
@@ -884,13 +892,19 @@ export async function runShadowAffectedTests({
     NODE_V8_COVERAGE: covDir,
   };
 
+  let copy;
   try {
+    copy = await copyProject({ root: cwd, scratchDir: covDir, signal: signal ?? new AbortController().signal, allowSnapshot: true });
+    const tests = jsTests.map(path => resolveInsideCheckout(copy.path, path, { literal: true }));
+    if (tests.some(test => !test.ok || !existsSync(test.absPath))) {
+      return { status: 'skipped', reason: 'test_unavailable_in_copy', ranTests: [], failedTests: [], unexecutedDiffLines: [], elapsedMs: Date.now() - startMs };
+    }
     let status = 'passed';
     const failedTests = [];
     let stdout = '';
     try {
-      const res = await execFileAsync(process.execPath, ['--test', ...jsTests], {
-        cwd,
+      const res = await execFileAsync(process.execPath, ['--test', ...tests.map(test => test.absPath)], {
+        cwd: copy.path,
         env: cleanEnv,
         timeout: timeoutMs,
         maxBuffer: 2 * 1024 * 1024,
@@ -914,16 +928,18 @@ export async function runShadowAffectedTests({
       failedTests.push({ tests: jsTests, exitCode: typeof err?.code === 'number' ? err.code : 1, excerpt });
     }
 
-    const cov = extractUnexecutedDiffLinesFromV8Coverage(covDir, cwd, changedLinesByFile);
+    const cov = extractUnexecutedDiffLinesFromV8Coverage(covDir, copy.path, changedLinesByFile);
     return {
       status,
       ranTests: jsTests,
       failedTests,
+      executableDiffLines: cov.executableDiffLines ?? 0,
       executedDiffFiles: [...cov.executedFiles],
       unexecutedDiffLines: cov.unexecuted,
       elapsedMs: Date.now() - startMs,
     };
   } finally {
+    await copy?.remove();
     rmSync(covDir, { recursive: true, force: true });
   }
 }
@@ -960,8 +976,9 @@ export function createBackgroundFactsWorker({
   maxFiles = DEFAULT_MAX_FILES,
   onSnapshot = null,
 } = {}) {
-  const root = checkoutRoot(cwd);
-  const cacheDir = scratchDir && isPathOutsideCheckout(scratchDir, root)
+  // Pi supplies session-relative edits, reads and test paths.
+  const root = realpathSync.native(cwd);
+  const cacheDir = scratchDir && isPathOutsideCheckout(scratchDir, checkoutRoot(root))
     ? join(scratchDir, 'bg-facts-cache')
     : null;
   if (cacheDir) {
@@ -969,15 +986,11 @@ export function createBackgroundFactsWorker({
   }
 
   let graph = null;
-  let activeAbort = null;
-  let debounceTimer = null;
-  let debounceResolve = null;
-  let inFlightDiffSha = null;
-  let inFlightPromise = null;
   let latestSnapshot = null;
   const cacheByDiffSha = new Map();
   let disposed = false;
   const stats = {
+    errors: 0,
     scheduled: 0,
     completed: 0,
     aborted: 0,
@@ -1015,22 +1028,7 @@ export function createBackgroundFactsWorker({
     }
   }
 
-  function cancelPending() {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
-    if (debounceResolve) {
-      const done = debounceResolve;
-      debounceResolve = null;
-      done(null);
-    }
-    if (activeAbort) {
-      activeAbort.abort();
-      activeAbort = null;
-      stats.aborted += 1;
-    }
-  }
+  const job = createBackgroundJob(stats);
 
   async function computeSnapshot({
     diffSha,
@@ -1115,46 +1113,15 @@ export function createBackgroundFactsWorker({
   } = {}) {
     if (disposed || editedFiles.length === 0) return null;
     const key = diffSha || computeWorktreeDiffSha(root, editedFiles);
-    if (cacheByDiffSha.has(key) || inFlightDiffSha === key) {
-      return inFlightPromise ?? Promise.resolve(cacheByDiffSha.get(key));
+    if (cacheByDiffSha.has(key)) {
+      job.cancel();
+      return Promise.resolve(cacheByDiffSha.get(key));
     }
-
-    cancelPending();
-    stats.scheduled += 1;
-    const abort = new AbortController();
-    activeAbort = abort;
-    inFlightDiffSha = key;
-
-    const run = () => computeSnapshot({
-      diffSha: key,
-      editedFiles: [...editedFiles],
-      changedLinesByFile,
-      changedSymbolsByFile,
-      readDirectory,
-      verifiedTestFiles,
-      signal: abort.signal,
-    }).finally(() => {
-      if (activeAbort === abort) activeAbort = null;
-      if (inFlightDiffSha === key) inFlightDiffSha = null;
-    });
-
-    if (debounceMs <= 0) {
-      inFlightPromise = Promise.resolve().then(run);
-    } else {
-      inFlightPromise = new Promise((resolveRun) => {
-        debounceResolve = resolveRun;
-        debounceTimer = setTimeout(() => {
-          debounceTimer = null;
-          debounceResolve = null;
-          if (abort.signal.aborted || disposed) {
-            resolveRun(null);
-            return;
-          }
-          run().then(resolveRun);
-        }, debounceMs);
-      });
-    }
-    return inFlightPromise;
+    if (!job.matches(key)) stats.scheduled += 1;
+    return job.start(key, debounceMs, signal => computeSnapshot({
+      diffSha: key, editedFiles: [...editedFiles], changedLinesByFile, changedSymbolsByFile,
+      readDirectory, verifiedTestFiles, signal,
+    }));
   }
 
   /**
@@ -1175,29 +1142,14 @@ export function createBackgroundFactsWorker({
     const key = diffSha || computeWorktreeDiffSha(root, editedFiles);
 
     let snap = cacheByDiffSha.get(key) ?? readPersistedCache(key);
-    let cacheHit = Boolean(snap);
-
-    if (!snap && inFlightDiffSha === key && inFlightPromise) {
-      const timer = new Promise((r) => setTimeout(() => r(null), waitMs));
-      snap = await Promise.race([inFlightPromise, timer]);
-      cacheHit = Boolean(snap);
-    }
-
-    if (!snap) {
-      stats.cacheMisses += 1;
-      snap = await computeSnapshot({
-        diffSha: key,
-        editedFiles: [...editedFiles],
-        changedLinesByFile,
-        changedSymbolsByFile: null,
-        readDirectory,
-        verifiedTestFiles,
-        signal: null,
-      });
-    } else {
-      stats.cacheHits += 1;
-    }
-
+    const cacheHit = Boolean(snap) || job.matches(key);
+    if (snap) job.cancel();
+    else snap = await job.finish(key, waitMs, signal => computeSnapshot({
+      diffSha: key, editedFiles: [...editedFiles], changedLinesByFile, changedSymbolsByFile: null,
+      readDirectory, verifiedTestFiles, signal,
+    }));
+    if (cacheHit && snap) stats.cacheHits += 1;
+    else stats.cacheMisses += 1;
     if (!snap) return null;
 
     // Live re-filter against final readDirectory & verifiedTestFiles.
@@ -1230,9 +1182,7 @@ export function createBackgroundFactsWorker({
 
   function dispose() {
     disposed = true;
-    cancelPending();
-    inFlightPromise = null;
-    inFlightDiffSha = null;
+    job.cancel();
   }
 
   return {
@@ -1267,6 +1217,7 @@ export function formatBackgroundFactsPacket(snapshot, {
   const shadowPassedCleanly =
     snapshot.shadow?.status === 'passed' &&
     (snapshot.shadow?.ranTests?.length ?? 0) > 0 &&
+    snapshot.shadow.executableDiffLines > 0 &&
     (snapshot.shadow?.unexecutedDiffLines?.length ?? 0) === 0;
 
   if (snapshot.shadow?.status === 'failed' && snapshot.shadow.failedTests?.length > 0) {

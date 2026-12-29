@@ -41,6 +41,8 @@ for (const item of ITEMS.filter((x) => x.knighterRecipe)) {
       caseworkBin: CASEWORK_BIN,
     });
     assert.equal(cryst.valid, true, `${item.id}: KNighter crystallization failed: ${cryst.reason}`);
+    assert.equal(cryst.crystallized.validation.pre_fix_reproduced, '3/3');
+    assert.ok(cryst.crystallized.validation.post_fix_diff_lines_hit > 0, item.id);
     crystallizedCount += 1;
   } finally {
     rmSync(preDir, { recursive: true, force: true });

@@ -12,14 +12,14 @@
     {
       "model": "tencent/hy4.1-flash",
       "arm": "raw-casework-witness",
-      "marks": "PPPPPPPFPFFP",
+      "marks": "PPPPPPPCCCCP",
       "usd": 0.012755,
       "elapsedMs": 769032
     },
     {
       "model": "tencent/hy4.1-flash",
       "arm": "evident-casework-witness",
-      "marks": "PPPPPPPPPFPP",
+      "marks": "PPPPPPPPCCPP",
       "usd": 0.013909,
       "elapsedMs": 775869
     },
@@ -69,7 +69,7 @@
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "tencent/hy4.1-flash: plain-witness=12/12 (specific fail 8/8, clean FP 0/4, $0.00676), raw-casework=9/12 (specific fail 5/8, clean FP 0/4, cw used 12/12, $0.01276), evident-casework=11/12 (specific fail 7/8, clean FP 0/4, cw used 12/12, filtered 0 probes, $0.01391).",
+      "finding": "tencent/hy4.1-flash: plain-witness=12/12 (specific fail 8/8, clean FP 0/4, $0.00676), raw-casework=8/12 (specific fail 5/8, clean FP 0/4, cw used 12/12, $0.01276), evident-casework=10/12 (specific fail 7/8, clean FP 0/4, cw used 12/12, filtered 0 probes, $0.01391).",
       "next": "Keep Evident Casework validation off for this witness model."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -83,6 +83,6 @@
       "next": "Keep Evident Casework validation off for this witness model."
     }
   },
-  "finding": "Pooled 12-item specificity-graded witness verdicts across 3 pinned models (108 episodes, $0.09459 total spend): plain-witness 36/36 (specific fail 24/24, clean FP 0/12), raw-casework-witness 33/36 (specific fail 21/24, clean FP 0/12, casework used 36/36), evident-casework-witness 34/36 (specific fail 23/24, clean FP 1/12, filtered 1 ungrounded/unreached probes).",
+  "finding": "Pooled 12-item specificity-graded witness verdicts across 3 pinned models (108 episodes, $0.09459 total spend): plain-witness 36/36 (specific fail 24/24, clean FP 0/12), raw-casework-witness 32/36 (specific fail 21/24, clean FP 0/12, casework used 36/36), evident-casework-witness 33/36 (specific fail 23/24, clean FP 1/12, filtered 1 ungrounded/unreached probes).",
   "next": "Combine Evident-validated Casework witnessing with KNighter patch-validated background recipes in multi-session builds."
 }

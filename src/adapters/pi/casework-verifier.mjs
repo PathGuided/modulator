@@ -14,7 +14,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -29,8 +28,9 @@ import { extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { isTestFilePath } from '../../habit-guards.mjs';
+import { createBackgroundJob } from './background-job.mjs';
 import { captureChangedLinesFromGit } from './background-facts.mjs';
-import { checkoutRoot, isPathOutsideCheckout, resolveInsideCheckout } from './observations.mjs';
+import { checkoutRoot, resolveInsideCheckout } from './observations.mjs';
 import { auditSpecObligationQuote } from './spec-verifier.mjs';
 import { copyCleanBaseProject, copyProject, isolatedEnv } from './witness.mjs';
 
@@ -40,8 +40,6 @@ export const CASEWORK_VERIFIER_MARK = '[modulator casework-verifier]';
 const DEFAULT_CASEWORK_TIMEOUT_MS = 10_000;
 const DEFAULT_EXEC_TIMEOUT_MS = 15_000;
 const JS_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx']);
-
-const SKIP_COPY_DIRS = new Set(['.git', '.casework', 'coverage', 'tmp']);
 
 function toPosix(p) {
   return String(p ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
@@ -203,22 +201,20 @@ export function measureV8DiffReachability(covDir, workDir, changedLinesByFile) {
   };
 }
 
-/**
- * Copy a directory into a fresh disposable temporary copy (without `.git` or `.casework`).
- */
-function copyDirectoryDisposable(srcDir, prefix = 'modulator-cw-copy-') {
-  const dest = realpathSync.native(mkdtempSync(join(tmpdir(), prefix)));
-  cpSync(srcDir, dest, {
-    recursive: true,
-    dereference: false,
-    filter: (src) => {
-      const rel = relative(srcDir, src);
-      if (!rel) return true;
-      const first = rel.split(/[\\/]/, 1)[0];
-      return !SKIP_COPY_DIRS.has(first);
-    },
-  });
-  return dest;
+// Git does not record empty directories, but optional-dir needs one for its control.
+function restoreEmptyControl(cwd, copy, recipe) {
+  if (recipe?.kind !== 'optional-dir' || !recipe.fixture || !recipe.path) return;
+  const rel = join(recipe.fixture, recipe.path);
+  const from = resolveInsideCheckout(cwd, rel, { literal: true });
+  const to = resolveInsideCheckout(copy, rel, { literal: true });
+  if (from.ok && to.ok && existsSync(from.absPath) && !existsSync(to.absPath) &&
+      readdirSync(from.absPath).length === 0) {
+    mkdirSync(to.absPath, { recursive: true });
+  }
+}
+
+function confirmedFailure(run) {
+  return run.status === 'failed' && run.parsed?.reproduced === '3/3';
 }
 
 function parseCaseworkJson(stdout, stderr) {
@@ -261,14 +257,13 @@ export async function runCaseworkRecipeInCopy({
   mkdirSync(covDir, { recursive: true });
 
   try {
-    if (useGitCopy) {
-      const proj = await copyProject({ root: cwd, baseSha, scratchDir: auxDir, signal: signal ?? new AbortController().signal });
-      disposableDir = proj.path;
-      cleanupCopy = () => proj.remove();
-    } else {
-      disposableDir = copyDirectoryDisposable(cwd);
-      cleanupCopy = () => rmSync(disposableDir, { recursive: true, force: true });
-    }
+    const proj = await copyProject({
+      root: cwd, baseSha, scratchDir: auxDir,
+      signal: signal ?? new AbortController().signal, allowSnapshot: !useGitCopy,
+    });
+    disposableDir = proj.path;
+    cleanupCopy = () => proj.remove();
+    restoreEmptyControl(cwd, disposableDir, recipe);
 
     let cliArgs;
     if (recipe) {
@@ -318,7 +313,7 @@ export async function runCaseworkRecipeInCopy({
 
     const parsed = parseCaseworkJson(stdout, stderr);
     const reachability = measureV8DiffReachability(covDir, disposableDir, changedLinesByFile);
-    const status = parsed?.status ?? (exitCode === 0 ? 'passed' : 'error');
+    const status = parsed?.status === 'passed' && exitCode !== 0 ? 'error' : parsed?.status ?? 'error';
 
     return {
       status,
@@ -421,9 +416,7 @@ export async function evaluateCaseworkWithEvidentGates({
   }
 
   const parsed = candidateRun.parsed;
-  const isConfirmedFail =
-    candidateRun.status === 'failed' &&
-    (!parsed?.reproduced || /^(\d+)\/\1$/.test(String(parsed.reproduced)));
+  const isConfirmedFail = confirmedFailure(candidateRun);
   const isPassed = candidateRun.status === 'passed';
   const isInconclusive = !isConfirmedFail && !isPassed;
 
@@ -537,7 +530,8 @@ export async function evaluateCaseworkWithEvidentGates({
  *
  * Validates that a candidate Casework recipe strictly separates the buggy `preFixDir`
  * (must fail with confirmed reproduction) from the repaired `postFixDir` (must pass
- * AND reach the edited diff lines when applicable). Only validated recipes are eligible
+ * AND reach the edited diff lines). Supply changedLinesByFile for a committed fix.
+ * Only validated recipes are eligible
  * to be saved into `.modulator/casework-recipes/` for $0 background scanning.
  */
 export async function crystallizeCaseworkRecipe({
@@ -564,11 +558,7 @@ export async function crystallizeCaseworkRecipe({
     signal,
   });
 
-  const preConfirmedFail =
-    preFix.status === 'failed' &&
-    (!preFix.parsed?.reproduced || /^(\d+)\/\1$/.test(String(preFix.parsed.reproduced)));
-
-  if (!preConfirmedFail) {
+  if (!confirmedFailure(preFix)) {
     return {
       valid: false,
       reason: `recipe_did_not_catch_pre_fix_bug (status=${preFix.status})`,
@@ -580,7 +570,7 @@ export async function crystallizeCaseworkRecipe({
   const postFix = await runCaseworkRecipeInCopy({
     cwd: postFixDir,
     recipe,
-    changedLinesByFile,
+    changedLinesByFile: changedLinesByFile ?? captureChangedLinesFromGit(postFixDir),
     caseworkBin,
     timeoutMs,
     signal,
@@ -595,7 +585,7 @@ export async function crystallizeCaseworkRecipe({
     };
   }
 
-  if (postFix.reachability?.applicable && postFix.reachability.diffLinesHit === 0) {
+  if (!postFix.reachability?.applicable || postFix.reachability.diffLinesHit === 0) {
     return {
       valid: false,
       reason: 'recipe_vacuous_on_post_fix_diff_not_reached',
@@ -691,36 +681,16 @@ export function createBackgroundCaseworkWorker({
   requireSpecQuote = false,
 } = {}) {
   const root = checkoutRoot(cwd);
-  let activeAbort = null;
-  let debounceTimer = null;
-  let debounceResolve = null;
-  let inFlightKey = null;
-  let inFlightPromise = null;
   const cacheByDiffSha = new Map();
   let disposed = false;
-  const stats = { scheduled: 0, completed: 0, aborted: 0, cacheHits: 0, cacheMisses: 0 };
+  const stats = { errors: 0, scheduled: 0, completed: 0, aborted: 0, cacheHits: 0, cacheMisses: 0 };
 
   function currentRecipes() {
     if (Array.isArray(recipes)) return recipes;
     return loadCaseworkRecipes(root, recipesDir);
   }
 
-  function cancelPending() {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
-    if (debounceResolve) {
-      const done = debounceResolve;
-      debounceResolve = null;
-      done(null);
-    }
-    if (activeAbort) {
-      activeAbort.abort();
-      activeAbort = null;
-      stats.aborted += 1;
-    }
-  }
+  const job = createBackgroundJob(stats);
 
   async function runSweep({ diffSha, changedLinesByFile, signal }) {
     const startMs = Date.now();
@@ -744,7 +714,7 @@ export function createBackgroundCaseworkWorker({
         timeoutMs,
         signal,
       });
-      if (evalRes.verdict === 'aborted') return null;
+      if (signal.aborted || evalRes.verdict === 'aborted') return null;
       results.push({ id: item.id ?? 'recipe', summary: item.summary ?? '', ...evalRes });
     }
     const findings = results.filter((r) => r.confirmedFailure && r.admissible);
@@ -764,66 +734,31 @@ export function createBackgroundCaseworkWorker({
 
   function scheduleForEdit({ editedFiles = [], diffSha = null, changedLinesByFile = null } = {}) {
     if (disposed || editedFiles.length === 0) return null;
-    const key = diffSha || computeFilesDigest(root, editedFiles);
-    if (cacheByDiffSha.has(key) || inFlightKey === key) {
-      return inFlightPromise ?? Promise.resolve(cacheByDiffSha.get(key));
+    const key = diffSha || computeFilesDigest(cwd, editedFiles);
+    if (cacheByDiffSha.has(key)) {
+      job.cancel();
+      return Promise.resolve(cacheByDiffSha.get(key));
     }
-    cancelPending();
-    stats.scheduled += 1;
-    const abort = new AbortController();
-    activeAbort = abort;
-    inFlightKey = key;
-
-    const exec = () => runSweep({ diffSha: key, changedLinesByFile, signal: abort.signal }).finally(() => {
-      if (activeAbort === abort) activeAbort = null;
-      if (inFlightKey === key) inFlightKey = null;
-    });
-
-    if (debounceMs <= 0) {
-      inFlightPromise = Promise.resolve().then(exec);
-    } else {
-      inFlightPromise = new Promise((resolveRun) => {
-        debounceResolve = resolveRun;
-        debounceTimer = setTimeout(() => {
-          debounceTimer = null;
-          debounceResolve = null;
-          if (abort.signal.aborted || disposed) {
-            resolveRun(null);
-            return;
-          }
-          exec().then(resolveRun);
-        }, debounceMs);
-      });
-    }
-    return inFlightPromise;
+    if (!job.matches(key)) stats.scheduled += 1;
+    return job.start(key, debounceMs, signal => runSweep({ diffSha: key, changedLinesByFile, signal }));
   }
 
   async function consumeAtFinish({ editedFiles = [], diffSha = null, changedLinesByFile = null, waitMs = 5_000 } = {}) {
     if (disposed || editedFiles.length === 0) return null;
     const waitStart = Date.now();
-    const key = diffSha || computeFilesDigest(root, editedFiles);
+    const key = diffSha || computeFilesDigest(cwd, editedFiles);
     let snap = cacheByDiffSha.get(key) ?? null;
-    let cacheHit = Boolean(snap);
-
-    if (!snap && inFlightKey === key && inFlightPromise) {
-      const timer = new Promise((r) => setTimeout(() => r(null), waitMs));
-      snap = await Promise.race([inFlightPromise, timer]);
-      cacheHit = Boolean(snap);
-    }
-    if (!snap) {
-      stats.cacheMisses += 1;
-      snap = await runSweep({ diffSha: key, changedLinesByFile, signal: null });
-    } else {
-      stats.cacheHits += 1;
-    }
+    const cacheHit = Boolean(snap) || job.matches(key);
+    if (snap) job.cancel();
+    else snap = await job.finish(key, waitMs, signal => runSweep({ diffSha: key, changedLinesByFile, signal }));
+    if (cacheHit && snap) stats.cacheHits += 1;
+    else stats.cacheMisses += 1;
     return snap ? { ...snap, cacheHit, finishWaitMs: Date.now() - waitStart } : null;
   }
 
   function dispose() {
     disposed = true;
-    cancelPending();
-    inFlightPromise = null;
-    inFlightKey = null;
+    job.cancel();
   }
 
   return {

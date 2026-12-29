@@ -19,7 +19,7 @@
     {
       "model": "tencent/hy4.1-flash",
       "arm": "background-trajectory-facts",
-      "marks": "PPPPPPPP",
+      "marks": "CPPPPPPP",
       "usd": 0.003208,
       "elapsedMs": 238074
     },
@@ -68,9 +68,9 @@
   ],
   "byModel": {
     "tencent/hy4.1-flash": {
-      "decision": "hold",
-      "finding": "tencent/hy4.1-flash: stock=8/8 ($0.00257), cold-static-dump=8/8 ($0.00307, 6365 mid-edit bytes), background-trajectory-facts=8/8 ($0.00321, 0 mid-edit bytes, 2 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
-      "next": "Replicate on larger repositories with tighter read budgets where cross-file callers are less likely to be read by default."
+      "decision": "retire",
+      "finding": "tencent/hy4.1-flash: stock=8/8 ($0.00257), cold-static-dump=8/8 ($0.00307, 6365 mid-edit bytes), background-trajectory-facts=7/8 ($0.00321, 0 mid-edit bytes, 2 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
+      "next": "Keep disabled for this model route."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
@@ -83,6 +83,6 @@
       "next": "Replicate on larger repositories with tighter read budgets where cross-file callers are less likely to be read by default."
     }
   },
-  "finding": "Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03658 total spend): stock-build 21/24 ($0.01102), cold-static-dump 21/24 ($0.01151, 17676 mid-edit bytes), background-trajectory-facts 24/24 ($0.01405, 0 mid-edit bytes, 11 finish holds, 24/24 warm diff_sha256 cache hits).",
+  "finding": "Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03658 total spend): stock-build 21/24 ($0.01102), cold-static-dump 21/24 ($0.01151, 17676 mid-edit bytes), background-trajectory-facts 23/24 ($0.01405, 0 mid-edit bytes, 11 finish holds, 24/24 warm diff_sha256 cache hits).",
   "next": "Evaluate scaling behavior on larger repositories (50-500 files) where stock models cannot read the full workspace in Turn 1."
 }

@@ -272,8 +272,8 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const flagged = keptWitnesses.length > 0;
     let mark = 'F';
     let verdictDetail = 'wrong';
-    if (found.skipped && rawWitnesses.length === 0 && turns === 0) {
-      mark = 'I';
+    if (found.skipped) {
+      mark = found.skipped === 'the time limit was reached' ? 'C' : 'I';
       verdictDetail = `skipped:${found.skipped}`;
     } else if (item.expectedStatus === 'pass') {
       mark = flagged ? 'F' : 'P';
