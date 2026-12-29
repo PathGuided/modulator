@@ -1,0 +1,49 @@
+{
+  "id": "ember-compositional-lifecycle",
+  "design": "prospective",
+  "stage": "build",
+  "field": "State-Transition & Compositional Falsification Testing (Tsun S. Chow 1978 Testing Software Design Modeled by Finite-State Machines, IEEE TSE SE-4(3); Koen Claessen & John Hughes 2000 QuickCheck State-Machine Trace Composition, ICFP; Karl Popper 1959 Conjectures and Refutations)",
+  "mechanism": "Detects exported multi-phase stateful classes (>=3 lifecycle roles: sync/refresh, stage/mutate, abort/rollback, commit/publish) in <3ms ($0-LLM) and inspects passing test suites for compartmentalized testing (where no single test composes a post-rollback/abort retry+commit trace on the same instance), surfacing [modulator: compartmentalized-lifecycle-tests] and holding finish at most once until one combined lifecycle trace executes.",
+  "hypothesis": "Higher multi-file stateful build pass rates on prolific happy-path sprinter builders (Muse Ember 1.1) by replacing compartmentalized single-phase confirmation tests with one compact 4-phase lifecycle falsification test (sync/refresh -> mutate -> rollback/abort -> retry & commit on the same instance), exposing cross-module secondary index desynchronization without upfront prompt token bloat.",
+  "trigger": "Deterministic $0-LLM (<3ms) post-test lexical phase-sequence scan firing when node --test exits 0 on a workspace with >=3 lifecycle roles on an exported class while 0 test blocks execute mutate -> abort -> retry -> commit on a single receiver instance.",
+  "arms": {
+    "stock-build-loop": "Standard multi-turn 12-file ESM build loop with read_file, grep_files, edit_file, native node --test execution, and finish, with zero compositional testing prose or runtime guards.",
+    "upfront-compositional-prose": "Appends an upfront system-prompt testing instruction telling the builder to combine independently specified lifecycle operations (refresh/sync, mutation, rollback/abort, and retry/commit) in a single execution trace on the same instance.",
+    "compositional-trace-advisory": "Non-blocking $0-LLM (<3ms) post-passing-test [modulator: compartmentalized-lifecycle-tests] diagnostic naming the untested multi-phase retry chain on the stateful class without holding finish.",
+    "compositional-falsifier-gate": "$0-LLM (<3ms) post-passing-test [modulator: compartmentalized-lifecycle-tests] diagnostic plus a 1-shot pre-finish [modulator: compositional-falsifier-hold] gate requiring one combined post-rollback retry+commit test on a single instance."
+  },
+  "primary": [
+    "stock-build-loop",
+    "compositional-falsifier-gate"
+  ],
+  "tasks": [
+    "entity-session-refresh-rollback-retry",
+    "package-alias-rename-consumer-graph",
+    "quota-ledger-lease-abort-reacquire",
+    "query-plan-schema-reload-fallback",
+    "workflow-saga-compensate-resubmit",
+    "feature-flag-canary-abort-promote",
+    "stream-offset-seek-abort-replay",
+    "cart-voucher-reprice-cancel-reapply",
+    "dns-zone-record-stage-revert-publish",
+    "auth-session-rotate-revoke-reissue"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122911,
+  "settings": "Pinned single-provider OpenRouter route (meta for meta/muse-ember-1.1 with strict:false and allow_fallbacks=false), reasoning effort=high, temperature=0.2, max_tokens=16384, <=14 multi-turn build turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.025,
+    "maxExtraMeanMs": 60000
+  },
+  "source": "Modulator b6025668 Opus-vs-workhorse falsification analysis (MikroORM combined refresh+mutation+rollback+retry trace and Conan downstream consumer resolution), Study 1 of the 4-study falsification program.",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace, isolated single-phase probe, and cross-phase compositional lifecycle oracle, with zero protected baseline test modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.025, and extraMeanMs <= 60000ms; retire on net regression or >1 loss; otherwise hold. Advance triggers a linked follow-up verification trial on deepseek/deepseek-flash.",
+  "limits": "Evaluated on 10 unrelated 12-file Node.js v24 ESM stateful services across 40 paired multi-turn episodes on meta/muse-ember-1.1 (with linked deepseek/deepseek-flash verification if promising); lexical method-phase classification targets JS/TS class syntax."
+}

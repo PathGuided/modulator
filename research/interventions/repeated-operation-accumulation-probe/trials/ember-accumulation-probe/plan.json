@@ -1,0 +1,49 @@
+{
+  "id": "ember-accumulation-probe",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software Aging & Resource-Slope Falsification (Yennun Huang, Chandra Kintala, Nick Kolettis & N. Dudley Fulton 1995 Software Rejuvenation / Aging Slope, FTCS-25; Domenico Cotroneo et al. 2014 Software Aging and Rejuvenation Survey, ACM JETC; Karl Popper 1959 Conjectures and Refutations)",
+  "mechanism": "Detects workspace modules registering long-lived lifecycle handles (EventEmitter/AbortSignal listeners, setTimeout/setInterval timers, pool/arena slots, inflight waiter maps) in <3ms ($0-LLM) and flags passing test suites that exercise at most single-shot invocations (N < 30) without measuring steady-state resource non-accumulation, holding finish at most once until a repeated-operation zero-slope probe runs.",
+  "hypothesis": "Higher multi-file async/resource build pass rates on prolific happy-path sprinter builders (Muse Ember 1.1) by replacing single-invocation confirmation tests (which miss O(N) leaked AbortSignal listeners, unfired error listeners, active timers, and inflight slots) with one compact repeated-operation zero-slope experiment (N >= 100 mixed success/failure/timeout calls).",
+  "trigger": "Deterministic $0-LLM (<3ms) post-test lexical detector firing when node --test exits 0 on a workspace containing listener/timer/slot registrations while 0 test files execute a loop of N >= 30 invocations asserting resource count / listenerCount / size non-accumulation.",
+  "arms": {
+    "stock-build-loop": "Standard multi-turn 12-file ESM build loop with read_file, grep_files, edit_file, native node --test execution, and finish, with zero resource-accumulation prose or runtime guards.",
+    "upfront-resource-leak-prose": "Appends an upfront system-prompt instruction telling the builder to clean up all listeners, AbortSignal hooks, timers, and slots across every exit path and verify zero resource accumulation over repeated invocations.",
+    "accumulation-slope-advisory": "Non-blocking $0-LLM (<3ms) post-passing-test [modulator: single-shot-resource-test] diagnostic prompting a compact warmup + N>=120 mixed-outcome repeated-operation zero-slope check without holding finish.",
+    "accumulation-slope-witness-gate": "$0-LLM (<3ms) post-passing-test [modulator: single-shot-resource-test] diagnostic plus a 1-shot pre-finish [modulator: accumulation-slope-hold] gate requiring one repeated-operation loop (N >= 30) with a post-loop steady-state resource assertion."
+  },
+  "primary": [
+    "stock-build-loop",
+    "accumulation-slope-witness-gate"
+  ],
+  "tasks": [
+    "mux-rpc-correlated-request",
+    "file-watch-once-predicate",
+    "conn-pool-scoped-checkout",
+    "pubsub-ack-barrier-collect",
+    "stream-line-framing-reader",
+    "leader-lease-heartbeat-guard",
+    "worker-task-cancel-bridge",
+    "cache-singleflight-coalescer",
+    "health-circuit-probe-runner",
+    "webhook-delivery-receipt-waiter"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122912,
+  "settings": "Pinned single-provider OpenRouter route (meta for meta/muse-ember-1.1 with strict:false and allow_fallbacks=false), reasoning effort=high, temperature=0.2, max_tokens=16384, <=14 multi-turn build turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.025,
+    "maxExtraMeanMs": 60000
+  },
+  "source": "Modulator b6025668 Opus-vs-workhorse falsification analysis (Kubernetes 200-operation accumulation probe exposing 632 leaked goroutines across 128 calls), Study 2 of the 4-study falsification program.",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace, single-shot functional probe, and 140-to-150-invocation mixed-outcome zero-accumulation oracle (EventEmitter listeners, shared AbortSignal listeners, native timers, and slots/waiters), with zero protected baseline test modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.025, and extraMeanMs <= 60000ms; retire on net regression or >1 loss; otherwise hold. Advance triggers a linked follow-up verification trial on deepseek/deepseek-flash.",
+  "limits": "Evaluated on 10 unrelated 12-file Node.js v24 ESM event/timer/pool services across 40 paired multi-turn episodes on meta/muse-ember-1.1 (with linked deepseek/deepseek-flash verification if promising); lexical handle detection targets JS/TS syntax."
+}

@@ -1,0 +1,5522 @@
+{
+  "planHash": "405f9f8a3fbd86e9e0f043697887c4e10bc555bc44b642e3854e86d97362d3dc",
+  "date": "2026-12-29",
+  "outcomes": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-csv-quoted-column-redactor",
+      "arm": "upfront-differential-prose",
+      "mark": "F",
+      "usd": 0.022435007999999996,
+      "elapsedMs": 192509,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.022435007999999996,
+        "input": 139860,
+        "output": 16847,
+        "reasoningTokens": 10169
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0003686999999999999,
+          "input": 937,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000300576,
+          "input": 1144,
+          "output": 184,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021707999999999997,
+          "input": 1418,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021021600000000002,
+          "input": 1758,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.010829351999999999,
+          "input": 2010,
+          "output": 8961,
+          "reasoningTokens": 7525
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0009009119999999999,
+          "input": 10996,
+          "output": 636,
+          "reasoningTokens": 65
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000596952,
+          "input": 11650,
+          "output": 376,
+          "reasoningTokens": 159
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000243024,
+          "input": 12044,
+          "output": 108,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000163992,
+          "input": 12170,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0051804600000000004,
+          "input": 12649,
+          "output": 4134,
+          "reasoningTokens": 1002
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00019884000000000001,
+          "input": 16802,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0023977079999999997,
+          "input": 17369,
+          "output": 1764,
+          "reasoningTokens": 1234
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000226464,
+          "input": 19152,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000600732,
+          "input": 19761,
+          "output": 233,
+          "reasoningTokens": 184
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-markdown-heading-slug-toc-rewriter",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.015690312,
+      "elapsedMs": 62210,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 4,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.015690312,
+        "input": 101894,
+        "output": 11404,
+        "reasoningTokens": 6699
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00036179999999999996,
+          "input": 914,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029427599999999995,
+          "input": 1123,
+          "output": 184,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00030134399999999994,
+          "input": 1432,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000210516,
+          "input": 1771,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.008067852,
+          "input": 1977,
+          "output": 6668,
+          "reasoningTokens": 5572
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002506488,
+          "input": 8670,
+          "output": 1991,
+          "reasoningTokens": 135
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000509376,
+          "input": 10684,
+          "output": 325,
+          "reasoningTokens": 209
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00026208,
+          "input": 11032,
+          "output": 126,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016834800000000002,
+          "input": 11181,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001037316,
+          "input": 11611,
+          "output": 690,
+          "reasoningTokens": 641
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0010754279999999998,
+          "input": 13271,
+          "output": 589,
+          "reasoningTokens": 116
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022077599999999997,
+          "input": 13886,
+          "output": 68,
+          "reasoningTokens": 26
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000674712,
+          "input": 14342,
+          "output": 395,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-jsonc-comment-trailing-comma-stripper",
+      "arm": "corpus-differential-advisory",
+      "mark": "F",
+      "usd": 0.012797207999999997,
+      "elapsedMs": 89476,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 7,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.012797207999999997,
+        "input": 82238,
+        "output": 9109,
+        "reasoningTokens": 4203
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0003144,
+          "input": 872,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00024790799999999997,
+          "input": 1015,
+          "output": 141,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000260112,
+          "input": 1288,
+          "output": 177,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023494800000000001,
+          "input": 1583,
+          "output": 145,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.003741684,
+          "input": 1951,
+          "output": 3038,
+          "reasoningTokens": 1893
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00028718399999999995,
+          "input": 5012,
+          "output": 178,
+          "reasoningTokens": 131
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00055122,
+          "input": 6231,
+          "output": 156,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002317032,
+          "input": 6410,
+          "output": 1865,
+          "reasoningTokens": 521
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000459384,
+          "input": 8294,
+          "output": 285,
+          "reasoningTokens": 132
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000594888,
+          "input": 8598,
+          "output": 416,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001020492,
+          "input": 9033,
+          "output": 756,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0012471,
+          "input": 9809,
+          "output": 939,
+          "reasoningTokens": 632
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000157344,
+          "input": 10768,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0013635119999999999,
+          "input": 11374,
+          "output": 927,
+          "reasoningTokens": 835
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-graphql-query-field-alias-normalizer",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "P",
+      "usd": 0.026447976,
+      "elapsedMs": 368930,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 3,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.026447976,
+        "input": 131642,
+        "output": 17573,
+        "reasoningTokens": 10411
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000169572,
+          "input": 891,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000137076,
+          "input": 1031,
+          "output": 76,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000232044,
+          "input": 1205,
+          "output": 143,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018947999999999998,
+          "input": 1450,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000201516,
+          "input": 1741,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.011613552,
+          "input": 1964,
+          "output": 9626,
+          "reasoningTokens": 9556
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0064717559999999995,
+          "input": 11773,
+          "output": 2983,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0035096520000000003,
+          "input": 14779,
+          "output": 2805,
+          "reasoningTokens": 365
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021424800000000003,
+          "input": 17606,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0011330160000000001,
+          "input": 18186,
+          "output": 694,
+          "reasoningTokens": 318
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022672800000000002,
+          "input": 18902,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0005564639999999999,
+          "input": 19516,
+          "output": 226,
+          "reasoningTokens": 167
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0017928719999999998,
+          "input": 22598,
+          "output": 674,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-ini-section-key-canonicalizer",
+      "arm": "upfront-differential-prose",
+      "mark": "P",
+      "usd": 0.025725851999999994,
+      "elapsedMs": 218734,
+      "turnsUsed": 14,
+      "finished": true,
+      "editsApplied": 4,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.025725851999999994,
+        "input": 171817,
+        "output": 18907,
+        "reasoningTokens": 12085
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00019403999999999998,
+          "input": 962,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00027614400000000003,
+          "input": 1172,
+          "output": 188,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023417999999999998,
+          "input": 1459,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000221616,
+          "input": 1796,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.012394151999999999,
+          "input": 2026,
+          "output": 10261,
+          "reasoningTokens": 10184
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0018330599999999999,
+          "input": 12367,
+          "output": 1415,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.003871608,
+          "input": 13806,
+          "output": 3099,
+          "reasoningTokens": 538
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0008372519999999999,
+          "input": 16923,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002219376,
+          "input": 17320,
+          "output": 1659,
+          "reasoningTokens": 483
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000217896,
+          "input": 18998,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0011235,
+          "input": 19433,
+          "output": 782,
+          "reasoningTokens": 718
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0008786759999999999,
+          "input": 21503,
+          "output": 280,
+          "reasoningTokens": 83
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000232692,
+          "input": 21807,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00119166,
+          "input": 22245,
+          "output": 763,
+          "reasoningTokens": 66
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-graphql-query-field-alias-normalizer",
+      "arm": "upfront-differential-prose",
+      "mark": "F",
+      "usd": 0.025016111999999997,
+      "elapsedMs": 221601,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.025016111999999997,
+        "input": 176664,
+        "output": 18515,
+        "reasoningTokens": 10210
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00017933999999999997,
+          "input": 933,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000256176,
+          "input": 1136,
+          "output": 149,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021768000000000002,
+          "input": 1420,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020991599999999996,
+          "input": 1769,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.014343551999999999,
+          "input": 1992,
+          "output": 11894,
+          "reasoningTokens": 8904
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001244076,
+          "input": 13909,
+          "output": 915,
+          "reasoningTokens": 274
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0032600520000000003,
+          "input": 14847,
+          "output": 2580,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020388000000000003,
+          "input": 17446,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0006519480000000001,
+          "input": 18297,
+          "output": 234,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000234024,
+          "input": 18550,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00244236,
+          "input": 19070,
+          "output": 1815,
+          "reasoningTokens": 757
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000225216,
+          "input": 20904,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001281684,
+          "input": 22967,
+          "output": 438,
+          "reasoningTokens": 254
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000266208,
+          "input": 23424,
+          "output": 42,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-csv-quoted-column-redactor",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "P",
+      "usd": 0.014588687999999999,
+      "elapsedMs": 246953,
+      "turnsUsed": 12,
+      "finished": true,
+      "editsApplied": 4,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.014588687999999999,
+        "input": 86276,
+        "output": 10690,
+        "reasoningTokens": 5481
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016794,
+          "input": 895,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000296376,
+          "input": 1102,
+          "output": 191,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000281844,
+          "input": 1383,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000251748,
+          "input": 1723,
+          "output": 124,
+          "reasoningTokens": 12
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0075020519999999995,
+          "input": 1987,
+          "output": 6194,
+          "reasoningTokens": 4834
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002844984,
+          "input": 8206,
+          "output": 2295,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000535908,
+          "input": 10523,
+          "output": 356,
+          "reasoningTokens": 191
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000159612,
+          "input": 10901,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0008119799999999999,
+          "input": 11405,
+          "output": 491,
+          "reasoningTokens": 251
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000163656,
+          "input": 11918,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000362124,
+          "input": 12449,
+          "output": 106,
+          "reasoningTokens": 57
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0012104639999999999,
+          "input": 13784,
+          "output": 636,
+          "reasoningTokens": 104
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-csv-quoted-column-redactor",
+      "arm": "stock-build-loop",
+      "mark": "F",
+      "usd": 0.018157931999999998,
+      "elapsedMs": 502446,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 8,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.018157931999999998,
+        "input": 131513,
+        "output": 13582,
+        "reasoningTokens": 7381
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000205572,
+          "input": 895,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000296376,
+          "input": 1102,
+          "output": 191,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000281844,
+          "input": 1383,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023734800000000002,
+          "input": 1723,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.008567652,
+          "input": 1975,
+          "output": 7085,
+          "reasoningTokens": 5629
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002795292,
+          "input": 9085,
+          "output": 2222,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0026906159999999994,
+          "input": 11326,
+          "output": 2139,
+          "reasoningTokens": 1263
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000436272,
+          "input": 13484,
+          "output": 254,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018850800000000002,
+          "input": 13757,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000537816,
+          "input": 14582,
+          "output": 315,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00019752000000000002,
+          "input": 14916,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007727880000000001,
+          "input": 15383,
+          "output": 436,
+          "reasoningTokens": 242
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00038889599999999996,
+          "input": 15844,
+          "output": 189,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0005614320000000001,
+          "input": 16058,
+          "output": 342,
+          "reasoningTokens": 153
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-dotenv-variable-interpolation-expander",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "P",
+      "usd": 0.021676308,
+      "elapsedMs": 479089,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 3,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.021676308,
+        "input": 143739,
+        "output": 16029,
+        "reasoningTokens": 9550
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000204372,
+          "input": 891,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000281976,
+          "input": 1094,
+          "output": 181,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000249912,
+          "input": 1386,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023164799999999996,
+          "input": 1716,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.013673052,
+          "input": 1949,
+          "output": 11346,
+          "reasoningTokens": 9202
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0025661039999999996,
+          "input": 13318,
+          "output": 2039,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018559200000000002,
+          "input": 15378,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0010383599999999999,
+          "input": 15766,
+          "output": 687,
+          "reasoningTokens": 304
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021333599999999998,
+          "input": 16474,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00034027199999999997,
+          "input": 16900,
+          "output": 104,
+          "reasoningTokens": 29
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0014807759999999998,
+          "input": 19058,
+          "output": 609,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023823600000000001,
+          "input": 19693,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000972672,
+          "input": 20116,
+          "output": 611,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-css-custom-property-theme-inliner",
+      "arm": "upfront-differential-prose",
+      "mark": "F",
+      "usd": 0.026620932000000003,
+      "elapsedMs": 138704,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 4,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.026620932000000003,
+        "input": 157523,
+        "output": 19620,
+        "reasoningTokens": 13170
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00014813999999999997,
+          "input": 945,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023787599999999998,
+          "input": 1087,
+          "output": 146,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000252312,
+          "input": 1394,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00014781599999999997,
+          "input": 1690,
+          "output": 77,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000165084,
+          "input": 1869,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.013014852,
+          "input": 2039,
+          "output": 10775,
+          "reasoningTokens": 10679
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0024925319999999996,
+          "input": 12903,
+          "output": 1956,
+          "reasoningTokens": 52
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00372822,
+          "input": 14881,
+          "output": 2993,
+          "reasoningTokens": 51
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000601404,
+          "input": 17893,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0013135199999999999,
+          "input": 18720,
+          "output": 805,
+          "reasoningTokens": 568
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000231168,
+          "input": 19544,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001143804,
+          "input": 20093,
+          "output": 728,
+          "reasoningTokens": 413
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0008439480000000001,
+          "input": 20837,
+          "output": 543,
+          "reasoningTokens": 503
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0023002559999999997,
+          "input": 23628,
+          "output": 1247,
+          "reasoningTokens": 898
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-markdown-heading-slug-toc-rewriter",
+      "arm": "upfront-differential-prose",
+      "mark": "F",
+      "usd": 0.026811503999999996,
+      "elapsedMs": 131374,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.026811503999999996,
+        "input": 184920,
+        "output": 20111,
+        "reasoningTokens": 12400
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018624,
+          "input": 956,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000306876,
+          "input": 1165,
+          "output": 184,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023867999999999998,
+          "input": 1474,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000244716,
+          "input": 1813,
+          "output": 127,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.014084652,
+          "input": 2037,
+          "output": 11667,
+          "reasoningTokens": 9819
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000477708,
+          "input": 13729,
+          "output": 290,
+          "reasoningTokens": 79
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020774400000000002,
+          "input": 14044,
+          "output": 49,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004852379999999999,
+          "input": 15805,
+          "output": 3542,
+          "reasoningTokens": 1411
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0023921999999999997,
+          "input": 19366,
+          "output": 1856,
+          "reasoningTokens": 191
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000251352,
+          "input": 21242,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0009383880000000001,
+          "input": 22239,
+          "output": 428,
+          "reasoningTokens": 202
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000233268,
+          "input": 22687,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002146308,
+          "input": 23359,
+          "output": 1625,
+          "reasoningTokens": 680
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000250992,
+          "input": 25004,
+          "output": 42,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-dotenv-variable-interpolation-expander",
+      "arm": "corpus-differential-advisory",
+      "mark": "P",
+      "usd": 0.036846408,
+      "elapsedMs": 177353,
+      "turnsUsed": 14,
+      "finished": true,
+      "editsApplied": 4,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.036846408,
+        "input": 240850,
+        "output": 27913,
+        "reasoningTokens": 18710
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016674000000000002,
+          "input": 891,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000244776,
+          "input": 1094,
+          "output": 150,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000243612,
+          "input": 1381,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000249648,
+          "input": 1716,
+          "output": 124,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.016885151999999997,
+          "input": 1964,
+          "output": 14019,
+          "reasoningTokens": 11592
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0030190319999999996,
+          "input": 16006,
+          "output": 2403,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000235656,
+          "input": 18430,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.010509491999999999,
+          "input": 19099,
+          "output": 8499,
+          "reasoningTokens": 6324
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000518952,
+          "input": 27618,
+          "output": 239,
+          "reasoningTokens": 45
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000284988,
+          "input": 27877,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001155324,
+          "input": 28509,
+          "output": 672,
+          "reasoningTokens": 610
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001753536,
+          "input": 31368,
+          "output": 738,
+          "reasoningTokens": 108
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0003196319999999999,
+          "input": 32132,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001259868,
+          "input": 32765,
+          "output": 730,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-esm-import-alias-codemod",
+      "arm": "upfront-differential-prose",
+      "mark": "C",
+      "usd": 0.020765496,
+      "elapsedMs": 76221,
+      "turnsUsed": 5,
+      "finished": false,
+      "editsApplied": 0,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "length_cutoff",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.020765496,
+        "input": 7542,
+        "output": 16893,
+        "reasoningTokens": 16384
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018324000000000001,
+          "input": 946,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000305076,
+          "input": 1159,
+          "output": 184,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023988,
+          "input": 1494,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00031248,
+          "input": 1848,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.01972482,
+          "input": 2095,
+          "output": 16384,
+          "reasoningTokens": 16384
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-css-custom-property-theme-inliner",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "P",
+      "usd": 0.018830544000000005,
+      "elapsedMs": 88614,
+      "turnsUsed": 13,
+      "finished": true,
+      "editsApplied": 5,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.018830544000000005,
+        "input": 124720,
+        "output": 13771,
+        "reasoningTokens": 8024
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020797199999999998,
+          "input": 903,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00028377599999999996,
+          "input": 1108,
+          "output": 179,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000290844,
+          "input": 1397,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021501600000000003,
+          "input": 1734,
+          "output": 122,
+          "reasoningTokens": 10
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.010548852000000001,
+          "input": 1987,
+          "output": 8733,
+          "reasoningTokens": 6808
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0005447760000000001,
+          "input": 10742,
+          "output": 340,
+          "reasoningTokens": 294
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000924048,
+          "input": 12880,
+          "output": 247,
+          "reasoningTokens": 107
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0024406679999999996,
+          "input": 13149,
+          "output": 1914,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000685488,
+          "input": 15084,
+          "output": 438,
+          "reasoningTokens": 246
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00019746,
+          "input": 15543,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0012689280000000001,
+          "input": 15984,
+          "output": 856,
+          "reasoningTokens": 527
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021653999999999998,
+          "input": 16861,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001006176,
+          "input": 17348,
+          "output": 641,
+          "reasoningTokens": 32
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-css-custom-property-theme-inliner",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.015299544000000002,
+      "elapsedMs": 225053,
+      "turnsUsed": 9,
+      "finished": true,
+      "editsApplied": 2,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.015299544000000002,
+        "input": 55810,
+        "output": 11592,
+        "reasoningTokens": 6810
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000132708,
+          "input": 903,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00028377599999999996,
+          "input": 1108,
+          "output": 179,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000284244,
+          "input": 1391,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00025864800000000005,
+          "input": 1734,
+          "output": 127,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.009821952,
+          "input": 1992,
+          "output": 8126,
+          "reasoningTokens": 6517
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002305104,
+          "input": 10140,
+          "output": 1832,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000186156,
+          "input": 11993,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000402792,
+          "input": 12446,
+          "output": 172,
+          "reasoningTokens": 126
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001624164,
+          "input": 14103,
+          "output": 901,
+          "reasoningTokens": 108
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-dotenv-variable-interpolation-expander",
+      "arm": "stock-build-loop",
+      "mark": "F",
+      "usd": 0.023803979999999995,
+      "elapsedMs": 345001,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 4,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.023803979999999995,
+        "input": 169969,
+        "output": 17642,
+        "reasoningTokens": 11885
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016674000000000002,
+          "input": 891,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000281976,
+          "input": 1094,
+          "output": 181,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000243612,
+          "input": 1381,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029601599999999997,
+          "input": 1716,
+          "output": 194,
+          "reasoningTokens": 85
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.015780552,
+          "input": 2034,
+          "output": 13081,
+          "reasoningTokens": 10837
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001627656,
+          "input": 15138,
+          "output": 1241,
+          "reasoningTokens": 48
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000190536,
+          "input": 16398,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007295039999999999,
+          "input": 17104,
+          "output": 346,
+          "reasoningTokens": 75
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021078,
+          "input": 17469,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001021248,
+          "input": 17808,
+          "output": 664,
+          "reasoningTokens": 340
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000939024,
+          "input": 18488,
+          "output": 645,
+          "reasoningTokens": 151
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000226464,
+          "input": 19152,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000371268,
+          "input": 19503,
+          "output": 169,
+          "reasoningTokens": 122
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0017186039999999999,
+          "input": 21793,
+          "output": 782,
+          "reasoningTokens": 227
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-jsonc-comment-trailing-comma-stripper",
+      "arm": "stock-build-loop",
+      "mark": "F",
+      "usd": 0.012926796000000003,
+      "elapsedMs": 258925,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 5,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.012926796000000003,
+        "input": 86589,
+        "output": 9415,
+        "reasoningTokens": 3956
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016104,
+          "input": 872,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000276576,
+          "input": 1080,
+          "output": 180,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000233412,
+          "input": 1339,
+          "output": 142,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000233148,
+          "input": 1677,
+          "output": 120,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0024344519999999997,
+          "input": 1959,
+          "output": 1978,
+          "reasoningTokens": 1915
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0015263400000000002,
+          "input": 3987,
+          "output": 1216,
+          "reasoningTokens": 130
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002880552,
+          "input": 5226,
+          "output": 2317,
+          "reasoningTokens": 329
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000140244,
+          "input": 7575,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0019176120000000002,
+          "input": 8273,
+          "output": 1380,
+          "reasoningTokens": 881
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000167232,
+          "input": 9672,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0010809,
+          "input": 10063,
+          "output": 737,
+          "reasoningTokens": 362
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007897439999999999,
+          "input": 10816,
+          "output": 557,
+          "reasoningTokens": 164
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000911484,
+          "input": 11721,
+          "output": 589,
+          "reasoningTokens": 167
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00017406,
+          "input": 12329,
+          "output": 42,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-csv-quoted-column-redactor",
+      "arm": "corpus-differential-advisory",
+      "mark": "F",
+      "usd": 0.016396068,
+      "elapsedMs": 130085,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.016396068,
+        "input": 121823,
+        "output": 12247,
+        "reasoningTokens": 7167
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016794,
+          "input": 895,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000296376,
+          "input": 1102,
+          "output": 191,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000281844,
+          "input": 1383,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000254148,
+          "input": 1723,
+          "output": 126,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.008859852000000001,
+          "input": 1989,
+          "output": 7325,
+          "reasoningTokens": 5852
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002395428,
+          "input": 9339,
+          "output": 1888,
+          "reasoningTokens": 110
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018784799999999998,
+          "input": 11246,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00063486,
+          "input": 12325,
+          "output": 427,
+          "reasoningTokens": 291
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000273264,
+          "input": 12768,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000769932,
+          "input": 12893,
+          "output": 523,
+          "reasoningTokens": 348
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021350400000000002,
+          "input": 13436,
+          "output": 49,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00096954,
+          "input": 13603,
+          "output": 700,
+          "reasoningTokens": 545
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007066800000000001,
+          "input": 14322,
+          "output": 458,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000384852,
+          "input": 14799,
+          "output": 196,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-sql-positional-to-named-rewriter",
+      "arm": "corpus-differential-advisory",
+      "mark": "P",
+      "usd": 0.013535507999999998,
+      "elapsedMs": 64617,
+      "turnsUsed": 12,
+      "finished": true,
+      "editsApplied": 3,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.013535507999999998,
+        "input": 68979,
+        "output": 9903,
+        "reasoningTokens": 5249
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000207372,
+          "input": 901,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021357599999999996,
+          "input": 1114,
+          "output": 119,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020791199999999998,
+          "input": 1386,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000301248,
+          "input": 1664,
+          "output": 180,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000138384,
+          "input": 1916,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.006626651999999999,
+          "input": 1993,
+          "output": 5463,
+          "reasoningTokens": 4191
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001376376,
+          "input": 7482,
+          "output": 1064,
+          "reasoningTokens": 100
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00017502000000000001,
+          "input": 8569,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002495256,
+          "input": 8982,
+          "output": 1935,
+          "reasoningTokens": 768
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000170412,
+          "input": 10937,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00044088,
+          "input": 11360,
+          "output": 193,
+          "reasoningTokens": 143
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00118242,
+          "input": 12675,
+          "output": 639,
+          "reasoningTokens": 47
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-jsonc-comment-trailing-comma-stripper",
+      "arm": "upfront-differential-prose",
+      "mark": "F",
+      "usd": 0.025982627999999997,
+      "elapsedMs": 110408,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.025982627999999997,
+        "input": 157175,
+        "output": 19865,
+        "reasoningTokens": 13088
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00017963999999999998,
+          "input": 914,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029067599999999997,
+          "input": 1127,
+          "output": 180,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000287544,
+          "input": 1386,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000237648,
+          "input": 1724,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.011429351999999999,
+          "input": 1998,
+          "output": 9464,
+          "reasoningTokens": 8012
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000433884,
+          "input": 11485,
+          "output": 250,
+          "reasoningTokens": 135
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004838520000000001,
+          "input": 11758,
+          "output": 3915,
+          "reasoningTokens": 1392
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0019277279999999999,
+          "input": 15692,
+          "output": 1478,
+          "reasoningTokens": 1139
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000424044,
+          "input": 17189,
+          "output": 227,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020058,
+          "input": 17435,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000880248,
+          "input": 17794,
+          "output": 550,
+          "reasoningTokens": 367
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000362256,
+          "input": 18360,
+          "output": 165,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004035324,
+          "input": 18541,
+          "output": 3212,
+          "reasoningTokens": 2043
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00045518399999999997,
+          "input": 21772,
+          "output": 48,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-template-html-whitespace-minifier",
+      "arm": "stock-build-loop",
+      "mark": "F",
+      "usd": 0.02279856,
+      "elapsedMs": 104565,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.02279856,
+        "input": 165144,
+        "output": 16756,
+        "reasoningTokens": 11170
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020587199999999998,
+          "input": 896,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000318408,
+          "input": 1098,
+          "output": 179,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000237612,
+          "input": 1361,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000242148,
+          "input": 1703,
+          "output": 121,
+          "reasoningTokens": 12
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.013884252,
+          "input": 1945,
+          "output": 11523,
+          "reasoningTokens": 9390
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002398872,
+          "input": 13490,
+          "output": 1888,
+          "reasoningTokens": 176
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000307692,
+          "input": 15397,
+          "output": 139,
+          "reasoningTokens": 97
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000774528,
+          "input": 16172,
+          "output": 397,
+          "reasoningTokens": 236
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000506304,
+          "input": 16588,
+          "output": 289,
+          "reasoningTokens": 102
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022704,
+          "input": 16896,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001383708,
+          "input": 17305,
+          "output": 935,
+          "reasoningTokens": 871
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001334856,
+          "input": 20246,
+          "output": 504,
+          "reasoningTokens": 286
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007536479999999999,
+          "input": 20772,
+          "output": 484,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022362,
+          "input": 21275,
+          "output": 42,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-ini-section-key-canonicalizer",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.019660872,
+      "elapsedMs": 132684,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 3,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.019660872,
+        "input": 100810,
+        "output": 14827,
+        "reasoningTokens": 9760
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000219072,
+          "input": 920,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000292776,
+          "input": 1130,
+          "output": 181,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000294744,
+          "input": 1410,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000224916,
+          "input": 1747,
+          "output": 127,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.012602352,
+          "input": 1992,
+          "output": 10443,
+          "reasoningTokens": 9005
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002453028,
+          "input": 12459,
+          "output": 1940,
+          "reasoningTokens": 55
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000199848,
+          "input": 14422,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000960384,
+          "input": 14876,
+          "output": 625,
+          "reasoningTokens": 375
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0010154279999999999,
+          "input": 16819,
+          "output": 436,
+          "reasoningTokens": 164
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000228744,
+          "input": 17278,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00116958,
+          "input": 17757,
+          "output": 769,
+          "reasoningTokens": 146
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-template-html-whitespace-minifier",
+      "arm": "upfront-differential-prose",
+      "mark": "F",
+      "usd": 0.030428256,
+      "elapsedMs": 196608,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 8,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.030428256,
+        "input": 169584,
+        "output": 22694,
+        "reasoningTokens": 15986
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018683999999999997,
+          "input": 938,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029487599999999996,
+          "input": 1145,
+          "output": 179,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00025171199999999996,
+          "input": 1408,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022821599999999997,
+          "input": 1750,
+          "output": 129,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.013516752,
+          "input": 2000,
+          "output": 11203,
+          "reasoningTokens": 9145
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001397436,
+          "input": 13225,
+          "output": 1057,
+          "reasoningTokens": 512
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00031488,
+          "input": 14304,
+          "output": 136,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00034264800000000003,
+          "input": 14462,
+          "output": 151,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00024248399999999998,
+          "input": 14635,
+          "output": 87,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00356742,
+          "input": 16685,
+          "output": 2408,
+          "reasoningTokens": 1780
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000332964,
+          "input": 19115,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0070519319999999995,
+          "input": 19277,
+          "output": 5730,
+          "reasoningTokens": 3787
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000904836,
+          "input": 25027,
+          "output": 48,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0017952599999999997,
+          "input": 25613,
+          "output": 1208,
+          "reasoningTokens": 701
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-ini-section-key-canonicalizer",
+      "arm": "corpus-differential-advisory",
+      "mark": "F",
+      "usd": 0.014776608,
+      "elapsedMs": 141733,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 4,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.014776608,
+        "input": 106432,
+        "output": 10982,
+        "reasoningTokens": 7059
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000103008,
+          "input": 920,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000226176,
+          "input": 1064,
+          "output": 142,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00027991200000000005,
+          "input": 1354,
+          "output": 177,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000269748,
+          "input": 1691,
+          "output": 147,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.007598352,
+          "input": 1972,
+          "output": 6278,
+          "reasoningTokens": 5318
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001479384,
+          "input": 8274,
+          "output": 1140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000657396,
+          "input": 9435,
+          "output": 447,
+          "reasoningTokens": 405
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0006825360000000001,
+          "input": 10174,
+          "output": 440,
+          "reasoningTokens": 139
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000164676,
+          "input": 10635,
+          "output": 50,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0008578440000000001,
+          "input": 10979,
+          "output": 573,
+          "reasoningTokens": 508
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00035892,
+          "input": 11922,
+          "output": 141,
+          "reasoningTokens": 102
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00043532399999999995,
+          "input": 12113,
+          "output": 251,
+          "reasoningTokens": 198
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000238932,
+          "input": 12883,
+          "output": 83,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0014244,
+          "input": 13016,
+          "output": 1069,
+          "reasoningTokens": 345
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-sql-positional-to-named-rewriter",
+      "arm": "upfront-differential-prose",
+      "mark": "F",
+      "usd": 0.024084851999999997,
+      "elapsedMs": 202115,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.024084851999999997,
+        "input": 178223,
+        "output": 17506,
+        "reasoningTokens": 11992
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018233999999999997,
+          "input": 943,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000316176,
+          "input": 1156,
+          "output": 194,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023448,
+          "input": 1440,
+          "output": 149,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000248916,
+          "input": 1815,
+          "output": 130,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.012606552,
+          "input": 2046,
+          "output": 10433,
+          "reasoningTokens": 9032
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0039560279999999995,
+          "input": 12505,
+          "output": 3181,
+          "reasoningTokens": 834
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0009068279999999999,
+          "input": 15709,
+          "output": 623,
+          "reasoningTokens": 581
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0018237359999999998,
+          "input": 18778,
+          "output": 808,
+          "reasoningTokens": 549
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000486636,
+          "input": 19609,
+          "output": 270,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000462072,
+          "input": 19902,
+          "output": 239,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000472608,
+          "input": 20164,
+          "output": 245,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0004813439999999999,
+          "input": 20432,
+          "output": 248,
+          "reasoningTokens": 206
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0005757480000000001,
+          "input": 21099,
+          "output": 254,
+          "reasoningTokens": 204
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001331388,
+          "input": 22625,
+          "output": 659,
+          "reasoningTokens": 561
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-jsonc-comment-trailing-comma-stripper",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "F",
+      "usd": 0.022841099999999996,
+      "elapsedMs": 185405,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 7,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.022841099999999996,
+        "input": 154113,
+        "output": 17354,
+        "reasoningTokens": 11821
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016104,
+          "input": 872,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000236976,
+          "input": 1080,
+          "output": 147,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000233412,
+          "input": 1339,
+          "output": 142,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000223548,
+          "input": 1677,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.011889684000000001,
+          "input": 1951,
+          "output": 9828,
+          "reasoningTokens": 9760
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002242956,
+          "input": 11937,
+          "output": 1770,
+          "reasoningTokens": 480
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00035800800000000005,
+          "input": 13730,
+          "output": 190,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.003006876,
+          "input": 13941,
+          "output": 2376,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0008119679999999999,
+          "input": 16336,
+          "output": 544,
+          "reasoningTokens": 96
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022794000000000002,
+          "input": 16899,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0015206759999999999,
+          "input": 17587,
+          "output": 1010,
+          "reasoningTokens": 868
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00042499199999999996,
+          "input": 18616,
+          "output": 216,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000211428,
+          "input": 18851,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0012915959999999997,
+          "input": 19297,
+          "output": 862,
+          "reasoningTokens": 568
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-graphql-query-field-alias-normalizer",
+      "arm": "stock-build-loop",
+      "mark": "F",
+      "usd": 0.019235496,
+      "elapsedMs": 242551,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 4,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.019235496,
+        "input": 128294,
+        "output": 14438,
+        "reasoningTokens": 8223
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016674000000000002,
+          "input": 891,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000161976,
+          "input": 1094,
+          "output": 81,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021254399999999998,
+          "input": 1276,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018947999999999998,
+          "input": 1450,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000201516,
+          "input": 1741,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.013059552,
+          "input": 1964,
+          "output": 10831,
+          "reasoningTokens": 7641
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000553032,
+          "input": 12818,
+          "output": 361,
+          "reasoningTokens": 116
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000382836,
+          "input": 13195,
+          "output": 219,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000205704,
+          "input": 13430,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0026301719999999996,
+          "input": 13497,
+          "output": 2079,
+          "reasoningTokens": 359
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021306,
+          "input": 15595,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007422959999999999,
+          "input": 16910,
+          "output": 217,
+          "reasoningTokens": 84
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000322776,
+          "input": 17146,
+          "output": 122,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00019381200000000002,
+          "input": 17287,
+          "output": 42,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-markdown-heading-slug-toc-rewriter",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "P",
+      "usd": 0.014718972,
+      "elapsedMs": 150039,
+      "turnsUsed": 11,
+      "finished": true,
+      "editsApplied": 3,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.014718972,
+        "input": 71709,
+        "output": 10928,
+        "reasoningTokens": 5373
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000136008,
+          "input": 914,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029427599999999995,
+          "input": 1123,
+          "output": 184,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022607999999999998,
+          "input": 1432,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000224916,
+          "input": 1771,
+          "output": 121,
+          "reasoningTokens": 12
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.007022652,
+          "input": 1989,
+          "output": 5794,
+          "reasoningTokens": 4563
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0018093120000000002,
+          "input": 7808,
+          "output": 1406,
+          "reasoningTokens": 101
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00014962799999999998,
+          "input": 9237,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002611896,
+          "input": 9734,
+          "output": 2001,
+          "reasoningTokens": 348
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00026498399999999996,
+          "input": 11754,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000662856,
+          "input": 12234,
+          "output": 379,
+          "reasoningTokens": 316
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001316364,
+          "input": 13713,
+          "output": 742,
+          "reasoningTokens": 33
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-ini-section-key-canonicalizer",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "P",
+      "usd": 0.019489439999999997,
+      "elapsedMs": 68511,
+      "turnsUsed": 12,
+      "finished": true,
+      "editsApplied": 4,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.019489439999999997,
+        "input": 104092,
+        "output": 14679,
+        "reasoningTokens": 8652
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000137808,
+          "input": 920,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029127600000000003,
+          "input": 1125,
+          "output": 181,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029324399999999996,
+          "input": 1405,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022101599999999999,
+          "input": 1742,
+          "output": 125,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.010152252,
+          "input": 1985,
+          "output": 8403,
+          "reasoningTokens": 6642
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0014798399999999998,
+          "input": 10412,
+          "output": 1139,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001393752,
+          "input": 11570,
+          "output": 1060,
+          "reasoningTokens": 912
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00019479599999999998,
+          "input": 12649,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.003109332,
+          "input": 13039,
+          "output": 2436,
+          "reasoningTokens": 680
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018306,
+          "input": 15495,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000737328,
+          "input": 15836,
+          "output": 450,
+          "reasoningTokens": 385
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0012957359999999998,
+          "input": 17914,
+          "output": 584,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-esm-import-alias-codemod",
+      "arm": "corpus-differential-advisory",
+      "mark": "C",
+      "usd": 0.020693796,
+      "elapsedMs": 124644,
+      "turnsUsed": 5,
+      "finished": false,
+      "editsApplied": 0,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "length_cutoff",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.020693796,
+        "input": 7351,
+        "output": 16881,
+        "reasoningTokens": 16403
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000208272,
+          "input": 904,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00025527600000000003,
+          "input": 1117,
+          "output": 153,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000264912,
+          "input": 1452,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000247416,
+          "input": 1806,
+          "output": 131,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.01971792,
+          "input": 2072,
+          "output": 16384,
+          "reasoningTokens": 16384
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-template-html-whitespace-minifier",
+      "arm": "corpus-differential-advisory",
+      "mark": "C",
+      "usd": 0.02069946,
+      "elapsedMs": 121779,
+      "turnsUsed": 5,
+      "finished": false,
+      "editsApplied": 0,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "length_cutoff",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.02069946,
+        "input": 7015,
+        "output": 16907,
+        "reasoningTokens": 14848
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016824,
+          "input": 896,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000318408,
+          "input": 1098,
+          "output": 179,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000244212,
+          "input": 1367,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00024934800000000004,
+          "input": 1703,
+          "output": 127,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.019719252,
+          "input": 1951,
+          "output": 16384,
+          "reasoningTokens": 14830
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-sql-positional-to-named-rewriter",
+      "arm": "stock-build-loop",
+      "mark": "P",
+      "usd": 0.01123569,
+      "elapsedMs": 47404,
+      "turnsUsed": 12,
+      "finished": true,
+      "editsApplied": 3,
+      "toyCasesOk": true,
+      "corpusPreservationOk": true,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.01123569,
+        "input": 67875,
+        "output": 7980,
+        "reasoningTokens": 3914
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000132402,
+          "input": 901,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029517599999999997,
+          "input": 1114,
+          "output": 187,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0003028439999999999,
+          "input": 1437,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000228216,
+          "input": 1766,
+          "output": 125,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0005171519999999999,
+          "input": 1992,
+          "output": 372,
+          "reasoningTokens": 314
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.005603124,
+          "input": 2703,
+          "output": 4558,
+          "reasoningTokens": 3228
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0018359399999999999,
+          "input": 7287,
+          "output": 1433,
+          "reasoningTokens": 40
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00015195600000000002,
+          "input": 8743,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000591324,
+          "input": 9133,
+          "output": 342,
+          "reasoningTokens": 292
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0006058319999999999,
+          "input": 10682,
+          "output": 155,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018584400000000003,
+          "input": 10863,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00078588,
+          "input": 11254,
+          "output": 507,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-sql-positional-to-named-rewriter",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "F",
+      "usd": 0.010074714,
+      "elapsedMs": 47334,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 7,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.010074714,
+        "input": 76247,
+        "output": 7052,
+        "reasoningTokens": 3713
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000132402,
+          "input": 901,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029517599999999997,
+          "input": 1114,
+          "output": 187,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0003028439999999999,
+          "input": 1437,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021261600000000003,
+          "input": 1766,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004620852,
+          "input": 1979,
+          "output": 3795,
+          "reasoningTokens": 2787
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000564192,
+          "input": 5800,
+          "output": 400,
+          "reasoningTokens": 170
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000430296,
+          "input": 6226,
+          "output": 276,
+          "reasoningTokens": 149
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00019963200000000002,
+          "input": 6528,
+          "output": 71,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0006117,
+          "input": 7423,
+          "output": 222,
+          "reasoningTokens": 110
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000299844,
+          "input": 7671,
+          "output": 151,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00115248,
+          "input": 7848,
+          "output": 880,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000154356,
+          "input": 8751,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000947424,
+          "input": 9060,
+          "output": 657,
+          "reasoningTokens": 476
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0001509,
+          "input": 9743,
+          "output": 42,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-markdown-heading-slug-toc-rewriter",
+      "arm": "corpus-differential-advisory",
+      "mark": "F",
+      "usd": 0.023070275999999997,
+      "elapsedMs": 95187,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 5,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.023070275999999997,
+        "input": 157927,
+        "output": 17595,
+        "reasoningTokens": 12033
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00014200799999999997,
+          "input": 914,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000253776,
+          "input": 1128,
+          "output": 149,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00026521199999999997,
+          "input": 1437,
+          "output": 144,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000228816,
+          "input": 1776,
+          "output": 123,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.012133151999999998,
+          "input": 1996,
+          "output": 10051,
+          "reasoningTokens": 9983
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0018147240000000002,
+          "input": 12131,
+          "output": 1396,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007146720000000001,
+          "input": 13552,
+          "output": 469,
+          "reasoningTokens": 258
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.003067944,
+          "input": 14046,
+          "output": 2432,
+          "reasoningTokens": 80
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001338636,
+          "input": 16501,
+          "output": 973,
+          "reasoningTokens": 931
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0007716479999999999,
+          "input": 17948,
+          "output": 421,
+          "reasoningTokens": 203
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000603756,
+          "input": 18385,
+          "output": 360,
+          "reasoningTokens": 176
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00113646,
+          "input": 18761,
+          "output": 804,
+          "reasoningTokens": 383
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000377568,
+          "input": 19588,
+          "output": 153,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022190400000000004,
+          "input": 19764,
+          "output": 42,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-template-html-whitespace-minifier",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "C",
+      "usd": 0.020801975999999996,
+      "elapsedMs": 71834,
+      "turnsUsed": 6,
+      "finished": false,
+      "editsApplied": 0,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "length_cutoff",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.020801975999999996,
+        "input": 8614,
+        "output": 16969,
+        "reasoningTokens": 16391
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00013344,
+          "input": 896,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00034270799999999994,
+          "input": 1035,
+          "output": 215,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00026311199999999997,
+          "input": 1310,
+          "output": 174,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00020027999999999997,
+          "input": 1618,
+          "output": 76,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00014228399999999998,
+          "input": 1801,
+          "output": 76,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.019720151999999998,
+          "input": 1954,
+          "output": 16384,
+          "reasoningTokens": 16384
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-graphql-query-field-alias-normalizer",
+      "arm": "corpus-differential-advisory",
+      "mark": "F",
+      "usd": 0.039417263999999994,
+      "elapsedMs": 243121,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 1,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.039417263999999994,
+        "input": 215804,
+        "output": 30578,
+        "reasoningTokens": 23523
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016674000000000002,
+          "input": 891,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000289176,
+          "input": 1094,
+          "output": 187,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000282444,
+          "input": 1385,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00023704799999999998,
+          "input": 1734,
+          "output": 109,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.015199451999999999,
+          "input": 1957,
+          "output": 12616,
+          "reasoningTokens": 12499
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004603116,
+          "input": 14589,
+          "output": 3701,
+          "reasoningTokens": 321
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004964555999999999,
+          "input": 18313,
+          "output": 4012,
+          "reasoningTokens": 1827
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002306064,
+          "input": 22344,
+          "output": 1761,
+          "reasoningTokens": 1573
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000489216,
+          "input": 24124,
+          "output": 241,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00025315200000000003,
+          "input": 24384,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0008419199999999999,
+          "input": 25832,
+          "output": 202,
+          "reasoningTokens": 52
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000391836,
+          "input": 26053,
+          "output": 148,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00027710399999999997,
+          "input": 26220,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.009115439999999999,
+          "input": 26884,
+          "output": 7304,
+          "reasoningTokens": 7244
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-esm-import-alias-codemod",
+      "arm": "corpus-differential-experiment-gate",
+      "mark": "F",
+      "usd": 0.029514132000000002,
+      "elapsedMs": 233992,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 5,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.029514132000000002,
+        "input": 212259,
+        "output": 22459,
+        "reasoningTokens": 14104
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00013300799999999997,
+          "input": 904,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000292476,
+          "input": 1117,
+          "output": 184,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022728,
+          "input": 1452,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000207384,
+          "input": 1806,
+          "output": 129,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.016707720000000002,
+          "input": 2070,
+          "output": 13876,
+          "reasoningTokens": 10926
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004694964,
+          "input": 15971,
+          "output": 3777,
+          "reasoningTokens": 1526
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.002578404,
+          "input": 19767,
+          "output": 2005,
+          "reasoningTokens": 630
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00037429200000000003,
+          "input": 21795,
+          "output": 163,
+          "reasoningTokens": 121
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.001290228,
+          "input": 22955,
+          "output": 699,
+          "reasoningTokens": 363
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00026744400000000004,
+          "input": 23679,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00100368,
+          "input": 24300,
+          "output": 563,
+          "reasoningTokens": 283
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000875124,
+          "input": 24879,
+          "output": 562,
+          "reasoningTokens": 98
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0002760959999999999,
+          "input": 25464,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0005860319999999999,
+          "input": 26100,
+          "output": 204,
+          "reasoningTokens": 140
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-esm-import-alias-codemod",
+      "arm": "stock-build-loop",
+      "mark": "C",
+      "usd": 0.020602031999999996,
+      "elapsedMs": 167876,
+      "turnsUsed": 5,
+      "finished": false,
+      "editsApplied": 0,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "length_cutoff",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.020602031999999996,
+        "input": 7352,
+        "output": 16867,
+        "reasoningTokens": 16384
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00013900799999999998,
+          "input": 904,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000256776,
+          "input": 1122,
+          "output": 153,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00026641200000000005,
+          "input": 1457,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000226116,
+          "input": 1811,
+          "output": 112,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.019713719999999997,
+          "input": 2058,
+          "output": 16384,
+          "reasoningTokens": 16384
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-css-custom-property-theme-inliner",
+      "arm": "corpus-differential-advisory",
+      "mark": "F",
+      "usd": 0.015061524,
+      "elapsedMs": 53073,
+      "turnsUsed": 14,
+      "finished": false,
+      "editsApplied": 6,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": true,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "unfinished_turn_cap",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.015061524,
+        "input": 98783,
+        "output": 9588,
+        "reasoningTokens": 5109
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000097908,
+          "input": 903,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000220476,
+          "input": 1045,
+          "output": 142,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000273312,
+          "input": 1340,
+          "output": 175,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000267348,
+          "input": 1683,
+          "output": 147,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000247452,
+          "input": 1977,
+          "output": 151,
+          "reasoningTokens": 76
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.007484988,
+          "input": 2185,
+          "output": 6193,
+          "reasoningTokens": 4763
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.004035156,
+          "input": 8399,
+          "output": 1796,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000253704,
+          "input": 10214,
+          "output": 104,
+          "reasoningTokens": 62
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0004955399999999999,
+          "input": 10719,
+          "output": 242,
+          "reasoningTokens": 130
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000184212,
+          "input": 10983,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000465948,
+          "input": 11757,
+          "output": 146,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00016485599999999998,
+          "input": 11922,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.000561024,
+          "input": 12716,
+          "output": 205,
+          "reasoningTokens": 34
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.0003096,
+          "input": 12940,
+          "output": 159,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "unprimed-dotenv-variable-interpolation-expander",
+      "arm": "upfront-differential-prose",
+      "mark": "C",
+      "usd": 0.020654363999999998,
+      "elapsedMs": 205446,
+      "turnsUsed": 5,
+      "finished": false,
+      "editsApplied": 0,
+      "toyCasesOk": false,
+      "corpusPreservationOk": false,
+      "wroteCorpusDifferentialTest": false,
+      "testRemindersFired": 0,
+      "witnessHoldsFired": 0,
+      "failureKind": "length_cutoff",
+      "call": {
+        "model": "deepseek/deepseek-flash",
+        "pin": "deepseek/official",
+        "provider": "DeepSeek",
+        "usd": 0.020654363999999998,
+        "input": 7269,
+        "output": 16900,
+        "reasoningTokens": 16392
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00018533999999999998,
+          "input": 933,
+          "output": 78,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00029607600000000004,
+          "input": 1141,
+          "output": 181,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00022008,
+          "input": 1428,
+          "output": 140,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.00021771600000000001,
+          "input": 1763,
+          "output": 117,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-flash",
+          "pin": "deepseek/official",
+          "provider": "DeepSeek",
+          "usd": 0.019735152,
+          "input": 2004,
+          "output": 16384,
+          "reasoningTokens": 16384
+        }
+      ]
+    }
+  ]
+}
