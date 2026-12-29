@@ -2435,6 +2435,8 @@ test('v2 review stores nothing in the project it reviews, and keeps using folder
   const review = async ({ cwd = '.', stateDir }) => {
     const ws = makeTempGitRepo();
     t.after(ws.cleanup);
+    const state = join(ws.dir, stateDir);
+    mkdirSync(state, { recursive: true });
     let moved;
     const reviewers = scriptReviewers({ reviews: [(ctx, request) => {
       // The copy keeps the subfolder of the build.
@@ -2454,6 +2456,7 @@ test('v2 review stores nothing in the project it reviews, and keeps using folder
     });
     assert.equal(run.toolResults[1].details.reviewResult?.verdict, 'pass', run.toolResults[1].firstText);
     assert.equal(run.gitStatus, ' M src/routes.mjs\n');
+    assert.equal(existsSync(join(state, 'heartbeat')), stateDir === '../own-state');
     return ['state', 'records', 'events'].filter(name => moved.includes(name));
   };
   assert.deepEqual(await review({ stateDir: 'state' }), ['records', 'events']);

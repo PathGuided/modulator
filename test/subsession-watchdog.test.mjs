@@ -10,7 +10,15 @@ import {
   createSubsessionWatchdog,
   startSubsessionWatchdog,
 } from '../src/adapters/pi/subsession-watchdog.mjs';
+import { runPiOnce } from '../src/adapters/pi/spawn-review.mjs';
 import { resolveBehavioralProfile } from '../src/config/family-policy.mjs';
+
+test('runPiOnce skips launching Pi when already cancelled', async () => {
+  const result = await runPiOnce([], {
+    cwd: process.cwd(), env: { PATH: '' }, input: '', signal: AbortSignal.abort(),
+  });
+  assert.match(result.launchError, /cancelled/);
+});
 
 const assistantEnd = (overrides = {}) => ({
   type: 'message_end',

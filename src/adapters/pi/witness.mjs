@@ -681,6 +681,9 @@ export async function findWitnesses({
   let found = null;
   try {
     limit.throwIfAborted();
+    if (Number.isFinite(timeoutMs) && timeoutMs <= 0) {
+      return { skipped: 'the time limit was reached' };
+    }
     if (task.length > SECOND_LOOK_MAX_CHARS) return { skipped: 'the task is too large for one request' };
     if (!baseline && !await hasChange(root, { baseSha, signal: limit })) return { skipped: 'there is no change to check' };
     container = realpathSync.native(await mkdtemp(join(resolveExternalBaseDir(scratchDir, root, 'witness'), 'pass-')));
@@ -689,7 +692,7 @@ export async function findWitnesses({
     const project = { root, baseSha, baseline, scratchDir: container, signal: limit };
     adversary = await copyProject(project);
 
-    const searchTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
+    const searchTimeout = Number.isFinite(timeoutMs) ? AbortSignal.timeout(timeoutMs) : null;
     // A Modulator that the other model starts must not start more reviews.
     const depth = String(reviewDepth + 1);
     let listed = null;

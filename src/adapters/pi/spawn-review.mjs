@@ -332,6 +332,7 @@ export function extraCheckModel(reference, buildThinking = null, { workload = nu
  */
 export function runPiOnce(args, { cwd, env, input, signal, onMessage, heartbeatPath = null, watchdogLimits, watchdogPollMs }) {
   return new Promise(resolve => {
+    if (signal?.aborted) return resolve({ launchError: 'Pi launch cancelled' });
     let child;
     try {
       child = spawnPi('pi', args, {

@@ -1012,13 +1012,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			v2Mode = settings.mode as V2Mode;
 
+			// A subsession may check its disposable copy. Protect the original checkout too.
+			const heartbeatPath = join(stateDir, "heartbeat");
 			// What the extra sessions of the checks take from this one. Read it when a check starts,
 			// because the user can change the model.
 			const piHost = () => ({
 				piAgent,
 				modelRegistry: ctx.modelRegistry,
 				currentModel: ctx.model,
-				heartbeatPath: stateDir ? join(stateDir, "heartbeat") : null,
+				heartbeatPath: isPathOutsideCheckout(heartbeatPath, checkoutRoot(ctx.cwd)) ? heartbeatPath : null,
 			});
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;

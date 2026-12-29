@@ -399,6 +399,9 @@ export async function prepareSpecProbes({
   let ready = null;
   try {
     limit.throwIfAborted();
+    if (Number.isFinite(timeoutMs) && timeoutMs <= 0) {
+      return { status: 'timeout', model, skipped: 'the time limit was reached' };
+    }
     if (inspectCandidate && !baseline && !(await hasChange(root, { baseSha, signal: limit }))) {
       return { status: 'skipped', model, skipped: 'there is no change to check' };
     }
@@ -411,7 +414,7 @@ export async function prepareSpecProbes({
       ? await copyProject({ root, baseSha, baseline, scratchDir: container, signal: limit })
       : await copyCleanBaseProject({ root, baseSha, scratchDir: container, signal: limit });
 
-    const authorTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
+    const authorTimeout = Number.isFinite(timeoutMs) ? AbortSignal.timeout(timeoutMs) : null;
     const depth = String(reviewDepth + 1);
     let lastReply = null;
     const { error, usage } = await runSearch({
