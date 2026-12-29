@@ -3074,7 +3074,12 @@ export function createPiHookController({
         });
         notify(`modulator: the builder rejected these review findings. Check each rejection.\n${details.join('\n')}`);
       }
-      return { rejectedFindings: rejected, reportedFixes: review.fixed, changedSinceReview: diffSha256 !== review.reviewedDiff };
+      return {
+        rejectedFindings: rejected,
+        ...(rejected.length && { answeredFindings: listFindings(result) }),
+        reportedFixes: review.fixed,
+        changedSinceReview: diffSha256 !== review.reviewedDiff,
+      };
     }
 
     // A later attempt must answer what is still open, not repeat this change.

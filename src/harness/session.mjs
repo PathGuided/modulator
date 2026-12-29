@@ -474,6 +474,15 @@ export async function runSession({
       return end('blocked', { reason: `The current changes did not receive the required self-review.${skipped}` });
     }
     const reviewed = lastReview?.verdict === 'pass' && Boolean(attempt.reviewResult || attempt.alreadyReviewed);
+    if (reviewed && attempt.rejectedFindings?.length) {
+      // Rejection numbers refer to the earlier review. Keep the passing review's findings first.
+      const findings = [...lastReview.findings];
+      const rejected_findings = attempt.rejectedFindings.map(rejection => {
+        findings.push(attempt.answeredFindings[rejection.number - 1]);
+        return { ...rejection, number: findings.length };
+      });
+      return finish({ ...proof, reviewed, findings, rejected_findings }, reviewed);
+    }
     return finish({ ...proof, reviewed, findings: lastReview?.findings ?? [] }, reviewed);
   }
 
