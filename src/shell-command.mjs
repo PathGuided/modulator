@@ -760,7 +760,9 @@ function tokenizeShellSegment(seg, syntax, { redirections = true } = {}) {
     }
     // Keep literal route filenames such as '$id.ts' or "[id].ts". Variables
     // also expand inside double quotes, while filename patterns do not.
-    if (syntax && ch === '$' && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) {
+    // A dollar before a closing double quote is literal, as in "^TestRead$".
+    const closesDoubleQuote = quote === '"' && seg[i + 1] === '"';
+    if (syntax && ch === '$' && !closesDoubleQuote && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) {
       // Shell assignments are not word-split. After env, an unquoted
       // assignment can introduce a new executable before the apparent one.
       const envValue = quote && RE_ENV_ASSIGN.test(cur) &&

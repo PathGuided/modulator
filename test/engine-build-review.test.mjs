@@ -677,10 +677,12 @@ test('certification rejects Go cases excluded by a literal -run filter', (t) => 
   };
   for (const [command, name] of [
     ["go test . -run 'TestRead'", 'TestWrite'],
+    ['go test . -run "^TestRead$"', 'TestWrite'],
     ["CGO_ENABLED=0 go test -count 1 . -run='^$'", 'TestWrite'],
     ['go test -run=^Write .', 'TestWrite'],
     ["go test -run 'Test$' .", 'TestWrite'],
     ["go test -race -count=1 . -run='^TestWrite$/^duplicate$'", 'TestWrite/empty_key'],
+    ['go test . -run="^TestWrite$/^duplicate$"', 'TestWrite/empty_key'],
   ]) {
     const result = certify(command, name);
     assert.equal(result.ok, false, command);
@@ -694,6 +696,7 @@ test('certification rejects Go cases excluded by a literal -run filter', (t) => 
     ["go test . -run 'Test(Read|Other)'", 'TestWrite'],
     ['go test . -args -run TestRead', 'TestWrite'],
     ['go test . -run TestRead $FLAGS', 'TestWrite'],
+    ['go test . -run "^TestRead$" "$FLAGS"', 'TestWrite'],
     ['go test . -run TestRead && go test . -run TestWrite', 'TestWrite'],
   ]) {
     assert.equal(certify(command, name).ok, true, command);
