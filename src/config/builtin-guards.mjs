@@ -150,7 +150,7 @@ export const BUILTIN_GUARDS = Object.freeze([
     'Surface certified requirement-to-test claims and on-disk test excerpts to isolated reviewers for semantic verification',
     ['pi']),
   guard('immutable-obligation-ledger',
-    'Preserve initial pre-edit verification obligations across matrix revisions and separate permanent tests, workbench probes, and static checks',
+    'Preserve verification obligations from the first accepted matrix across revisions and separate permanent tests, workbench probes, and static checks',
     ['pi']),
   guard('reconstructed-verification-evidence',
     'Reconstruct verification evidence from observed execution and hold finish once when initial obligations lack a post-edit repository runtime test run',

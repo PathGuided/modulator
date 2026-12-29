@@ -1021,7 +1021,7 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
   if (Array.isArray(ledger.uncoveredObligations) && ledger.uncoveredObligations.length > 0) {
     return {
       ok: false,
-      reason: `[obligation-verification] These initial pre-edit verification obligations have no detected permanent repository test coverage in your authored/modified test files: ${ledger.uncoveredObligations.slice(0, 6).map((u) => `${u.id} (${JSON.stringify(u.caseLabel)})`).join('; ')}. Add permanent repository tests exercising those exact cases, re-run your tests, and call modulator_complete_build again (no manual certification JSON needed).`,
+      reason: `[obligation-verification] No coverage was detected in the repository tests you added or modified for these obligations from the first accepted matrix: ${ledger.uncoveredObligations.slice(0, 6).map((u) => `${u.id} (${JSON.stringify(u.caseLabel)})`).join('; ')}. Add permanent repository tests exercising those exact cases, re-run your tests, and call modulator_complete_build again (no manual certification JSON needed).`,
     };
   }
   return { ok: true, reason: null };
@@ -1047,7 +1047,7 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
       byId.get(u.id).cases.push(u.caseLabel);
     }
     const obLines = [
-      'Immutable initial pre-edit verification obligations (captured when the specification was first read, before any implementation or matrix revisions — verify EVERY obligation below in production code and permanent repository tests, even if a later revision or summary narrowed or grouped them):',
+      'Immutable verification obligations from the first accepted matrix. Verify EVERY obligation below in production code and permanent repository tests, even if a later revision or summary narrowed or grouped them.',
     ];
     for (const [id, info] of byId.entries()) {
       obLines.push(`- ${id}${info.clause ? ` (${info.clause.slice(0, 160)})` : ''}: ${info.cases.map((c) => JSON.stringify(c)).join(', ')}`);
