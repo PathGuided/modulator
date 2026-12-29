@@ -474,6 +474,8 @@ async function reviewOnce(params) {
   // variable would make the review a part of the study.
   const env = Object.fromEntries(Object.entries(process.env)
     .filter(([key]) => !key.startsWith('GIT_') && !key.startsWith('PI_MODULATOR_')));
+  // The shared process already has the traits checked against the original project.
+  delete env.MODULATOR_BEHAVIORAL_PROFILES;
   Object.assign(env, {
     MODULATOR_ROLE: 'review', MODULATOR_MODE: 'active', MODULATOR_REVIEW_DEPTH: String(reviewDepth),
     // It does not read the user config again, because the check that this file is outside the
@@ -492,6 +494,7 @@ async function reviewOnce(params) {
     // Rules the user turned off stay off in the review.
     disabledRules: params.disabledRules ?? [],
     modelProfiles: params.modelProfiles ?? [],
+    inheritBehavioralOverrides: true,
     stateDir: outsideProject(params.stateDir, 'state'),
     recordsDir: outsideProject(params.recordsDir, 'records'),
     eventsDir: params.eventsDir ? outsideProject(params.eventsDir, 'events') : null,

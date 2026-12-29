@@ -268,8 +268,16 @@ export const DEFAULT_MODEL_BEHAVIORAL_OVERRIDES = Object.freeze([
 const RE_PROFILE_ENTRY_ID = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 let activeCustomBehavioralOverrides = Object.freeze([]);
 
+// JSON Schema measures string length in Unicode code points.
+function checkOptionalString(object, key, path, min, max, errors) {
+  if (!Object.hasOwn(object, key)) return;
+  const value = object[key];
+  const length = typeof value === 'string' ? [...value].length : -1;
+  if (length < min || length > max) errors.push(`${path}: expected a string of ${min} to ${max} characters`);
+}
+
 /**
- * Validate a `pathguided-modulator-behavioral-profile/v1` bundle (or single profile object)
+ * Validate a `pathguided-modulator-behavioral-profile/v1` bundle
  * produced by `PathGuided/model-profiler`. Pure, zero I/O, fail-closed.
  */
 export function validateBehavioralProfileBundle(input) {
@@ -280,6 +288,7 @@ export function validateBehavioralProfileBundle(input) {
   if (input.schema_version !== SCHEMA_VERSIONS.BEHAVIORAL_PROFILE) {
     errors.push(`schema_version: expected "${SCHEMA_VERSIONS.BEHAVIORAL_PROFILE}"`);
   }
+  checkOptionalString(input, 'generated_at', 'generated_at', 0, 64, errors);
   const rawProfiles = Array.isArray(input.profiles) ? input.profiles : null;
   if (!rawProfiles || rawProfiles.length === 0 || rawProfiles.length > 128) {
     errors.push('profiles: expected non-empty array of <= 128 profile entries');
@@ -305,8 +314,13 @@ export function validateBehavioralProfileBundle(input) {
     if (typeof entry.id !== 'string' || !RE_PROFILE_ENTRY_ID.test(entry.id)) {
       errors.push(`${p}.id: expected slug matching ${RE_PROFILE_ENTRY_ID}`);
     }
-    if (typeof entry.pattern !== 'string' || !entry.pattern.trim() || entry.pattern.length > 200) {
+    checkOptionalString(entry, 'model', `${p}.model`, 1, 200, errors);
+    checkOptionalString(entry, 'family', `${p}.family`, 1, 64, errors);
+    checkOptionalString(entry, 'summary', `${p}.summary`, 0, 500, errors);
+    checkOptionalString(entry, 'evidence', `${p}.evidence`, 0, 1000, errors);
+    if (typeof entry.pattern !== 'string' || !entry.pattern.trim() || [...entry.pattern].length > 200) {
       errors.push(`${p}.pattern: expected non-empty model pattern string (<= 200 chars)`);
+      return;
     }
     if (!entry.traits || typeof entry.traits !== 'object' || Array.isArray(entry.traits)) {
       errors.push(`${p}.traits: expected trait map object`);

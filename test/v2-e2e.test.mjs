@@ -29,6 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { loadPiExtension } from './load-pi-extension.mjs';
 import { loadHostPi } from '../demo/run-demo.mjs';
+import { resolveBehavioralProfile, setCustomBehavioralOverrides } from '../src/config/family-policy.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import { REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
 import { REVIEW_TOOLS, parseReviewVerdict, readChange, reviewDiff, runPiSecondLook, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
@@ -2128,7 +2129,17 @@ test('an isolated reviewer reads its settings and Git state apart from the build
   const reviewers = scriptReviewers({ reviews: [(ctx, request) => request.first ? toolCall('modulator_review_diff', {})
     : toolCall('modulator_complete_review', { verdict: 'pass', findings: [] })] });
   const host = await scriptedHost(t, ws, reviewers);
+  // The reviewer shares the builder's accepted traits. A path in the original
+  // checkout must stay rejected even though it is outside the review copy.
+  const bundle = join(other.dir, 'traits.json');
+  writeFileSync(bundle, JSON.stringify({
+    schema_version: SCHEMA_VERSIONS.BEHAVIORAL_PROFILE,
+    profiles: [{ id: 'rejected', pattern: 'model', traits: { buildTempo: 'sprinter' } }],
+  }));
+  setCustomBehavioralOverrides([{ id: 'parent', pattern: 'model', traits: { buildTempo: 'marathoner' } }]);
+  t.after(() => setCustomBehavioralOverrides([]));
   const build = {
+    MODULATOR_BEHAVIORAL_PROFILES: bundle,
     MODULATOR_ROLE: 'build', MODULATOR_MODE: 'off', PI_MODULATOR_AB_STAGE: 'build',
     GIT_DIR: join(other.dir, '.git'), GIT_WORK_TREE: other.dir,
   };
@@ -2154,13 +2165,14 @@ test('an isolated reviewer reads its settings and Git state apart from the build
   assert.equal(result.verdict, 'pass', result.error);
   // Not `deepEqual`, which would print every variable when it fails.
   assert.ok(isDeepStrictEqual({ ...process.env }, processEnv), 'process.env changed');
+  assert.equal(resolveBehavioralProfile('fixture/model').sources.buildTempo, 'custom:parent');
   const { env: reviewEnv, ...settings } = reviewOptions;
   assert.deepEqual(
     Object.fromEntries(Object.entries(reviewEnv).filter(([name]) => /^(PI_MODULATOR_|MODULATOR_|GIT_)/.test(name))),
     { MODULATOR_ROLE: 'review', MODULATOR_MODE: 'active', MODULATOR_REVIEW_DEPTH: '1', MODULATOR_USER_CONFIG: '' },
   );
   assert.deepEqual(settings, {
-    noReview: true, disabledRules: ['review-live-probe'], modelProfiles: [],
+    noReview: true, inheritBehavioralOverrides: true, disabledRules: ['review-live-probe'], modelProfiles: [],
     // Folders inside the project move next to the copy.
     stateDir: join(ws.outer, 'state'), recordsDir: join(ws.outer, 'own-records'), eventsDir: join(ws.outer, 'events'),
   });

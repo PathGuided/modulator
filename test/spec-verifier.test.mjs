@@ -17,6 +17,7 @@ import {
   prepareSpecProbes,
   replaySpecVerifierAfterRepair,
   resolveSpecVerifierConfig,
+  specVerifierPrompt,
   formatSpecVerifierHoldMessage,
 } from '../src/adapters/pi/index.mjs';
 import { resolveBehavioralProfile } from '../src/config/family-policy.mjs';
@@ -82,6 +83,14 @@ describe('Spec-First Executable Finish Verifier', () => {
       modelReference: 'self',
     });
     assert.throws(() => resolveSpecVerifierConfig({ PI_MODULATOR_AB_VERIFIER: 'invalid-mode' }));
+  });
+
+  // node --test --test-name-pattern='combined behavioral' test/spec-verifier.test.mjs
+  it('keeps both candidate checks for combined behavioral traits', () => {
+    const builderTraits = resolveBehavioralProfile('z-ai/glm-5').traits;
+    const prompt = specVerifierPrompt({ task: 'Check inputs', probeDir: scratch, inspectCandidate: true, builderTraits });
+    assert.match(prompt, /happy-path unit tests/);
+    assert.match(prompt, /defensive checks reject inputs .*explicitly permits/);
   });
 
   it('classifies behavioral trait profiles and adapts hold framing to deferential vs skeptical stances', () => {

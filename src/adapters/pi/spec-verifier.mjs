@@ -179,11 +179,10 @@ export function specVerifierPrompt({
     builderTraits?.selfTestDiscipline === 'happy_path_prolific';
   const builderExtrapolates = builderTraits?.specInterpretation === 'defensive_extrapolator';
 
-  const builderBlindSpotHint = builderCompartmentalizes
-    ? ' Pay special attention to cross-section state interactions that happy-path unit tests on fresh instances miss (reusing the SAME instance after sync/async/silent errors, multi-option combinations, and late diagnostic/analyzer sections).'
-    : builderExtrapolates
-      ? ' Also check whether the candidate added unrequested defensive rejections that reject inputs `<task>` explicitly permits.'
-      : '';
+  const builderBlindSpotHint = [
+    builderCompartmentalizes && ' Pay special attention to cross-section state interactions that happy-path unit tests on fresh instances miss (reusing the SAME instance after sync/async/silent errors, multi-option combinations, and late diagnostic/analyzer sections).',
+    builderExtrapolates && ' Also check whether unrequested defensive checks reject inputs that `<task>` explicitly permits.',
+  ].filter(Boolean).join('');
 
   const intro = inspectCandidate
     ? [
