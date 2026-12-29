@@ -447,10 +447,13 @@ export function createEngine({
     if (reason === 'session_limit' && rule.limit?.per_session === 1 && !rule.if_ignored &&
         Object.hasOwn(rule.do, 'refuse') && rule.when.detector === 'blocking_findings_over' &&
         rule.expect.detector === 'findings_reassessed') return false;
-    // A suppressed repeat during the same streak must keep the original batch deadline.
+    // Another single call or shell rewrite still asks for the same next action.
+    // A suppressed repeat must not move the open reminder's deadline.
     if ((reason === 'cooldown' || reason === 'session_limit') && !rule.if_ignored &&
-        rule.when.detector === 'single_call_streak' && rule.expect.detector === 'batched_turn' &&
-        obligations.get(rule.id)?.cleared === false) return false;
+        obligations.get(rule.id)?.cleared === false) {
+      if (rule.when.detector === 'single_call_streak' && rule.expect.detector === 'batched_turn') return false;
+      if (rule.when.detector === 'shell_rewrote_source' && rule.expect.detector === 'native_edit') return false;
+    }
     // Missing text suppresses only the message. The rule still matched.
     if (reason === 'facts_unavailable') return true;
     return conflictResolution.message_cap_exempts_obligation_arming !== false &&

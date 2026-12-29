@@ -1289,6 +1289,45 @@ describe('Evidence and finish decisions across events', () => {
     assert.equal(reminder.response.deadline_turn, 7);
   });
 
+  function editReminders(rewriteTurns, editTurn) {
+    const capabilities = createStubAdapterCapabilities();
+    const adapter = createStubAdapter({ capabilities });
+    const engine = create([{
+      id: 'use-edit-tools',
+      when: { event: 'tool_result', detector: 'shell_rewrote_source' },
+      do: { tell: 'Use native edits.' },
+      expect: { detector: 'native_edit', within_turns: 5 },
+      limit: { cooldown_turns: 5, per_session: 2 },
+    }], { capabilities, registry: createDefaultRegistry() });
+    for (const turn of rewriteTurns) {
+      runWithAdapter(engine, adapter, result(turn, { command: "sed -i 's/red/blue/g' lib.js" }));
+    }
+    runWithAdapter(engine, adapter, edit(editTurn));
+    return assertAllRecordsValid(engine);
+  }
+
+  // node --test --test-name-pattern='native edit reminder' test/core-engine.test.mjs
+  it('credits a late edit to the delivered native edit reminder across cooldown', () => {
+    const [reminder, repeat] = editReminders([1, 2], 7);
+    assert.equal(reminder.delivery.status, 'delivered');
+    assert.equal(repeat.decision.suppression_reason, 'cooldown');
+    assert.equal(reminder.response.status, 'late_pass');
+    assert.equal(reminder.response.deadline_turn, 6);
+    assert.equal(reminder.response.turns_after_delivery, 6);
+    assert.equal(repeat.response.status, 'none');
+  });
+
+  it('credits an on-time edit to the latest native edit reminder across the session limit', () => {
+    const [first, second, repeat] = editReminders([1, 6, 7], 11);
+    assert.equal(first.response.status, 'incomplete');
+    assert.equal(second.delivery.status, 'delivered');
+    assert.equal(repeat.decision.suppression_reason, 'session_limit');
+    assert.equal(second.response.status, 'within_window');
+    assert.equal(second.response.deadline_turn, 11);
+    assert.equal(second.response.turns_after_delivery, 5);
+    assert.equal(repeat.response.status, 'none');
+  });
+
   // node --test --test-name-pattern='replacing an expired reminder' test/core-engine.test.mjs
   it('preserves an unknown response when replacing an expired reminder', () => {
     const engine = create([{
