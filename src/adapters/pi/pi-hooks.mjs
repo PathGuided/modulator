@@ -94,6 +94,8 @@ import { buildTimeoutLivenessNote } from './timeout-liveness-triage.mjs';
 import { buildCharnovOscillationSnapshot } from './charnov-oscillation-reset.mjs';
 import { buildCrossClauseReuseNote } from './cross-clause-reuse-check.mjs';
 import {
+  WORKBENCH_MANIFEST_MARK,
+  buildCompactionWorkbenchBlock,
   buildWorkbenchFalsificationNote,
   provisionWorkbenchDir,
 } from './workbench-falsifier.mjs';
@@ -1231,7 +1233,11 @@ export function createPiHookController({
     compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
-    postCompactionWorkbenchPending = workbenchEnabled();
+    const alreadyAnchored = sessionManager.buildContextEntries().some((entry) => {
+      const blocks = Array.isArray(entry?.message?.content) ? entry.message.content : [];
+      return blocks.some((b) => typeof b?.text === 'string' && b.text.includes(WORKBENCH_MANIFEST_MARK));
+    });
+    postCompactionWorkbenchPending = workbenchEnabled() && !alreadyAnchored;
   }
 
   /**
@@ -1397,15 +1403,22 @@ export function createPiHookController({
     }
 
     const startSections = adapter.getStartPrefixSections(sessionId);
-    if (Object.keys(startSections).length > 0) {
+    const wbDir = getWorkbenchDir();
+    const combinedSections = {
+      ...startSections,
+      ...(wbDir ? {
+        workbench: `A persistent scratch workbench directory is available at \`${wbDir}\` (outside git) for reusable verification scripts, probes, or captured baseline outputs without dirtying git status.`,
+      } : {}),
+    };
+    if (Object.keys(combinedSections).length > 0) {
       if (!event.systemPromptOptions) event.systemPromptOptions = {};
       // Patch ONLY systemPromptOptions.sections with the frozen start prefix;
       // NEVER replace raw systemPrompt string or alter start prefix mid-session.
       event.systemPromptOptions.sections = {
         ...(event.systemPromptOptions.sections ?? {}),
-        ...startSections,
+        ...combinedSections,
       };
-      settleTells(null);
+      if (Object.keys(startSections).length > 0) settleTells(null);
     }
 
     const start = await startSwitchedRole(ctx);
@@ -1873,6 +1886,17 @@ export function createPiHookController({
     if (
       role === 'build' &&
       currentMode === 'active' &&
+      postCompactionWorkbenchPending &&
+      !cancelled
+    ) {
+      postCompactionWorkbenchPending = false;
+      const wbBlock = buildCompactionWorkbenchBlock(getWorkbenchDir());
+      if (wbBlock) allNotes.push(wbBlock);
+    }
+
+    if (
+      role === 'build' &&
+      currentMode === 'active' &&
       SHELL_TOOLS.has(toolName) &&
       !cancelled &&
       !timedOut
@@ -1900,9 +1924,7 @@ export function createPiHookController({
         });
         addGuardNote(allNotes, 'workbench-compaction-bridge', () => {
           if (!ranTests(true)) return null;
-          const phase = postCompactionWorkbenchPending ? 'post_compaction' : 'green_milestone';
-          postCompactionWorkbenchPending = false;
-          return buildWorkbenchFalsificationNote({ cwd: sessionCwd, workbenchDir: getWorkbenchDir(), phase });
+          return buildWorkbenchFalsificationNote({ cwd: sessionCwd, workbenchDir: getWorkbenchDir(), phase: 'green_milestone' });
         });
       }
       for (const tr of testRuns) {

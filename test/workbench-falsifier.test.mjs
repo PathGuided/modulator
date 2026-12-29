@@ -190,3 +190,82 @@ test('pi hook controller emits workbench falsification note after passing test r
   const emptyNote = buildWorkbenchFalsificationNote({ cwd: outer, workbenchDir: null });
   assert.equal(emptyNote, null);
 });
+
+test('buildDiffAndInventoryMirror supports polyglot Go, Python, Rust, and Java sibling modules and testdata dirs', (t) => {
+  const { cwd, write } = makeRepo(t, {
+    'pkg/router.go': 'package pkg\nfunc Route() {}\n',
+    'pkg/metrics.go': 'package pkg\nfunc Record() {}\n',
+    'src/lib.rs': 'pub fn parse() -> i32 { 1 }\n',
+    'src/codec.rs': 'pub fn encode() {}\n',
+    'py/engine.py': 'def run():\n    return 1\n',
+    'py/schema.py': 'def validate():\n    return True\n',
+    'testdata/cases.json': '[]\n',
+  });
+  write('pkg/router.go', 'package pkg\nfunc RouteGroup() {}\n');
+  write('src/lib.rs', 'pub fn parse_strict() -> i32 { 2 }\n');
+  write('py/engine.py', 'def run_strict():\n    return 2\n');
+
+  const mirror = buildDiffAndInventoryMirror(cwd);
+  assert.match(mirror, /func RouteGroup/);
+  assert.match(mirror, /pub fn parse_strict/);
+  assert.match(mirror, /def run_strict/);
+  assert.match(mirror, /pkg\/metrics\.go/);
+  assert.match(mirror, /src\/codec\.rs/);
+  assert.match(mirror, /py\/schema\.py/);
+  assert.match(mirror, /Fixture\/corpus dirs discovered: testdata/);
+});
+
+test('pi hook controller surfaces neutral workbench at Turn 0 and delivers immediate post-compaction manifest on Pi compaction', async (t) => {
+  const { cwd, outer } = makeRepo(t, {
+    'src/app.mjs': 'export const ok = true;\n',
+  });
+  const scratchDir = join(outer, 'scratch');
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const pi = createPiHookController({ adapter, engine, cwd, scratchDir, role: 'build', mode: 'active' });
+  await pi.onSessionStart(
+    { session_id: 'wb-compact-sess', role: 'build', mode: 'active', model: 'openrouter-meta/meta/muse-ember-1.1' },
+    { cwd },
+  );
+
+  // Neutral 1-sentence start section exposes workbenchDir on Ember build sessions.
+  const startEvent = {};
+  await pi.onBeforeAgentStart(startEvent);
+  assert.match(startEvent.systemPromptOptions?.sections?.workbench ?? '', /persistent scratch workbench directory/i);
+
+  // Simulate builder writing a probe in workbench before native Pi compaction (which lacks WORKBENCH_MANIFEST_MARK).
+  const wbDir = provisionWorkbenchDir(scratchDir, { cwd });
+  writeFileSync(join(wbDir, 'probe.py'), 'print("probe")\n');
+  pi.onSessionCompact({}, {
+    sessionManager: {
+      getEntries: () => [],
+      buildContextEntries: () => [{ type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'Compacted summary' }] } }],
+    },
+  });
+
+  // Very next tool result (even a plain read, before any tests pass!) immediately surfaces the workbench manifest + re-anchor.
+  const readCall = { toolName: 'read', toolCallId: 'r1', input: { path: 'src/app.mjs' } };
+  await pi.onToolCall(readCall);
+  const res = await pi.onToolResult({ ...readCall, isError: false, content: [{ type: 'text', text: 'export const ok = true;\n' }] });
+  const text = (res?.content ?? []).map((b) => b.text).join('\n');
+  assert.ok(text.includes(WORKBENCH_MANIFEST_MARK), 'expected immediate post-compaction workbench manifest');
+  assert.match(text, /\[executable\] probe\.py/);
+  assert.match(text, /Post-compaction re-anchor:/);
+
+  // If compaction already embedded WORKBENCH_MANIFEST_MARK (e.g. harness compaction), do NOT duplicate it.
+  pi.onSessionCompact({}, {
+    sessionManager: {
+      getEntries: () => [],
+      buildContextEntries: () => [{
+        type: 'message',
+        message: { role: 'user', content: [{ type: 'text', text: `${WORKBENCH_MANIFEST_MARK} already present` }] },
+      }],
+    },
+  });
+  const readCall2 = { toolName: 'read', toolCallId: 'r2', input: { path: 'src/app.mjs' } };
+  await pi.onToolCall(readCall2);
+  const res2 = await pi.onToolResult({ ...readCall2, isError: false, content: [{ type: 'text', text: 'export const ok = true;\n' }] });
+  const text2 = (res2?.content ?? []).map((b) => b.text).join('\n');
+  assert.ok(!text2.includes(WORKBENCH_MANIFEST_MARK), 'should not duplicate manifest when compaction already embedded it');
+});

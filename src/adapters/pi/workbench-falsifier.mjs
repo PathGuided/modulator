@@ -13,13 +13,17 @@ import { isTestFilePath } from '../../habit-guards.mjs';
 export const WORKBENCH_MANIFEST_MARK = '[harness] Persistent workbench artifacts:';
 
 const EXEC_EXTS = new Set([
-  '.mjs', '.js', '.cjs', '.ts', '.mts', '.cts', '.py', '.sh', '.bash', '.rb', '.go', '.rs', '.ex', '.exs', '.pl',
+  '.mjs', '.js', '.cjs', '.ts', '.mts', '.cts', '.py', '.sh', '.bash', '.zsh', '.ps1', '.rb', '.go', '.rs', '.ex', '.exs', '.pl', '.lua', '.php',
+]);
+const SOURCE_EXTS = new Set([
+  ...EXEC_EXTS,
+  '.jsx', '.tsx', '.java', '.kt', '.kts', '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.cs', '.sql', '.html', '.css', '.scss',
 ]);
 const PROSE_NAME = /(?:todo|plan|journal|notes|checklist|progress|summary)/i;
-const CORPUS_DIRS = new Set(['fixtures', 'fixture', 'corpus', 'samples', 'testdata', 'test-fixtures']);
+const CORPUS_DIRS = new Set(['fixtures', 'fixture', 'corpus', 'samples', 'testdata', 'test-fixtures', 'test_data', 'goldens', 'snapshots']);
 const RE_DIFF_FILE = /^\+\+\+\s+b\/(.+)$/;
 const RE_EXPORT_DECL =
-  /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|interface|type)|pub\s+(?:async\s+)?(?:fn|struct|enum)|func\s+|def\s+|defmodule\s+)([^\n{;]{0,90})/;
+  /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|interface|type)|pub(?:\([^)]*\))?\s+(?:async\s+)?(?:fn|struct|enum|trait)|func\s+(?:\([^)]*\)\s+)?[A-Z]|type\s+[A-Z]\w*\s+(?:struct|interface)|(?:async\s+)?def\s+[A-Za-z_]|class\s+[A-Za-z_]|defmodule\s+|public\s+(?:static\s+|final\s+|abstract\s+|async\s+)*(?:class|interface|enum|record|struct|fun|function|void|[A-Za-z_][\w<>[\]?]*\s+[A-Za-z_])|function\s+[A-Za-z_])([^\n{;]{0,90})/;
 
 /**
  * Provision a persistent git-clean workbench folder inside an external scratch directory.
@@ -177,7 +181,7 @@ export function buildDiffAndInventoryMirror(cwd, { maxChars = 1400 } = {}) {
     for (const e of entries) {
       if (!e.isFile() || e.name.startsWith('.')) continue;
       const rel = `${relDir}/${e.name}`;
-      if (!modifiedFiles.has(rel) && !isTestFilePath(rel) && EXEC_EXTS.has(extname(e.name).toLowerCase())) {
+      if (!modifiedFiles.has(rel) && !isTestFilePath(rel) && SOURCE_EXTS.has(extname(e.name).toLowerCase())) {
         untouchedSiblings.push(rel);
       }
     }
