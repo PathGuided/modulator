@@ -79,11 +79,11 @@ export function groundReviewFindingOnDisk(cwd, finding) {
 
   for (const m of evidence.matchAll(POSITIVE_EXEC_QUOTE_RE)) {
     const prefix = evidence.slice(0, m.index);
-    // Qualifiers can separate a negation from the verb, as in "never actually calls".
+    // Qualifiers and contractions can separate or express negation, as in "doesn't call" or "cannot call".
     const clause = prefix.split(/[.!?;,]|\b(?:but|yet|however)\b/i).at(-1);
-    if (/\b(?:never|not|no longer|neither|nor)\b/i.test(clause)) continue;
-    // Even a line-specific report can describe a computed result, e.g. items[0] returning undefined.
-    if (/^returns\b/i.test(m[0])) {
+    if (/\b(?:never|not|cannot|no longer|neither|nor|[a-z]+n['’]t)\b/i.test(clause)) continue;
+    // Even a line-specific report can describe a computed result, e.g. items[0] returning or evaluating undefined.
+    if (/^(?:returns|computes|evaluates)\b/i.test(m[0])) {
       if (!/\bline\s+\d+\s*$/i.test(prefix) || SCALAR_RESULT_RE.test(m[1].trim())) continue;
     }
     if (!windowIncludesSnippet(windowNorm, m[1])) {
