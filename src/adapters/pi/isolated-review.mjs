@@ -914,6 +914,7 @@ export async function runIsolatedReview({
   try {
     if (effectiveTimeoutMs === 0) {
       timedOut = true;
+      reportedUsage = { spend_usd: 0 };
       throw new Error('Review time budget exhausted during workspace setup');
     }
     const runnerPromise = Promise.resolve().then(() =>

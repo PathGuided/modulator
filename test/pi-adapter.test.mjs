@@ -2500,6 +2500,7 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
   });
   assert.equal(launches, 0);
   assert.equal(timeout.review_result.verdict, 'timeout');
+  assert.equal(timeout.review_result.usage.spend_usd, 0);
   const overspend = await runIsolatedReview({ ...opts, reviewRunner, budgetLimits: { max_spend_usd: 1 } });
   assert.equal(overspend.review_result.verdict, 'failed');
   assert.equal(overspend.spend_usd, 1.1);
