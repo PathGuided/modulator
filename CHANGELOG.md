@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- When a rule triggers again after its deadline, an unknown response to the previous reminder stays unknown. It no longer counts as a miss.
 - Reviews now credit a caller read to the original reminder. Intervening searches no longer reset its deadline or cause an extra miss when the review finishes.
 - Pi now asks for affected tests again when a shell command rewrites a previously edited source file. A passing test after the rewrite counts even in the same command.
 - Pi certification now requires a passing check after the last file edit it detects in a shell command, even when the edit and check share one command.
