@@ -20,7 +20,6 @@ import {
 } from '../../contracts/index.mjs';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 import { countLines } from '../../detectors/helpers.mjs';
-import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import {
   formatReviewFindingsForBuilder,
   runIsolatedReview,
@@ -1019,6 +1018,11 @@ export function createPiAdapter(options = {}) {
 
         const reviewBrief = event.observations?.facts?.review_brief ?? null;
         const prompt = reviewPrompt(action.message, reviewBrief);
+        const faganActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('fagan-grounded-review', {
+            model: event.model ?? sessionState.model,
+            disabledRules: [...(options.disabledRules ?? []), ...(ctx.disabledRules ?? [])],
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1044,6 +1048,7 @@ export function createPiAdapter(options = {}) {
             clock,
             reviewRunner,
             createWorkspace: options.createReviewWorkspace,
+            groundFindings: faganActive,
           });
         } finally {
           sessionState.activeReviewControllers.delete(reviewController);
@@ -1058,15 +1063,7 @@ export function createPiAdapter(options = {}) {
           sessionState.reviewPasses += 1;
         }
 
-        const faganActive = isGuardEnabled('fagan-grounded-review', {
-          model: event.model ?? null,
-          disabledRules: options.disabledRules ?? [],
-        });
-        const grounded = faganActive
-          ? filterGroundedReviewResult(reviewRes.review_result, { cwd })
-          : { reviewResult: reviewRes.review_result, droppedCount: 0, convertedToPass: false };
-        const effectiveReviewResult = grounded.reviewResult;
-
+        const effectiveReviewResult = reviewRes.review_result;
         const hasBlockingFindings =
           effectiveReviewResult?.verdict === 'needs-fix' ||
           (Array.isArray(effectiveReviewResult?.findings) &&
@@ -1074,8 +1071,6 @@ export function createPiAdapter(options = {}) {
 
         ctx.reviewOutcome = {
           ...reviewRes,
-          review_result: effectiveReviewResult,
-          ...(grounded.droppedCount > 0 ? { dropped_ungrounded_findings: grounded.droppedCount } : {}),
           needsRepair:
             !reviewRes.ok ||
             effectiveReviewResult?.verdict !== 'pass' ||

@@ -32,6 +32,7 @@ import {
 } from '../../contracts/index.mjs';
 import { captureReviewScope, markHead } from './session-commits.mjs';
 import {
+  analyzeVerificationCommand,
   captureGitObservation,
   captureObservationsForEvent,
   captureOutputSummary,
@@ -660,6 +661,7 @@ export function createPiHookController({
   const observedPassingCommands = new Set();
   const observedPassingCommandsSinceLastEdit = new Set();
   const allSessionEditedPaths = new Set();
+  const reportedReuseClasses = new Set();
   let hasEditedFile = false;
   // Failing test commands observed in this build, checked at finish for deleted ephemeral scratch files.
   const observedFailedTestCommands = new Map();
@@ -1058,6 +1060,8 @@ export function createPiHookController({
     openCalls.clear();
     editedFilesSinceLastVerify.clear();
     passedCaseHistory.clear();
+    allSessionEditedPaths.clear();
+    reportedReuseClasses.clear();
     failedVerifyAttempts.length = 0;
     attemptCount = 0;
     tabuDeliveries = 0;
@@ -1853,26 +1857,31 @@ export function createPiHookController({
     if (
       role === 'build' &&
       currentMode === 'active' &&
-      toolName === 'bash' &&
+      SHELL_TOOLS.has(toolName) &&
       !cancelled &&
       !timedOut
     ) {
       const testRuns = Array.isArray(observations.test_runs) ? observations.test_runs : [];
+      // Test observations also include standalone typechecks and lint commands.
+      const ranTests = passed => testRuns.some(tr => tr.passed === passed &&
+        analyzeVerificationCommand(tr.command, { cwd: sessionCwd })?.testRunSegments.some(
+          run => run.kind === 'test_run' && !['lint', 'typecheck'].includes(run.scriptName),
+        ));
       if (isError && rawText) {
-        addGuardNote(allNotes, 'ochiai-failing-test-triage', () =>
-          buildOchiaiFailingTestNote({
-            cwd: sessionCwd,
-            rawText,
-            passedCaseHistory,
-          }),
+        addGuardNote(allNotes, 'ochiai-failing-test-triage', () => ranTests(false) &&
+          buildOchiaiFailingTestNote({ cwd: sessionCwd, rawText, passedCaseHistory }),
         );
-      } else if (!isError && testRuns.some((tr) => tr.passed === true) && allSessionEditedPaths.size > 0) {
-        addGuardNote(allNotes, 'cross-clause-reuse-check', () =>
-          buildCrossClauseReuseNote({
+      } else if (!isError && allSessionEditedPaths.size > 0) {
+        addGuardNote(allNotes, 'cross-clause-reuse-check', () => {
+          if (!ranTests(true)) return null;
+          const note = buildCrossClauseReuseNote({
             cwd: sessionCwd,
             editedSources: [...allSessionEditedPaths],
-          }),
-        );
+            reported: reportedReuseClasses,
+          });
+          for (const name of note?.classes ?? []) reportedReuseClasses.add(name);
+          return note;
+        });
       }
       for (const tr of testRuns) {
         if (Array.isArray(tr.passed_cases)) {
@@ -2322,6 +2331,7 @@ export function createPiHookController({
     const deliveryCtx = adapter.createDeliveryContext({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
+      disabledRules,
     });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
 

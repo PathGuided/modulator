@@ -31,18 +31,19 @@ function windowIncludesSnippet(windowNorm, rawSnippet) {
 function readCheckoutLines(cwd, rawPath) {
   if (!cwd || typeof rawPath !== 'string' || !rawPath.trim()) return null;
   const clean = rawPath.trim().replace(/^["'`]|["'`]$/g, '').replace(/^\.\//, '');
-  if (!clean || isAbsolute(clean)) return { exists: false };
+  if (!clean || isAbsolute(clean)) return null;
   const resolved = resolveInsideCheckout(cwd, clean);
-  if (!resolved.ok) return { exists: false };
+  if (!resolved.ok) return null;
   try {
     const st = lstatSync(resolved.absPath, { throwIfNoEntry: false });
-    if (!st || !st.isFile()) return { exists: false };
+    if (!st) return { exists: false };
+    if (!st.isFile()) return null;
     if (st.size > MAX_FILE_BYTES) return { exists: true, oversized: true };
     const text = readFileSync(resolved.absPath, 'utf8');
     if (text.includes('\u0000')) return { exists: true, binary: true };
     return { exists: true, lines: text.replace(/\r\n/g, '\n').split('\n') };
   } catch {
-    return { exists: false };
+    return null;
   }
 }
 
@@ -56,10 +57,10 @@ export function groundReviewFindingOnDisk(cwd, finding) {
   }
 
   const loaded = readCheckoutLines(cwd, finding.path);
-  if (!loaded || !loaded.exists) {
+  if (loaded?.exists === false) {
     return { grounded: false, reason: 'missing-cited-path' };
   }
-  if (loaded.oversized || loaded.binary || !Array.isArray(loaded.lines)) {
+  if (!Array.isArray(loaded?.lines)) {
     return { grounded: true, reason: 'unreadable-disk-bypass' };
   }
 
@@ -75,6 +76,8 @@ export function groundReviewFindingOnDisk(cwd, finding) {
   const windowNorm = collapseWs(lines.slice(winStart - 1, winEnd).join('\n'));
 
   for (const m of evidence.matchAll(POSITIVE_EXEC_QUOTE_RE)) {
+    // A negated call is not an assertion that the quoted code runs.
+    if (/\b(?:never|not|no longer|neither|nor)\s*$/i.test(evidence.slice(0, m.index))) continue;
     if (!windowIncludesSnippet(windowNorm, m[1])) {
       return { grounded: false, reason: 'contradicted-execution-quote', quote: m[1] };
     }

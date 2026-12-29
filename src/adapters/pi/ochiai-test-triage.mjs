@@ -4,6 +4,8 @@
 // newly regressed tests from open targets and highlights the top-ranked modified hunk.
 
 import { spawnSync } from 'node:child_process';
+import { isAbsolute, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { hangupStopsRun } from '../../hangup.mjs';
 import { testCaseName } from '../../shell-command.mjs';
 
@@ -14,7 +16,17 @@ const RE_FAIL_HEADER =
 const RE_PASS_OR_BOUNDARY =
   /^(?:ok\s+\d+\s+-|[✔✓]\s+|PASS\s+|---\s+PASS:|1\.\.\d+|ℹ\s+tests\s+|Test Suites:)/;
 const RE_STACK_LOC =
-  /(?:\(|\bat\s+|\b)([A-Za-z0-9_./-]+\.(?:[cm]?[jt]sx?|py|go|rs|exs?)):(\d+)(?::\d+)?/;
+  /(?:^|\(|\bat\s+|\s)((?:file:\/\/|[A-Za-z]:)?[A-Za-z0-9_%./\\-]+\.(?:[cm]?[jt]sx?|py|go|rs|exs?)):(\d+)(?::\d+)?/;
+
+function stackPath(raw, cwd) {
+  try {
+    const path = raw.startsWith('file://') ? fileURLToPath(raw) : raw;
+    const local = cwd && isAbsolute(path) ? relative(cwd, path) : path;
+    return local.split(sep).join('/').replace(/^\.\//, '');
+  } catch {
+    return null;
+  }
+}
 
 export function collectModifiedDiffHunks(cwd) {
   if (!cwd) return [];
@@ -48,13 +60,16 @@ export function collectModifiedDiffHunks(cwd) {
   return hunks;
 }
 
-export function parseFailingBlocksWithFrames(rawText) {
-  const lines = String(rawText ?? '').replace(/\r\n/g, '\n').split('\n');
+export function parseFailingBlocksWithFrames(rawText, cwd = null) {
+  const lines = String(rawText ?? '').replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  // Node's spec reporter repeats the failed cases with their stacks after the totals.
+  const summary = lines.findIndex(line => line.trim() === '✖ failing tests:');
   const blocks = [];
   let current = null;
 
-  for (const line of lines) {
+  for (const line of lines.slice(summary + 1)) {
     const trimmed = line.trim();
+    if (trimmed.startsWith('test at ')) continue;
     const hm = trimmed.match(RE_FAIL_HEADER);
     if (hm) {
       if (current) blocks.push(current);
@@ -72,12 +87,8 @@ export function parseFailingBlocksWithFrames(rawText) {
     if (current) {
       if (trimmed.includes('node:internal') || trimmed.includes('node_modules/')) continue;
       const lm = trimmed.match(RE_STACK_LOC);
-      if (lm) {
-        current.frames.push({
-          file: lm[1].replace(/^\.\//, ''),
-          line: Number(lm[2]),
-        });
-      }
+      const file = lm && stackPath(lm[1], cwd);
+      if (file) current.frames.push({ file, line: Number(lm[2]) });
     }
   }
   if (current) blocks.push(current);
@@ -90,7 +101,7 @@ export function buildOchiaiFailingTestNote({
   passedCaseHistory = new Set(),
   modifiedHunks = null,
 }) {
-  const blocks = parseFailingBlocksWithFrames(rawText);
+  const blocks = parseFailingBlocksWithFrames(rawText, cwd);
   if (blocks.length < 2) return null;
 
   const hunks = Array.isArray(modifiedHunks) ? modifiedHunks : collectModifiedDiffHunks(cwd);
@@ -130,7 +141,7 @@ export function buildOchiaiFailingTestNote({
   const nAll = blocks.length;
   for (const st of stats.values()) {
     if (st.failHits === 0) continue;
-    st.score = nReg > 0 && st.regHits > 0
+    st.score = nReg > 0
       ? st.regHits / Math.sqrt(nReg * st.failHits)
       : st.failHits / Math.sqrt(nAll * st.failHits);
   }

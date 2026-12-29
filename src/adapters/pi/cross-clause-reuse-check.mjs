@@ -110,7 +110,7 @@ function testsExercisePostErrorInstanceReuse(testTexts, className) {
   return false;
 }
 
-export function buildCrossClauseReuseNote({ cwd, editedSources = [] }) {
+export function buildCrossClauseReuseNote({ cwd, editedSources = [], reported = new Set() }) {
   if (!cwd || !editedSources.length) return null;
 
   const candidateClasses = [];
@@ -119,7 +119,8 @@ export function buildCrossClauseReuseNote({ cwd, editedSources = [] }) {
     const src = readBoundedCheckoutText(cwd, rel);
     if (!src) continue;
     for (const cls of extractStatefulThrowingClasses(src)) {
-      candidateClasses.push({ file: rel, className: cls });
+      const label = `${cls} (${rel})`;
+      if (!reported.has(label)) candidateClasses.push({ label, className: cls });
     }
   }
   if (candidateClasses.length === 0) return null;
@@ -127,16 +128,17 @@ export function buildCrossClauseReuseNote({ cwd, editedSources = [] }) {
   const testTexts = collectWorkspaceTestTexts(cwd);
   if (testTexts.length === 0) return null;
 
-  const unverified = candidateClasses.filter(
-    ({ className }) =>
-      testTexts.some((t) => t.includes(className)) &&
-      !testsExercisePostErrorInstanceReuse(testTexts, className),
-  );
+  const unverified = candidateClasses.filter(({ className }) => {
+    const constructor = new RegExp(`\\bnew\\s+_?${className.replace(/\$/g, '\\$')}\\b`);
+    return testTexts.some(t => constructor.test(t)) &&
+      !testsExercisePostErrorInstanceReuse(testTexts, className);
+  });
   if (unverified.length === 0) return null;
 
-  const names = [...new Set(unverified.map((u) => `${u.className} (${u.file})`))].slice(0, 3);
+  const names = [...new Set(unverified.map(u => u.label))].slice(0, 3);
   return {
     key: names.join(','),
+    classes: names,
     text: `[Cross-clause stateful reuse check] Your tests exercise ${names.join(', ')}, which mutates instance state and throws errors, but only on fresh instances. Before finishing, verify cross-clause state recovery when reusing the SAME instance after an error (across sync, async, and silent/audit modes if applicable).`,
   };
 }

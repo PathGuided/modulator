@@ -5,13 +5,14 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { buildPiAdapterCapabilities, createPiAdapter, createPiHookController, formatReviewFindingsForBuilder } from '../src/adapters/pi/index.mjs';
 import { buildCharnovOscillationSnapshot } from '../src/adapters/pi/charnov-oscillation-reset.mjs';
 import { buildCrossClauseReuseNote } from '../src/adapters/pi/cross-clause-reuse-check.mjs';
 import { filterGroundedReviewResult, groundReviewFindingOnDisk } from '../src/adapters/pi/fagan-grounded-review.mjs';
 import { buildOchiaiFailingTestNote } from '../src/adapters/pi/ochiai-test-triage.mjs';
-import { buildTimeoutLivenessNote } from '../src/adapters/pi/timeout-liveness-triage.mjs';
+import { detectInflightSpanFromPartialOutput } from '../src/adapters/pi/timeout-liveness-triage.mjs';
 import { isGuardEnabled } from '../src/config/builtin-guards.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -123,6 +124,12 @@ test('fagan-grounded-review filters contradicted phantom findings and strips unt
   assert.equal(groundReviewFindingOnDisk(cwd, phantomExec).grounded, false);
   assert.equal(groundReviewFindingOnDisk(cwd, phantomMissingFile).grounded, false);
   assert.equal(groundReviewFindingOnDisk(cwd, genuineFinding).grounded, true);
+  assert.equal(groundReviewFindingOnDisk(cwd, {
+    ...genuineFinding, evidence: 'The function never calls `checkNegative()`.',
+  }).grounded, true);
+  for (const path of [join(cwd, 'src/auth.mjs'), 'src']) {
+    assert.equal(groundReviewFindingOnDisk(cwd, { ...genuineFinding, path }).grounded, true);
+  }
 
   // When all blocking findings are phantom, review converts cleanly to pass!
   const allPhantom = filterGroundedReviewResult(
@@ -200,6 +207,13 @@ test('ochiai-failing-test-triage attributes new regressions to modified diff hun
     content: [{ type: 'text', text: 'ok 1 - suite-a :: computes scaled subtotal\nok 2 - suite-b :: computes scaled tax\n' }],
   });
 
+  const logCall = { toolName: 'bash', toolCallId: 't-log', input: { command: 'cat old.log' } };
+  await pi.onToolCall(logCall);
+  const log = await pi.onToolResult({
+    ...logCall, isError: true, exitCode: 1, content: [{ type: 'text', text: tapOut }],
+  });
+  assert.doesNotMatch(JSON.stringify(log ?? {}), /Failing-test diff-hunk attribution/);
+
   const failCall = { toolName: 'bash', toolCallId: 't-fail', input: { command: 'node --test' } };
   await pi.onToolCall(failCall);
   const res = await pi.onToolResult({
@@ -210,7 +224,37 @@ test('ochiai-failing-test-triage attributes new regressions to modified diff hun
   });
   const text = (res?.content ?? []).map((b) => b.text).join('\n');
   assert.match(text, /Failing-test diff-hunk attribution/);
+  assert.match(text, /2 new regression\(s\), 1 open target/);
   assert.match(text, /src\/math\.mjs:L2-L2/);
+});
+
+test('Node failure details count each check once and rank regression frames above unrelated targets', () => {
+  const cwd = process.cwd();
+  const math = join(cwd, 'src/math.mjs');
+  const other = join(cwd, 'src/other.mjs');
+  const note = (cases) => buildOchiaiFailingTestNote({
+    cwd, passedCaseHistory: new Set(['regressed']),
+    modifiedHunks: ['src/math.mjs', 'src/other.mjs'].map(file => ({ file, startLine: 2, endLine: 2 })),
+    rawText: [
+      ...cases.map(([name]) => `✖ ${name} (1ms)`),
+      `ℹ tests ${cases.length}`,
+      '✖ failing tests:',
+      ...cases.flatMap(([name, ...files]) => [
+        'test at test/math.mjs:1:1', `✖ ${name} (1ms)`,
+        ...files.map(file => `  at scale (${file}:2:3)`),
+      ]),
+    ].join('\n'),
+  });
+  const regression = ['regressed', pathToFileURL(math).href];
+  assert.equal(note([regression]), null);
+  const result = note([regression, ['target', math, other], ['another target', other]]);
+  assert.match(result.text, /3 failing checks \(1 new regression/);
+  assert.match(result.text, /Top suspect modified hunk: src\/math\.mjs:L2-L2 \(Ochiai=0.71/);
+});
+
+test('a failed TAP case has finished when the process times out later', () => {
+  const span = detectInflightSpanFromPartialOutput('# Subtest: first\nnot ok 1 - first\nok 2 - second');
+  assert.match(span, /after completing 2 check.*last completed: "second"/);
 });
 
 test('timeout-liveness-triage surfaces hung in-flight subtest and modified loop/promise hunks on timeout', async (t) => {
@@ -283,6 +327,9 @@ test('cross-clause-reuse-check fires once on fresh-instance-only stateful class 
   });
   write('src/Lexer.mjs', statefulClass);
 
+  write('test/lexer.test.mjs', "import { Lexer } from '../src/Lexer.mjs';");
+  assert.equal(buildCrossClauseReuseNote({ cwd, editedSources: ['src/Lexer.mjs'] }), null);
+  write('test/lexer.test.mjs', happyOnlyTests);
   const note = buildCrossClauseReuseNote({ cwd, editedSources: ['src/Lexer.mjs'] });
   assert.ok(note);
   assert.match(note.text, /Cross-clause stateful reuse check.*Lexer/);
@@ -305,14 +352,28 @@ test('cross-clause-reuse-check fires once on fresh-instance-only stateful class 
   await pi.onToolCall(editCall);
   await pi.onToolResult({ ...editCall, isError: false, content: [{ type: 'text', text: 'ok' }] });
 
-  const testCall = { toolName: 'bash', toolCallId: 't1', input: { command: 'node --test test/lexer.test.mjs' } };
-  await pi.onToolCall(testCall);
-  const res = await pi.onToolResult({
-    ...testCall,
-    isError: false,
-    exitCode: 0,
-    content: [{ type: 'text', text: '✔ lexer (1ms)\n' }],
-  });
-  const text = (res?.content ?? []).map((b) => b.text).join('\n');
-  assert.match(text, /Cross-clause stateful reuse check/);
+  async function passed(toolCallId, command = 'node --test') {
+    const call = { toolName: 'bash', toolCallId, input: { command } };
+    await pi.onToolCall(call);
+    const res = await pi.onToolResult({
+      ...call, isError: false, exitCode: 0,
+      content: [{ type: 'text', text: command.startsWith('node --test') ? '✔ lexer (1ms)\n' : '' }],
+    });
+    return (res?.content ?? []).map(b => b.text).join('\n');
+  }
+  assert.doesNotMatch(await passed('types', 'tsc --noEmit'), /Cross-clause stateful reuse check/);
+  assert.match(await passed('t1', 'node --test test/lexer.test.mjs'), /Cross-clause stateful reuse check.*Lexer/);
+  const next = { toolName: 'write', toolCallId: 'e2', input: {
+    path: 'src/Parser.mjs', content: statefulClass.replace('Lexer', 'Parser'),
+  } };
+  write(next.input.path, next.input.content);
+  write('test/parser.test.mjs', happyOnlyTests.replaceAll('Lexer', 'Parser'));
+  await pi.onToolCall(next);
+  await pi.onToolResult({ ...next, isError: false, content: [{ type: 'text', text: 'ok' }] });
+  const second = await passed('t2');
+  assert.match(second, /Cross-clause stateful reuse check.*Parser/);
+  assert.doesNotMatch(second, /Cross-clause stateful reuse check.*Lexer/);
+
+  await pi.onSessionStart({ session_id: 'next', model: 'openrouter-meta/meta/muse-ember-1.1' }, { cwd });
+  assert.doesNotMatch(await passed('t3'), /Cross-clause stateful reuse check/);
 });

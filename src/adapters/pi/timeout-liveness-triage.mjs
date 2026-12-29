@@ -34,18 +34,19 @@ export function detectInflightSpanFromPartialOutput(rawText) {
   let lastCompleted = null;
   for (const ln of lines) {
     const t = ln.trim();
+    if (t === '✖ failing tests:') break;
     const subM = /^#\s*Subtest:\s+(.+)$/.exec(t) ?? /^RUNS\s+(.+)$/.exec(t);
     if (subM) {
       lastSubtest = subM[1].trim();
       continue;
     }
-    const okM =
-      /^ok\s+\d+\s+-\s+(.+)$/.exec(t) ??
-      /^[✔✓]\s+(.+?)(?:\s+\([\d.]+m?s\))?$/.exec(t) ??
-      /^(\S+::\S+)\s+PASSED\b/.exec(t);
-    if (okM) {
+    const completed =
+      /^(?:not )?ok\s+\d+\s+-\s+(.+)$/.exec(t) ??
+      /^[✔✓✖×]\s+(.+?)(?:\s+\([\d.]+m?s\))?$/.exec(t) ??
+      /^(\S+::\S+)\s+(?:PASSED|FAILED|SKIPPED)\b/.exec(t);
+    if (completed) {
       completedCount += 1;
-      lastCompleted = okM[1].trim();
+      lastCompleted = completed[1].replace(/\s+#\s*(?:skip|todo|time=).*$/i, '').trim();
       if (lastSubtest === lastCompleted) lastSubtest = null;
     }
   }
