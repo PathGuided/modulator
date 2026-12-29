@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -218,6 +219,25 @@ describe('Spec-First Executable Finish Verifier', () => {
       prepared.dispose?.();
       assert.equal(observed, expected, model);
     }
+  });
+
+  // node --test --test-name-pattern='timeout survives' test/spec-verifier.test.mjs
+  it('a probe authoring timeout survives cancellation during shutdown', async t => {
+    const root = join(scratch, 'late-cancellation');
+    const baseSha = initTestRepo(root, { 'README.md': 'Before' });
+    const parent = new AbortController();
+    const guard = setTimeout(() => parent.abort(), 5000);
+    t.after(() => clearTimeout(guard));
+    const result = await prepareSpecProbes({
+      root, baseSha, scratchDir: scratch, task: 'Update the README.', timeoutMs: 5, signal: parent.signal,
+      async runSearch({ signal }) {
+        await once(signal, 'abort');
+        parent.abort();
+        signal.throwIfAborted();
+      },
+    });
+    assert.equal(result.status, 'timeout');
+    assert.match(result.skipped, /probe authoring took more than 5 ms/);
   });
 
   it('an exhausted search budget skips probe authoring', async t => {

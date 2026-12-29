@@ -703,8 +703,8 @@ export async function findWitnesses({
       },
     });
     if (usage) spent = { usage };
-    limit.throwIfAborted();
-    if (requestDeadline.limit.aborted) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
+    requestDeadline.cancel();
+    requestDeadline.limit.throwIfAborted();
     if (error) return { skipped: error, ...spent };
     if (!listed) return { skipped: noListReason(reply), ...spent };
 
@@ -721,6 +721,7 @@ export async function findWitnesses({
     found = { model, witnesses, dispose, ...spent };
     return found;
   } catch (error) {
+    if (requestDeadline?.timedOut()) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
     return { skipped: limit.aborted ? why() : String(error?.message ?? error), ...spent };
   } finally {
     requestDeadline?.cancel();

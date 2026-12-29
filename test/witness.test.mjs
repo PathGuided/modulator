@@ -4,6 +4,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync,
 } from 'node:fs';
@@ -480,6 +481,25 @@ test('a search offers no tool that could start a file of the copy', { skip }, as
   assert.deepEqual(launches[0].tools, TOOLS);
   const relative = await search(t, [], { env: { PATH: `.${delimiter}${process.env.PATH}` } });
   assert.deepEqual(relative.launches[0].tools, ['read', 'bash', 'write', 'ls']);
+});
+
+// node --test --test-name-pattern='timeout survives' test/witness.test.mjs
+test('a witness search timeout survives cancellation during shutdown', async t => {
+  const ws = makeProject(t);
+  ws.write('src/total.mjs', BUGGY);
+  const parent = new AbortController();
+  const guard = setTimeout(() => parent.abort(), 5000);
+  t.after(() => clearTimeout(guard));
+  const found = await findWitnesses({
+    root: ws.dir, scratchDir: ws.scratch, model: 'other/extra', task: TASK, timeoutMs: 5, signal: parent.signal,
+    async runSearch({ signal }) {
+      await once(signal, 'abort');
+      parent.abort();
+      return {};
+    },
+  });
+  assert.match(found.skipped, /more than 5 ms/);
+  assert.deepEqual(filesIn(ws.scratch), []);
 });
 
 test('an exhausted search budget skips the witness request', async t => {

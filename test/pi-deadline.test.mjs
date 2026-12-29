@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { limitTo } from '../src/adapters/pi/deadline.mjs';
 
+// node --test test/pi-deadline.test.mjs
 test('a long Pi deadline expires once at the original budget even after a delayed timer', t => {
   let elapsed = 0;
   t.mock.method(performance, 'now', () => elapsed);

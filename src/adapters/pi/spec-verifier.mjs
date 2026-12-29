@@ -432,10 +432,8 @@ export async function prepareSpecProbes({
       },
     });
     if (usage) spent = { usage };
-    limit.throwIfAborted();
-    if (requestDeadline.limit.aborted) {
-      return { status: 'timeout', model, skipped: `probe authoring took more than ${timeoutMs} ms`, ...spent };
-    }
+    requestDeadline.cancel();
+    requestDeadline.limit.throwIfAborted();
     if (error) {
       const stalled = typeof error === 'string' && error.includes('stalled_no_activity:');
       return { status: stalled ? 'timeout' : 'error', model, skipped: error, ...spent };
@@ -485,6 +483,9 @@ export async function prepareSpecProbes({
     };
     return ready;
   } catch (err) {
+    if (requestDeadline?.timedOut()) {
+      return { status: 'timeout', model, skipped: `probe authoring took more than ${timeoutMs} ms`, ...spent };
+    }
     return {
       status: 'error',
       model,
