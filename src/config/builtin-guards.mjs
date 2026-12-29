@@ -73,3 +73,49 @@ export function describeGuards({ adapterId, model = null, disabledRules = [] }) 
     };
   });
 }
+
+// Purely reactive post-error recovery and runaway-command safety rules kept in a quiet build preset.
+export const QUIET_BUILD_ALLOWED_PACK_RULES = Object.freeze([
+  'block-root-traversal',
+  'edit-mismatch',
+  'missing-path',
+  'recover-truncated-write',
+  'limit-root-search-time',
+  'limit-test-time',
+  'limit-command-time',
+  'ts-node-esm-import-extension',
+  'git-push-rejected',
+]);
+
+// Wire compatibility (`meta-strip-strict-tool-mode`) and post-error linker recovery (`esm-linker-facts`) stay on.
+const QUIET_BUILD_RETAINED_GUARDS = new Set([
+  'meta-strip-strict-tool-mode',
+  'esm-linker-facts',
+  'trace-test-flaw-slicer',
+  'second-look-zero-import-seams',
+]);
+
+export const QUIET_BUILD_DISABLED_GUARDS = Object.freeze(
+  BUILTIN_GUARDS.map(({ id }) => id).filter((id) => !QUIET_BUILD_RETAINED_GUARDS.has(id)),
+);
+
+/**
+ * Compute the exact sorted list of `build`-role pack rules and proactive built-in guards disabled
+ * by the internal quiet-builder study preset (retaining only wire compatibility, reactive post-error
+ * recovery, and runaway command time limits, with automatic self-review turned off).
+ */
+export function resolveQuietBuildDisabledRules(packs = [], existingDisabled = []) {
+  const allowed = new Set(QUIET_BUILD_ALLOWED_PACK_RULES);
+  const disabled = new Set([...existingDisabled, ...QUIET_BUILD_DISABLED_GUARDS]);
+  for (const entry of packs) {
+    const rules = entry?.pack?.rules ?? entry?.rules ?? [];
+    for (const rule of rules) {
+      if (!rule?.id) continue;
+      const roles = Array.isArray(rule.when?.role) ? rule.when.role : [rule.when?.role];
+      // Rules without a role apply to every role, including build.
+      if (rule.when?.role && !roles.includes('build')) continue;
+      if (!allowed.has(rule.id)) disabled.add(rule.id);
+    }
+  }
+  return [...disabled].sort();
+}

@@ -87,21 +87,175 @@ export function mapCompletionFindingsToV2(findings) {
 }
 
 /**
- * Parse JSON that a model wrote. Models quote code in it and escape characters that JSON does not let them escape,
- * such as \` or \d. Such a backslash stays in the text. Any other error throws.
+ * Losslessly repair string literals in JSON that a model wrote:
+ * - strips a leading UTF-8 BOM,
+ * - hex-encodes raw control bytes (0x00-0x1f) inside string literals instead of failing JSON.parse,
+ * - doubles backslashes that start non-JSON escapes such as \` or \d inside string literals.
+ */
+export function sanitizeJsonStringLiterals(rawText) {
+  const text = String(rawText ?? '').replace(/^\uFEFF/, '');
+  let out = '';
+  let inString = false;
+  let hadRawControls = false;
+  let hadInvalidEscapes = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const code = text.charCodeAt(i);
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === '\\') {
+      const next = text[i + 1];
+      if (next === undefined) {
+        out += '\\\\';
+        hadInvalidEscapes = true;
+        continue;
+      }
+      if ('"\\/bfnrt'.includes(next)) {
+        out += '\\' + next;
+        i += 1;
+        continue;
+      }
+      if (next === 'u' && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) {
+        out += text.slice(i, i + 6);
+        i += 5;
+        continue;
+      }
+      out += '\\\\';
+      hadInvalidEscapes = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = false;
+      out += ch;
+      continue;
+    }
+    if (code >= 0 && code <= 0x1f) {
+      out += `\\u${code.toString(16).padStart(4, '0')}`;
+      hadRawControls = true;
+      continue;
+    }
+    out += ch;
+  }
+  return { text: out, hadRawControls, hadInvalidEscapes };
+}
+
+/**
+ * Parse JSON that a model wrote. Models quote code in it, emit raw control bytes inside string
+ * literals, or escape characters that JSON does not let them escape, such as \` or \d.
+ * Such bytes and backslashes stay in the text. Any structural syntax error still throws.
  */
 export function parseModelJson(text) {
+  const cleaned = String(text ?? '').replace(/^\uFEFF/, '');
   try {
-    return JSON.parse(text);
+    return JSON.parse(cleaned);
   } catch (error) {
-    const repaired = text.replace(/\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})|\\/g, (match) => match === '\\' ? '\\\\' : match);
-    if (repaired === text) throw error;
+    const { text: repaired } = sanitizeJsonStringLiterals(cleaned);
+    if (repaired === cleaned) throw error;
     return JSON.parse(repaired);
   }
 }
 
 /** Some providers leave a draft ending in `</think>` or `</think:id>` before the answer. */
 export const THINKING_PREFIX = /^[\s\S]*<\/think(?::[^>]*)?>/;
+
+function salvageTopLevelJsonObjects(sanitizedText) {
+  const salvaged = [];
+  let arrayDepth = 0;
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  for (let i = 0; i < sanitizedText.length; i += 1) {
+    const ch = sanitizedText[i];
+    if (inString) {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === '[') arrayDepth += 1;
+    if (ch === ']') {
+      arrayDepth -= 1;
+      // A closed array followed by other text can be a draft before the real answer.
+      if (arrayDepth === 0) return sanitizedText.slice(i + 1).trim() ? [] : salvaged;
+    }
+    if (ch === '{') {
+      if (depth === 0 && arrayDepth === 1) start = i;
+      depth += 1;
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        try {
+          salvaged.push(JSON.parse(sanitizedText.slice(start, i + 1)));
+        } catch {
+          // Skip unrecoverable element and continue scanning remaining siblings.
+        }
+        start = -1;
+      }
+    }
+  }
+  return salvaged;
+}
+
+/**
+ * Structured model-JSON decoder for verifiers and study workers.
+ * Strips UTF-8 BOMs, `</think>` prefixes, and fenced code blocks, preserves raw control bytes
+ * inside strings, and salvages completed objects from truncated JSON arrays while always
+ * reporting parse errors explicitly rather than silently returning an empty list.
+ */
+export function parseControlSafeModelJson(rawText) {
+  const text = String(rawText ?? '').trim();
+  const direct = decodeModelAnswer(text);
+  // A quoted closing tag is data. A provider draft can itself start with JSON.
+  if (direct.ok && !direct.salvaged) return direct;
+  const answer = text.replace(/^[\s\S]*?<\/think(?::[^>]*)?>/, '').trim();
+  if (answer === text) return direct;
+  const decoded = decodeModelAnswer(answer);
+  return decoded.ok || !direct.ok ? decoded : direct;
+}
+
+function decodeModelAnswer(body) {
+  // A truncated batch may never reach its closing fence.
+  if (body.startsWith('```')) body = body.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const { text: sanitized, hadRawControls, hadInvalidEscapes } = sanitizeJsonStringLiterals(body);
+  try {
+    return {
+      ok: true,
+      value: JSON.parse(sanitized),
+      salvaged: false,
+      hadRawControls,
+      hadInvalidEscapes,
+      parseError: null,
+    };
+  } catch (error) {
+    if (sanitized.startsWith('[')) {
+      const items = salvageTopLevelJsonObjects(sanitized);
+      if (items.length > 0) {
+        return {
+          ok: true,
+          value: items,
+          salvaged: true,
+          hadRawControls,
+          hadInvalidEscapes,
+          parseError: error.message,
+        };
+      }
+    }
+    return {
+      ok: false,
+      value: null,
+      salvaged: false,
+      hadRawControls,
+      hadInvalidEscapes,
+      parseError: error.message,
+    };
+  }
+}
 
 function parseFinalMessage(message) {
   if (message.stopReason !== 'stop' || !Array.isArray(message.content) ||
