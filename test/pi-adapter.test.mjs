@@ -2489,6 +2489,10 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
     return { verdict: 'pass', findings: [], usage: { cost: { total: 1.1 } } };
   };
   const cancelled = await runIsolatedReview({ ...opts, reviewRunner, signal: AbortSignal.abort() });
+  assert.equal(cancelled.review_result.usage.spend_usd, 0);
+  const noCopy = await runIsolatedReview({ ...opts, reviewRunner, createWorkspace: () => { throw new Error('spawnSync git ETIMEDOUT'); } });
+  assert.equal(noCopy.review_result.verdict, 'failed');
+  assert.equal(noCopy.review_result.usage.spend_usd, 0, 'no model was called, so the cost is known');
   assert.equal(cancelled.review_result.verdict, 'cancelled');
   assert.equal(cancelled.spend_usd, 0);
   const timeout = await runIsolatedReview({
@@ -2496,6 +2500,7 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
   });
   assert.equal(launches, 0);
   assert.equal(timeout.review_result.verdict, 'timeout');
+  assert.equal(timeout.review_result.usage.spend_usd, 0);
   const overspend = await runIsolatedReview({ ...opts, reviewRunner, budgetLimits: { max_spend_usd: 1 } });
   assert.equal(overspend.review_result.verdict, 'failed');
   assert.equal(overspend.spend_usd, 1.1);
