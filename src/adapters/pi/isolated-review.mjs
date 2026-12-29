@@ -367,6 +367,24 @@ function oneLine(text) {
   return text.replace(/\s+/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '').trim();
 }
 
+// Keep the builder's finding numbers. Rejections are not claims of a fix.
+export function priorRepairFindings(result, fixes) {
+  const findings = listFindings(result);
+  const fixed = new Set(fixes);
+  const numbers = findingsToAnswer(result).filter(number => fixed.has(number));
+  // A partial checklist would silently drop repairs. Use the full audit instead.
+  if (numbers.length > 20) return [];
+  return numbers.map(number => {
+    const f = findings[number - 1];
+    return {
+      number,
+      ...(f.path ? { path: clipText(oneLine(f.path), MAX_LOCATION_CHARS) } : {}),
+      ...(f.line ? { line: f.line } : {}),
+      summary: clipText(oneLine(f.summary), 300),
+    };
+  });
+}
+
 // Multi-line text keeps its layout. The mark on every line shows whose text it is.
 function quoteLines(text) {
   return text.split(/\r\n|[\n\v\f\r\x85\u2028\u2029]/)
@@ -685,6 +703,7 @@ export async function runIsolatedReview({
   allowReviewCalls = true,
   prompt = '',
   reviewBrief = null,
+  priorFindings = [],
   baseSha = null,
   baseline = null,
   budgetLimits = {},
@@ -898,6 +917,10 @@ export async function runIsolatedReview({
       reviewRunner({
         reviewerSessionId,
         followUp,
+        reviewPass: currentReviewPasses + 1,
+        maxReviewPasses,
+        isFinalReviewPass: currentReviewPasses + 1 >= maxReviewPasses,
+        priorFindings: Array.isArray(priorFindings) ? priorFindings : [],
         parentSessionId,
         model,
         role: 'review',

@@ -47,7 +47,7 @@ import {
   runGit,
   sha256Prefixed,
 } from './observations.mjs';
-import { citesSource, describeFinding, findingsToAnswer, listFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import { citesSource, describeFinding, findingsToAnswer, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
 import { reviewFinishFields, splitThinking } from './spawn-review.mjs';
 import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { GENERIC_RECHECK_PROMPT } from './spec-verifier.mjs';
@@ -2331,6 +2331,7 @@ export function createPiHookController({
     const deliveryCtx = adapter.createDeliveryContext({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
+      priorReviewFindings: answer?.reportedFixes?.length ? priorRepairFindings(pendingReview.result, answer.reportedFixes) : [],
       disabledRules,
     });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);

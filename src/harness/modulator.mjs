@@ -96,7 +96,8 @@ export async function startModulator({
   const budgets = resolution.effectiveBudgets.effective;
   const adapter = createPiAdapter({
     cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview, createReviewWorkspace,
-    hasPriorReview: saved?.events.some(event => event.review_result),
+    // The controller replays saved reviews into the engine without delivering them again.
+    initialAccounting: { reviewPasses: saved?.events.filter(event => event.review_result).length ?? 0 },
   });
   const engine = createEngine({
     modelProfiles: useUserConfig ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],

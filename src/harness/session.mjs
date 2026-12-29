@@ -14,7 +14,7 @@ import { buildProtocol } from './behavior-protocol.mjs';
 import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger, worktreeHunks } from './compaction.mjs';
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
-import { REVIEW_PROMPT, splitReport } from './review.mjs';
+import { FOLLOW_UP_REVIEW_PROMPT, formatFollowUpReviewGuidance, REVIEW_PROMPT, splitReport } from './review.mjs';
 import { reminderKey, secondLookAbstention, SESSION_VERSION } from './saved-session.mjs';
 import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
 import { WITNESS_REPAIR_MS, createWitnessCheck } from './witness.mjs';
@@ -29,14 +29,14 @@ const ROLE_PROMPT = {
   review: REVIEW_PROMPT,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview }) {
   const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
     `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     protocol?.planning ? `After the plan is accepted, a reply without a tool call ends the task.` : `A reply without a tool call ends the task.`,
-    ROLE_PROMPT[role],
+    role === 'review' && repairReview ? FOLLOW_UP_REVIEW_PROMPT : ROLE_PROMPT[role],
     protocol?.instructions,
     startText,
   ].filter(Boolean).join('\n\n');
@@ -92,7 +92,7 @@ export async function runSession({
   role, task, cwd, repoPath = cwd, complete, repairComplete = complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
-  saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
+  repairReview = false, saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
   opinions = [], disabledRules = [], useUserConfig = false, verifierSearch = undefined,
 }) {
   if (saved) ({ task } = saved);
@@ -120,16 +120,21 @@ export async function runSession({
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
-  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs }) {
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, priorFindings, isFinalReviewPass }) {
+    const guidance = formatFollowUpReviewGuidance({ priorFindings, isFinalReviewPass });
     const parentRemainingMs = Math.max(0, remainingMs());
     const reviewWindowMs = typeof maxElapsedMs === 'number' && Number.isFinite(maxElapsedMs) && maxElapsedMs > 0
       ? Math.min(maxElapsedMs, parentRemainingMs)
       : parentRemainingMs;
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, stateDir, spend,
-      startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth,
+      startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
-      task: [task, reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`].filter(Boolean).join('\n\n'),
+      task: [
+        guidance,
+        task,
+        reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`,
+      ].filter(Boolean).join('\n\n'),
     });
     const decided = result.outcome === 'pass' || result.outcome === 'needs-fix';
     return {
@@ -173,7 +178,7 @@ export async function runSession({
       return null;
     },
   });
-  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol });
+  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview });
   let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
   const earlierTurns = saved?.turns ?? 0;
   let turn = earlierTurns;

@@ -255,6 +255,36 @@ test('a finding rejected with the words of the task finishes the build and is re
 });
 
 // node --test --test-name-pattern='summary-only' test/harness.test.mjs
+test('a summary-only blocker reaches the repair reviewer as one finding', async t => {
+  const rejection = { verdict: 'needs-fix', summary: 'Wrong operator.\nUse addition.', findings: [] };
+  const { complete, contexts } = scripted([fix('*'), text('Done.'), text(rejection), fix('+'), text('Fixed.'), text(PASS)]);
+  const result = await build(setup(t), complete);
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.match(contexts[5].messages[0].content, /^1\. Wrong operator\. Use addition\.$/m);
+});
+
+test('a mixed repair keeps the original finding number and omits rejected and advisory items', async t => {
+  const review = { ...REJECT, findings: [
+    { severity: 'blocking', summary: 'Rejected request' },
+    { severity: 'advisory', summary: 'Optional cleanup' },
+    ...REJECT.findings,
+  ] };
+  const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), REJECTION, text(PASS)]);
+  const result = await build(setup(t), complete);
+  assert.equal(result.outcome, 'finished', result.reason);
+  const prompt = contexts[5].messages[0].content;
+  assert.match(prompt, /^3\. \[add\.mjs:1\] multiplies$/m);
+  assert.doesNotMatch(prompt, /Rejected request|Optional cleanup/);
+});
+
+test('an advisory-only repair carries the finding the builder had to answer', async t => {
+  const review = { ...REJECT, findings: [{ severity: 'advisory', summary: 'Wrong sign' }] };
+  const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), text('Fixed.'), text(PASS)]);
+  const result = await build(setup(t), complete);
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.match(contexts[5].messages[0].content, /^1\. Wrong sign$/m);
+});
+
 test('a rejected summary-only review points to the reported finding', async t => {
   const { complete } = scripted([fix('+'), text('Done.'), text({ ...REJECT, findings: [] }), REJECTION]);
   const result = await build(setup(t), complete);
@@ -1183,6 +1213,9 @@ for (const [limit, passes] of [[0.75, 2], [0.60, 1]]) {
     } else {
       assert.equal(result.outcome, 'finished', result.reason);
       assert.equal(result.reviewed, true);
+      const prompt = reviewer.contexts[0].messages[0].content;
+      assert.match(prompt, /final review pass/);
+      assert.match(prompt, /multiplies/);
     }
   });
 }

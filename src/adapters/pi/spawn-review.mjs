@@ -7,7 +7,7 @@ import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcess
 import { clipFindingText, clipText, effectiveReviewVerdict, findingDetails } from './isolated-review.mjs';
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
-import { REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
+import { FOLLOW_UP_AUDIT_GUIDE, formatFollowUpReviewGuidance, INITIAL_REVIEW_BOUNDARY_GUIDE, REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
 import {
   SECOND_LOOK_MAX_CHARS, SECOND_LOOK_TIMEOUT_MS, extractInterfaceCone, formatSecondLookMessage, parseSecondLookPicks, specSections,
 } from '../../harness/second-look.mjs';
@@ -444,26 +444,23 @@ async function reviewOnce(params) {
     return { verdict: 'failed', findings: [], error: 'Missing builder model' };
   }
   const request = prompt === reviewBrief ? null : prompt;
+  const guidance = formatFollowUpReviewGuidance(params);
   const inputForModel = reviewer => [
-    task
+    !guidance && task
       ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
       : 'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
-    task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
-    REVIEW_AUDIT_GUIDE,
+    !guidance && task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
+    guidance ? FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
     params.shell && [
-      params.followUp
+      guidance
         ? 'Use bash in this disposable copy to verify that repaired behaviors work and confirm any suspected remaining defect with a concrete reproduction.'
         : 'Use bash in this disposable copy to verify a consequential requested behavior independently. Derive the expected public result from the request before looking at the tests.',
-      !params.followUp && resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
+      !guidance && resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
         'Choose a guarantee that must hold across inputs or configurations. Exercise it with a permitted non-default option that changes how the input is processed. Try an input whose representation changes along that path. Verify that the option took effect and compare the observable results.',
       'Run only a small reproduction or a specific affected test file or case. Never run the full suite, even if requested. Stay in this copy, use installed dependencies, avoid network access, and do not edit project files.',
       'Give the command and observed result. Treat a setup error, unavailable dependency or pre-existing failure as inconclusive. If no focused check is available, state the gap.',
     ].filter(Boolean).join(' '),
-    params.followUp && [
-      'Challenge the assumptions in the tests. For a key requirement, vary one condition the request allows, such as the caller, ordering, or number of concurrent operations. Trace the result through the implementation.',
-      'For each limit the change enforces, trace inputs just below, at, and just above the limit. Check both the reported value and the actual decision against the requirement, even if the test asserts only one.',
-      'Report a defect only if you can show how it violates the requirement.',
-    ].join(' '),
+    guidance || INITIAL_REVIEW_BOUNDARY_GUIDE,
     'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
     params.omittedLinks?.length &&
       `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
