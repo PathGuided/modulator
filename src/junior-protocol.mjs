@@ -8,7 +8,7 @@
 // Pure Node.js ESM, stdlib-only.
 
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { exitCodeProves, isCurrentDirectoryTool, parseShellCommand, splitShellCommand } from './shell-command.mjs';
 
 export const JUNIOR_PROTOCOL_SCHEMA_VERSION = 'pi-modulator-junior-protocol/v1';
@@ -365,18 +365,23 @@ function onlyChecksNodeSyntax(command, cwd) {
 
 // Only infer exclusions for one static invocation. Unknown flags can consume
 // the next word or change the arguments forwarded to the test binary.
-function literalGoRunFilter(command, cwd) {
-  if (typeof command !== 'string' || !command.includes('-run')) return null;
+function goTestSelection(command, cwd, observedCommands) {
+  if (typeof command !== 'string' || !command.includes('go')) return null;
   const segments = parseShellCommand(command, cwd)?.segments;
   if (segments?.length !== 1) return null;
   const [{ tokens, expands, dynamicPath, filters, masked }] = segments;
   if (expands || dynamicPath || filters.length || masked) return null;
   const start = tokens.findIndex(word => !/^[A-Za-z_]\w*=/.test(word));
   if (tokens[start] !== 'go' || tokens[start + 1] !== 'test') return null;
+  const packages = [];
   let filter;
   for (let i = start + 2; i < tokens.length; i++) {
     const arg = tokens[i];
-    if (!arg.startsWith('-') || /^-(?:race|v|json|short|failfast)$/.test(arg)) continue;
+    if (!arg.startsWith('-')) {
+      packages.push(arg);
+      continue;
+    }
+    if (/^-(?:race|v|json|short|failfast)$/.test(arg)) continue;
     if (/^-(?:count|timeout|mod|tags|p|parallel|vet)(?:=|$)/.test(arg)) {
       if (!arg.includes('=')) i++;
       continue;
@@ -385,7 +390,32 @@ function literalGoRunFilter(command, cwd) {
     filter = arg === '-run' ? tokens[++i] : arg.slice(5);
   }
   const parts = filter?.split('/');
-  return parts?.every(part => /^\^?[\w-]+\$?$/.test(part) || part === '^$') ? parts : null;
+  const run = parts?.every(part => /^\^?[\w-]+\$?$/.test(part) || part === '^$') ? parts : null;
+  // Import paths, file lists and other patterns need Go's own resolution.
+  const local = packages.length > 0 && packages.every(p => /^\.(?:\/[\w-]+)*(?:\/\.\.\.)?\/?$/.test(p));
+  // A cited segment can follow a directory change, e.g. cd app && go test .
+  // Its -run filter still applies, but the checkout root may not be its cwd.
+  const afterPrefix = local && Array.isArray(observedCommands) &&
+    commandMatchesObserved(command, observedCommands, { fromSegment: 1 });
+  return { run, packages: local && !afterPrefix ? packages : null };
+}
+
+function goPackagesExclude(packages, cwd, testFile) {
+  if (!packages) return false;
+  try {
+    const testDir = realpathSync(dirname(resolve(cwd, testFile)));
+    return packages.every(pattern => {
+      const base = pattern.replace(/\/\.\.\.\/?$/, '');
+      const dir = realpathSync(resolve(cwd, base));
+      const rel = relative(dir, testDir);
+      if (!rel) return false;
+      // A plain package selects only its own directory. A trailing /... includes descendants.
+      if (base === pattern) return true;
+      return isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep);
+    });
+  } catch {
+    return false;
+  }
 }
 
 function goRunExcludes(parts, name) {
@@ -404,7 +434,7 @@ function stripLeadingEnvAssignments(segment) {
   return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
 }
 
-function commandMatchesObserved(claimedCmd, observedCommands) {
+function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0 } = {}) {
   const claimed = stripLeadingEnvAssignments(claimedCmd.trim());
   if (!claimed) return false;
   for (const observed of observedCommands) {
@@ -414,7 +444,8 @@ function commandMatchesObserved(claimedCmd, observedCommands) {
     const command = observed.trim();
     const list = splitShellCommand(command);
     if (!list || list.nested || list.commands.some(({ operator }) => ['||', '|', '&'].includes(operator))) continue;
-    const start = list.commands.findLastIndex(({ operator }) => operator === ';' || operator === '\n') + 1;
+    const lastChain = list.commands.findLastIndex(({ operator }) => operator === ';' || operator === '\n') + 1;
+    const start = Math.max(fromSegment, lastChain);
     const matches = (start === 0 && stripLeadingEnvAssignments(command) === claimed) ||
       list.commands.slice(start).some(({ text }) => stripLeadingEnvAssignments(text) === claimed);
     // A successful exit or exec can also stop the list before the check.
@@ -434,7 +465,7 @@ function commandMatchesObserved(claimedCmd, observedCommands) {
  *   - when `cwd` and `matrixRows` are supplied, verify each matrix edge case maps to a real test file
  *     and test name on disk; when `observedPassingCommands` is supplied, verify `last_run_command`
  *     matches an observed passing command in this session. Reject Node syntax checks as proof
- *     of named tests and named Go cases excluded by a literal -run selector.
+ *     of named tests and named Go cases excluded by local packages or a literal -run selector.
  */
 export function checkProtocolArtifact(
   kind,
@@ -539,7 +570,7 @@ export function checkProtocolArtifact(
           return;
         }
         const validCases = new Set();
-        const goFilter = literalGoRunFilter(entry.last_run_command, cwd);
+        const selection = goTestSelection(entry.last_run_command, cwd, observedPassingCommands);
         for (let j = 0; j < claimed.length; j += 1) {
           const vc = claimed[j];
           const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
@@ -568,8 +599,12 @@ export function checkProtocolArtifact(
             issues.push(`requirement ${entry.req_id} verified_cases[${j}] test_name (${JSON.stringify(testName)}) was not found in ${testFile}`);
             continue;
           }
-          if (testFile.endsWith('_test.go') && goRunExcludes(goFilter, testName)) {
-            issues.push(`requirement ${entry.req_id} verified_cases[${j}] last_run_command -run filter (${goFilter.join('/')}) excludes ${testName}`);
+          if (testFile.endsWith('_test.go') && goPackagesExclude(selection?.packages, cwd, testFile)) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] last_run_command package selection excludes ${testFile}. Cite a passing command that includes its package`);
+            continue;
+          }
+          if (testFile.endsWith('_test.go') && goRunExcludes(selection?.run, testName)) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] last_run_command -run filter (${selection.run.join('/')}) excludes ${testName}`);
             continue;
           }
           validCases.add(normalizeCaseLabel(label));
