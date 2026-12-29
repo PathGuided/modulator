@@ -1,0 +1,107 @@
+{
+  "planHash": "7cd8592b4705980da0246063c828061362e6c110c3b4c4c3a83cc388838c49c8",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-compacted",
+      "marks": "PFFFFPPFFF",
+      "usd": 0.05687104,
+      "elapsedMs": 2327503
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "workbench-compaction-bridge",
+      "marks": "FFFPPFPPFP",
+      "usd": 0.05277326,
+      "elapsedMs": 2113094
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "workbench-compaction-and-falsifier",
+      "marks": "PPFPPPPFPP",
+      "usd": 0.05929201,
+      "elapsedMs": 2509578
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "stock-compacted": {
+        "passes": 3,
+        "total": 10,
+        "usd": 0.05687104,
+        "perPass": 0.01895701333333333,
+        "meanTurns": 24,
+        "meanElapsedMs": 232750.3,
+        "workspaceTestsOkCount": 7,
+        "hiddenOracleFailedCount": 5,
+        "unfinishedCount": 10,
+        "finishedPasses": 0,
+        "diffInspections": 19,
+        "workbenchUsedEpisodes": 0,
+        "workbenchRuns": 0,
+        "workbenchRunsPostCompact": 0,
+        "workbenchExecFiles": 0,
+        "workbenchEmpiricalFiles": 0,
+        "workbenchProseFiles": 0,
+        "workbenchProbeFailures": 0,
+        "episodesEditedAfterWorkbenchFailure": 0,
+        "outputTokens": 336559
+      },
+      "workbench-compaction-bridge": {
+        "passes": 5,
+        "total": 10,
+        "usd": 0.05277326,
+        "perPass": 0.010554652000000001,
+        "meanTurns": 24,
+        "meanElapsedMs": 211309.4,
+        "workspaceTestsOkCount": 9,
+        "hiddenOracleFailedCount": 5,
+        "unfinishedCount": 10,
+        "finishedPasses": 0,
+        "diffInspections": 15,
+        "workbenchUsedEpisodes": 10,
+        "workbenchRuns": 46,
+        "workbenchRunsPostCompact": 40,
+        "workbenchExecFiles": 20,
+        "workbenchEmpiricalFiles": 0,
+        "workbenchProseFiles": 0,
+        "workbenchProbeFailures": 28,
+        "episodesEditedAfterWorkbenchFailure": 7,
+        "outputTokens": 294531
+      },
+      "workbench-compaction-and-falsifier": {
+        "passes": 8,
+        "total": 10,
+        "usd": 0.05929201,
+        "perPass": 0.00741150125,
+        "meanTurns": 23.7,
+        "meanElapsedMs": 250957.8,
+        "workspaceTestsOkCount": 10,
+        "hiddenOracleFailedCount": 2,
+        "unfinishedCount": 9,
+        "finishedPasses": 1,
+        "diffInspections": 16,
+        "workbenchUsedEpisodes": 10,
+        "workbenchRuns": 41,
+        "workbenchRunsPostCompact": 40,
+        "workbenchExecFiles": 15,
+        "workbenchEmpiricalFiles": 75,
+        "workbenchProseFiles": 0,
+        "workbenchProbeFailures": 19,
+        "episodesEditedAfterWorkbenchFailure": 4,
+        "outputTokens": 345706
+      },
+      "primaryGains": 5,
+      "primaryLosses": 0,
+      "primaryNetGains": 5,
+      "extraUsdPerAttempt": 0.00024209700000000015,
+      "extraMeanMs": 18207.5,
+      "decision": "advance",
+      "finding": "10-task multi-subsystem passes: 3/10 (stock-compacted), 5/10 (workbench-compaction-bridge), 8/10 (workbench-compaction-and-falsifier). Primary (workbench-compaction-and-falsifier vs stock-compacted): +5/-0 (net 5), +$0.0002/attempt, workbench used in 10/10 episodes (4 had source edits after a failed workbench command).",
+      "next": "Advance for cross-model transfer / runtime promotion."
+    }
+  },
+  "finding": "Evaluated hy41-flash-compaction-workbench across 30 live multi-turn episodes (stock-compacted, workbench-compaction-bridge, workbench-compaction-and-falsifier).",
+  "next": "Validate winning mechanism on transfer model and real open-source tasks before runtime promotion."
+}

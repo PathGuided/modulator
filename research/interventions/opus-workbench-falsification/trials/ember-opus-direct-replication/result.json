@@ -70,7 +70,7 @@
         "meanTurns": 16.6,
         "meanElapsedMs": 105871.2,
         "workspaceTestsOkCount": 10,
-        "hiddenOracleFailedCount": 0,
+        "hiddenOracleFailedCount": 1,
         "unfinishedCount": 5,
         "finishedPasses": 5,
         "diffInspections": 12,

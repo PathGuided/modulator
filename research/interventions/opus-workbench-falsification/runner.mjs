@@ -14,9 +14,15 @@ const execFileAsync = promisify(execFile);
 export function turnLimit(arm) {
   return ARM_CONFIGS[arm].compactAtTurn ? 24 : 20;
 }
-const SHELL_TIMEOUT_MS = 15_000;
+const SHELL_TIMEOUT_MS = 30_000;
 const API_TIMEOUT_MS = 180_000;
 const MAX_OUTPUT_CHARS = 16_000;
+const TOOLCHAIN_PATH = [
+  `${process.env.HOME ?? ''}/.cargo/bin`,
+  '/opt/homebrew/bin',
+  '/usr/local/bin',
+  process.env.PATH ?? '/usr/bin:/bin',
+].filter(Boolean).join(':');
 
 // Official DeepSeek peak pricing ($/1M tokens) from docs/current-pinned-providers.md
 const DS_MISS_PER_M = 0.30;
@@ -171,11 +177,15 @@ function truncateText(text, max = MAX_OUTPUT_CHARS) {
 
 async function callModel({ model, messages, tools, auth, effort = 'high' }) {
   const isDeepSeek = model === 'deepseek/deepseek-flash';
+  const isHy = model === 'tencent/hy4.1-flash';
   const url = isDeepSeek
     ? 'https://api.deepseek.com/chat/completions'
     : 'https://openrouter.ai/api/v1/chat/completions';
   const key = isDeepSeek ? auth.deepseekKey : auth.openrouterKey;
   if (!key) throw new Error(`Missing API key for ${model}`);
+
+  const orPin = isHy ? 'tencent/fp8' : 'meta';
+  const expectedOrProvider = isHy ? 'Tencent' : 'Meta';
 
   const body = isDeepSeek
     ? {
@@ -188,7 +198,7 @@ async function callModel({ model, messages, tools, auth, effort = 'high' }) {
       }
     : {
         model,
-        provider: { only: ['meta'], allow_fallbacks: false },
+        provider: { only: [orPin], allow_fallbacks: false },
         reasoning: { effort },
         temperature: 0.2,
         max_tokens: 32768,
@@ -225,8 +235,8 @@ async function callModel({ model, messages, tools, auth, effort = 'high' }) {
         }
         throw lastErr;
       }
-      if (!isDeepSeek && data.provider !== 'Meta') {
-        throw new Error(`Provider route mismatch: expected Meta, got ${data.provider}`);
+      if (!isDeepSeek && data.provider !== expectedOrProvider) {
+        throw new Error(`Provider route mismatch: expected ${expectedOrProvider}, got ${data.provider}`);
       }
       const choice = data.choices[0];
       const usage = data.usage ?? {};
@@ -248,7 +258,7 @@ async function callModel({ model, messages, tools, auth, effort = 'high' }) {
         message: choice.message,
         finishReason: choice.finish_reason,
         callMeta: {
-          pin: isDeepSeek ? 'deepseek/official' : 'meta',
+          pin: isDeepSeek ? 'deepseek/official' : orPin,
           provider: isDeepSeek ? 'DeepSeek' : data.provider,
           returnedModel: data.model ?? model,
           input: usage.prompt_tokens ?? 0,
@@ -271,8 +281,26 @@ async function callModel({ model, messages, tools, auth, effort = 'high' }) {
   throw lastErr;
 }
 
-const RE_TEST_CMD = /\b(?:node\s+--test|npm\s+test|npm\s+run\s+test)\b/;
+const RE_TEST_CMD = /\b(?:node\s+--test|npm\s+test|npm\s+run\s+test|python3?\s+-m\s+unittest|pytest|go\s+test|cargo\s+test)\b/;
 const RE_DIFF_CMD = /\bgit\s+(?:diff|status)\b/;
+
+function isProdSource(rel) {
+  if (/(?:^|\/)tests?\/|_test\.go$|test_[^/]+\.py$/i.test(rel)) return false;
+  return /\.(?:mjs|js|cjs|ts|tsx|py|go|rs)$/.test(rel);
+}
+
+function runtimeDescriptor(task) {
+  switch (task.language) {
+    case 'python':
+      return { env: 'Python 3', testHint: '`python3 -m unittest discover -s tests`' };
+    case 'go':
+      return { env: 'Go', testHint: '`go test -race ./...`' };
+    case 'rust':
+      return { env: 'Rust (Cargo, offline, zero external crates)', testHint: '`cargo test`' };
+    default:
+      return { env: 'Node.js v24 ESM', testHint: '`node --test`' };
+  }
+}
 
 async function runEpisode({ job, auth, effort = 'high' }) {
   const task = TASK_BY_ID.get(job.task);
@@ -319,9 +347,10 @@ async function runEpisode({ job, auth, effort = 'high' }) {
     await initGitRepo(workspaceDir);
 
     const extraSystem = armCfg.systemAppend({ workbenchDir, workspaceDir, task });
+    const rt = runtimeDescriptor(task);
     const systemPrompt = [
-      'You are an expert software engineer working in a real Node.js v24 ESM git repository.',
-      'Use the provided tools to explore the repository, implement all requirements cleanly, verify your work with `node --test`, and call `finish` when ready.',
+      `You are an expert software engineer working in a real ${rt.env} git repository.`,
+      `Use the provided tools to explore the repository, implement all requirements cleanly, verify your work with ${rt.testHint}, and call \`finish\` when ready.`,
       'Do not modify protected baseline test files.',
       extraSystem,
     ].filter(Boolean).join('\n\n');
@@ -465,7 +494,7 @@ async function runEpisode({ job, auth, effort = 'high' }) {
               } else {
                 const next = cur.slice(0, idx) + args.newText + cur.slice(idx + args.oldText.length);
                 writeFileSync(target.abs, next, 'utf8');
-                if (!target.inWorkbench && target.rel.startsWith('src/')) {
+                if (!target.inWorkbench && isProdSource(target.rel)) {
                   state.prodEdits++;
                   if (state.sawWorkbenchFailure) state.editsAfterWorkbenchFailure++;
                 }
@@ -485,7 +514,7 @@ async function runEpisode({ job, auth, effort = 'high' }) {
             try {
               mkdirSync(dirname(target.abs), { recursive: true });
               writeFileSync(target.abs, String(args.content ?? ''), 'utf8');
-              if (!target.inWorkbench && target.rel.startsWith('src/')) {
+              if (!target.inWorkbench && isProdSource(target.rel)) {
                 state.prodEdits++;
                 if (state.sawWorkbenchFailure) state.editsAfterWorkbenchFailure++;
               }
@@ -508,13 +537,15 @@ async function runEpisode({ job, auth, effort = 'high' }) {
           }
 
           const env = {
-            PATH: process.env.PATH ?? '/usr/bin:/bin',
-            HOME: workspaceDir,
+            PATH: TOOLCHAIN_PATH,
+            HOME: process.env.HOME ?? workspaceDir,
             TMPDIR: workbenchDir ?? tmpdir(),
             NO_COLOR: '1',
             FORCE_COLOR: '0',
             NODE_NO_WARNINGS: '1',
-            ...(workbenchDir ? { WORKBENCH: workbenchDir } : {}),
+            CARGO_NET_OFFLINE: 'true',
+            GOPROXY: 'off',
+            ...(workbenchDir ? { WORKBENCH: workbenchDir, MODULATOR_WORKBENCH: workbenchDir } : {}),
           };
           let exitCode = 0;
           let combined = '';
@@ -648,8 +679,8 @@ async function runEpisode({ job, auth, effort = 'high' }) {
         finishHoldFired: state.finishHoldFired,
       },
       call: {
-        pin: job.model === 'deepseek/deepseek-flash' ? 'deepseek/official' : 'meta',
-        provider: job.model === 'deepseek/deepseek-flash' ? 'DeepSeek' : 'Meta',
+        pin: job.model === 'deepseek/deepseek-flash' ? 'deepseek/official' : job.model === 'tencent/hy4.1-flash' ? 'tencent/fp8' : 'meta',
+        provider: job.model === 'deepseek/deepseek-flash' ? 'DeepSeek' : job.model === 'tencent/hy4.1-flash' ? 'Tencent' : 'Meta',
         input: totalIn,
         cached: totalCached,
         output: totalOut,

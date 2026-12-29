@@ -8,6 +8,7 @@ import { readTrialJson } from './tasks.mjs';
 export const EXPECTED_PINS = {
   'meta/muse-ember-1.1': { pin: 'meta', provider: 'Meta' },
   'deepseek/deepseek-flash': { pin: 'deepseek/official', provider: 'DeepSeek' },
+  'tencent/hy4.1-flash': { pin: 'tencent/fp8', provider: 'Tencent' },
 };
 
 export function analyzeTrial(trialId, { write = false } = {}) {
@@ -43,7 +44,8 @@ export function analyzeTrial(trialId, { write = false } = {}) {
         meanTurns: rows.reduce((s, r) => s + (r.turnsUsed ?? 0), 0) / rows.length,
         meanElapsedMs: elapsedMs / rows.length,
         workspaceTestsOkCount: rows.filter((r) => r.workspaceTestsOk).length,
-        hiddenOracleFailedCount: rows.filter((r) => r.failureKind === 'hidden_oracle_failed').length,
+        // An unfinished episode can fail either or both checks under a single turn-cap label.
+        hiddenOracleFailedCount: rows.filter((r) => r.oracleOk === false).length,
         unfinishedCount: rows.filter((r) => !r.finished).length,
         finishedPasses: rows.filter((r) => r.finished && r.mark === 'P').length,
         diffInspections: rows.reduce((s, r) => s + (r.telemetry?.diffInspections ?? 0), 0),
@@ -96,7 +98,7 @@ export function analyzeTrial(trialId, { write = false } = {}) {
       extraUsdPerAttempt,
       extraMeanMs,
       decision,
-      finding: `10-task multi-subsystem passes: ${armSummary}. Primary (${treatArm} vs ${baseArm}): +${gains}/-${losses} (net ${gains - losses}), ${sign}$${extraUsdPerAttempt.toFixed(4)}/attempt, workbench used in ${tStat.workbenchUsedEpisodes}/${tStat.total} episodes (${tStat.episodesEditedAfterWorkbenchFailure} had source edits after a failed workbench command).`,
+      finding: `${plan.tasks.length}-task multi-subsystem passes: ${armSummary}. Primary (${treatArm} vs ${baseArm}): +${gains}/-${losses} (net ${gains - losses}), ${sign}$${extraUsdPerAttempt.toFixed(4)}/attempt, workbench used in ${tStat.workbenchUsedEpisodes}/${tStat.total} episodes (${tStat.episodesEditedAfterWorkbenchFailure} had source edits after a failed workbench command).`,
       next: decision === 'advance'
         ? 'Advance for cross-model transfer / runtime promotion.'
         : decision === 'retire'
@@ -127,6 +129,8 @@ export const ALL_TRIAL_IDS = [
   'ember-hard-workhorse-translated',
   'compaction-workbench-bridge',
   'ember-compaction-workbench-replication',
+  'polyglot-workbench-compaction',
+  'hy41-flash-compaction-workbench',
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {

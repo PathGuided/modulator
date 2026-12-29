@@ -6,8 +6,9 @@ import { dirname, join, normalize } from 'node:path';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-const TEST_TIMEOUT_MS = 12_000;
-const ORACLE_TIMEOUT_MS = 12_000;
+const TEST_TIMEOUT_MS = 30_000;
+const ORACLE_TIMEOUT_MS = 30_000;
+const TOOLCHAIN_PATH = `${process.env.HOME ?? ''}/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:${process.env.PATH ?? '/usr/bin:/bin'}`;
 
 export function sha256(text) {
   return createHash('sha256').update(String(text)).digest('hex');
@@ -66,23 +67,26 @@ export async function gradeWorkspace(task, workspaceDir) {
   }
 
   const cleanEnv = {
-    PATH: process.env.PATH ?? '/usr/bin:/bin',
-    HOME: workspaceDir,
+    PATH: TOOLCHAIN_PATH,
+    HOME: process.env.HOME ?? workspaceDir,
     TMPDIR: tmpdir(),
     NO_COLOR: '1',
     FORCE_COLOR: '0',
     NODE_NO_WARNINGS: '1',
+    CARGO_NET_OFFLINE: 'true',
+    GOPROXY: 'off',
   };
 
-  // 2. Run workspace tests (node --test)
+  // 2. Run workspace tests (language-aware: node --test, python3 -m unittest, go test, cargo test)
+  const [testBin, ...testArgs] = task.testCmd ?? [process.execPath, '--test'];
   let workspaceTestsOk = false;
   let workspaceTestOutput = '';
   try {
-    const { stdout, stderr } = await execFileAsync(process.execPath, ['--test'], {
+    const { stdout, stderr } = await execFileAsync(testBin, testArgs, {
       cwd: workspaceDir,
       env: cleanEnv,
       timeout: TEST_TIMEOUT_MS,
-      maxBuffer: 2 * 1024 * 1024,
+      maxBuffer: 4 * 1024 * 1024,
     });
     workspaceTestsOk = true;
     workspaceTestOutput = `${stdout}\n${stderr}`.trim().slice(0, 1000);
@@ -92,16 +96,19 @@ export async function gradeWorkspace(task, workspaceDir) {
   }
 
   // 3. Run independent hidden oracle in a temporary file placed ONLY during grading and cleaned up
-  const oracleFile = join(workspaceDir, `.hidden-oracle-${process.pid}-${Date.now()}.mjs`);
+  const oracleRel = task.oracleFile ?? `.hidden-oracle-${process.pid}-${Date.now()}.mjs`;
+  const oracleFile = join(workspaceDir, oracleRel);
+  const [oracleBin, ...oracleArgs] = task.oracleCmd ?? [process.execPath, oracleFile];
   let oracleOk = false;
   let oracleOutput = '';
   try {
+    mkdirSync(dirname(oracleFile), { recursive: true });
     writeFileSync(oracleFile, task.oracle, 'utf8');
-    const { stdout, stderr } = await execFileAsync(process.execPath, [oracleFile], {
+    const { stdout, stderr } = await execFileAsync(oracleBin, oracleArgs, {
       cwd: workspaceDir,
       env: cleanEnv,
       timeout: ORACLE_TIMEOUT_MS,
-      maxBuffer: 2 * 1024 * 1024,
+      maxBuffer: 4 * 1024 * 1024,
     });
     oracleOutput = `${stdout}\n${stderr}`.trim().slice(0, 1500);
     oracleOk = stdout.includes('ORACLE_OK');
