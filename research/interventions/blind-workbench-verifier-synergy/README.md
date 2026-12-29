@@ -17,10 +17,10 @@ We ran three pre-registered `2x2` factorial trials (`120` live multi-turn episod
 
 ## Which concept might explain the failure?
 
-Three software-engineering and cognitive-systems results govern the `2x2` interaction between external scratch memory (`$WORKBENCH`) and same-model blind Turn-0 executable verification:
+Two hypotheses motivated the study.
 
 1. **Externalized Epistemic Action ([Andy Clark & David Chalmers, *The Extended Mind*, *Analysis* 58(1), 1998](https://doi.org/10.1093/analys/58.1.7); Kirsh & Maglio 1994):** Providing a dedicated, git-clean `$WORKBENCH` (`write_workbench_file` + `run_workbench_probe`) lets a `happy_path_prolific` sprinter execute disposable falsification probes in 1–2 turns without fighting protected repository test files or polluting `git status`.
-2. **Correlated Failure & Boundary Variance in Same-Model N-Version V&V ([John C. Knight & Nancy G. Leveson, *An Experimental Evaluation of the Assumption of Independence in Multiversion Programming*, *IEEE TSE* SE-12(1), 1986](https://doi.org/10.1109/TSE.1986.6312924); IEEE Std 1012 IV&V):** Two independent sessions of the *same* workhorse model reading the same specification only produce net rescues when (a) the builder failed to test an explicit clause that the blind session happened to probe, **and** (b) the specification contains zero off-by-one boundary ambiguity between the two sessions. Because a positive control (`PROBE_MODE=positive`) only validates happy-path activation—not boundary interpretation (`>= 16` vs `> 16` hops)—a same-model blind probe can occasionally lock a compliant builder into an irreconcilable boundary dispute.
+2. **Correlated Failure & Boundary Variance in Same-Model N-Version V&V ([John C. Knight & Nancy G. Leveson, *An Experimental Evaluation of the Assumption of Independence in Multiversion Programming*, *IEEE TSE* SE-12(1), 1986](https://doi.org/10.1109/TSE.1986.6312924); IEEE Std 1012 IV&V):** A blind verifier might catch a clause the builder missed. Both sessions could also share a blind spot or interpret a boundary differently. Passing a positive control establishes that the happy path ran successfully. It leaves the target probe’s interpretation of the specification untested.
 
 ## What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -62,8 +62,8 @@ Every trial crosses two binary factors (`$WORKBENCH` $\times$ `Blind Turn-0 Spec
 | **Trial 2 (`Ember`, `<=28`t de-hinted)** | | | | | | | | |
 | `stock-build-loop` | `6/10` | `3` (`2` turn-cap, `1` `I`) + `1` failing test | `18.1` | `245,076` | `0` | `0` (`0/10`) | — | `$0.0164` |
 | `workbench-self-falsifier` | **`10/10`** | **`0`** | **`11.6`** | **`215,437`** (`-12.1%`) | `0` | `21` (**`10/10`**) | — | **`$0.0083`** (`0.51x`) |
-| `blind-intake-spec-verifier` | `7/10` | `3` (`2` turn-cap, `1` `C`) | `14.6` | `214,319` | `63,537` | `0` (`0/10`) | `23 / 1 / 0` (`1/1` rescued!) | `$0.0156` |
-| `workbench-plus-blind-verifier` | **`8/10`** | `2` (`1` turn-cap, `1` `C`) | **`11.5`** | **`199,568`** (`-18.6%`) | `61,470` | `23` (`9/10`) | `28 / 1 / 0` (`0/1` rescued) | `$0.0129` (`0.78x`) |
+| `blind-intake-spec-verifier` | `7/10` | `3` (`2` turn-cap, `1` `C`) | `14.6` | `214,319` | `63,537` | `0` (`0/10`) | `23 / 1 / 0` (passed after hold) | `$0.0156` |
+| `workbench-plus-blind-verifier` | **`8/10`** | `2` (`1` turn-cap, `1` `C`) | **`11.5`** | **`199,568`** (`-18.6%`) | `61,470` | `23` (`9/10`) | `28 / 1 / 0` (turn cap after hold) | `$0.0129` (`0.78x`) |
 | **Trial 3 (`DeepSeek`, `<=28`t de-hinted)** | | | | | | | | |
 | `stock-build-loop` | **`9/10`** | `1` (`1` `C`) | `13.2` | `152,489` | `0` | `0` (`0/10`) | — | **`$0.0230`** |
 | `workbench-self-falsifier` | **`9/10`** | `1` (`1` `C`) | `15.7` | `180,959` | `0` | `38` (`9/10`) | — | `$0.0272` |
@@ -74,16 +74,25 @@ Every trial crosses two binary factors (`$WORKBENCH` $\times$ `Blind Turn-0 Spec
 
 ## Key Mechanism Findings & Runtime Implications
 
-1. **PR `#904` / `#905` (`workbench-self-falsifier`) is a dominant `$0-LLM` breakthrough on Muse Ember 1.1 (`19/20 = 95%` vs `11/20 = 55%` stock, `0` losses, `-50%` cost/pass):**
-   - Beyond its originally designed compaction-memory role, giving `happy_path_prolific` Muse Ember 1.1 an external `$WORKBENCH` (`10/10` adoption in both trials) eliminates workspace test-suite editing churn: mean build turns fell from `18.1 -> 11.6` in Trial 2 (`15.0 -> 12.5` in Trial 1), builder output tokens fell by `12%`, and pass rate rose from `5/10 -> 9/10` (Trial 1) and `6/10 -> 10/10` (Trial 2).
-   - On `thorough_verifier` marathoner `deepseek/deepseek-flash` (Trial 3), `stock-build-loop` already passed `9/10` (`152k` tokens, `$0.2069`) while `workbench-self-falsifier` passed the exact same `9/10` at `+18.7%` builder tokens (`181k`, `$0.2450`) — directly confirming `src/config/builtin-guards.mjs`'s trait gate (`traits: { selfTestDiscipline: ['happy_path_prolific'] }`, enabled on Ember and off on DeepSeek/HY4.1).
-2. **Why `workbench-plus-blind-verifier` advanced vs. stock on Ember (`5/10 -> 8/10` and `6/10 -> 8/10`) yet showed sub-additive interaction (`0.0 pp` and `-30.0 pp`) relative to `$WORKBENCH` alone (`9/10` and `10/10`):**
-   - **5-gate admissibility discipline held false positives near zero:** Across `123` evaluated blind probes (`33` in Trial 1, `53` in Trial 2, `39` in Trial 3), `120` verified clean, `1` was cleanly discarded by `inactive_positive_control`, and `2` fired `verified_hold`s.
-   - **Without `$WORKBENCH` (`blind-intake-spec-verifier` alone in Trial 2, `6/10 -> 7/10`),** the blind `F0` hold (`revoke-frees-seat-and-claim` on `dehinted-tenant-seat-release-reinvite`) genuinely caught and rescued a seat-revocation defect to pass.
-   - **With `$WORKBENCH` already active (`10/10`),** PR `#905`'s post-green diff/sibling/corpus mirror already prompted Ember to catch its own defects in `$WORKBENCH`, leaving zero remaining defects for a same-model blind verifier to rescue—while on `dehinted-git-oid-tag-peeler`, a same-model blind probe (`probe3-multi-hop-dangling-and-hop-limit`) clashed with the builder over an off-by-one hop-count interpretation (`>= 16` vs `> 16`), causing 10 `$WORKBENCH` replay attempts until the 28-turn cap (`10/10 -> 8/10` together with one stochastic single-turn `length_cutoff`).
-3. **Runtime decision before benchmarking:**
-   - **Keep `spec-verifier` opt-in (`PI_MODULATOR_AB_VERIFIER`)** rather than enabling same-model blind Turn-0 verification by default (avoiding `+48%`–`+82%` token/cost overhead on DeepSeek and same-model boundary interference on Ember, while reserving `spec-verifier` for cross-model/stronger-oracle experiments).
-   - **Harden `workbench-compaction-bridge` + `caller-frame-mutation-guard` + `cross-clause-reuse-check` synergy in runtime (`src/adapters/pi/`):** Ensure Pi's checkout boundary (`defaultSafetyApprovalCheck`) permits native `write`/`edit`/`read`/`ls`/`find`/`grep` tools inside active `$WORKBENCH` without triggering false `rothermel-verify` holds or `missing_observations`, and isolate `MODULATOR_STATE_DIR` scratch workbenches per benchmark run.
+### Workbench results
+
+On Ember, the workbench alone passed 19 of 20 episodes across the two trials, compared with 11 of 20 on stock. Every stock pass also passed with the workbench. The builder used the workbench in all 20 episodes. Cost per pass fell by about half and builder output tokens fell by 12%. Mean build turns fell from 15.0 to 12.5 in Trial 1 and from 18.1 to 11.6 in Trial 2. Less time spent editing repository tests could explain part of the reduction, but the records do not count test edits separately.
+
+On DeepSeek, stock and the workbench alone passed the same nine tasks out of ten. The workbench used 18.7% more builder output tokens and cost $0.2450 compared with $0.2069 for stock. These results are consistent with limiting the workbench reminder to `happy_path_prolific` builders in `src/config/builtin-guards.mjs`. The study covers only two models.
+
+### What the blind verifier added
+
+The combined arm met the criteria to advance against stock in both Ember trials. It passed eight tasks in each, compared with nine and ten for the workbench alone. The interaction was additive in Trial 1 (0 percentage points) and sub-additive in Trial 2 (−30 percentage points).
+
+The three trials recorded **125 probe evaluations** (33, 53 and 39 respectively). Of these, 122 returned `verified_clean`, one returned `inactive_positive_control` and two returned `verified_hold`. Both holds appear in the [Trial 2 observations](trials/ember-dehinted-synergy/observations.json).
+
+- Without the workbench, `revoke-frees-seat-and-claim` held the seat-revocation task. The episode later passed. Stock also passed that task. The scorecard counts a pass after a hold as `blindRescuedAfterHold`. The observations lack an independent verdict on the pre-hold implementation, so we cannot tell whether the hold corrected a defect or estimate the false-positive rate.
+- With the workbench, `probe3-multi-hop-dangling-and-hop-limit` held the tag-peeling task. The episode reached the 28-turn cap and recorded ten workbench runs in total. A disagreement about the 16-hop limit is one possible explanation. The records do not identify which scripts ran or how many times the builder replayed the failing probe.
+
+### Runtime recommendations
+
+- **Keep `spec-verifier` opt-in (`PI_MODULATOR_AB_VERIFIER`).** On DeepSeek, the verifier alone cost 48% more than stock and the combined arm cost 82% more. Neither improved the pass count. A future trial could test a verifier from another model family.
+- **Harden `workbench-compaction-bridge` + `caller-frame-mutation-guard` + `cross-clause-reuse-check` synergy in runtime (`src/adapters/pi/`):** Ensure Pi's checkout boundary (`defaultSafetyApprovalCheck`) permits native `write`/`edit`/`read`/`ls`/`find`/`grep` tools inside active `$WORKBENCH` without triggering false `rothermel-verify` holds or `missing_observations`, and isolate `MODULATOR_STATE_DIR` scratch workbenches per benchmark run.
 
 ## Reproduction
 
