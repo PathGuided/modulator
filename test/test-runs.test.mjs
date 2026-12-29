@@ -155,6 +155,7 @@ test('rothermel-verify and nonvacuous-test-guard recognize python -m unittest ru
   assert.deepEqual(classifyVerifiedTestsFromCommand('python3 -m unittest'), {
     isTestRun: true,
     isFullSuite: true,
+    fullSuites: ['unittest'],
     testPaths: [],
   });
   assert.deepEqual(classifyVerifiedTestsFromCommand('uv run python -m unittest tests/test_alpha.py'), {
@@ -195,6 +196,32 @@ test('an empty unittest run cannot clear an affected downstream test', async t =
   const result = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
   assert.equal(result.refused, true);
   assert.match(result.reason, /app\.test\.mjs/);
+});
+
+// node --test --test-name-pattern='Node suite' test/test-runs.test.mjs
+test('a full Node suite leaves affected Python tests pending until pytest runs', async t => {
+  const cwd = repo(t);
+  writeFileSync(join(cwd, 'parser.py'), 'value = 2\n');
+  writeFileSync(join(cwd, 'test_parser.py'), 'from parser import value\ndef test_value(): assert value == 2\n');
+  execFileSync('git', ['add', 'parser.py', 'test_parser.py'], { cwd });
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, registry, allowReviewCalls: false });
+  const engine = createEngine({ registry, capabilities: adapter.getCapabilities() });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  const finishAfter = async command => {
+    await controller.onSessionStart({ model: 'deepseek/deepseek-v4.1-flash' }, { cwd });
+    await controller.onToolResult({ toolName: 'edit', input: { path: 'parser.py' }, isError: false, content: [] });
+    await controller.onToolResult({
+      toolName: 'bash', input: { command }, isError: false, exitCode: 0,
+      content: [{ type: 'text', text: PASSED + (command.includes('pytest') ? '\n1 passed in 0.01s' : '') }],
+    });
+    return controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+  };
+  const pending = await finishAfter('node --test');
+  assert.equal(pending.refused, true);
+  assert.match(pending.reason, /test_parser\.py/);
+  assert.equal((await finishAfter('node --test && pytest')).accepted, true);
+  assert.equal((await finishAfter('node --test && pytest test_parser.py')).accepted, true);
 });
 
 // node --test --test-name-pattern='pytest project aliases' test/test-runs.test.mjs

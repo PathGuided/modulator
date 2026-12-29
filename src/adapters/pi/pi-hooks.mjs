@@ -2139,8 +2139,10 @@ export function createPiHookController({
             if (snap != null) rothermelLastCheckedContent.set(rel, snap);
           }
           rothermelEditedSinceCheck.clear();
-          if (cls.isFullSuite) rothermelVerifiedTests.add('__FULL__');
-          else for (const tp of cls.testPaths) rothermelVerifiedTests.add(tp);
+          for (const tool of cls.fullSuites ?? []) {
+            rothermelVerifiedTests.add(tool === 'pytest' || tool === 'unittest' ? '__PYTHON_FULL__' : '__FULL__');
+          }
+          for (const tp of cls.testPaths) rothermelVerifiedTests.add(tp);
         }
       }
     }

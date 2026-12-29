@@ -296,7 +296,7 @@ export function buildWorkbenchFalsificationNote({ cwd, workbenchDir, phase = 'gr
   if (mirror) lines.push(mirror);
   if (includeManifest && inventory) lines.push(inventory);
   lines.push(
-    `Action: re-read every clause in the task specification verbatim, then write/run ONE standalone disproving probe ${targetHint} exercising the hardest untried cases (real fixture/corpus files if present, adversarial multi-step/rollback/error reuse, observable resource/timer/listener cleanup, or cross-module parity across untouched sibling files). Fix any discrepancy and re-run tests.`,
+    `Action: re-read every clause in the task specification verbatim, then write/run ONE standalone disproving probe ${targetHint} exercising the hardest untried cases (real fixture/corpus files if present, adversarial multi-step/rollback/error reuse, observable resource/timer/listener cleanup, or cross-module parity across untouched sibling files). External workbench probes complement — never replace — the repository's own regression tests: run existing unit test suites covering every edited module and subsystem, fix any discrepancy, and re-verify.`,
   );
 
   return {
