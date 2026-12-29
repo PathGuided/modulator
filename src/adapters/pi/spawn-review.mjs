@@ -3,6 +3,7 @@
 // fixed Git query instead of an arbitrary shell. The second look runs in this process too. Only the witness
 // check of dsh and Claude Code still starts `pi`, through `runPiOnce`.
 import { spawn } from 'node:child_process';
+import { limitTo } from './deadline.mjs';
 import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { startSubsessionWatchdog } from './subsession-watchdog.mjs';
 import { clipFindingText, clipText, effectiveReviewVerdict, findingDetails } from './isolated-review.mjs';
@@ -690,34 +691,36 @@ export async function runPiSecondLook({
   const finiteCaps = [timeoutMs, remainingMs].filter(v => typeof v === 'number' && Number.isFinite(v));
   const capMs = finiteCaps.length ? Math.floor(Math.min(...finiteCaps)) : null;
   if (capMs !== null && !(capMs > 0)) return { skipped: 'the time limit was reached' };
-  const timeout = capMs !== null ? AbortSignal.timeout(capMs) : null;
-  const limit = [signal, timeout].filter(Boolean);
-  const activeLimit = limit.length > 1 ? AbortSignal.any(limit) : (limit[0] ?? new AbortController().signal);
-  const stopped = () => signal?.aborted ? 'it was cancelled' : `it took more than ${capMs} ms`;
-
-  let request;
+  const { limit: activeLimit, cancel } = limitTo(capMs, signal);
   try {
-    activeLimit.throwIfAborted();
-    const diff = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: activeLimit });
-    if (!diff.trim()) return { skipped: 'there is no change to look at' };
-    const interfaceCone = extractInterfaceCone(root, diff, { disabledRules });
-    request = secondLookPrompt({ spec, task, diff, interfaceCone });
-  } catch (error) {
-    return { skipped: activeLimit.aborted ? stopped() : error.message };
-  }
+    const stopped = () => signal?.aborted ? 'it was cancelled' : `it took more than ${capMs} ms`;
 
-  let picks = null;
-  // A session without tools keeps Pi's system prompt and retries a failed request.
-  const { error, usage } = await runOnHost(host, model, {
-    cwd: root, thinking, tools: [], input: request.prompt, signal: activeLimit,
-    onMessage(message) {
-      if (message?.role === 'assistant') picks = parseSecondLookPicks(message, request.mode);
-    },
-  });
-  const spent = usage ? { usage } : {};
-  if (activeLimit.aborted) return { skipped: stopped(), ...spent };
-  if (picks === null && error) return { skipped: `the request failed: ${error}`, ...spent };
-  if (picks === null) return { skipped: `the reply named no ${request.mode}`, ...spent };
-  if (picks.length === 0) return { model, mode: request.mode, picks: [], abstained: true, ...spent };
-  return { model, mode: request.mode, picks, message: formatSecondLookMessage({ model, mode: request.mode, picks }), ...spent };
+    let request;
+    try {
+      activeLimit.throwIfAborted();
+      const diff = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: activeLimit });
+      if (!diff.trim()) return { skipped: 'there is no change to look at' };
+      const interfaceCone = extractInterfaceCone(root, diff, { disabledRules });
+      request = secondLookPrompt({ spec, task, diff, interfaceCone });
+    } catch (error) {
+      return { skipped: activeLimit.aborted ? stopped() : error.message };
+    }
+
+    let picks = null;
+    // A session without tools keeps Pi's system prompt and retries a failed request.
+    const { error, usage } = await runOnHost(host, model, {
+      cwd: root, thinking, tools: [], input: request.prompt, signal: activeLimit,
+      onMessage(message) {
+        if (message?.role === 'assistant') picks = parseSecondLookPicks(message, request.mode);
+      },
+    });
+    const spent = usage ? { usage } : {};
+    if (activeLimit.aborted) return { skipped: stopped(), ...spent };
+    if (picks === null && error) return { skipped: `the request failed: ${error}`, ...spent };
+    if (picks === null) return { skipped: `the reply named no ${request.mode}`, ...spent };
+    if (picks.length === 0) return { model, mode: request.mode, picks: [], abstained: true, ...spent };
+    return { model, mode: request.mode, picks, message: formatSecondLookMessage({ model, mode: request.mode, picks }), ...spent };
+  } finally {
+    cancel();
+  }
 }

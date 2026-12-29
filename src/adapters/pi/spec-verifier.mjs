@@ -14,6 +14,7 @@ import { mkdir, mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { resolveBehavioralProfile } from '../../config/family-policy.mjs';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
+import { limitTo } from './deadline.mjs';
 import { clipText, resolveExternalBaseDir } from './isolated-review.mjs';
 import { extraCheckModel, hasChange, parseControlSafeModelJson, splitThinking } from './spawn-review.mjs';
 import { computeUnreadCoverage, readBoundedCheckoutText } from './unread-coherence.mjs';
@@ -343,12 +344,6 @@ export function parseSpecVerifierReply(message) {
   };
 }
 
-function limitTo(remainingMs, signal) {
-  const signals = [signal, remainingMs < 2 ** 31 && AbortSignal.timeout(Math.max(0, Math.floor(remainingMs)))].filter(Boolean);
-  const limit = signals.length ? AbortSignal.any(signals) : new AbortController().signal;
-  return { limit, why: () => (signal?.aborted ? 'it was cancelled' : 'the time limit was reached') };
-}
-
 /**
  * Author probes in a disposable candidate copy at finish or a clean starting checkout at intake.
  */
@@ -383,7 +378,8 @@ export async function prepareSpecProbes({
     return { status: 'skipped', model, skipped: 'the task is too large for one request' };
   }
 
-  const { limit, why } = limitTo(remainingMs, signal);
+  let requestDeadline;
+  const { limit, why, cancel } = limitTo(remainingMs, signal);
   let container = null;
   let workspace = null;
   let spent = {};
@@ -414,7 +410,7 @@ export async function prepareSpecProbes({
       ? await copyProject({ root, baseSha, baseline, scratchDir: container, signal: limit })
       : await copyCleanBaseProject({ root, baseSha, scratchDir: container, signal: limit });
 
-    const authorTimeout = Number.isFinite(timeoutMs) ? AbortSignal.timeout(timeoutMs) : null;
+    requestDeadline = limitTo(timeoutMs, limit);
     const depth = String(reviewDepth + 1);
     let lastReply = null;
     const { error, usage } = await runSearch({
@@ -430,14 +426,14 @@ export async function prepareSpecProbes({
         builderTraits: builderProfile.traits,
       }),
       marks: { MODULATOR_REVIEW_DEPTH: depth },
-      signal: authorTimeout ? AbortSignal.any([limit, authorTimeout]) : limit,
+      signal: requestDeadline.limit,
       onMessage(message) {
         if (message?.role === 'assistant') lastReply = message;
       },
     });
     if (usage) spent = { usage };
     limit.throwIfAborted();
-    if (authorTimeout?.aborted) {
+    if (requestDeadline.limit.aborted) {
       return { status: 'timeout', model, skipped: `probe authoring took more than ${timeoutMs} ms`, ...spent };
     }
     if (error) {
@@ -496,6 +492,8 @@ export async function prepareSpecProbes({
       ...spent,
     };
   } finally {
+    requestDeadline?.cancel();
+    cancel();
     await workspace?.remove();
     if (!ready) dispose();
   }
@@ -680,7 +678,7 @@ export async function evaluateSpecProbesAtFinish(prepared, {
     };
   }
 
-  const { limit, why } = limitTo(remainingMs, signal);
+  const { limit, why, cancel } = limitTo(remainingMs, signal);
   const effectiveBase = baseSha ?? prepared.baseSha ?? null;
   const changedSet = new Set((changedFiles ?? []).map((f) => String(f).replace(/^\.\//, '')));
   let keepPreparedForReplay = false;
@@ -846,6 +844,7 @@ export async function evaluateSpecProbesAtFinish(prepared, {
       skipped: limit.aborted ? why() : String(err?.message ?? err),
     };
   } finally {
+    cancel();
     if (!keepPreparedForReplay) prepared.dispose();
   }
 }
@@ -866,7 +865,7 @@ export async function replaySpecVerifierAfterRepair(heldState, {
   const { prepared, target, targets: rawTargets, passingAtF0 = [] } = heldState;
   const targets = Array.isArray(rawTargets) && rawTargets.length > 0 ? rawTargets : [target].filter(Boolean);
   const primary = targets[0];
-  const { limit, why } = limitTo(remainingMs, signal);
+  const { limit, why, cancel } = limitTo(remainingMs, signal);
   const effectiveBase = baseSha ?? prepared?.baseSha ?? null;
 
   try {
@@ -973,6 +972,7 @@ export async function replaySpecVerifierAfterRepair(heldState, {
       verifierOutcome: 'accepted_after_hold_inconclusive',
     };
   } finally {
+    cancel();
     prepared?.dispose?.();
   }
 }

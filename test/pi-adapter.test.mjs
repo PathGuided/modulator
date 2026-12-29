@@ -5492,4 +5492,14 @@ test('runIsolatedReview applies default per-review time budgets for initial and 
   const explicit = await runPass({ currentReviewPasses: 1, reviewTimeoutMs: 25_000 });
   assert.equal(explicit.ok, true);
   assert.equal(observed[3].maxElapsedMs, 25_000);
+
+  const long = await runPass({
+    budgetLimits: { max_elapsed_ms: 30 * 86_400_000 },
+    reviewRunner: async ({ maxElapsedMs }) => {
+      assert.ok(maxElapsedMs > 2 ** 31);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      return { verdict: 'pass', findings: [] };
+    },
+  });
+  assert.equal(long.ok, true, long.failure_reason);
 });
