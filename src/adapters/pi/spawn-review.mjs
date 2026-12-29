@@ -691,9 +691,9 @@ export async function runPiSecondLook({
   const finiteCaps = [timeoutMs, remainingMs].filter(v => typeof v === 'number' && Number.isFinite(v));
   const capMs = finiteCaps.length ? Math.floor(Math.min(...finiteCaps)) : null;
   if (capMs !== null && !(capMs > 0)) return { skipped: 'the time limit was reached' };
-  const { limit: activeLimit, cancel } = limitTo(capMs, signal);
+  const { limit: activeLimit, cancel, why } = limitTo(capMs, signal);
   try {
-    const stopped = () => signal?.aborted ? 'it was cancelled' : `it took more than ${capMs} ms`;
+    const stopped = () => why(`it took more than ${capMs} ms`);
 
     let request;
     try {

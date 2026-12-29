@@ -27,5 +27,7 @@ export function limitTo(ms, signal) {
     else cancel = scheduleDeadline(ms, expire, { unref: true });
   }
   const limit = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-  return { limit, cancel, why: () => signal?.aborted ? 'it was cancelled' : 'the time limit was reached' };
+  const why = (expired = 'the time limit was reached') =>
+    signal?.aborted && Object.is(limit.reason, signal.reason) ? 'it was cancelled' : expired;
+  return { limit, cancel, why };
 }

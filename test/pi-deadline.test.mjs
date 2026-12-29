@@ -13,7 +13,8 @@ test('a long Pi deadline expires once at the original budget even after a delaye
 
   const budget = 30 * 86_400_000;
   const late = 2 ** 31 + 1000;
-  const active = limitTo(budget);
+  const lateAbort = new AbortController();
+  const active = limitTo(budget, lateAbort.signal);
   const completed = limitTo(budget);
   const parent = new AbortController();
   const interrupted = limitTo(budget, parent.signal);
@@ -22,11 +23,14 @@ test('a long Pi deadline expires once at the original budget even after a delaye
   completed.cancel();
   parent.abort(new Error('build stopped'));
   assert.equal(interrupted.limit.reason, parent.signal.reason);
+  assert.equal(interrupted.why(), 'it was cancelled');
   interrupted.cancel();
 
   tick(budget - late - 1);
   assert.equal(active.limit.aborted, false);
   tick(1);
   assert.equal(active.limit.reason.name, 'TimeoutError');
+  lateAbort.abort();
+  assert.equal(active.why(), 'the time limit was reached');
   assert.equal(completed.limit.aborted, false);
 });

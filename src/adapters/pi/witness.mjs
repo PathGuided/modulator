@@ -13,7 +13,7 @@ import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
-import { limitTo } from './deadline.mjs';
+import { limitTo, scheduleDeadline } from './deadline.mjs';
 import { loadHostPi } from './host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { clipText, createIsolatedWorkspace, resolveExternalBaseDir } from './isolated-review.mjs';
@@ -329,13 +329,13 @@ function runCommand(command, { cwd, env, timeoutMs, signal }) {
     let output = '';
     let timedOut = false;
     const stop = () => stopPi(child);
-    const timer = setTimeout(() => {
+    const cancelDeadline = scheduleDeadline(timeoutMs, () => {
       timedOut = true;
       stop();
-    }, timeoutMs);
+    });
     signal.addEventListener('abort', stop, { once: true });
     const settle = () => {
-      clearTimeout(timer);
+      cancelDeadline();
       signal.removeEventListener('abort', stop);
     };
     for (const stream of [child.stdout, child.stderr]) {

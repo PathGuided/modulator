@@ -284,6 +284,13 @@ test('a probe saved only in the copy, or with the path of the copy in it, still 
   found.dispose();
 });
 
+test('a long probe budget allows the command to report its actual failure', { skip }, async t => {
+  const { found } = await search(t, [EMPTY], { probeTimeoutMs: 30 * 86_400_000 });
+  t.after(() => found.dispose());
+  assert.equal(found.witnesses[0].run.status, 'failed');
+  assert.match(found.witnesses[0].run.output, /Reduce of empty array/);
+});
+
 test('a probe that hangs is a witness, and what it started is stopped', { skip }, async t => {
   const code = "import { spawn } from 'node:child_process';\nconst child = spawn('sleep', ['60'], { detached: true, stdio: 'inherit' });\nconsole.log('PID ' + child.pid);\nsetTimeout(() => {}, 60_000);\n";
   const { found } = await search(t, [{ ...EMPTY, code }], { probeTimeoutMs: 1500 });
