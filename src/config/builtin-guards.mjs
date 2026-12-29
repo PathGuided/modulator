@@ -72,7 +72,7 @@ export const BUILTIN_GUARDS = Object.freeze([
   familyGuard('hoare-shared-guard', 'hoare_shared_mutable_guard', 'Show edits that change an object shared between calls'),
   familyGuard('gray-async-toctou-guard', 'gray_async_toctou_guard', 'Show a check and a write with an unlocked wait between them'),
   familyGuard('stuck-repair-tabu-ledger', 'stuck_repair_tabu_ledger', 'List the failed attempts of a repair that goes in circles', {
-    traits: { buildTempo: ['heavy_marathoner'] },
+    traits: { fixationMode: ['local_oscillator', 'thrash_rewriter'] },
   }),
   Object.freeze({
     id: 'meta-strip-strict-tool-mode',

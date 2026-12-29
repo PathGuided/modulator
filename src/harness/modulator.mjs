@@ -1,5 +1,6 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
+import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
 import { resolveWitnessModel } from '../config/user-config.mjs';
 import {
@@ -64,6 +65,7 @@ export async function startModulator({
   useUserConfig = false, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
   const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
+  loadBehavioralProfileOverrides(repoPath, process.env, onWarning);
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, opinions, registry, includeFailedTeamPacks: true });
   discovered.packs = discovered.packs.map((loaded) => reviewEveryBuild(loaded, maxPasses));

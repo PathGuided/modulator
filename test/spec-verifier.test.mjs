@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -57,7 +57,7 @@ describe('Spec-First Executable Finish Verifier', () => {
   let scratch;
 
   beforeEach(() => {
-    scratch = mkdtempSync(join(tmpdir(), 'modulator-spec-verifier-'));
+    scratch = realpathSync.native(mkdtempSync(join(tmpdir(), 'modulator-spec-verifier-')));
   });
 
   afterEach(() => {

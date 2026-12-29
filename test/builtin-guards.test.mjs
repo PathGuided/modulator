@@ -16,8 +16,10 @@ import { CLAUDE_CODE_HOST, prepareClaudeReviews, resolveHookConfig } from '../sr
 import { reviewerArgs } from '../src/adapters/claude-code/spawn-review.mjs';
 import { CODEX_HOST } from '../src/adapters/codex/index.mjs';
 import { BUILTIN_GUARDS, isGuardEnabled } from '../src/config/builtin-guards.mjs';
+import { loadBehavioralProfileOverrides } from '../src/config/behavioral-profiles.mjs';
+import { resolveBehavioralProfile, setCustomBehavioralOverrides, validateBehavioralProfileBundle } from '../src/config/family-policy.mjs';
 import { resolveSessionConfig } from '../src/config/resolve-config.mjs';
-import { matchesModelCondition, SCHEMA_VERSIONS, validateRulePack } from '../src/contracts/index.mjs';
+import { BEHAVIORAL_TRAIT_KEYS, matchesModelCondition, SCHEMA_VERSIONS, validateRulePack } from '../src/contracts/index.mjs';
 import { buildReturnShapeConsumerNote } from '../src/adapters/pi/return-shape-guard.mjs';
 import { buildZeroHitSearchFallbackNote, extractZeroHitSearchQuery } from '../src/adapters/pi/zero-hit-search-fallback.mjs';
 import { createEngine } from '../src/core/index.mjs';
@@ -321,4 +323,74 @@ test('zero-hit-search-fallback ranks IDF morphological symbols on empty grep/rg 
   const note = buildZeroHitSearchFallbackNote(cwd, q);
   assert.ok(note);
   assert.match(note.text, /src\/budget\/tracker\.ts:1:.*enforceMaxRenderBudget/);
+});
+
+test('10-dimension behavioral profiles layer sub-model overrides and private MODULATOR_BEHAVIORAL_PROFILES bundles', (t) => {
+  t.after(() => setCustomBehavioralOverrides([]));
+  assert.equal(BEHAVIORAL_TRAIT_KEYS.length, 10);
+
+  const ember = resolveBehavioralProfile('openrouter-meta/meta/muse-ember-1.1');
+  const genericLlama = resolveBehavioralProfile('meta/llama-4-maverick');
+  assert.equal(ember.traits.toolHabitProfile, 'shell_rewriter');
+  assert.equal(ember.traits.reasoningElasticity, 'high_benefits_both');
+  assert.equal(ember.traits.selfTestDiscipline, 'happy_path_prolific');
+  assert.deepEqual(ember.matched_overrides, ['override:muse-ember-1.1']);
+  assert.equal(genericLlama.traits.toolHabitProfile, 'serial_explorer');
+  assert.equal(genericLlama.traits.reasoningElasticity, 'balanced');
+
+  const dsFlash = resolveBehavioralProfile('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214');
+  const dsR1 = resolveBehavioralProfile('openrouter/deepseek/deepseek-r1');
+  assert.equal(dsFlash.traits.buildTempo, 'marathoner');
+  assert.equal(dsR1.traits.buildTempo, 'heavy_marathoner');
+
+  const hy = resolveBehavioralProfile('openrouter-tencent/tencent/hy4.1-flash');
+  assert.equal(hy.traits.reasoningElasticity, 'workload_asymmetric');
+  assert.equal(hy.traits.contextDecayProfile, 'constraint_dropper');
+  assert.equal(hy.traits.fixationMode, 'local_oscillator');
+
+  const bundle = {
+    schema_version: 'pathguided-modulator-behavioral-profile/v1',
+    generated_at: '2026-12-28T22:30:00Z',
+    profiles: [
+      {
+        id: 'custom-novel-coder',
+        pattern: 'novel-coder-*',
+        summary: 'Empirically profiled novel workhorse model.',
+        traits: {
+          feedbackStance: 'skeptical',
+          buildTempo: 'heavy_marathoner',
+          fixationMode: 'local_oscillator',
+          selfTestDiscipline: 'vacuous_runner',
+        },
+      },
+    ],
+  };
+  assert.equal(validateBehavioralProfileBundle(bundle).ok, true);
+  assert.equal(
+    validateBehavioralProfileBundle({ ...bundle, profiles: [{ id: 'bad', pattern: 'x*', traits: { buildTempo: 'warp' } }] }).ok,
+    false,
+  );
+
+  const { outer, cwd } = project(t);
+  const bundlePath = join(outer, 'custom-profiles.json');
+  writeFileSync(bundlePath, JSON.stringify(bundle), { mode: 0o600 });
+
+  // Inside-checkout path must be rejected fail-closed.
+  const inRepoPath = join(cwd, 'in-repo-profiles.json');
+  writeFileSync(inRepoPath, JSON.stringify(bundle));
+  const warnings = [];
+  assert.equal(
+    loadBehavioralProfileOverrides(cwd, { MODULATOR_BEHAVIORAL_PROFILES: inRepoPath }, (w) => warnings.push(w)).length,
+    0,
+  );
+  assert.equal(warnings.length, 1);
+
+  const loaded = loadBehavioralProfileOverrides(cwd, { MODULATOR_BEHAVIORAL_PROFILES: bundlePath });
+  assert.equal(loaded.length, 1);
+  const novel = resolveBehavioralProfile('openrouter/acme/novel-coder-7b');
+  assert.equal(novel.known, true);
+  assert.deepEqual(novel.matched_overrides, ['custom:custom-novel-coder']);
+  assert.equal(novel.traits.buildTempo, 'heavy_marathoner');
+  assert.equal(isGuardEnabled('exception-contract-guard', { model: 'openrouter/acme/novel-coder-7b' }), false);
+  assert.equal(isGuardEnabled('stuck-repair-tabu-ledger', { model: 'openrouter/acme/novel-coder-7b' }), true);
 });

@@ -57,6 +57,7 @@ import {
 import { createEngine } from '../core/index.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
 import { resolveBehavioralProfile, resolveFamilyPolicy } from '../config/family-policy.mjs';
+import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
 import { describeGuards } from '../config/builtin-guards.mjs';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
@@ -689,6 +690,7 @@ function cmdExplain(flags, io) {
   }).map(({ rule, pack_id, pack_digest, profileModel }) =>
     ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));
 
+  loadBehavioralProfileOverrides(checkoutRoot(repoPath), process.env, message => io.stderr(message + '\n'));
   const guards = describeGuards({ adapterId, model, disabledRules: settings.disabledRules });
   const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model) : null;
   const behavioralProfile = flags.model ? resolveBehavioralProfile(flags.model) : null;
@@ -738,7 +740,10 @@ function cmdExplain(flags, io) {
     }
     if (behavioralProfile) {
       const traitPairs = Object.entries(behavioralProfile.traits).map(([k, v]) => `${k}=${v}`).join(', ');
-      adapterLines.push(`Behavioral traits (${behavioralProfile.family ?? 'fallback'}): ${traitPairs}`);
+      const overridesLabel = behavioralProfile.matched_overrides?.length
+        ? `, overrides=[${behavioralProfile.matched_overrides.join(', ')}]`
+        : '';
+      adapterLines.push(`Behavioral traits (${behavioralProfile.family ?? 'fallback'}${overridesLabel}): ${traitPairs}`);
     }
     if (settings.modelProfiles) {
       adapterLines.push('Applicable model reminders: ' + (reminders.map(r => r.model + ' (' + r.role + ') ' + r.rule_id).join(', ') || 'none'));

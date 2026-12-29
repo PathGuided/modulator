@@ -5,15 +5,23 @@
 // user configuration.
 import {
   DEFAULT_BEHAVIORAL_PROFILES,
+  DEFAULT_MODEL_BEHAVIORAL_OVERRIDES,
   FALLBACK_BEHAVIORAL_PROFILE,
+  getCustomBehavioralOverrides,
   modelFamily,
   resolveBehavioralProfile,
+  setCustomBehavioralOverrides,
+  validateBehavioralProfileBundle,
 } from '../contracts/model-id.mjs';
 
 export {
   DEFAULT_BEHAVIORAL_PROFILES,
+  DEFAULT_MODEL_BEHAVIORAL_OVERRIDES,
   FALLBACK_BEHAVIORAL_PROFILE,
+  getCustomBehavioralOverrides,
   resolveBehavioralProfile,
+  setCustomBehavioralOverrides,
+  validateBehavioralProfileBundle,
 };
 
 export const THINKING_LEVELS = Object.freeze(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);

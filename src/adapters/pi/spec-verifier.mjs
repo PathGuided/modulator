@@ -174,6 +174,16 @@ export function specVerifierPrompt({
   const strictOracle =
     verifierTraits?.verifierBias === 'overconfident_oracle' ||
     builderTraits?.feedbackStance === 'deferential';
+  const builderCompartmentalizes =
+    builderTraits?.specInterpretation === 'literal_compartmentalizer' ||
+    builderTraits?.selfTestDiscipline === 'happy_path_prolific';
+  const builderExtrapolates = builderTraits?.specInterpretation === 'defensive_extrapolator';
+
+  const builderBlindSpotHint = builderCompartmentalizes
+    ? ' Pay special attention to cross-section state interactions that happy-path unit tests on fresh instances miss (reusing the SAME instance after sync/async/silent errors, multi-option combinations, and late diagnostic/analyzer sections).'
+    : builderExtrapolates
+      ? ' Also check whether the candidate added unrequested defensive rejections that reject inputs `<task>` explicitly permits.'
+      : '';
 
   const intro = inspectCandidate
     ? [
@@ -191,7 +201,7 @@ export function specVerifierPrompt({
       ? '1. Batch your `read` calls in parallel turns so inspection finishes rapidly. Never run the full test suite and do not edit tracked files.'
       : '1. Inspect the repository\'s language, test runner or interpreter, and public modules, then read `<task>` carefully. Never run the full test suite and do not modify existing repository files.',
     inspectCandidate
-      ? '2. Audit every requirement section of `<task>` against the candidate implementation (`git status --short` and the changed/new source files). Focus specifically on subtle stateful and cross-clause bugs that unit smoke tests miss: reused-instance state reset after errors across sync, `async: true`, and `silent: true` modes; category/count separation (e.g., footnotes `[^1]` vs link references `[ref]`, ignored/omitted files vs active policies); multi-pass idempotence; atomic rollback; and boundary extremes.'
+      ? `2. Audit every requirement section of \`<task>\` against the candidate implementation (\`git status --short\` and the changed/new source files). Focus specifically on subtle stateful and cross-clause bugs that unit smoke tests miss: reused-instance state reset after errors across sync, \`async: true\`, and \`silent: true\` modes; category/count separation (e.g., footnotes \`[^1]\` vs link references \`[ref]\`, ignored/omitted files vs active policies); multi-pass idempotence; atomic rollback; and boundary extremes.${builderBlindSpotHint}`
       : `2. Stratify across the major requirement sections of \`<task>\` (up to ${MAX_SPEC_OBLIGATIONS} obligations) targeting stateful instance reuse after errors, category separation, multi-pass idempotence, and boundary extremes. Skip illustrative walkthrough examples and ambiguous design choices.`,
     strictOracle
       ? '3. STRICT ORACLE DISCIPLINE: Never invent expected output values that extrapolate beyond or invert explicit `<task>` rules (for example, do NOT demand double-unescaping when `<task>` specifies single-pass entity decoding, and do NOT demand rejecting inputs that `<task>` leaves valid). Prefer self-verifying relational/structural assertions: clean state recovery across consecutive calls on the same instance, idempotence `f(f(x, p), p) === f(x, p)`, category separation counts, non-mutation, and required own-property presence.'
