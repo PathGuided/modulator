@@ -13,21 +13,22 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **409** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 187 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **410** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 188 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 176 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 30 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **595** | 146 offline · 196 decision · 222 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$59.26** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **597** | 146 offline · 196 decision · 224 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$59.83** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (187)
+## Advancing / Showing Promise (188)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [checked-return-observation-guard](interventions/checked-return-observation-guard/README.md) | build | 2 (1/1/0) | deepseek-flash: hold; Ember 1.1: retire; HY4.1 Flash: advance | 2026-12-29 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 paired 12-file ESM continuations… |
 | [async-infection-caller-guard](interventions/async-infection-caller-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | The async slice scored 13/30 versus 2/30 for stock under a grader that skipped the safe caller on eight tasks. |
 | [boundary-builder](interventions/boundary-builder/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; Mistral 5 Nano: advance | 2026-12-27 | Both families preserved final correctness and post-edit verification with the named excerpt. |
 | [call-first](interventions/call-first/README.md) | build | 3 (2/1/0) | DeepSeek V4.1: advance + hold; deterministic: advance; Mistral 5 Nano: advance + hold | 2026-12-27 | Both reviewers distinguished all four matched caller pairs with rotation. |
@@ -468,6 +469,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2026-12-29 | [checked-return-observation-guard/multifile-schuler-checked-return-observation-guard](interventions/checked-return-observation-guard/trials/multifile-schuler-checked-return-observation-guard/result.json) | build | Ember 1.1: hold (0→1/10); deepseek-flash: hold (0→0/10); HY4.1 Flash: hold (0→0/10) | $0.24 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 pa… |
+| 2026-12-29 | [checked-return-observation-guard/post-edit-unchecked-return-closeout](interventions/checked-return-observation-guard/trials/post-edit-unchecked-return-closeout/result.json) | build | Ember 1.1: retire (8→6/10); deepseek-flash: hold (8→9/10); HY4.1 Flash: advance (7→9/10) | $0.33 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 pa… |
 | 2026-12-28 | [requested-behavior-replay/assertions](interventions/requested-behavior-replay/trials/assertions/result.json) | offline | scripted: hold (6→8/8) | $0.00 | A passing command missed two faulty outcomes. |
 | 2026-12-28 | [requested-behavior-replay/required](interventions/requested-behavior-replay/trials/required/result.json) | offline | scripted: hold (3→8/8) | $0.00 | Stock accepted five of six unfinished sequences. |
 | 2026-12-28 | [requested-behavior-replay/selection](interventions/requested-behavior-replay/trials/selection/result.json) | offline | selection: retire (8→8/9) | $0.00 | Both authors found the same additional disagreement outside the three targeted behaviors. |
@@ -486,5 +489,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [codd-schema-query-coupling-guard/multifile-sqlite-schema-query-slice](interventions/codd-schema-query-coupling-guard/trials/multifile-sqlite-schema-query-slice/result.json) | build | DeepSeek V4.1: advance (4→7/10); Mistral 5 Nano: advance (4→9/10); HY4.1 Flash: retire (7→8/10) | $0.12 | Pooled 13-file node:sqlite multi-table schema-transition passes across 30 episodes/arm: 15/30 stock-edit-hook, 19/30 sh… |
 | 2026-12-27 | [compaction-symbol-tabu-ledger/post-compaction-multifile-continuity-surgery](interventions/compaction-symbol-tabu-ledger/trials/post-compaction-multifile-continuity-surgery/result.json) | build | HY4.1 Flash: hold (8→8/8); DeepSeek V4.1: hold (6→7/8); Mistral 5 Nano: hold (7→8/8) | $0.03 | Across 24 paired 10-file post-compaction continuation sessions per arm (72 total, $0.03189 total spend), stock-steps-co… |
 | 2026-12-27 | [compaction-worktree-diff-hunk-anchor/multifile-post-compaction-worktree-hunk-anchor](interventions/compaction-worktree-diff-hunk-anchor/trials/multifile-post-compaction-worktree-hunk-anchor/result.json) | build | DeepSeek V4.1: advance (1→5/10); Mistral 5 Nano: advance (8→10/10); HY4.1 Flash: hold (10→10/10) | $0.05 | Across 30 paired 14-file post-compaction Git continuation episodes per arm (90 total, $0.04711 total spend), stock-comp… |
-| 2026-12-27 | [cone-locality/panel](interventions/cone-locality/trials/panel/result.json) | build | DeepSeek V4.1: advance (5→8/8) | $0.0059 | DeepSeek review with Mistral follow-up went from 5/8 to 8/8. |
-| 2026-12-27 | [cone-locality/pilot](interventions/cone-locality/trials/pilot/result.json) | build | DeepSeek V4.1: hold (1→2/2); Mistral 5 Nano: hold (2→2/2) | $0.0011 | Only the DeepSeek reviewer qualified. |
