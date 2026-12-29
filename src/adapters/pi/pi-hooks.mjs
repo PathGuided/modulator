@@ -2795,9 +2795,11 @@ export function createPiHookController({
       return null;
     }
 
+    const heldTargets = evaluated.targets?.length ? evaluated.targets : [evaluated.target];
     openSpecVerifier = {
       prepared,
-      target: evaluated.target,
+      target: heldTargets[0],
+      targets: heldTargets,
       passingAtF0: evaluated.passingAtF0 ?? [],
       change,
     };
@@ -2810,8 +2812,9 @@ export function createPiHookController({
       reason: evaluated.message,
       specVerifier: {
         model: prepared.model,
-        obligationId: evaluated.target.id,
-        summary: evaluated.target.summary,
+        obligationId: heldTargets[0].id,
+        obligationIds: heldTargets.map((t) => t.id),
+        summary: heldTargets.map((t) => t.summary).filter(Boolean).join(' | '),
       },
     };
   }

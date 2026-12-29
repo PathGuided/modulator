@@ -1098,6 +1098,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const prepared: any = await prepareSpecProbes({
 						...params,
 						model,
+						buildModel,
+						inspectCandidate: specVerifierCfg.mode === "finish",
 						scratchDir,
 						thinking: pi.getThinkingLevel(),
 						reviewDepth: v2ReviewDepth,

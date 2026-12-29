@@ -17,7 +17,9 @@ import {
   prepareSpecProbes,
   replaySpecVerifierAfterRepair,
   resolveSpecVerifierConfig,
+  formatSpecVerifierHoldMessage,
 } from '../src/adapters/pi/index.mjs';
+import { resolveBehavioralProfile } from '../src/config/family-policy.mjs';
 import { piStudyOptions } from '../src/adapters/pi/study.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -80,6 +82,45 @@ describe('Spec-First Executable Finish Verifier', () => {
       modelReference: 'self',
     });
     assert.throws(() => resolveSpecVerifierConfig({ PI_MODULATOR_AB_VERIFIER: 'invalid-mode' }));
+  });
+
+  it('classifies behavioral trait profiles and adapts hold framing to deferential vs skeptical stances', () => {
+    const ember = resolveBehavioralProfile('openrouter-meta/meta/muse-ember-1.1');
+    const deepseek = resolveBehavioralProfile('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214');
+    const hy = resolveBehavioralProfile('openrouter-tencent/tencent/hy4.1-flash');
+
+    assert.equal(ember.traits.feedbackStance, 'skeptical');
+    assert.equal(ember.traits.buildTempo, 'sprinter');
+    assert.equal(deepseek.traits.feedbackStance, 'deferential');
+    assert.equal(deepseek.traits.verifierBias, 'slow_explorer');
+    assert.equal(hy.traits.feedbackStance, 'skeptical');
+    assert.equal(hy.traits.buildTempo, 'heavy_marathoner');
+    assert.equal(hy.traits.verifierBias, 'slow_explorer');
+
+    const dummyTarget = {
+      id: 'obl-1',
+      summary: 'Check edge case',
+      quote: 'Required clause text',
+      positiveControlCmd: 'node p.mjs',
+      runCmd: 'node p.mjs',
+      path: '/tmp/p.mjs',
+      code: 'assert.equal(1, 2);\n',
+      run: { status: 'failed', code: 1, output: 'AssertionError' },
+    };
+    const defMsg = formatSpecVerifierHoldMessage({
+      model: 'openrouter-meta/meta/muse-ember-1.1',
+      target: dummyTarget,
+      buildModel: 'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214',
+    });
+    assert.match(defMsg, /UNVERIFIED AUTOMATED PROBE HYPOTHESIS/);
+    assert.match(defMsg, /DO NOT modify your code/);
+
+    const skepMsg = formatSpecVerifierHoldMessage({
+      model: 'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214',
+      target: dummyTarget,
+      buildModel: 'openrouter-meta/meta/muse-ember-1.1',
+    });
+    assert.match(skepMsg, /reproduced a deterministic discrepancy/);
   });
 
   it('decodes control-byte probe replies, salvages truncated arrays, and reports loud parse_error on prose', () => {

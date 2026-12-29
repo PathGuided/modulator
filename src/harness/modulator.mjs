@@ -127,6 +127,8 @@ export async function startModulator({
           return (verifierSearch ?? searchInSession())(request);
         },
         model: resolveWitnessModel(specVerifierCfg.modelReference, buildModel) || buildModel,
+        buildModel,
+        inspectCandidate: specVerifierCfg.mode === 'finish',
         scratchDir,
         reviewDepth,
         task,
