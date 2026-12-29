@@ -242,9 +242,8 @@ test('declaration mirror includes C prototypes, Kotlin functions, SQL objects an
   assert.match(mirror, /parse\.sh: parse\(\)/);
 });
 
-// node --test --test-name-pattern='native Pi' test/workbench-falsifier.test.mjs
-test('native Pi steers include one workbench manifest across compaction and passing tests', async t => {
-  const { cwd, outer, write } = makeRepo(t, { 'src/app.mjs': 'export const n = 1;\n' });
+async function startWorkbenchSession(t, files) {
+  const { cwd, outer, write } = makeRepo(t, files);
   const scratchDir = join(outer, 'scratch');
   const registry = createDefaultRegistry();
   const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
@@ -262,13 +261,35 @@ test('native Pi steers include one workbench manifest across compaction and pass
   const compactWith = (...entries) => pi.onSessionCompact({}, {
     sessionManager: { getEntries: () => entries, buildContextEntries: () => entries },
   });
-  async function run(toolCallId, toolName, input) {
+  async function run(toolCallId, toolName, input, text = 'ok') {
     const call = { toolCallId, toolName, input };
     await pi.onToolCall(call);
-    await pi.onToolResult({ ...call, isError: false, exitCode: 0, content: [{ type: 'text', text: 'ok' }] });
+    await pi.onToolResult({ ...call, isError: false, exitCode: 0, content: [{ type: 'text', text }] });
     pi.onTurnEnd();
     return steers.splice(0).join('\n');
   }
+  return { compactWith, run, write };
+}
+
+// node --test --test-name-pattern='Mix workbench' test/workbench-falsifier.test.mjs
+for (const command of ['mix test', 'mix compile && mix test']) {
+  test(`Mix workbench reminder waits for passing tests with ${command}`, async t => {
+    const path = 'lib/app.ex';
+    const source = 'defmodule App do\n  def value, do: 1\nend\n';
+    const { run, write } = await startWorkbenchSession(t, { [path]: source });
+    write(path, source.replace('1', '2'));
+    await run('edit', 'edit', { path, oldText: '1', newText: '2' });
+
+    const compiled = await run('compile', 'bash', { command: 'mix compile' }, 'Compiling 1 file (.ex)');
+    assert.doesNotMatch(compiled, /\[workbench-falsification-check\]/);
+    const tested = await run('test', 'bash', { command }, '1 test, 0 failures');
+    assert.match(tested, /\[workbench-falsification-check\]/);
+  });
+}
+
+// node --test --test-name-pattern='native Pi' test/workbench-falsifier.test.mjs
+test('native Pi steers include one workbench manifest across compaction and passing tests', async t => {
+  const { compactWith, run, write } = await startWorkbenchSession(t, { 'src/app.mjs': 'export const n = 1;\n' });
   write('src/app.mjs', 'export const n = 2;\n');
   await run('e1', 'edit', { path: 'src/app.mjs', oldText: '1', newText: '2' });
   const summary = { type: 'compaction', summary: 'Edited app' };
