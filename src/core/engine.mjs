@@ -21,6 +21,7 @@ import {
   validateRulePacksForActivation,
 } from '../contracts/index.mjs';
 import { META_UV_EXPLICIT_POLICY_TELL, resolveFamilyPolicy } from '../config/family-policy.mjs';
+import { gitPath } from '../detectors/helpers.mjs';
 import { profileRules } from './model-profiles.mjs';
 import { timingRules, resolveYokedMessages } from './timing.mjs';
 import { checkMicroPlan, microArm } from './micro.mjs';
@@ -436,7 +437,7 @@ export function createEngine({
     };
   }
 
-  function shouldArmExpectation(rule, status, reason, obligations) {
+  function shouldArmExpectation(rule, status, reason, obligations, event) {
     if (status === 'selected') return true;
     if (Object.hasOwn(rule.do, 'review')) return false;
     // The call threshold stays met even on the read that answers the one-time
@@ -447,12 +448,15 @@ export function createEngine({
     if (reason === 'session_limit' && rule.limit?.per_session === 1 && !rule.if_ignored &&
         Object.hasOwn(rule.do, 'refuse') && rule.when.detector === 'blocking_findings_over' &&
         rule.expect.detector === 'findings_reassessed') return false;
-    // Another single call or shell rewrite still asks for the same next action.
     // A suppressed repeat must not move the open reminder's deadline.
-    if ((reason === 'cooldown' || reason === 'session_limit') && !rule.if_ignored &&
-        obligations.get(rule.id)?.cleared === false) {
+    const open = obligations.get(rule.id);
+    if ((reason === 'cooldown' || reason === 'session_limit') && !rule.if_ignored && open?.cleared === false) {
       if (rule.when.detector === 'single_call_streak' && rule.expect.detector === 'batched_turn') return false;
       if (rule.when.detector === 'shell_rewrote_source' && rule.expect.detector === 'native_edit') return false;
+      if (reason === 'cooldown' && rule.when.detector === 'edit_did_not_match' && rule.expect.detector === 'edit_succeeded') {
+        const target = gitPath(open.origin);
+        if (open.origin.path && event.path && target && target === gitPath(event)) return false;
+      }
     }
     // Missing text suppresses only the message. The rule still matched.
     if (reason === 'facts_unavailable') return true;
@@ -729,7 +733,7 @@ export function createEngine({
 
       const recordId = boundedId('obs', event.session_id, ++observerRecordCounter);
       let armedObligation = null;
-      if (rule.expect && shouldArmExpectation(rule, decisionStatus, suppressionReason, session.observerObligations)) {
+      if (rule.expect && shouldArmExpectation(rule, decisionStatus, suppressionReason, session.observerObligations, event)) {
         armedObligation = armOrResetObligation({
           session,
           obligationsMap: session.observerObligations,
@@ -1065,7 +1069,7 @@ export function createEngine({
         let obligation = cand.obligation ?? null;
         if (obligation) {
           linkRecordToObligation(obligation, recordId);
-        } else if (rule.expect && shouldArmExpectation(rule, item.status, item.suppression_reason, session.obligations)) {
+        } else if (rule.expect && shouldArmExpectation(rule, item.status, item.suppression_reason, session.obligations, event)) {
           obligation = armOrResetObligation({
             session,
             obligationsMap: session.obligations,
