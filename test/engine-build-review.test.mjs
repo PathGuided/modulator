@@ -653,6 +653,42 @@ test('evidence-linked certification verifies matrix edge cases on disk and obser
   }
 });
 
+// node --test --test-name-pattern='certification rejects Node' test/engine-build-review.test.mjs
+test('certification rejects Node syntax checks as proof of a named test', (t) => {
+  const cwd = makeTempDir();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, 'input.test.mjs'), "import test from 'node:test'; test('empty input', () => {});\n");
+  const certify = (command, observed = command) => {
+    const doc = JSON.parse(makeValidCertificationPayload());
+    doc.verified_requirements = [{
+      ...doc.verified_requirements[0],
+      last_run_command: command,
+      verified_cases: [{ case: 'empty', test_file: 'input.test.mjs', test_name: 'empty input' }],
+    }];
+    return checkProtocolArtifact('certification', JSON.stringify(doc), {
+      cwd, observedPassingCommands: [observed], observedPassingCommandsSinceLastEdit: [observed], hasEditedFile: true,
+    });
+  };
+
+  const run = 'node --test input.test.mjs';
+  const check = 'node --check input.test.mjs';
+  assert.equal(certify(run).ok, true);
+  assert.equal(certify('node input.test.mjs --check').ok, true);
+  assert.equal(certify('./node --check input.test.mjs').ok, true);
+  assert.equal(certify(`${check} && ${run}`).ok, true);
+  assert.match(certify(run, check).summary, /does not match any passing command/);
+  for (const command of [
+    check,
+    'env CI=1 node -c "input.test.mjs"',
+    'node --no-warnings --check input.test.mjs',
+    'cd . && node --check input.test.mjs && node -c input.test.mjs',
+  ]) {
+    const result = certify(command);
+    assert.equal(result.ok, false, command);
+    assert.match(result.summary, /syntax check/);
+  }
+});
+
 // node --test --test-name-pattern='certification rejects Go' test/engine-build-review.test.mjs
 test('certification rejects Go cases excluded by a literal -run filter', (t) => {
   const cwd = makeTempDir();
