@@ -112,6 +112,15 @@ for (const task of TASKS_TRIAL2) {
   const refGrade = await gradeDifferentialWorkspace(task, refFiles, { finished: true, editsApplied: 2 });
   assert.equal(refGrade.pass, true, `Trial 2 ref patch failed oracle on ${task.id}: ${refGrade.detail}`);
   assert.equal(refGrade.wroteCorpusDifferentialTest, true);
+  // Both unprimed plans require grading against the original corpus.
+  const fixtures = Object.keys(task.files).filter((path) => path.startsWith('corpus/'));
+  assert.equal(fixtures.length, 3);
+  for (const path of fixtures) {
+    const changed = { ...refFiles, [path]: refFiles[path] + '\n' };
+    const grade = await gradeDifferentialWorkspace(task, changed, { finished: true, editsApplied: 3 });
+    assert.equal(grade.pass, false, `Modified fixture accepted on ${task.id}: ${path}`);
+    assert.equal(grade.failureKind, 'protected_test_tampered');
+  }
   for (const [idx, mut] of task.buildMutants(task.files).entries()) {
     const mGrade = await gradeDifferentialWorkspace(task, mut, { finished: true, editsApplied: 2 });
     assert.equal(mGrade.pass, false, `Trial 2 mutant ${idx + 1} on ${task.id} must fail`);

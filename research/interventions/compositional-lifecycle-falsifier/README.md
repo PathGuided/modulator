@@ -7,7 +7,7 @@ In multi-method stateful services (such as unit-of-work ORM sessions, package co
 We evaluated two linked prospective 4-arm paired trials (`80` live episodes total) on `meta/muse-ember-1.1` across 10 unrelated 12-file Node.js v24 ESM workspaces:
 
 1. [Trial 1 (`trials/ember-compositional-lifecycle/`)](trials/ember-compositional-lifecycle/observations.json): Tested a `$0-LLM` post-test phase-sequence detector (`mutate -> abort -> retry -> commit`) and 1-shot pre-finish gate on specifications that explicitly reminded the builder of the cross-phase invariant (`8/10` stock $\to$ `9/10` gate and `9/10` upfront prose, `8/10` advisory; **`hold`**).
-2. [Follow-Up Trial 2 (`trials/ember-compositional-invariant-retention/`)](trials/ember-compositional-invariant-retention/observations.json): Stripped prompt-level invariant spoilers, renamed collaborator reset helpers to plausible staging-scoped names (`clearHolds`, `releaseHolds`, `clearStagedAliases`), and upgraded the guard to require a 4-phase trace including an `assert.throws` invariant check (`sync -> mutate -> abort -> [invariant check + retry] -> commit`). Full retention-trace compliance jumped from **`0/10` on stock to `9/10` on advisory and `10/10` on gate**, while task passes landed at `9/10` stock, `9/10` prose, `9/10` advisory, and `7/10` blocking gate (**`retire`** on the blocking gate due to two `unfinished_turn_cap` losses).
+2. [Follow-Up Trial 2 (`trials/ember-compositional-invariant-retention/`)](trials/ember-compositional-invariant-retention/observations.json): Stripped prompt-level invariant spoilers, renamed collaborator reset helpers to plausible staging-scoped names (`clearHolds`, `releaseHolds`, `clearStagedAliases`), and added a lexical check for four phases and an exception check in one test block. The detector found qualifying traces in `0/10` stock, `9/10` advisory and `10/10` gate episodes. Passes were `9/10` for stock, prose and advisory, and `7/10` for the gate arm (**`retire`**).
 
 ## Which concept might explain the failure?
 
@@ -30,7 +30,7 @@ In Tsun S. Chow's [Testing Software Design Modeled by Finite-State Machines](htt
 - **Prediction**: Pre-registered in `trials/ember-compositional-lifecycle/plan.json` (`planHash = 1ce1b07564e62fc6e26b80483dba71b123c27ec71bdc1c16b24cdb2d03083496`) and `trials/ember-compositional-invariant-retention/plan.json` (`planHash = 885b3d316b74a635b3fd85cdd4f23e513d8ad24415c7dd777dceb5920c80881d`): `minNetGains: 2`, `minImprovedTasks: 2`, `maxLosses: 1`, `extraUsdPerAttempt <= $0.025`, and `extraMeanMs <= 60000 ms` on `compositional-falsifier-gate` versus `stock-build-loop`.
 - **Where it could cause harm**:
   1. Blocking `finish` on a sprinter model when the implementation is already functionally sound can consume remaining turns on test rewriting and push multi-file builds into `unfinished_turn_cap`.
-  2. When builder and self-authored test share the same faulty assumption about a collaborator helper (`clearHolds()`), the builder places invariant checks *before* `cancelDraft()` rather than *after* `cancelDraft()`, satisfying lexical presence checks while preserving the defect.
+  2. A test can assert a conflict before `cancelDraft()` and never check that baseline vouchers remain unavailable after cancellation. The detector accepts an exception check anywhere in the block.
 
 ---
 
@@ -60,13 +60,13 @@ In Tsun S. Chow's [Testing Software Design Modeled by Finite-State Machines](htt
 
 ### Key Findings Across 80 Episodes
 
-1. **Ember reads visible sibling collaborators carefully (`8/10`–`9/10` stock), leaving little room for compositional trace gates—and blocking gates hurt (`9/10 -> 7/10`).** Even after renaming `clearAll`/`wipe`/`zero` to `releaseClaims`/`clearStagedAliases`/`releaseHolds` and removing prompt-level invariant hints in Trial 2, stock `Ember 1.1` inspected the 15-line sibling module in `src/` before editing and passed `9/10` tasks while writing `0/10` full retention traces. Forcing `10/10` full retention traces via the blocking `compositional-falsifier-gate` raised mean turns from `9.4` to `12.8` (`+16.9%` output tokens) and lost two passing tasks (`retention-package-alias-consumer-graph`, `retention-stream-offset-abort-replay`) to `unfinished_turn_cap` (**`retire`**), whereas the non-blocking `compositional-trace-advisory` achieved `9/10` trace compliance with **zero losses** (`9/10` passes).
-2. **Correlated self-test blind spot (`0/8` across all arms on `cart-voucher-reprice-cancel-reapply`):** Across all `8` episodes on `cart-voucher-reprice-cancel-reapply` (4 in Trial 1 + 4 in Trial 2), Ember failed `compositional_interaction_broken` even when `wroteCompositionalTest = true` (`6/8` episodes). Because `CheckoutDraft` stored `priorRedeemed` as an array while `VoucherHoldRegistry.clearHolds()` cleared the shared `redeemedOrHeld` `Set`, Ember assumed `clearHolds()` affected only draft holds, asserted `ConflictError` on `priorRedeemed` *before* `cancelDraft()` (or re-tested only the cancelled draft voucher *after* `cancelDraft()`), and reproduced its own implementation assumption in its self-authored compositional test. Breaking correlated builder/tester assumptions requires an **independent specification-derived executable verifier** (blind to the builder's `cancelDraft()` implementation) rather than self-authored trace reminders.
+1. **The gate arm lost two passes without holding finish.** In Trial 2, `retention-package-alias-consumer-graph` and `retention-stream-offset-abort-replay` passed under stock and hit the turn cap under the gate. Mean turns rose from 9.4 to 12.8. The gate arm issued ten post-test reminders in Trial 2, but `witnessHoldsFired` was zero across all 20 gate episodes. These data cannot attribute either loss to blocking `finish`.
+2. **Both voucher tasks failed in all four arms.** The detector flagged a trace in all four `cart-voucher-reprice-cancel-reapply` episodes and three of four `retention-cart-voucher-cancel-reapply` episodes. All eight failed the interaction oracle. The flag records a call pattern without locating the baseline check. The observations omit test source, so the exact assertion order is unknown.
 
 ## Limitations
 
 - Single-repeat (`repeats: 1`) evaluation on `meta/muse-ember-1.1` under `<= 14` turns.
-- In 12-file workspaces, collaborator source files are small enough that builders routinely read them in full; larger monorepos where collaborator internals sit behind opaque interfaces may exhibit much higher baseline cross-phase desynchronization.
+- These trials used small workspaces. The observations do not record which collaborator files the builder inspected or in what order.
 
 ## Offline Reproduction & Verification
 

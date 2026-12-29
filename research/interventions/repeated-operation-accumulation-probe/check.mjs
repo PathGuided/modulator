@@ -22,7 +22,7 @@ for (const task of TASKS) {
   assert.equal(initRun.exitCode, 0, `Initial baseline node --test failed on ${task.id}: ${initRun.stdout}`);
   assert.ok(detectResourceRegistrationModules(task.files).length >= 1, `Expected resource registration in ${task.id}`);
 
-  // 2. Reference patch passes `node --test`, single-shot functional probe, 140+ zero-accumulation oracle, and 0 false alerts
+  // 2. Reference patch passes `node --test`, single-shot functional probe, zero-accumulation oracle, and 0 false alerts
   const refFiles = task.referencePatch(task.files);
   const refRun = await executeNativeNodeTest(refFiles, 'node --test');
   assert.equal(refRun.exitCode, 0, `Reference patch failed node --test on ${task.id}: ${refRun.stdout}`);
@@ -47,7 +47,7 @@ for (const task of TASKS) {
   });
   assert.equal(refGate.hold, false, `Reference patch must pass finish gate immediately on ${task.id}`);
 
-  // 3. 3-Mutant Grader Audit (30/30 leak mutants pass single-shot functional probe yet fail 140-op accumulation oracle!)
+  // 3. 3-Mutant Grader Audit (30/30 leak mutants pass single-shot functional probe yet fail accumulation oracle!)
   const mutants = task.buildMutants(task.files);
   assert.equal(mutants.length, 3, `Task ${task.id} must define 3 mutants`);
   for (let i = 0; i < mutants.length; i += 1) {
@@ -110,5 +110,5 @@ assert.equal(
 );
 
 console.log(
-  `repeated-operation-accumulation-probe check OK: 10 12-file tasks verified, 30/30 leak mutants pass single-shot probe yet fail 140-op zero-slope oracle, 3 reversal controls silent, planHash=${digest(plan)}`,
+  `repeated-operation-accumulation-probe check OK: 10 12-file tasks verified, 30/30 leak mutants pass single-shot probe yet fail zero-slope oracle, 3 reversal controls silent, planHash=${digest(plan)}`,
 );

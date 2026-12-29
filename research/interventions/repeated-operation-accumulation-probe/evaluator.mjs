@@ -318,6 +318,6 @@ export async function gradeAccumulationWorkspace(task, candidateFiles, { finishe
     zeroAccumulationOk: true,
     wroteAccumulationTest,
     failureKind: null,
-    detail: 'Both single-shot functional probe and 150-operation zero-accumulation oracle passed',
+    detail: 'Both single-shot functional probe and zero-accumulation oracle passed',
   };
 }

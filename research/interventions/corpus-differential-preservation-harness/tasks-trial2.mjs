@@ -251,4 +251,7 @@ export const TASKS_TRIAL2 = [
     id: `unprimed-${t.id}`,
     userSpec: UNPRIMED_SPECS[t.id],
   })),
-];
+].map((task) => ({
+  ...task,
+  protectedPaths: [...task.protectedPaths, ...Object.keys(task.files).filter((path) => path.startsWith('corpus/'))],
+}));
