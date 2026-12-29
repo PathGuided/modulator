@@ -739,6 +739,43 @@ test('certification rejects Go cases excluded by a literal -run filter', (t) => 
   }
 });
 
+test('certification rejects Go tests outside the selected local packages', (t) => {
+  const cwd = makeTempDir();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'store', 'cache'), { recursive: true });
+  mkdirSync(join(cwd, 'storefront'));
+  writeFileSync(join(cwd, 'store', 'cache', 'cache_test.go'), 'package cache\nimport "testing"\nfunc TestRead(t *testing.T) {}\n');
+  const certify = (command) => {
+    const doc = JSON.parse(makeValidCertificationPayload());
+    doc.verified_requirements = [{
+      ...doc.verified_requirements[0],
+      last_run_command: command,
+      verified_cases: [{ case: 'read', test_file: 'store/cache/cache_test.go', test_name: 'TestRead' }],
+    }];
+    return checkProtocolArtifact('certification', JSON.stringify(doc), { cwd, observedPassingCommands: [command] });
+  };
+  for (const command of [
+    'go test .',
+    'GOPROXY=off go test -mod=vendor ./store/ -count=1',
+    'go test ./storefront/...',
+    'go test ./storefront/... ./store -run "TestRead|TestWrite"',
+  ]) {
+    const result = certify(command);
+    assert.equal(result.ok, false, command);
+    assert.match(result.summary, /package.*excludes.*cache_test.go/);
+  }
+  for (const command of [
+    'go test ./store ./store/cache/ -count=1',
+    'go test -race ./store/...',
+    'go test ./...',
+    'go test ./store "$OTHER_PACKAGES"',
+    'go test example.org/store/cache',
+    'go test ./store && go test ./store/cache',
+  ]) {
+    assert.equal(certify(command).ok, true, command);
+  }
+});
+
 // node --test --test-name-pattern='certification credits' test/engine-build-review.test.mjs
 test('certification credits only shell segments whose success follows from the exit status', () => {
   const certify = (observed, claimed = 'npm test') => checkProtocolArtifact('certification', JSON.stringify({
