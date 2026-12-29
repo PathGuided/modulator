@@ -1,7 +1,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -313,7 +313,7 @@ test('timeout-liveness-triage surfaces hung in-flight subtest and modified loop/
 });
 
 test('charnov-oscillation-reset appends clean worktree diff projection on local_oscillator repair loops', (t) => {
-  const { cwd, write } = makeRepo(t, {
+  const { cwd, outer, write } = makeRepo(t, {
     'src/parser.mjs': 'export function parse(s) {\n  return s;\n}\n',
   });
   write('src/parser.mjs', 'export function parseStrictWindow(s) {\n  return s.trim();\n}\n');
@@ -322,6 +322,23 @@ test('charnov-oscillation-reset appends clean worktree diff projection on local_
   assert.match(snap, /Clean worktree fact projection/);
   assert.match(snap, /src\/parser\.mjs/);
   assert.match(snap, /export function parseStrictWindow/);
+
+  // Non-git directory returns empty string gracefully rather than throwing.
+  assert.equal(buildCharnovOscillationSnapshot(outer), '');
+});
+
+test('embedded-engine hot-path modules avoid spawnSync in favor of execFileSync', () => {
+  const files = [
+    '../src/adapters/pi/charnov-oscillation-reset.mjs',
+    '../src/adapters/pi/timeout-liveness-triage.mjs',
+    '../src/adapters/pi/ochiai-test-triage.mjs',
+    '../src/partial-write.mjs',
+    '../src/harness/second-look.mjs',
+  ];
+  for (const rel of files) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /\bspawnSync\b/, `${rel} should use execFileSync for embedded-engine compatibility`);
+  }
 });
 
 test('cross-clause-reuse-check fires once on fresh-instance-only stateful class tests for Ember and stays silent once reuse is tested', async (t) => {

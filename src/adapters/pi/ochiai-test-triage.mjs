@@ -3,7 +3,7 @@
 // failing cases and stack frames traverse modified `git diff -U0 HEAD` hunks, partitions
 // newly regressed tests from open targets and highlights the top-ranked modified hunk.
 
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hangupStopsRun } from '../../hangup.mjs';
@@ -30,19 +30,24 @@ function stackPath(raw, cwd) {
 
 export function collectModifiedDiffHunks(cwd) {
   if (!cwd) return [];
-  const res = spawnSync('git', ['diff', '--no-ext-diff', '--no-color', '-U0', 'HEAD', '--'], {
-    cwd,
-    encoding: 'utf8',
-    timeout: 3000,
-    maxBuffer: 2 * 1024 * 1024,
-    detached: !hangupStopsRun,
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  if (res.status !== 0 || !res.stdout) return [];
+  let stdout = '';
+  try {
+    stdout = execFileSync('git', ['diff', '--no-ext-diff', '--no-color', '-U0', 'HEAD', '--'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 3000,
+      maxBuffer: 2 * 1024 * 1024,
+      detached: !hangupStopsRun,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return [];
+  }
+  if (!stdout) return [];
 
   const hunks = [];
   let curFile = null;
-  for (const rawLine of res.stdout.split('\n')) {
+  for (const rawLine of stdout.split('\n')) {
     const fm = rawLine.match(RE_DIFF_FILE);
     if (fm) {
       curFile = fm[1].trim().replace(/^"|"$/g, '');
