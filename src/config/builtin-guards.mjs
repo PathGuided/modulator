@@ -112,7 +112,8 @@ export function resolveQuietBuildDisabledRules(packs = [], existingDisabled = []
     for (const rule of rules) {
       if (!rule?.id) continue;
       const roles = Array.isArray(rule.when?.role) ? rule.when.role : [rule.when?.role];
-      if (!roles.includes('build')) continue;
+      // Rules without a role apply to every role, including build.
+      if (rule.when?.role && !roles.includes('build')) continue;
       if (!allowed.has(rule.id)) disabled.add(rule.id);
     }
   }

@@ -163,6 +163,7 @@ export const THINKING_PREFIX = /^[\s\S]*<\/think(?::[^>]*)?>/;
 
 function salvageTopLevelJsonObjects(sanitizedText) {
   const salvaged = [];
+  let arrayDepth = 0;
   let depth = 0;
   let start = -1;
   let inString = false;
@@ -177,8 +178,14 @@ function salvageTopLevelJsonObjects(sanitizedText) {
       inString = true;
       continue;
     }
+    if (ch === '[') arrayDepth += 1;
+    if (ch === ']') {
+      arrayDepth -= 1;
+      // A closed array followed by other text can be a draft before the real answer.
+      if (arrayDepth === 0) return sanitizedText.slice(i + 1).trim() ? [] : salvaged;
+    }
     if (ch === '{') {
-      if (depth === 0) start = i;
+      if (depth === 0 && arrayDepth === 1) start = i;
       depth += 1;
     } else if (ch === '}' && depth > 0) {
       depth -= 1;
@@ -202,10 +209,19 @@ function salvageTopLevelJsonObjects(sanitizedText) {
  * reporting parse errors explicitly rather than silently returning an empty list.
  */
 export function parseControlSafeModelJson(rawText) {
-  let body = String(rawText ?? '').replace(/^\uFEFF/, '').trim();
-  body = body.replace(THINKING_PREFIX, '').trim();
-  const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(body);
-  if (fence) body = fence[1].trim();
+  const text = String(rawText ?? '').trim();
+  const direct = decodeModelAnswer(text);
+  // A quoted closing tag is data. A provider draft can itself start with JSON.
+  if (direct.ok && !direct.salvaged) return direct;
+  const answer = text.replace(/^[\s\S]*?<\/think(?::[^>]*)?>/, '').trim();
+  if (answer === text) return direct;
+  const decoded = decodeModelAnswer(answer);
+  return decoded.ok || !direct.ok ? decoded : direct;
+}
+
+function decodeModelAnswer(body) {
+  // A truncated batch may never reach its closing fence.
+  if (body.startsWith('```')) body = body.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
   const { text: sanitized, hadRawControls, hadInvalidEscapes } = sanitizeJsonStringLiterals(body);
   try {
     return {

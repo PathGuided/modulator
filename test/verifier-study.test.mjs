@@ -53,6 +53,21 @@ describe('parseModelJson and parseControlSafeModelJson', () => {
     assert.equal(typeof broken.parseError, 'string');
   });
 
+  // node --test --test-name-pattern="fenced batches" test/verifier-study.test.mjs
+  it('keeps literal thinking tags and completed outer objects in cut-off fenced batches', () => {
+    const item = { text: 'Example </think> tag', details: [{ line: 1 }] };
+    const json = JSON.stringify([item]);
+    assert.deepEqual(parseControlSafeModelJson(json).value, [item]);
+    const draft = '[{"draft":true}]\nOnly the JSON.</think:123>';
+    assert.deepEqual(parseControlSafeModelJson(draft + json).value, [item]);
+    assert.equal(parseControlSafeModelJson(draft + 'invalid answer').ok, false);
+    const truncated = '<think>draft</think>\n```json\n' + json.slice(0, -1) + ', [{"id":2},';
+    const result = parseControlSafeModelJson(truncated);
+    assert.deepEqual(result.value, [item]);
+    assert.equal(result.salvaged, true);
+    assert.ok(result.parseError);
+  });
+
   it('lets parseReviewVerdict accept verdicts containing raw control bytes in finding evidence', () => {
     const msg = {
       role: 'assistant',
@@ -117,6 +132,29 @@ describe('quiet build study preset and F0 pre-finish patch capture', () => {
     assert.equal(isGuardEnabled('stuck-repair-tabu-ledger', { model: 'deepseek/deepseek-flash', disabledRules: disabled }), false);
   });
 
+  // node --test --test-name-pattern="roleless|sibling state" test/verifier-study.test.mjs
+  it('silences roleless nudges while leaving review-only rules alone', () => {
+    const disabled = resolveQuietBuildDisabledRules([{ rules: [
+      { id: 'all-roles', when: { event: 'start' } },
+      { id: 'review-only', when: { event: 'start', role: 'review' } },
+    ] }]);
+    assert.ok(disabled.includes('all-roles'));
+    assert.ok(!disabled.includes('review-only'));
+  });
+
+  it('rejects sibling state inside the checkout when launched from a subdirectory', t => {
+    const repo = mkdtempSync(join(tmpdir(), 'modulator-f0-root-'));
+    t.after(() => rmSync(repo, { recursive: true, force: true }));
+    execFileSync('git', ['init', '-q'], { cwd: repo });
+    const cwd = join(repo, 'pkg');
+    const stateDir = join(repo, 'state');
+    mkdirSync(cwd);
+    mkdirSync(stateDir);
+    assert.throws(() => piStudyOptions({ cwd, stateDir, env: { PI_MODULATOR_AB_STAGE: 'build' } }), /state directory/);
+    assert.match(captureStudyPreFinishPatch({ cwd, stateDir }).error, /outside checkout/);
+  });
+
+  // node --test --test-name-pattern="captures tracked" test/verifier-study.test.mjs
   it('captures tracked and untracked changes in state/f0.patch without modifying the builder Git index', () => {
     const scratch = mkdtempSync(join(tmpdir(), 'modulator-f0-study-'));
     const repo = join(scratch, 'repo');

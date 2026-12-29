@@ -2,10 +2,10 @@
 // record store intentionally omits message text and individual review usage.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, constants, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, constants, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { resolveQuietBuildDisabledRules } from '../../config/builtin-guards.mjs';
-import { isPathOutsideCheckout } from './observations.mjs';
+import { checkoutRoot, isPathOutsideCheckout } from './observations.mjs';
 
 const F0_GIT_TIMEOUT_MS = 30_000;
 const F0_GIT_MAX_BUFFER = 32 * 1024 * 1024;
@@ -27,6 +27,7 @@ export function captureStudyPreFinishPatch({ cwd, stateDir, baseSha = null, patc
   if (!cwd || !stateDir || !isPathOutsideCheckout(stateDir, cwd)) {
     return { ok: false, error: 'State directory must be outside checkout' };
   }
+  if (basename(patchName) !== patchName) return { ok: false, error: 'Expected a patch filename' };
   const cleanEnv = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
   );
@@ -36,8 +37,7 @@ export function captureStudyPreFinishPatch({ cwd, stateDir, baseSha = null, patc
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
   });
-  const tmpDir = mkdtempSync(join(stateDir, '.f0-idx-'));
-  const tempIndex = join(tmpDir, 'index');
+  let tmpDir;
   const git = (dir, args, extraEnv = {}, binary = false) =>
     execFileSync('git', args, {
       cwd: dir,
@@ -49,9 +49,13 @@ export function captureStudyPreFinishPatch({ cwd, stateDir, baseSha = null, patc
     });
 
   try {
-    const root = git(cwd, ['rev-parse', '--show-toplevel']).trim();
+    const root = git(cwd, ['rev-parse', '--show-toplevel']).replace(/\n$/, '');
+    if (!isPathOutsideCheckout(stateDir, root)) {
+      return { ok: false, error: 'State directory must be outside checkout' };
+    }
     const base = (baseSha && baseSha.trim()) || git(root, ['rev-parse', 'HEAD']).trim();
-    const indexEnv = { GIT_INDEX_FILE: tempIndex };
+    tmpDir = mkdtempSync(join(stateDir, '.f0-idx-'));
+    const indexEnv = { GIT_INDEX_FILE: join(tmpDir, 'index') };
     git(root, ['read-tree', base], indexEnv);
     git(root, ['add', '-A', '--', '.', ':(exclude).modulator'], indexEnv);
     const patchBuf = git(
@@ -61,20 +65,20 @@ export function captureStudyPreFinishPatch({ cwd, stateDir, baseSha = null, patc
       true,
     );
     const destPath = join(stateDir, patchName);
-    writeFileSync(destPath, patchBuf, { mode: 0o600 });
+    writeFileSync(destPath, patchBuf, { mode: 0o600, flag: 'wx' });
     const sha256 = createHash('sha256').update(patchBuf).digest('hex');
     return { ok: true, path: patchName, baseSha: base, bytes: patchBuf.length, sha256 };
   } catch (err) {
     return { ok: false, error: String(err?.message ?? err).slice(0, 500) };
   } finally {
-    rmSync(tmpDir, { recursive: true, force: true });
+    if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
 export function piStudyOptions({ stateDir, cwd, env = process.env }) {
   const stage = env.PI_MODULATOR_AB_STAGE;
   if (!stage) return null;
-  if (!['build', 'review', 'repair'].includes(stage) || !isPathOutsideCheckout(stateDir, cwd)) {
+  if (!['build', 'review', 'repair'].includes(stage) || !cwd || !isPathOutsideCheckout(stateDir, checkoutRoot(cwd))) {
     throw new Error('Invalid study stage or state directory');
   }
   const presetRaw = env.PI_MODULATOR_AB_PRESET?.trim().toLowerCase() || null;
@@ -133,6 +137,9 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
       onFirstFinishAttempt({ cwd: finishCwd = cwd, baseSha = null, turn = lastTurn, leafId = null } = {}) {
         if (stage !== 'build' || f0Captured) return;
         f0Captured = true;
+        // Reloading the extension creates new hooks for the same build.
+        const snapshotPath = join(stateDir, 'f0-snapshot.json');
+        if (lstatSync(snapshotPath, { throwIfNoEntry: false })) return;
         const snap = captureStudyPreFinishPatch({ cwd: finishCwd, stateDir, baseSha });
         const record = {
           turn,
@@ -142,7 +149,7 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
             ? { patch: snap.path, base_sha: snap.baseSha, bytes: snap.bytes, sha256: snap.sha256 }
             : { error: snap.error }),
         };
-        writeFileSync(join(stateDir, 'f0-snapshot.json'), JSON.stringify(record, null, 2) + '\n', { mode: 0o600 });
+        writeFileSync(snapshotPath, JSON.stringify(record, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
       },
       // The cost of these checks is otherwise only part of the build's total.
       onExtraCheck(check, result) {

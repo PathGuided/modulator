@@ -975,6 +975,34 @@ test('v2 E2E: a truncated JSON file with comments is reported where it ends, not
   assert.match(run.toolResults[0].reminders.join('\n'), /tsconfig\.json appears truncated .*(?:end of JSON|after array element)/);
 });
 
+// node --test --test-name-pattern='quiet study keeps' test/v2-e2e.test.mjs
+test('a quiet study keeps the first build patch across a stack reload without calling review', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  let reviews = 0;
+  const run = await runV2PiSession({
+    workspace,
+    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet' },
+    prompts: ['Update README', '/modulator stack elixir', 'Update README again'],
+    responses: ['First', 'Second'].flatMap(content => [
+      callTools(['write', { path: 'README.md', content }]),
+      callTools(['modulator_complete_build', { summary: 'Updated README' }]),
+    ]),
+    extensionOptions: {
+      reviewRunner() {
+        reviews += 1;
+        return { verdict: 'pass', findings: [] };
+      },
+    },
+  });
+  assert.equal(run.toolResults[1].details.ok, true);
+  assert.equal(run.toolResults[3].details.ok, true);
+  assert.equal(reviews, 0);
+  const patch = readFileSync(join(workspace.stateDir, 'f0.patch'), 'utf8');
+  assert.match(patch, /^\+First$/m);
+  assert.doesNotMatch(patch, /^\+Second$/m);
+});
+
 // node --test --test-name-pattern='stack reload preserves the follow-up' test/v2-e2e.test.mjs
 test('a Pi stack reload preserves the follow-up review deadline', async t => {
   const workspace = makeTempGitRepo();
