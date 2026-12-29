@@ -46,6 +46,42 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     assert.deepEqual(scoped.testPaths, ['src/a.test.tsx', 'src/b.test.ts']);
   });
 
+  it('tracks explicit Python test files regardless of the discovery naming convention', () => {
+    for (const command of [
+      'pytest -q checks/parsertests.py::Parser::test_empty',
+      'uv run python -m pytest ./checks/parsertests.py',
+      'uv run --directory checks pytest parsertests.py',
+      'uv run --project tools pytest checks/parsertests.py',
+      'python -m unittest checks/parsertests.py',
+    ]) {
+      assert.deepEqual(classifyVerifiedTestsFromCommand(command), {
+        isTestRun: true, isFullSuite: false, testPaths: ['checks/parsertests.py'],
+      }, command);
+    }
+  });
+
+  it('keeps Python selections scoped without treating option values as tests', () => {
+    for (const command of [
+      'pytest tests/unit',
+      'pytest --ignore=tests/slow',
+      'pytest --stepwise-skip',
+      'pytest -lmfast',
+      'PYTEST_ADDOPTS="-m=fast" pytest -q',
+      'pytest -k parser.py',
+      'python -m unittest discover -s checks -p parsertests.py',
+      'python -m unittest discover checks parsertests.py',
+    ]) {
+      assert.deepEqual(classifyVerifiedTestsFromCommand(command), {
+        isTestRun: true, isFullSuite: false, testPaths: [],
+      }, command);
+    }
+    const full = 'pytest -q --import-mode importlib --log-level INFO --junitxml report.xml';
+    assert.equal(classifyVerifiedTestsFromCommand(full).isFullSuite, true);
+    for (const flag of ['--collect-only', '--markers', '--fixtures-per-test']) {
+      assert.equal(classifyVerifiedTestsFromCommand('pytest ' + flag).isTestRun, false, flag);
+    }
+  });
+
   // node --test --test-name-pattern='logged Node checks' test/rothermel-verify.test.mjs
   it('keeps logged Node checks scoped and rejects ambiguous exits or edits', t => {
     if (!/^\/[\w./-]*$/.test(tmpdir()) || tmpdir().split('/').includes('..')) {
