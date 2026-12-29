@@ -190,9 +190,7 @@ function resolveRelJs(fromFile, spec, fileSet) {
   return cands.find((c) => fileSet.has(c)) ?? null;
 }
 
-function testInvocation(tokens) {
-  const start = tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
-  if (start < 0) return null;
+function testInvocation(tokens, start) {
   let words = tokens.slice(start);
   const launcher = posix.basename(words[0]);
   if (['npx', 'bunx'].includes(launcher)) words = words.slice(npxCommandIndex(words));
@@ -207,11 +205,14 @@ function testInvocation(tokens) {
     if (/^(?:test\b|vitest$|jest$|mocha$)/.test(args[script])) return { args: args.slice(script + 1), tool: args[script] };
   }
   if (['deno', 'mix', 'cargo', 'go'].includes(tool) && args[0] === 'test') return { args: args.slice(1), tool };
-  const pytest = pytestInvocation(words);
-  if (pytest) return { args: pytest.args, tool: 'pytest' };
+  const pytest = pytestInvocation(words, tokens.slice(0, start));
+  if (pytest) {
+    if (pytest.args.some(arg => PYTEST_NO_RUN.test(arg))) return null;
+    return { ...pytest, tool: 'pytest', launcher };
+  }
   const unittest = pythonToolInvocation(words, 'unittest', { moduleOnly: true });
   if (unittest && !unittest.args.some(arg => /^(?:--help|-[vqfcb]*h.*)$/.test(arg))) {
-    return { args: unittest.args, tool: 'unittest' };
+    return { ...unittest, tool: 'unittest', launcher };
   }
   return null;
 }
@@ -223,20 +224,15 @@ const NODE_VALUE_OPTIONS = new Set([
 ]);
 const VITEST_VALUE_OPTIONS = new Set(['-c', '--config', '--reporter', '--maxWorkers', '--environment']);
 const PYTEST_VALUE_OPTIONS = new Set([
-  '-c', '--config-file', '--rootdir', '--confcutdir', '--basetemp', '-o', '--override-ini',
-  '-p', '-W', '--maxfail', '--tb', '--durations', '--durations-min', '--color', '--capture',
-  '--import-mode', '--log-level', '--log-format', '--log-cli-level', '-n', '--numprocesses',
+  '--config-file', '--confcutdir', '-W', '--durations-min', '--numprocesses',
+  '-c', '-o', '-p', '-r', '-n', '--override-ini', '--rootdir', '--junitxml', '--junit-xml',
+  '--tb', '--capture', '--color', '--maxfail', '--basetemp', '--durations', '--log-file',
+  '--log-level', '--log-cli-level', '--log-file-level', '--log-format', '--log-date-format', '--import-mode',
 ]);
-const PYTEST_SCOPING_VALUE_OPTIONS = new Set(['-m', '--deselect', '--ignore', '--ignore-glob']);
-const PYTEST_SCOPING_FLAGS = /^(?:--lf|--last-failed|--ff|--failed-first|--nf|--new-first|--sw|--stepwise)(?:=|$)/;
-const TEST_PATH = /^(?!-)((?:.*\/)?(?:test_[^/]+|[^/]+_tests?)\.py|(?:.*\/)?(?:tests?|unittests?)\/(?:test[^/]*|[^/]+tests)\.py|.+?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.go))(?:::.+|:\d+)?$/;
-
-function normalizePytestTargetArg(rawArg) {
-  const [rawPath] = String(rawArg ?? '').split('::', 1);
-  const cleaned = rawPath.trim().replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
-  if (!cleaned || cleaned === '.') return '';
-  return posix.normalize(cleaned);
-}
+const PYTEST_NO_RUN = /^(?:-[lqsvx]*[hV]|--(?:help|version|co|collect-?only|setup-?(?:plan|only)|cache-show|fixtures(?:-per-test)?|funcargs|markers)(?:=|$))/;
+const PYTEST_SELECTION = /^(?:--(?:ignore-glob|deselect|pyargs|lf|last-failed|ff|failed-first|nf|new-first|(?:stepwise|sw)(?:-skip|-reset)?)(?:=|$)|-[lqsvx]*[km])/;
+const UNITTEST_RUN_OPTION = /^(?:-[vqfcb]+|--(?:verbose|quiet|failfast|catch|buffer|locals))$/;
+const TEST_PATH = /^(?!-)((?:.*\/)?test_[^/]+\.py|.+?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|_test\.go))(?:::.+|:\d+)?$/;
 
 // A successful tail says nothing about the runner. Only unwrap a fixed sequence
 // that saves the runner's status immediately and exits with that same value.
@@ -265,54 +261,120 @@ function loggedNodeTest(command, cwd) {
   return parseShellCommand(runner);
 }
 
+function pytestPath(arg, prefix) {
+  const path = arg.replaceAll('\\', '/');
+  if (!path || /^(?:\/|[A-Za-z]:|@)/.test(path)) return null;
+  const rel = posix.join(prefix, path).replace(/\/+$/, '');
+  return rel === '..' || rel.startsWith('../') ? null : rel;
+}
+
+// Keep each directory paired with its own exclusions. A later unfiltered
+// invocation can cover a test that an earlier invocation skipped.
+function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix) {
+  if (prefix === null) return true;
+  const pytest = tool === 'pytest';
+  // Discovery takes a start directory and a pattern, never explicit test files.
+  if (!pytest && args[0] === 'discover') {
+    return Boolean(prefix) || project.length > 0 || args.slice(1).some(arg => !UNITTEST_RUN_OPTION.test(arg));
+  }
+  for (let i = 0; i < project.length; i += 2) {
+    if (project[i] === '--project' && launcher === 'uv') continue;
+    const dir = project[i + 1];
+    if (project[i] !== '--directory' || !dir || posix.isAbsolute(dir) || dir.includes('..')) return true;
+    prefix = posix.join(prefix, dir);
+  }
+  let scoped = Boolean(prefix);
+  let filtered = false;
+  const targets = [];
+  const ignored = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (pytest) {
+      if (arg === '--ignore' || arg.startsWith('--ignore=')) {
+        scoped = true;
+        const path = pytestPath(arg === '--ignore' ? args[++i] ?? '' : arg.slice(9), prefix);
+        if (path) ignored.push(path);
+        else filtered = true;
+        continue;
+      }
+      if (PYTEST_SELECTION.test(arg) || arg.startsWith('@')) {
+        filtered = true;
+        scoped = true;
+        if (/^(?:--ignore-glob|--deselect|-[lqsvx]*[km])$/.test(arg)) i++;
+        continue;
+      }
+      if (PYTEST_VALUE_OPTIONS.has(arg)) {
+        i++;
+        continue;
+      }
+      if (arg.startsWith('-')) continue;
+    } else {
+      if (UNITTEST_RUN_OPTION.test(arg)) continue;
+      if (arg === '-k') {
+        scoped = true;
+        i++;
+        continue;
+      }
+    }
+    scoped = true;
+    const file = normalizeTestFileArg(arg, prefix);
+    if (file?.endsWith('.py')) targets.push(file);
+    else if (pytest) {
+      const directory = pytestPath(arg, prefix);
+      if (directory) targets.push({ directory, ignored });
+    }
+  }
+  // A marker, keyword or other selection can skip every test in a target.
+  if (!filtered) {
+    for (const target of targets) testPaths.add(target);
+  }
+  return scoped;
+}
+
+// An empty prefix means the checkout root. A masked cd may have failed,
+// so keep the directory unknown until the command returns to that root.
+function pythonDirectoryAfterChange(prefix, cwd, { tokens, masked, expands, dynamicPath, filters }, start) {
+  if (tokens[start] !== 'cd' || masked || expands || dynamicPath || filters.length || tokens.length !== start + 2) {
+    return null;
+  }
+  const dir = tokens[start + 1].replaceAll('\\', '/');
+  if (posix.isAbsolute(dir) && dir === cwd) return '';
+  if (prefix === null || !dir || /^(?:[-~/]|[A-Za-z]:)/.test(dir) || dir.split('/').includes('..')) return null;
+  const next = posix.join(prefix, dir);
+  return next === '.' || next === './' ? '' : next;
+}
+
 export function classifyVerifiedTestsFromCommand(command, cwd) {
   const testPaths = new Set();
+  const fullSuites = new Set();
   let isTestRun = false;
+  let pythonDir = '';
   const parsed = parseShellCommand(command) ?? loggedNodeTest(command, cwd);
-  for (const { tokens, masked, expands, dynamicPath } of parsed?.segments ?? []) {
+  for (const segment of parsed?.segments ?? []) {
+    const { tokens, masked, expands, dynamicPath } = segment;
+    const start = tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
+    if (start < 0) continue;
+    if (['cd', 'pushd', 'popd'].includes(tokens[start])) {
+      pythonDir = pythonDirectoryAfterChange(pythonDir, cwd, segment, start);
+      continue;
+    }
     if (masked || expands || dynamicPath) continue;
-    const run = testInvocation(tokens);
+    const run = testInvocation(tokens, start);
     if (!run) continue;
     isTestRun = true;
     const { args, tool } = run;
     const node = tool === 'node';
     const vitest = tool === 'vitest';
-    const pytest = tool === 'pytest';
-    // Unittest also accepts dotted names and discovery filters that are not file paths.
-    let scoped = tool === 'unittest' && args.some(arg =>
-      !/^(?:discover|-[vqfcb]+|--(?:verbose|quiet|failfast|catch|buffer|locals))$/.test(arg));
+    if (tool === 'pytest' || tool === 'unittest') {
+      if (!pythonTestScope(run, testPaths, pythonDir)) fullSuites.add(tool);
+      continue;
+    }
+    let scoped = false;
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
       if (TEST_FILTER.test(arg)) {
         scoped = true;
         if (!arg.includes('=') && arg !== '--test-only') i++;
-        continue;
-      }
-      if (pytest) {
-        const [optName, optEqVal] = arg.split('=', 2);
-        if (PYTEST_SCOPING_FLAGS.test(arg)) {
-          scoped = true;
-          continue;
-        }
-        if (PYTEST_SCOPING_VALUE_OPTIONS.has(optName)) {
-          scoped = true;
-          const val = optEqVal !== undefined ? optEqVal : args[++i];
-          if (optName === '--ignore' && val) {
-            const ign = normalizePytestTargetArg(val);
-            if (ign) testPaths.add(`ignore:${ign}`);
-          }
-          continue;
-        }
-        if (PYTEST_VALUE_OPTIONS.has(optName)) {
-          if (optEqVal === undefined) i++;
-          continue;
-        }
-        if (arg.startsWith('-')) continue;
-        scoped = true;
-        const target = normalizePytestTargetArg(arg);
-        if (target) {
-          testPaths.add(target.endsWith('.py') ? target : `dir:${target}`);
-        }
         continue;
       }
       if ((node && NODE_VALUE_OPTIONS.has(arg)) || (vitest && VITEST_VALUE_OPTIONS.has(arg))) {
@@ -328,7 +390,10 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
       }
       if (file) testPaths.add(posix.normalize(file));
     }
-    if (!scoped) return { isTestRun: true, isFullSuite: true, testPaths: [] };
+    if (!scoped) fullSuites.add(tool);
+  }
+  if (fullSuites.size) {
+    return { isTestRun, isFullSuite: true, fullSuites: [...fullSuites], testPaths: [...testPaths] };
   }
   return { isTestRun, isFullSuite: false, testPaths: [...testPaths] };
 }
@@ -459,15 +524,12 @@ function extractPythonImports(source, importerRel, dottedToPath) {
 
 function isPyTestCoveredByVerified(testRel, verifiedTestFiles, hasUncheckedPy) {
   if (hasUncheckedPy) return false;
-  if (verifiedTestFiles.has('__FULL__') || verifiedTestFiles.has(testRel)) return true;
-  const ignored = [];
-  const dirs = [];
+  if (verifiedTestFiles.has(testRel)) return true;
+  const matches = path => path === '.' || testRel === path || testRel.startsWith(path + '/');
   for (const entry of verifiedTestFiles) {
-    if (entry.startsWith('ignore:')) ignored.push(entry.slice(7));
-    else if (entry.startsWith('dir:')) dirs.push(entry.slice(4));
+    if (entry.directory && matches(entry.directory) && !entry.ignored.some(matches)) return true;
   }
-  if (ignored.some((ig) => testRel === ig || testRel.startsWith(`${ig}/`))) return false;
-  return dirs.some((d) => testRel === d || testRel.startsWith(`${d}/`));
+  return false;
 }
 
 function isSlowPyIntegrationPath(rel) {
@@ -478,7 +540,7 @@ function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedT
   const seeds = uncheckedPy.length > 0 ? uncheckedPy : allModifiedPy;
   if (seeds.length === 0) return [];
   const hasUncheckedPy = uncheckedPy.length > 0;
-  if (!hasUncheckedPy && verifiedTestFiles.has('__FULL__')) return [];
+  if (!hasUncheckedPy && verifiedTestFiles.has('__PYTHON_FULL__')) return [];
 
   const allPy = listRepositoryPythonFiles(cwd);
   if (allPy.length === 0) return [];
@@ -611,7 +673,8 @@ export function evaluateRothermelVerifyGate({
   const allModifiedNonTest = [...allEditedSources].filter(
     (rel) => SOURCE_EXTS.has(extname(rel).toLowerCase()) && !isTestFilePath(rel),
   );
-  if (uncheckedSemantic.length === 0 && (verifiedTestFiles.has('__FULL__') || allModifiedNonTest.length === 0)) {
+  if (uncheckedSemantic.length === 0 && allModifiedNonTest.every(rel =>
+    verifiedTestFiles.has(rel.endsWith('.py') ? '__PYTHON_FULL__' : '__FULL__'))) {
     return null;
   }
 

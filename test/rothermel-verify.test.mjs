@@ -36,7 +36,7 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
 
   it('recognizes node --import ... --test and explicit tsx test file paths', () => {
     const full = classifyVerifiedTestsFromCommand('node --import ./scripts/ts-test-loader.mjs --test');
-    assert.deepEqual(full, { isTestRun: true, isFullSuite: true, testPaths: [] });
+    assert.deepEqual(full, { isTestRun: true, isFullSuite: true, fullSuites: ['node'], testPaths: [] });
 
     const scoped = classifyVerifiedTestsFromCommand(
       'node --import ./scripts/ts-test-loader.mjs --test src/a.test.tsx src/b.test.ts',
@@ -44,6 +44,64 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     assert.equal(scoped.isTestRun, true);
     assert.equal(scoped.isFullSuite, false);
     assert.deepEqual(scoped.testPaths, ['src/a.test.tsx', 'src/b.test.ts']);
+  });
+
+  it('tracks explicit Python test files regardless of the discovery naming convention', () => {
+    for (const command of [
+      'pytest -q checks/parsertests.py::Parser::test_empty',
+      'uv run python -m pytest ./checks/parsertests.py',
+      'uv run --directory checks pytest parsertests.py',
+      'uv run --project tools pytest checks/parsertests.py',
+      'python -m unittest checks/parsertests.py',
+    ]) {
+      assert.deepEqual(classifyVerifiedTestsFromCommand(command), {
+        isTestRun: true, isFullSuite: false, testPaths: ['checks/parsertests.py'],
+      }, command);
+    }
+  });
+
+  it('keeps Python selections scoped without treating option values as tests', () => {
+    for (const command of [
+      'pytest tests/unit -k parser',
+      'pytest -mfast tests/unit',
+      'pytest tests/unit --lf',
+      'pytest tests/unit --ignore-glob="*parser*"',
+      'pytest tests/unit --deselect=tests/unit/test_parser.py',
+      'PYTEST_ADDOPTS="-k parser" pytest tests/unit',
+      'pytest --ignore=tests/slow',
+      'pytest --stepwise-skip',
+      'pytest -lmfast',
+      'PYTEST_ADDOPTS="-m=fast" pytest -q',
+      'pytest -k parser.py',
+      'python -m unittest discover -s checks -p parsertests.py',
+      'python -m unittest discover checks parsertests.py',
+    ]) {
+      assert.deepEqual(classifyVerifiedTestsFromCommand(command), {
+        isTestRun: true, isFullSuite: false, testPaths: [],
+      }, command);
+    }
+    const full = 'pytest -q --import-mode importlib --log-level INFO --junitxml report.xml';
+    assert.equal(classifyVerifiedTestsFromCommand(full).isFullSuite, true);
+    for (const flag of ['--collect-only', '--co -q', '--markers', '--fixtures-per-test']) {
+      assert.equal(classifyVerifiedTestsFromCommand('pytest ' + flag).isTestRun, false, flag);
+    }
+  });
+
+  // node --test --test-name-pattern='Python runs after cd' test/rothermel-verify.test.mjs
+  it('scopes Python runs after cd and credits only known checkout paths', () => {
+    for (const [command, testPaths] of [
+      ['cd tests/unit && pytest', []],
+      ['cd checks && pytest parsertests.py', ['checks/parsertests.py']],
+      ['cd app && uv run --directory checks pytest parser.py', ['app/checks/parser.py']],
+      ['cd checks && python -m unittest discover -v', []],
+      ['cd "$dir" && pytest parser.py', []],
+      ['cd checks; pytest parser.py', []],
+    ]) {
+      assert.deepEqual(classifyVerifiedTestsFromCommand(command), {
+        isTestRun: true, isFullSuite: false, testPaths,
+      }, command);
+    }
+    assert.equal(classifyVerifiedTestsFromCommand('cd . && pytest').isFullSuite, true);
   });
 
   // node --test --test-name-pattern='logged Node checks' test/rothermel-verify.test.mjs
@@ -82,7 +140,7 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
   describe('chained commands', () => {
     it('recognizes a full suite after a syntax check of one test file', () => {
       const run = classifyVerifiedTestsFromCommand('node --check tax.test.mjs && node --test');
-      assert.deepEqual(run, { isTestRun: true, isFullSuite: true, testPaths: [] });
+      assert.deepEqual(run, { isTestRun: true, isFullSuite: true, fullSuites: ['node'], testPaths: [] });
     });
 
     it('credits only the test file selected by the runner', () => {
@@ -228,6 +286,32 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     }
   });
 
+  // node --test --test-name-pattern='pytest exclusions' test/rothermel-verify.test.mjs
+  it('keeps pytest exclusions local to one directory run and credits a later rerun', t => {
+    const cwd = mkdtempSync(join(tmpdir(), 'pytest-exclusions-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    mkdirSync(join(cwd, 'tests/unit'), { recursive: true });
+    writeFileSync(join(cwd, 'tests/unit/test_parser.py'), 'def test_parser(): pass\n');
+    writeFileSync(join(cwd, 'tests/unit/test_lexer.py'), 'def test_lexer(): pass\n');
+    const check = (...commands) => evaluateRothermelVerifyGate({
+      cwd, editedSinceCheck: new Set(), lastCheckedContent: new Map(),
+      allEditedSources: new Set(['parser.py', 'lexer.py']),
+      verifiedTestFiles: new Set(commands.flatMap(cmd => classifyVerifiedTestsFromCommand(cmd, cwd).testPaths)),
+    });
+
+    assert.deepEqual(classifyVerifiedTestsFromCommand('pytest tests/unit'), {
+      isTestRun: true, isFullSuite: false, testPaths: [{ directory: 'tests/unit', ignored: [] }],
+    });
+    const partial = 'cd tests && pytest unit --ignore unit/test_parser.py';
+    const pending = check(partial);
+    assert.match(pending, /test_parser\.py/);
+    assert.doesNotMatch(pending, /test_lexer\.py/);
+    assert.match(check('pytest tests/unit -k lexer'), /test_parser\.py/);
+    assert.equal(check(partial, 'pytest tests/unit'), null);
+    assert.equal(check(partial + ' && pytest unit'), null);
+    assert.equal(check('pytest .'), null);
+  });
+
   it('keeps scoped pytest file, *tests.py, and directory targets out of full-suite credit and catches unrun Python unit tests', () => {
     // 1. Meson-style unittests/*tests.py and directory targets must NOT claim isFullSuite: true
     assert.deepEqual(
@@ -243,12 +327,12 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
       {
         isTestRun: true,
         isFullSuite: false,
-        testPaths: ['dir:test/unittests', 'ignore:test/unittests/client'],
+        testPaths: [{ directory: 'test/unittests', ignored: ['test/unittests/client'] }],
       },
     );
     assert.deepEqual(
       classifyVerifiedTestsFromCommand('pytest -q --maxfail=1'),
-      { isTestRun: true, isFullSuite: true, testPaths: [] },
+      { isTestRun: true, isFullSuite: true, fullSuites: ['pytest'], testPaths: [] },
     );
 
     // 2. Python reverse-import + stem/subpackage affected-test cone (Meson, Mypy, Conan patterns)
@@ -294,7 +378,7 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
           ['mesonbuild/machinefile.py', 'from mesonbuild.options import parse_opt\ndef load_machine():\n    return parse_opt()\n'],
         ]),
         allEditedSources: new Set(['mesonbuild/options.py', 'mesonbuild/machinefile.py']),
-        verifiedTestFiles: new Set(['dir:unittests']),
+        verifiedTestFiles: new Set(classifyVerifiedTestsFromCommand('pytest unittests').testPaths),
       });
       assert.equal(mesonCleared, null);
 
@@ -316,7 +400,7 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
         editedSinceCheck: new Set(),
         lastCheckedContent: new Map(),
         allEditedSources: new Set(['conan/internal/model/options.py', 'conan/tools/cmake/cmakedeps/target_data.py']),
-        verifiedTestFiles: new Set(['dir:test/unittests', 'ignore:test/unittests/tools']),
+        verifiedTestFiles: new Set(classifyVerifiedTestsFromCommand('pytest test/unittests --ignore=test/unittests/tools').testPaths),
       });
       assert.ok(ignoredHold);
       assert.match(ignoredHold, /test\/unittests\/tools\/cmake\/test_cmaketoolchain\.py/);
