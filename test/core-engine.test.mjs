@@ -24,6 +24,7 @@ import {
   createEngine,
   mergeTraceIncompleteReasons,
 } from '../src/core/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { computeScorecard } from '../src/eval/scorecard.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1247,6 +1248,29 @@ describe('Evidence and finish decisions across events', () => {
     engine.evaluate(result(3));
     engine.evaluate(result(4));
     assert.equal(saved.length, count);
+  });
+
+  // node --test --test-name-pattern='replacing an expired reminder' test/core-engine.test.mjs
+  it('preserves an unknown response when replacing an expired reminder', () => {
+    const engine = create([{
+      id: 'missing-path',
+      when: { event: 'tool_result', detector: 'path_not_found' },
+      do: { tell: 'Check the path.' },
+      expect: { detector: 'path_found', within_turns: 3 },
+    }], { registry: createDefaultRegistry() });
+    const missing = (turn, path) => result(turn, { tool: 'read', path, is_error: true, output_excerpt: 'ENOENT' });
+    const statusAt = (turn) => engine.getRecords().find((r) => r.opportunity.turn === turn).response.status;
+
+    engine.evaluate(missing(1, 'src/main.js'));
+    engine.evaluate(result(2, { tool: 'find' })); // No path ties the lookup to the missing file.
+    assert.equal(statusAt(1), 'unknown');
+
+    const replacement = engine.evaluate(missing(5, 'docs/intro.md'));
+    assert.equal(statusAt(1), 'unknown');
+    assert.equal(replacement.records[0].opportunity.obligation_armed, true);
+
+    engine.evaluate(missing(9, 'lib/utils.js'));
+    assert.equal(statusAt(5), 'miss');
   });
 
   it('keeps an expected command open while its result is unknown', () => {

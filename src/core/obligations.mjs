@@ -101,11 +101,9 @@ export function armOrResetObligation({
     // If the previous obligation was still unresolved, close its records without counting as pass.
     if (!prev.cleared) {
       updateLinkedRecords(prev, recordStore, saveRecord, (rec) => {
-        const interrupted = hasInterruptingReason(rec.trace);
-        if (!interrupted && prev.deadlineTurn !== null && event.turn > prev.deadlineTurn) {
-          rec.response.status = 'miss';
-        } else if (rec.response.status !== 'unknown') {
-          rec.response.status = 'incomplete';
+        if (rec.response.status !== 'unknown') {
+          const expired = prev.deadlineTurn !== null && event.turn > prev.deadlineTurn;
+          rec.response.status = expired && !hasInterruptingReason(rec.trace) ? 'miss' : 'incomplete';
         }
         rec.response.cleared_finish_gate = false;
         rec.response.detail = `Superseded by newer matching trigger at turn ${event.turn} (seq ${event.seq}).`;
