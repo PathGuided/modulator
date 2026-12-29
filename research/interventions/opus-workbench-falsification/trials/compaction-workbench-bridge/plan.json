@@ -1,0 +1,49 @@
+{
+  "id": "compaction-workbench-bridge",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Context Compaction & Persistent External Working Memory (Opus 3-State Memory: Narrative Summary + Executable Scripts + Empirical Baselines + Post-Compaction Spec Re-Anchoring)",
+  "mechanism": "Under controlled mid-build context compaction (turn 7, collapsing raw history into a compact note + git stat), compares standard compaction against (a) a persistent writable $WORKBENCH whose executable scripts and empirical logs are automatically manifested inside the compaction record alongside an explicit post-compaction <task> re-anchor, and (b) the same compaction bridge paired with a $0-LLM diff+inventory mirror and 1-shot post-compaction workbench falsification probe hold.",
+  "hypothesis": "Across Meta Muse Ember 1.1 and Official DeepSeek Flash under mid-build context compaction, manifesting persistent $WORKBENCH executable/empirical artifacts and enforcing post-compaction <task> re-anchoring plus a 1-shot falsification probe will outperform stock-compacted builds on the 10-task multi-subsystem suite.",
+  "trigger": "Controlled mid-build compaction at turn 7 (all arms), automatic $0-LLM $WORKBENCH manifest + <task> re-anchor on compaction (workbench-compaction-bridge and workbench-compaction-and-falsifier), plus post-green diff/inventory mirror and 1-shot finish hold if zero post-compaction $WORKBENCH probes ran (workbench-compaction-and-falsifier).",
+  "arms": {
+    "stock-compacted": "Standard build loop with controlled turn-7 context compaction (300-word narrative note + git diff --stat), no $WORKBENCH, no toolkit manifest, and no falsification nudges.",
+    "workbench-compaction-bridge": "Persistent writable $WORKBENCH outside git plus automatic $0-LLM $WORKBENCH executable/empirical manifest, diff/inventory mirror, and explicit post-compaction <task> re-anchor injected into the turn-7 compaction record.",
+    "workbench-compaction-and-falsifier": "Same $WORKBENCH compaction bridge plus post-first-green $0-LLM diff+inventory mirror and a 1-shot finish-time hold requiring at least one post-compaction standalone falsification probe in $WORKBENCH."
+  },
+  "primary": [
+    "stock-compacted",
+    "workbench-compaction-and-falsifier"
+  ],
+  "tasks": [
+    "hard-template-engine",
+    "hard-ini-dotenv-merger",
+    "hard-glob-gitignore-matcher",
+    "hard-http-router-middleware",
+    "hard-orm-unit-of-work",
+    "hard-job-dag-scheduler",
+    "hard-stream-chunk-framer",
+    "hard-reactive-signal-graph",
+    "hard-ledger-double-entry",
+    "hard-semver-dep-resolver"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122933,
+  "settings": "Pinned OpenRouter Meta route (only: ['meta'], allow_fallbacks: false, strict disabled) and Official DeepSeek API (deepseek/deepseek-flash, https://api.deepseek.com, reasoning_content preserved), reasoning effort=high, temperature=0.2, max_tokens=32768, <=24 multi-turn build turns with controlled context compaction at turn 7 over 10 hard multi-subsystem Node.js v24 ESM git repositories.",
+  "budgetUsd": 6.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.06,
+    "maxExtraMeanMs": 120000
+  },
+  "source": "Direct test of Opus's 3-state compaction pattern (34 automatic compactions across 25 sessions; 27/34 re-read original spec within 5 calls; reusable probes & empirical baselines persisted across compactions) on both Ember 1.1 and Official DeepSeek Flash.",
+  "outcome": "100% pass on protected baseline integrity, native workspace node --test, and independent hidden multi-probe oracle.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.06, and extraMeanMs <= 120000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "60 live compacted multi-turn episodes (10 hard multi-subsystem tasks x 3 arms x 2 models, repeats: 1); synthetic turn-7 compaction tests structural recovery under truncation and complements real long-horizon OSS repo validation."
+}

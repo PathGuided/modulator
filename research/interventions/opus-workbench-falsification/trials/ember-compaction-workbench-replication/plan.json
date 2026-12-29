@@ -1,0 +1,47 @@
+{
+  "id": "ember-compaction-workbench-replication",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Context Compaction & Persistent External Working Memory (Two-Repeat Prospective Replication of Trial 3 Advance Result)",
+  "mechanism": "Two-repeat prospective replication on Meta Muse Ember 1.1 comparing stock turn-7 context compaction against persistent git-clean $WORKBENCH + $0-LLM executable/empirical compaction manifest + post-compaction <task> re-anchor + subsystem diff/inventory mirror & 1-shot post-compaction falsification probe hold.",
+  "hypothesis": "Across two fresh independent repeats (20 paired episodes per arm) on Meta Muse Ember 1.1, workbench-compaction-and-falsifier will replicate Trial 3's +30 pp gain over stock-compacted with <= 2 regressions across 20 pairs and lower or equal cost per passing build.",
+  "trigger": "Controlled mid-build compaction at turn 7 (both arms), automatic $0-LLM $WORKBENCH executable/empirical manifest + <task> re-anchor on compaction, post-first-green diff+inventory mirror, and 1-shot finish hold if zero post-compaction $WORKBENCH probes ran.",
+  "arms": {
+    "stock-compacted": "Standard build loop with controlled turn-7 context compaction (300-word narrative note + git diff --stat), no $WORKBENCH, no toolkit manifest, and no falsification nudges.",
+    "workbench-compaction-and-falsifier": "Persistent writable $WORKBENCH outside git + automatic $0-LLM $WORKBENCH manifest and post-compaction <task> re-anchor + post-green diff/inventory mirror + 1-shot finish-time falsification probe hold if zero post-compaction $WORKBENCH probes ran."
+  },
+  "primary": [
+    "stock-compacted",
+    "workbench-compaction-and-falsifier"
+  ],
+  "tasks": [
+    "hard-template-engine",
+    "hard-ini-dotenv-merger",
+    "hard-glob-gitignore-matcher",
+    "hard-http-router-middleware",
+    "hard-orm-unit-of-work",
+    "hard-job-dag-scheduler",
+    "hard-stream-chunk-framer",
+    "hard-reactive-signal-graph",
+    "hard-ledger-double-entry",
+    "hard-semver-dep-resolver"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 2,
+  "seed": 2026122944,
+  "settings": "Pinned OpenRouter Meta route (only: ['meta'], allow_fallbacks: false, strict disabled, verified response.provider === 'Meta'), reasoning effort=high, temperature=0.2, max_tokens=32768, <=24 multi-turn build turns with controlled context compaction at turn 7 over 10 hard multi-subsystem Node.js v24 ESM git repositories (2 independent repeats).",
+  "budgetUsd": 2.5,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 2,
+    "maxLosses": 2,
+    "maxExtraUsdPerAttempt": 0.05,
+    "maxExtraMeanMs": 120000
+  },
+  "source": "Independent 2-repeat prospective replication of compaction-workbench-bridge (where Ember advanced +3/-0 from 6/10 to 9/10 at -30% cost/pass).",
+  "outcome": "100% pass on protected baseline integrity, native workspace node --test, and independent hidden multi-probe oracle.",
+  "decision": "Pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 3 across 20 pairs (distinct improved tasks >= 2), losses <= 2, extraUsdPerAttempt <= $0.05, and extraMeanMs <= 120000ms; retire on net regression or >2 losses; otherwise hold.",
+  "limits": "40 live compacted multi-turn Ember episodes (10 hard multi-subsystem tasks x 2 arms x 2 repeats) in Node.js v24 ESM repositories."
+}

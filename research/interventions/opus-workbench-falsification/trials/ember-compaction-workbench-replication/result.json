@@ -1,0 +1,74 @@
+{
+  "planHash": "b8d2d04455a9f942a8bf1fa72e8cae47620fd5a2a6039e464ae1170c2c74851e",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-compacted",
+      "marks": "PPPPPPPPFPPFPPPPPFPP",
+      "usd": 0.35802638999999997,
+      "elapsedMs": 3131599
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "workbench-compaction-and-falsifier",
+      "marks": "PPPPPPPFPPPPFPPPPPPP",
+      "usd": 0.38604001,
+      "elapsedMs": 3448571
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "stock-compacted": {
+        "passes": 17,
+        "total": 20,
+        "usd": 0.35802638999999997,
+        "perPass": 0.02106037588235294,
+        "meanTurns": 20.15,
+        "meanElapsedMs": 156579.95,
+        "workspaceTestsOkCount": 20,
+        "hiddenOracleFailedCount": 2,
+        "unfinishedCount": 1,
+        "diffInspections": 20,
+        "workbenchUsedEpisodes": 0,
+        "workbenchRuns": 0,
+        "workbenchExecFiles": 0,
+        "workbenchEmpiricalFiles": 0,
+        "workbenchProseFiles": 0,
+        "workbenchProbeFailures": 0,
+        "episodesFixedAfterProbe": 0,
+        "outputTokens": 877645
+      },
+      "workbench-compaction-and-falsifier": {
+        "passes": 18,
+        "total": 20,
+        "usd": 0.38604001,
+        "perPass": 0.021446667222222222,
+        "meanTurns": 21.45,
+        "meanElapsedMs": 172428.55,
+        "workspaceTestsOkCount": 20,
+        "hiddenOracleFailedCount": 0,
+        "unfinishedCount": 2,
+        "diffInspections": 27,
+        "workbenchUsedEpisodes": 20,
+        "workbenchRuns": 80,
+        "workbenchExecFiles": 30,
+        "workbenchEmpiricalFiles": 66,
+        "workbenchProseFiles": 0,
+        "workbenchProbeFailures": 16,
+        "episodesFixedAfterProbe": 10,
+        "outputTokens": 949393
+      },
+      "primaryGains": 3,
+      "primaryLosses": 2,
+      "primaryNetGains": 1,
+      "extraUsdPerAttempt": 0.0014006810000000008,
+      "extraMeanMs": 15848.599999999977,
+      "decision": "hold",
+      "finding": "10-task multi-subsystem passes: 17/20 (stock-compacted), 18/20 (workbench-compaction-and-falsifier). Primary (workbench-compaction-and-falsifier vs stock-compacted): +3/-2 (net 1), +$0.0014/attempt, workbench used in 20/20 episodes (10 caught & fixed a probe failure).",
+      "next": "Hold and iterate based on trajectory telemetry."
+    }
+  },
+  "finding": "Evaluated ember-compaction-workbench-replication across 40 live multi-turn episodes (stock-compacted, workbench-compaction-and-falsifier).",
+  "next": "Inspect failure traces and refine workhorse-translated falsification triggers."
+}
