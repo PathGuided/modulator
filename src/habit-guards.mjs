@@ -17,7 +17,7 @@ export const EDIT_ANCHOR_GUARD_TEXT =
 
 const ENOENT_RE = /\bENOENT\b|No such file or directory|cannot access/i;
 const EDIT_NO_MATCH_RE = /Could not find|Found \d+ occurrences|overlap|must be unique|invalid/i;
-const TEST_FILE_RE = /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec)\.[A-Za-z0-9]+$|_test\.(?:go|rs|exs|py|mjs|js|ts|cjs)$|(?:^|\/)test_[^/]+\.py$/i;
+const TEST_FILE_RE = /(?:^|\/)(?:tests?|unittests?|__tests__|spec)\/|\.(?:test|spec)\.[A-Za-z0-9]+$|_tests?\.(?:go|rs|exs|py|mjs|js|ts|cjs)$|(?:^|\/)test_[^/]+\.py$/i;
 // Conventions that depend on letter case: `StoreTests.cs`, `Store.Tests.ps1`, `App.UnitTests/`,
 // `UnitTests/`, `src/commonTest/`, `src/ext-test/`, `unit_tests/`, `src/lexer/tests.rs`.
 // PHP is absent: its frameworks ship `UnitTest.php`. `src/main/` holds production code, `ConfigSpec.kt` included.

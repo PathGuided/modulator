@@ -206,9 +206,9 @@ function testInvocation(tokens) {
     const script = args[0] === 'run' ? 1 : 0;
     if (/^(?:test\b|vitest$|jest$|mocha$)/.test(args[script])) return { args: args.slice(script + 1), tool: args[script] };
   }
-  if (['deno', 'mix', 'cargo', 'go'].includes(tool) && args[0] === 'test') return { args: args.slice(1) };
+  if (['deno', 'mix', 'cargo', 'go'].includes(tool) && args[0] === 'test') return { args: args.slice(1), tool };
   const pytest = pytestInvocation(words);
-  if (pytest) return pytest;
+  if (pytest) return { args: pytest.args, tool: 'pytest' };
   const unittest = pythonToolInvocation(words, 'unittest', { moduleOnly: true });
   if (unittest && !unittest.args.some(arg => /^(?:--help|-[vqfcb]*h.*)$/.test(arg))) {
     return { args: unittest.args, tool: 'unittest' };
@@ -222,7 +222,21 @@ const NODE_VALUE_OPTIONS = new Set([
   '--test-reporter', '--test-reporter-destination', '--test-timeout', '--test-concurrency',
 ]);
 const VITEST_VALUE_OPTIONS = new Set(['-c', '--config', '--reporter', '--maxWorkers', '--environment']);
-const TEST_PATH = /^(?!-)((?:.*\/)?test_[^/]+\.py|.+?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|_test\.go))(?:::.+|:\d+)?$/;
+const PYTEST_VALUE_OPTIONS = new Set([
+  '-c', '--config-file', '--rootdir', '--confcutdir', '--basetemp', '-o', '--override-ini',
+  '-p', '-W', '--maxfail', '--tb', '--durations', '--durations-min', '--color', '--capture',
+  '--import-mode', '--log-level', '--log-format', '--log-cli-level', '-n', '--numprocesses',
+]);
+const PYTEST_SCOPING_VALUE_OPTIONS = new Set(['-m', '--deselect', '--ignore', '--ignore-glob']);
+const PYTEST_SCOPING_FLAGS = /^(?:--lf|--last-failed|--ff|--failed-first|--nf|--new-first|--sw|--stepwise)(?:=|$)/;
+const TEST_PATH = /^(?!-)((?:.*\/)?(?:test_[^/]+|[^/]+_tests?)\.py|(?:.*\/)?(?:tests?|unittests?)\/(?:test[^/]*|[^/]+tests)\.py|.+?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.go))(?:::.+|:\d+)?$/;
+
+function normalizePytestTargetArg(rawArg) {
+  const [rawPath] = String(rawArg ?? '').split('::', 1);
+  const cleaned = rawPath.trim().replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+  if (!cleaned || cleaned === '.') return '';
+  return posix.normalize(cleaned);
+}
 
 // A successful tail says nothing about the runner. Only unwrap a fixed sequence
 // that saves the runner's status immediately and exits with that same value.
@@ -263,6 +277,7 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
     const { args, tool } = run;
     const node = tool === 'node';
     const vitest = tool === 'vitest';
+    const pytest = tool === 'pytest';
     // Unittest also accepts dotted names and discovery filters that are not file paths.
     let scoped = tool === 'unittest' && args.some(arg =>
       !/^(?:discover|-[vqfcb]+|--(?:verbose|quiet|failfast|catch|buffer|locals))$/.test(arg));
@@ -273,6 +288,33 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
         if (!arg.includes('=') && arg !== '--test-only') i++;
         continue;
       }
+      if (pytest) {
+        const [optName, optEqVal] = arg.split('=', 2);
+        if (PYTEST_SCOPING_FLAGS.test(arg)) {
+          scoped = true;
+          continue;
+        }
+        if (PYTEST_SCOPING_VALUE_OPTIONS.has(optName)) {
+          scoped = true;
+          const val = optEqVal !== undefined ? optEqVal : args[++i];
+          if (optName === '--ignore' && val) {
+            const ign = normalizePytestTargetArg(val);
+            if (ign) testPaths.add(`ignore:${ign}`);
+          }
+          continue;
+        }
+        if (PYTEST_VALUE_OPTIONS.has(optName)) {
+          if (optEqVal === undefined) i++;
+          continue;
+        }
+        if (arg.startsWith('-')) continue;
+        scoped = true;
+        const target = normalizePytestTargetArg(arg);
+        if (target) {
+          testPaths.add(target.endsWith('.py') ? target : `dir:${target}`);
+        }
+        continue;
+      }
       if ((node && NODE_VALUE_OPTIONS.has(arg)) || (vitest && VITEST_VALUE_OPTIONS.has(arg))) {
         i++;
         continue;
@@ -281,12 +323,268 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
       // Node also accepts directories and Vitest accepts filename substrings.
       // Both narrow the run even when we can't identify individual files.
       const file = node ? normalizeTestFileArg(arg) : TEST_PATH.exec(arg)?.[1];
-      if (file || node || vitest) scoped = true;
+      if (file || node || vitest || tool === 'jest' || tool === 'mocha' || tool === 'cargo' || tool === 'go' || tool === 'mix') {
+        scoped = true;
+      }
       if (file) testPaths.add(posix.normalize(file));
     }
     if (!scoped) return { isTestRun: true, isFullSuite: true, testPaths: [] };
   }
   return { isTestRun, isFullSuite: false, testPaths: [...testPaths] };
+}
+
+const PY_SKIP_DIRS = new Set([...SKIP_DIRS, '.venv', 'venv', '__pycache__', 'site-packages', '.tox', '.mypy_cache', '.pytest_cache']);
+const GENERIC_PY_STEMS = new Set([
+  '__init__', '__main__', 'utils', 'util', 'common', 'base', 'types', 'typing',
+  'constants', 'const', 'errors', 'error', 'exceptions', 'helpers', 'helper',
+  'main', 'cli', 'config', 'models', 'model', 'api', 'core', 'compat', 'version',
+]);
+const GENERIC_PY_SEGMENTS = new Set([
+  'src', 'lib', 'app', 'pkg', 'internal', 'core', 'common', 'shared', 'test', 'tests', 'unittest', 'unittests', 'unit',
+]);
+const RUNNABLE_PY_TEST_RE =
+  /(?:^|\/)(?:test_[^/]+|[^/]+_tests?)\.py$|(?:^|\/)(?:tests?|unittests?)\/(?:.*\/)?(?:test[^/]*|[^/]+tests)\.py$/i;
+
+function isRunnablePythonTestFile(rel) {
+  if (!rel.endsWith('.py') || !isTestFilePath(rel)) return false;
+  const base = posix.basename(rel).toLowerCase();
+  if (base === '__init__.py' || base === 'conftest.py' || base === 'setup.py') return false;
+  return RUNNABLE_PY_TEST_RE.test(rel);
+}
+
+function listRepositoryPythonFiles(cwd) {
+  try {
+    const out = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z', '--', '*.py'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1500,
+      maxBuffer: 4 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    const tracked = out
+      .split('\0')
+      .map((s) => s.trim().replace(/\\/g, '/'))
+      .filter(Boolean);
+    if (tracked.length > 0) return tracked;
+  } catch {
+    // Non-git directory fallback below.
+  }
+
+  const found = [];
+  const stack = [''];
+  while (stack.length > 0 && found.length < 600) {
+    const relDir = stack.pop();
+    const absDir = relDir ? join(cwd, relDir) : cwd;
+    let entries;
+    try {
+      entries = readdirSync(absDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const ent of entries) {
+      if (ent.isSymbolicLink()) continue;
+      const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) {
+        if (!PY_SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) stack.push(rel);
+      } else if (ent.isFile() && ent.name.endsWith('.py')) {
+        found.push(rel);
+      }
+    }
+  }
+  return found;
+}
+
+function pythonModuleKeysForFile(rel) {
+  const noExt = rel.replace(/\.py$/i, '');
+  const parts = noExt.split('/').filter(Boolean);
+  if (parts.length === 0) return [];
+  if (parts.at(-1) === '__init__') parts.pop();
+  if (parts.length === 0) return [];
+  const keys = [parts.join('.')];
+  if (parts[0] === 'src' && parts.length > 1) keys.push(parts.slice(1).join('.'));
+  return keys;
+}
+
+function extractPythonImports(source, importerRel, dottedToPath) {
+  const targets = new Set();
+  const lines = String(source ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\\\n/g, ' ');
+  const importerDirParts = posix.dirname(importerRel).split('/').filter((p) => p && p !== '.');
+  const effectiveDirParts = importerDirParts[0] === 'src' ? importerDirParts.slice(1) : importerDirParts;
+
+  const resolveDotted = (modName, importedNames = []) => {
+    const cleanMod = modName.trim();
+    if (cleanMod && dottedToPath.has(cleanMod)) targets.add(dottedToPath.get(cleanMod));
+    for (const sym of importedNames) {
+      const candidate = cleanMod ? `${cleanMod}.${sym}` : sym;
+      if (dottedToPath.has(candidate)) targets.add(dottedToPath.get(candidate));
+    }
+  };
+
+  for (const m of lines.matchAll(/^[ \t]*from[ \t]+(\.*[A-Za-z_][\w.]*|\.+)[ \t]+import[ \t]+(?:\(([^)]*)\)|([^\n#]+))/gm)) {
+    const rawMod = m[1];
+    const namesRaw = (m[2] ?? m[3] ?? '')
+      .split(',')
+      .map((part) => part.trim().split(/\s+as\s+/)[0].trim())
+      .filter((n) => /^[A-Za-z_]\w*$/.test(n));
+    const dotMatch = /^(\.+)(.*)$/.exec(rawMod);
+    if (dotMatch) {
+      const up = dotMatch[1].length - 1;
+      const suffix = dotMatch[2];
+      if (up <= effectiveDirParts.length) {
+        const baseParts = effectiveDirParts.slice(0, effectiveDirParts.length - up);
+        const fullDotted = [...baseParts, ...(suffix ? suffix.split('.') : [])].join('.');
+        resolveDotted(fullDotted, namesRaw);
+      }
+    } else {
+      resolveDotted(rawMod, namesRaw);
+    }
+  }
+
+  for (const m of lines.matchAll(/^[ \t]*import[ \t]+([^\n#]+)/gm)) {
+    for (const clause of m[1].split(',')) {
+      const mod = clause.trim().split(/\s+as\s+/)[0].trim();
+      if (/^[A-Za-z_][\w.]*$/.test(mod)) {
+        resolveDotted(mod);
+      }
+    }
+  }
+
+  targets.delete(importerRel);
+  return targets;
+}
+
+function isPyTestCoveredByVerified(testRel, verifiedTestFiles, hasUncheckedPy) {
+  if (hasUncheckedPy) return false;
+  if (verifiedTestFiles.has('__FULL__') || verifiedTestFiles.has(testRel)) return true;
+  const ignored = [];
+  const dirs = [];
+  for (const entry of verifiedTestFiles) {
+    if (entry.startsWith('ignore:')) ignored.push(entry.slice(7));
+    else if (entry.startsWith('dir:')) dirs.push(entry.slice(4));
+  }
+  if (ignored.some((ig) => testRel === ig || testRel.startsWith(`${ig}/`))) return false;
+  return dirs.some((d) => testRel === d || testRel.startsWith(`${d}/`));
+}
+
+function isSlowPyIntegrationPath(rel) {
+  return /(?:^|\/)(?:integration|functional|e2e|end_to_end|system|performance|benchmarks?)\//i.test(rel);
+}
+
+function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedTestFiles }) {
+  const seeds = uncheckedPy.length > 0 ? uncheckedPy : allModifiedPy;
+  if (seeds.length === 0) return [];
+  const hasUncheckedPy = uncheckedPy.length > 0;
+  if (!hasUncheckedPy && verifiedTestFiles.has('__FULL__')) return [];
+
+  const allPy = listRepositoryPythonFiles(cwd);
+  if (allPy.length === 0) return [];
+
+  const pyTests = [];
+  const pySources = [];
+  for (const rel of allPy) {
+    if (isRunnablePythonTestFile(rel)) pyTests.push(rel);
+    else if (!isTestFilePath(rel)) pySources.push(rel);
+  }
+  if (pyTests.length === 0) return [];
+
+  const candidateScores = new Map();
+  const recordHit = (testRel, score) => {
+    const prev = candidateScores.get(testRel);
+    if (prev === undefined || score < prev) candidateScores.set(testRel, score);
+  };
+
+  for (const seed of seeds) {
+    const stem = posix.basename(seed, '.py').toLowerCase();
+    const dirSegments = posix.dirname(seed).split('/').filter((s) => s && s !== '.');
+    const domainSegments = dirSegments.slice(1).filter((s) => !GENERIC_PY_SEGMENTS.has(s.toLowerCase()));
+    const parentSeg = dirSegments.at(-1)?.toLowerCase() ?? '';
+    const specificStem = !GENERIC_PY_STEMS.has(stem) && stem.length >= 4;
+
+    for (const testRel of pyTests) {
+      const testBase = posix.basename(testRel).toLowerCase();
+      const testDirLower = posix.dirname(testRel).toLowerCase();
+      const matchesStemName =
+        testBase === `test_${stem}.py` ||
+        testBase === `${stem}_test.py` ||
+        testBase === `${stem}_tests.py` ||
+        testBase === `${stem}tests.py` ||
+        testBase === `test${stem}.py`;
+
+      if (matchesStemName) {
+        if (specificStem) {
+          recordHit(testRel, 0);
+          continue;
+        }
+        if (parentSeg && !GENERIC_PY_SEGMENTS.has(parentSeg) && testDirLower.split('/').includes(parentSeg)) {
+          recordHit(testRel, 0);
+          continue;
+        }
+      }
+
+      if (domainSegments.length >= 2) {
+        const subSuffix = domainSegments.slice(0, 2).join('/').toLowerCase();
+        if (testDirLower.endsWith(`/${subSuffix}`) || testDirLower.includes(`/${subSuffix}/`)) {
+          recordHit(testRel, 1);
+        }
+      }
+    }
+  }
+
+  const dottedToPath = new Map();
+  for (const srcRel of [...pySources, ...seeds]) {
+    for (const key of pythonModuleKeysForFile(srcRel)) {
+      if (!dottedToPath.has(key)) dottedToPath.set(key, srcRel);
+    }
+  }
+
+  const seedTopPkgs = new Set(seeds.map((s) => s.split('/')[0]).filter(Boolean));
+  const prioritizedSources = pySources.filter((s) => seedTopPkgs.has(s.split('/')[0]));
+  const orderedTests = [...pyTests].sort((a, b) => Number(isSlowPyIntegrationPath(a)) - Number(isSlowPyIntegrationPath(b)));
+  const scanList = [...new Set([...seeds, ...orderedTests, ...prioritizedSources])].slice(0, 450);
+
+  const reverseImporters = new Map();
+  for (const rel of scanList) {
+    const src = readBounded(cwd, rel);
+    if (!src) continue;
+    for (const target of extractPythonImports(src, rel, dottedToPath)) {
+      if (!reverseImporters.has(target)) reverseImporters.set(target, new Set());
+      reverseImporters.get(target).add(rel);
+    }
+  }
+
+  const pyTestSet = new Set(pyTests);
+  const visited = new Map(seeds.map((s) => [s, 0]));
+  const queue = [...seeds];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    const depth = visited.get(cur) ?? 0;
+    if (depth >= 2) continue;
+    const importers = reverseImporters.get(cur);
+    if (!importers) continue;
+    for (const imp of importers) {
+      const nextDepth = depth + 1;
+      if (pyTestSet.has(imp)) recordHit(imp, nextDepth);
+      if (!visited.has(imp) && !pyTestSet.has(imp)) {
+        visited.set(imp, nextDepth);
+        queue.push(imp);
+      }
+    }
+  }
+
+  return [...candidateScores.entries()]
+    .filter(([testRel]) => !isPyTestCoveredByVerified(testRel, verifiedTestFiles, hasUncheckedPy))
+    .sort(([a, scoreA], [b, scoreB]) => {
+      const slowDiff = Number(isSlowPyIntegrationPath(a)) - Number(isSlowPyIntegrationPath(b));
+      if (slowDiff !== 0) return slowDiff;
+      if (scoreA !== scoreB) return scoreA - scoreB;
+      return a.localeCompare(b);
+    })
+    .map(([testRel]) => testRel)
+    .slice(0, 5);
 }
 
 export function sourceChangedSinceCheck(cwd, rel, previous) {
@@ -392,7 +690,7 @@ export function evaluateRothermelVerifyGate({
     }
   }
 
-  const unrunAffected =
+  const unrunJsAffected =
     verifiedTestFiles.has('__FULL__') && uncheckedSemantic.length === 0
       ? []
       : [...affectedTests]
@@ -400,9 +698,16 @@ export function evaluateRothermelVerifyGate({
           .sort()
           .slice(0, 5);
 
+  const unrunPyAffected = collectPythonAffectedTests({
+    cwd,
+    uncheckedPy: uncheckedSemantic.filter((rel) => rel.endsWith('.py')),
+    allModifiedPy: allModifiedNonTest.filter((rel) => rel.endsWith('.py')),
+    verifiedTestFiles,
+  });
+
   // Stay silent unless static pre-screen caught a real syntax/import error OR a concrete
   // reverse-imported downstream test file remains unrun after semantic edits.
-  if (staticIssues.length === 0 && unrunAffected.length === 0) {
+  if (staticIssues.length === 0 && unrunJsAffected.length === 0 && unrunPyAffected.length === 0) {
     return null;
   }
 
@@ -414,13 +719,16 @@ export function evaluateRothermelVerifyGate({
   if (uncheckedSemantic.length > 0) {
     lines.push(`Semantically modified source file(s) not checked since last edit: ${uncheckedSemantic.slice(0, 5).join(', ')}`);
   }
-  if (unrunAffected.length > 0) {
-    const hasTs = unrunAffected.some((t) => /\.[cm]?tsx?$/i.test(t) || /\.jsx$/i.test(t));
+  if (unrunJsAffected.length > 0) {
+    const hasTs = unrunJsAffected.some((t) => /\.[cm]?tsx?$/i.test(t) || /\.jsx$/i.test(t));
     if (hasTs) {
-      lines.push(`Run affected downstream regression test(s) (using the repository test runner) before finishing: ${unrunAffected.join(' ')}`);
+      lines.push(`Run affected downstream regression test(s) (using the repository test runner) before finishing: ${unrunJsAffected.join(' ')}`);
     } else {
-      lines.push(`Run affected downstream regression test(s) before finishing: node --test ${unrunAffected.join(' ')}`);
+      lines.push(`Run affected downstream regression test(s) before finishing: node --test ${unrunJsAffected.join(' ')}`);
     }
+  }
+  if (unrunPyAffected.length > 0) {
+    lines.push(`Run affected downstream regression test(s) (using pytest) before finishing: ${unrunPyAffected.join(' ')}`);
   }
   return lines.join('\n');
 }

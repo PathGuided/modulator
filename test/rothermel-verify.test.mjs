@@ -227,4 +227,101 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('keeps scoped pytest file, *tests.py, and directory targets out of full-suite credit and catches unrun Python unit tests', () => {
+    // 1. Meson-style unittests/*tests.py and directory targets must NOT claim isFullSuite: true
+    assert.deepEqual(
+      classifyVerifiedTestsFromCommand('.venv/bin/python -m pytest unittests/optiontests.py unittests/test_subproject_options.py -q'),
+      {
+        isTestRun: true,
+        isFullSuite: false,
+        testPaths: ['unittests/optiontests.py', 'unittests/test_subproject_options.py'],
+      },
+    );
+    assert.deepEqual(
+      classifyVerifiedTestsFromCommand('pytest test/unittests/ -q --ignore=test/unittests/client'),
+      {
+        isTestRun: true,
+        isFullSuite: false,
+        testPaths: ['dir:test/unittests', 'ignore:test/unittests/client'],
+      },
+    );
+    assert.deepEqual(
+      classifyVerifiedTestsFromCommand('pytest -q --maxfail=1'),
+      { isTestRun: true, isFullSuite: true, testPaths: [] },
+    );
+
+    // 2. Python reverse-import + stem/subpackage affected-test cone (Meson, Mypy, Conan patterns)
+    const dir = mkdtempSync(join(tmpdir(), 'modulator-py-rothermel-'));
+    try {
+      mkdirSync(join(dir, 'mesonbuild'), { recursive: true });
+      mkdirSync(join(dir, 'unittests'), { recursive: true });
+      mkdirSync(join(dir, 'conan/internal/model'), { recursive: true });
+      mkdirSync(join(dir, 'conan/tools/cmake/cmakedeps'), { recursive: true });
+      mkdirSync(join(dir, 'test/unittests/tools/cmake'), { recursive: true });
+      mkdirSync(join(dir, 'test/integration/graph'), { recursive: true });
+
+      writeFileSync(join(dir, 'mesonbuild/options.py'), 'def parse_opt():\n    return 1\n');
+      writeFileSync(join(dir, 'mesonbuild/machinefile.py'), 'from mesonbuild.options import parse_opt\ndef load_machine():\n    return parse_opt()\n');
+      writeFileSync(join(dir, 'unittests/optiontests.py'), 'from mesonbuild import options\n');
+      writeFileSync(join(dir, 'unittests/machinefiletests.py'), 'from mesonbuild import machinefile\n');
+
+      writeFileSync(join(dir, 'conan/internal/model/options.py'), 'class Options:\n    pass\n');
+      writeFileSync(join(dir, 'conan/tools/cmake/cmakedeps/target_data.py'), 'from conan.internal.model.options import Options\n');
+      writeFileSync(join(dir, 'test/unittests/tools/cmake/test_cmaketoolchain.py'), 'from conan.internal.model.options import Options\n');
+      writeFileSync(join(dir, 'test/integration/graph/test_known_as.py'), 'def test_new():\n    assert True\n');
+
+      // Only optiontests.py ran after editing options.py + machinefile.py -> machinefiletests.py must be flagged!
+      const mesonHold = evaluateRothermelVerifyGate({
+        cwd: dir,
+        editedSinceCheck: new Set(),
+        lastCheckedContent: new Map([
+          ['mesonbuild/options.py', 'def parse_opt():\n    return 1\n'],
+          ['mesonbuild/machinefile.py', 'from mesonbuild.options import parse_opt\ndef load_machine():\n    return parse_opt()\n'],
+        ]),
+        allEditedSources: new Set(['mesonbuild/options.py', 'mesonbuild/machinefile.py']),
+        verifiedTestFiles: new Set(['unittests/optiontests.py']),
+      });
+      assert.ok(mesonHold);
+      assert.match(mesonHold, /using pytest.*unittests\/machinefiletests\.py/);
+
+      // Running unittests/ directory clears unittests/machinefiletests.py
+      const mesonCleared = evaluateRothermelVerifyGate({
+        cwd: dir,
+        editedSinceCheck: new Set(),
+        lastCheckedContent: new Map([
+          ['mesonbuild/options.py', 'def parse_opt():\n    return 1\n'],
+          ['mesonbuild/machinefile.py', 'from mesonbuild.options import parse_opt\ndef load_machine():\n    return parse_opt()\n'],
+        ]),
+        allEditedSources: new Set(['mesonbuild/options.py', 'mesonbuild/machinefile.py']),
+        verifiedTestFiles: new Set(['dir:unittests']),
+      });
+      assert.equal(mesonCleared, null);
+
+      // Conan pattern: editing conan/internal/model/options.py + conan/tools/cmake/cmakedeps/target_data.py
+      // while only running test/integration/graph/test_known_as.py flags test/unittests/tools/cmake/test_cmaketoolchain.py!
+      const conanHold = evaluateRothermelVerifyGate({
+        cwd: dir,
+        editedSinceCheck: new Set(),
+        lastCheckedContent: new Map(),
+        allEditedSources: new Set(['conan/internal/model/options.py', 'conan/tools/cmake/cmakedeps/target_data.py']),
+        verifiedTestFiles: new Set(['test/integration/graph/test_known_as.py']),
+      });
+      assert.ok(conanHold);
+      assert.match(conanHold, /test\/unittests\/tools\/cmake\/test_cmaketoolchain\.py/);
+
+      // Directory run with --ignore does NOT falsely clear an ignored directory
+      const ignoredHold = evaluateRothermelVerifyGate({
+        cwd: dir,
+        editedSinceCheck: new Set(),
+        lastCheckedContent: new Map(),
+        allEditedSources: new Set(['conan/internal/model/options.py', 'conan/tools/cmake/cmakedeps/target_data.py']),
+        verifiedTestFiles: new Set(['dir:test/unittests', 'ignore:test/unittests/tools']),
+      });
+      assert.ok(ignoredHold);
+      assert.match(ignoredHold, /test\/unittests\/tools\/cmake\/test_cmaketoolchain\.py/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

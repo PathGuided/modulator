@@ -180,6 +180,7 @@ describe('isTestFilePath', () => {
       'a/StoreTest.java', 'app/src/ext-test/java/a/Store.java', 'a/StoreSpec.kt', 'src/commonTest/kotlin/A.kt',
       'App.Tests/Store.cs', 'src/UnitTests/Store.cs', 'a/StoreTests.cs', 'tst/Store.Tests.ps1',
       'unit_tests/store.hpp', 'a/store_test.cc', 'src/lexer/tests.rs', 'a/store_spec.lua', 'a/store.bats',
+      'unittests/machinefiletests.py', 'test/unittests/tools/cmake/test_cmaketoolchain.py',
     ]) assert.equal(isTestFilePath(path), true, path);
   });
 
