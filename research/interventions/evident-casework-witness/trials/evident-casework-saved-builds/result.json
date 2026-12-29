@@ -1,0 +1,88 @@
+{
+  "planHash": "0dbc9183989e72d3e945e4e888353cc75675db0abbe95754ee1325bc39b5244d",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "plain-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.006762,
+      "elapsedMs": 403986
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "raw-casework-witness",
+      "marks": "PPPPPPPCCCCP",
+      "usd": 0.012755,
+      "elapsedMs": 769032
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "evident-casework-witness",
+      "marks": "PPPPPPPPCCPP",
+      "usd": 0.013909,
+      "elapsedMs": 775869
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "plain-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.005813,
+      "elapsedMs": 144827
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "raw-casework-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.006594,
+      "elapsedMs": 159887
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "evident-casework-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.005813,
+      "elapsedMs": 142562
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "plain-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0109,
+      "elapsedMs": 145731
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "raw-casework-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.015662,
+      "elapsedMs": 190369
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "evident-casework-witness",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.016382,
+      "elapsedMs": 199336
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "tencent/hy4.1-flash: plain-witness=12/12 (specific fail 8/8, clean FP 0/4, $0.00676), raw-casework=8/12 (specific fail 5/8, clean FP 0/4, cw used 12/12, $0.01276), evident-casework=10/12 (specific fail 7/8, clean FP 0/4, cw used 12/12, filtered 0 probes, $0.01391).",
+      "next": "Keep Evident Casework validation off for this witness model."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-v4.1-flash-1214: plain-witness=12/12 (specific fail 8/8, clean FP 0/4, $0.00581), raw-casework=12/12 (specific fail 8/8, clean FP 0/4, cw used 12/12, $0.00659), evident-casework=12/12 (specific fail 8/8, clean FP 0/4, cw used 11/12, filtered 0 probes, $0.00581).",
+      "next": "Investigate residual non-specific probes and test end-to-end build+repair with background crystallized recipes."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "meta/muse-ember-1.1: plain-witness=12/12 (specific fail 8/8, clean FP 0/4, $0.01090), raw-casework=12/12 (specific fail 8/8, clean FP 0/4, cw used 12/12, $0.01566), evident-casework=11/12 (specific fail 8/8, clean FP 1/4, cw used 12/12, filtered 1 probes, $0.01638).",
+      "next": "Keep Evident Casework validation off for this witness model."
+    }
+  },
+  "finding": "Pooled 12-item specificity-graded witness verdicts across 3 pinned models (108 episodes, $0.09459 total spend): plain-witness 36/36 (specific fail 24/24, clean FP 0/12), raw-casework-witness 32/36 (specific fail 21/24, clean FP 0/12, casework used 36/36), evident-casework-witness 33/36 (specific fail 23/24, clean FP 1/12, filtered 1 ungrounded/unreached probes).",
+  "next": "Combine Evident-validated Casework witnessing with KNighter patch-validated background recipes in multi-session builds."
+}

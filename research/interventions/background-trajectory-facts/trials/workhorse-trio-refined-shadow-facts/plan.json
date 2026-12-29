@@ -1,0 +1,47 @@
+{
+  "id": "workhorse-trio-refined-shadow-facts",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Program analysis, trajectory-conditioned static slicing, and speculative background verification",
+  "mechanism": "Refined $0-LLM background trajectory-conditioned engine (src/adapters/pi/background-facts.mjs with suppressCallersCoveredByShadowPass=true) that runs incremental import/barrel/seam/test indexing + speculative shadow affected-test execution + Node V8 diff-branch coverage asynchronously during LLM think time keyed by diff_sha256, stays silent mid-edit (0 bytes), and suppresses finish holds on clean builds where shadow affected tests already pass with 100% diff-line execution.",
+  "hypothesis": "Across the three target workhorse models (HY4.1 Flash, DeepSeek V4.1 Flash, Muse Ember 1.1), the refined background trajectory engine improves multi-file pass rates over stock-build while cutting unnecessary finish holds and cost overhead on clean controls compared to the first trial.",
+  "trigger": "Edit/write tool results schedule background work silently; finish attempt consumes the warm diff_sha256 snapshot and holds at most once only when shadow tests fail, unrun tests remain, unread callers lack passing shadow coverage, or 0%-executed edited diff lines remain.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build tool loop with no background facts and no static warnings.",
+    "cold-static-dump": "Active control injecting unfiltered static warnings on every edit turn, simulating noisy mid-edit SAST.",
+    "background-trajectory-facts": "Refined createBackgroundFactsWorker (suppressCallersCoveredByShadowPass=true) running asynchronously on edits (0 mid-edit bytes) with instant diff_sha256 finish consumption."
+  },
+  "primary": [
+    "stock-build",
+    "background-trajectory-facts"
+  ],
+  "tasks": [
+    "btf-01-barrel-discount",
+    "btf-02-barrel-window",
+    "btf-03-seam-pubsub",
+    "btf-04-seam-http-route",
+    "btf-05-untested-branch-cap",
+    "btf-06-untested-retry-branch",
+    "btf-07-clean-slug",
+    "btf-08-clean-clamp"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 20261231,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "In-process Pi multi-turn sessions via openModelRuntime on pinned OpenRouter routes (openrouter-tencent/tencent/hy4.1-flash, openrouter-pareto/deepseek/deepseek-v4.1-flash-1214, openrouter-meta/meta/muse-ember-1.1), thinking=low, maxTurns=14, allow_fallbacks=false.",
+  "source": "Follow-up replication of multifile-shadow-trajectory-facts across the three target workhorse models with suppressCallersCoveredByShadowPass=true.",
+  "outcome": "Per episode: P if immutable task unit+downstream tests and hidden boundary checks all pass; F if any check fails; I on error. Tracks warm cache hits, finishWaitMs, clean-control false holds, mid-edit bytes, and USD spend.",
+  "decision": "Advance per model when background-trajectory-facts meets plan.criteria against stock-build and matches or beats cold-static-dump. Retire if losses exceed gains. Otherwise hold.",
+  "limits": "8 compact multi-file ESM workspaces (72 episodes across HY4.1 Flash, DeepSeek V4.1 Flash, and Muse Ember 1.1). Directly tests the refined zero-clean-hold background shadow engine on the target model trio."
+}

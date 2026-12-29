@@ -1,0 +1,88 @@
+{
+  "planHash": "49a7f1cd9a3891fb17dffdb1ac7d21f3851891ba3edf8bcc1e5ada2347e4f890",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-build",
+      "marks": "PPPPPPPP",
+      "usd": 0.002566,
+      "elapsedMs": 171996
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cold-static-dump",
+      "marks": "PPPPPPPP",
+      "usd": 0.003066,
+      "elapsedMs": 213138
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "background-trajectory-facts",
+      "marks": "CPPPPPPP",
+      "usd": 0.003208,
+      "elapsedMs": 238074
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-build",
+      "marks": "FPPPPFPP",
+      "usd": 0.002473,
+      "elapsedMs": 91319
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cold-static-dump",
+      "marks": "PPPFPPPP",
+      "usd": 0.002723,
+      "elapsedMs": 82389
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "background-trajectory-facts",
+      "marks": "PPPPPPPP",
+      "usd": 0.002963,
+      "elapsedMs": 114328
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "PPPFPPPP",
+      "usd": 0.005976,
+      "elapsedMs": 104086
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "cold-static-dump",
+      "marks": "PPPFPFPP",
+      "usd": 0.005724,
+      "elapsedMs": 93640
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "background-trajectory-facts",
+      "marks": "PPPPPPPP",
+      "usd": 0.007883,
+      "elapsedMs": 122969
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "tencent/hy4.1-flash: stock=8/8 ($0.00257), cold-static-dump=8/8 ($0.00307, 6365 mid-edit bytes), background-trajectory-facts=7/8 ($0.00321, 0 mid-edit bytes, 2 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
+      "next": "Keep disabled for this model route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-v4.1-flash-1214: stock=6/8 ($0.00247), cold-static-dump=7/8 ($0.00272, 5843 mid-edit bytes), background-trajectory-facts=8/8 ($0.00296, 0 mid-edit bytes, 4 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
+      "next": "Graduate background trajectory facts to larger brownfield holdout repos with polyglot test cones."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=7/8 ($0.00598), cold-static-dump=6/8 ($0.00572, 5468 mid-edit bytes), background-trajectory-facts=8/8 ($0.00788, 0 mid-edit bytes, 5 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
+      "next": "Replicate on larger repositories with tighter read budgets where cross-file callers are less likely to be read by default."
+    }
+  },
+  "finding": "Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03658 total spend): stock-build 21/24 ($0.01102), cold-static-dump 21/24 ($0.01151, 17676 mid-edit bytes), background-trajectory-facts 23/24 ($0.01405, 0 mid-edit bytes, 11 finish holds, 24/24 warm diff_sha256 cache hits).",
+  "next": "Evaluate scaling behavior on larger repositories (50-500 files) where stock models cannot read the full workspace in Turn 1."
+}
