@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { scheduleDeadline } from './deadline.mjs';
 import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import {
   FINDING_SEVERITY_SET,
@@ -875,7 +876,7 @@ export async function runIsolatedReview({
   let cancelled = false;
   // Cancellation can settle the race before the reviewer returns its final usage.
   let reportedUsage;
-  let timer = null;
+  let cancelDeadline;
 
   const onParentAbort = () => {
     cancelled = true;
@@ -887,13 +888,13 @@ export async function runIsolatedReview({
 
   const timeoutPromise = new Promise((_, reject) => {
     if (effectiveTimeoutMs !== null) {
-      timer = setTimeout(() => {
+      cancelDeadline = scheduleDeadline(effectiveTimeoutMs, () => {
         timedOut = true;
         const err = new Error(`Review timed out after ${effectiveTimeoutMs}ms`);
         err.code = 'REVIEW_TIMEOUT';
         controller.abort(err);
         reject(err);
-      }, effectiveTimeoutMs);
+      });
     }
   });
 
@@ -1048,7 +1049,7 @@ export async function runIsolatedReview({
       workspacePath: workspace.workspacePath,
     };
   } finally {
-    if (timer !== null) clearTimeout(timer);
+    cancelDeadline?.();
     if (signal) signal.removeEventListener('abort', onParentAbort);
     workspace.cleanup();
   }

@@ -3088,7 +3088,10 @@ test('second look: returns the picks or an abstention with the usage of one requ
   writeFileSync(join(ws.dir, 'src/app.ts'), 'EDITED\n');
   for (const picks of [LOOK_REPLY.requirements, []]) {
     const reviewers = scriptReviewers({ look: { reply: { requirements: picks }, spend: 0.02 } });
-    const result = await runPiSecondLook({ ...await scriptedHost(t, ws, reviewers), root: ws.dir, model: 'other/extra', task: 'Edit it' });
+    const result = await runPiSecondLook({
+      ...await scriptedHost(t, ws, reviewers), root: ws.dir, model: 'other/extra', task: 'Edit it',
+      ...(picks.length ? { remainingMs: 30 * 86_400_000 } : {}),
+    });
     assert.deepEqual([result.picks, result.abstained, Boolean(result.message)], [picks, picks.length ? undefined : true, picks.length > 0]);
     assert.equal(result.usage.spend_usd, 0.02);
     assert.ok(result.usage.output_tokens > 0);

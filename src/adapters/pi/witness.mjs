@@ -13,6 +13,7 @@ import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
+import { limitTo, scheduleDeadline } from './deadline.mjs';
 import { loadHostPi } from './host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { clipText, createIsolatedWorkspace, resolveExternalBaseDir } from './isolated-review.mjs';
@@ -328,13 +329,13 @@ function runCommand(command, { cwd, env, timeoutMs, signal }) {
     let output = '';
     let timedOut = false;
     const stop = () => stopPi(child);
-    const timer = setTimeout(() => {
+    const cancelDeadline = scheduleDeadline(timeoutMs, () => {
       timedOut = true;
       stop();
-    }, timeoutMs);
+    });
     signal.addEventListener('abort', stop, { once: true });
     const settle = () => {
-      clearTimeout(timer);
+      cancelDeadline();
       signal.removeEventListener('abort', stop);
     };
     for (const stream of [child.stdout, child.stderr]) {
@@ -650,13 +651,6 @@ export async function freezeProbe(witness, index, { witnessDir, advRepo }) {
   };
 }
 
-/** Abort with the caller's signal or at the end of the build's time. `why` says which it was. */
-function limitTo(remainingMs, signal) {
-  const signals = [signal, remainingMs < 2 ** 31 && AbortSignal.timeout(Math.max(0, Math.floor(remainingMs)))].filter(Boolean);
-  const limit = signals.length ? AbortSignal.any(signals) : new AbortController().signal;
-  return { limit, why: () => signal?.aborted ? 'it was cancelled' : 'the time limit was reached' };
-}
-
 /**
  * Let `model` look for counterexamples to the change in `root`. Resolves to `{ model, witnesses, dispose }`
  * with the probes that also failed here, or to `{ skipped }` with the reason, both with `usage` if a
@@ -670,7 +664,8 @@ export async function findWitnesses({
 }) {
   const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness' });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
-  const { limit, why } = limitTo(remainingMs, signal);
+  let requestDeadline;
+  const { limit, why, cancel } = limitTo(remainingMs, signal);
   let container = null;
   let adversary = null;
   let spent = {};
@@ -692,7 +687,7 @@ export async function findWitnesses({
     const project = { root, baseSha, baseline, scratchDir: container, signal: limit };
     adversary = await copyProject(project);
 
-    const searchTimeout = Number.isFinite(timeoutMs) ? AbortSignal.timeout(timeoutMs) : null;
+    requestDeadline = limitTo(timeoutMs, limit);
     // A Modulator that the other model starts must not start more reviews.
     const depth = String(reviewDepth + 1);
     let listed = null;
@@ -700,7 +695,7 @@ export async function findWitnesses({
     const { error, usage } = await runSearch({
       model, thinking, cwd: adversary.path, env, prompt: searchPrompt({ task, witnessDir }),
       marks: { MODULATOR_REVIEW_DEPTH: depth },
-      signal: searchTimeout ? AbortSignal.any([limit, searchTimeout]) : limit,
+      signal: requestDeadline.limit,
       onMessage(message) {
         if (message?.role !== 'assistant') return;
         reply = message;
@@ -708,8 +703,8 @@ export async function findWitnesses({
       },
     });
     if (usage) spent = { usage };
-    limit.throwIfAborted();
-    if (searchTimeout?.aborted) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
+    requestDeadline.cancel();
+    requestDeadline.limit.throwIfAborted();
     if (error) return { skipped: error, ...spent };
     if (!listed) return { skipped: noListReason(reply), ...spent };
 
@@ -726,8 +721,11 @@ export async function findWitnesses({
     found = { model, witnesses, dispose, ...spent };
     return found;
   } catch (error) {
+    if (requestDeadline?.timedOut()) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
     return { skipped: limit.aborted ? why() : String(error?.message ?? error), ...spent };
   } finally {
+    requestDeadline?.cancel();
+    cancel();
     await adversary?.remove();
     if (!found?.witnesses.length) dispose();
   }
@@ -741,7 +739,7 @@ export async function findWitnesses({
 export async function replayWitnesses(found, {
   root, baseSha = null, baseline = null, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
 }) {
-  const { limit, why } = limitTo(remainingMs, signal);
+  const { limit, why, cancel } = limitTo(remainingMs, signal);
   try {
     const witnesses = [];
     let invalid = 0;
@@ -754,6 +752,8 @@ export async function replayWitnesses(found, {
     return invalid ? { witnesses, invalid } : { witnesses };
   } catch (error) {
     return { skipped: limit.aborted ? why() : String(error?.message ?? error) };
+  } finally {
+    cancel();
   }
 }
 
