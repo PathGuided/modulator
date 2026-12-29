@@ -2046,7 +2046,7 @@ export function createPiHookController({
       }
       const verifiedCommand = shellPassed && (tail ?? shellCommand);
       if (verifiedCommand) {
-        const cls = classifyVerifiedTestsFromCommand(verifiedCommand);
+        const cls = classifyVerifiedTestsFromCommand(verifiedCommand, sessionCwd);
         if (cls.isTestRun) {
           for (const rel of rothermelEditedSinceCheck) {
             const snap = readBoundedCheckoutText(sessionCwd, rel);

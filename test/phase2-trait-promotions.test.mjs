@@ -165,6 +165,24 @@ test('fagan-grounded-review filters contradicted phantom findings and strips unt
   assert.match(renderedDeferential, /Current Disk Anchor:/);
 });
 
+// node --test --test-name-pattern='fagan-grounded-review keeps' test/phase2-trait-promotions.test.mjs
+test('fagan-grounded-review keeps blockers about runtime results and missing calls', (t) => {
+  const { cwd } = makeRepo(t, {
+    'first.js': 'function first(items, handler) { return items[0]; }',
+  });
+  const finding = { severity: 'blocking', path: 'first.js', line: 1 };
+  const blockers = [
+    'For an empty list the function returns `undefined`.',
+    'Line 1 returns `undefined` for an empty list.',
+    'The function never actually calls `handler.reset()`.',
+  ].map((evidence) => ({ ...finding, evidence }));
+  const contradicted = { ...finding, evidence: 'It never logs, but line 1 returns `{ ok: false }`.' };
+  const review = { verdict: 'needs-fix', findings: [...blockers, contradicted] };
+  const result = filterGroundedReviewResult(review, { cwd });
+  assert.equal(result.reviewResult.verdict, 'needs-fix');
+  assert.deepEqual(result.reviewResult.findings, blockers);
+});
+
 test('ochiai-failing-test-triage attributes new regressions to modified diff hunks while keeping open targets visible', async (t) => {
   const { cwd, outer, write } = makeRepo(t, {
     'src/math.mjs': 'export function scale(x) {\n  return x * 2;\n}\n',
