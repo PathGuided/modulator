@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import {
   FINDING_SEVERITY_SET,
   REVIEW_OUTCOME_VERDICT_SET,
@@ -465,7 +466,7 @@ function clipDiskAnchor(text, room, { relPath, start, end, centerLine, body }) {
 }
 
 /** Every finding with its number, and what the reviewer gave to reproduce and correct it. */
-function describeFindingsInFull(findings, cwd = null) {
+function describeFindingsInFull(findings, cwd = null, { omitSuggestedCorrection = false } = {}) {
   const texts = findings.map(f => {
     const anchor = readDiskAnchor(cwd, f.path, f.line);
     const parts = [
@@ -473,7 +474,7 @@ function describeFindingsInFull(findings, cwd = null) {
       ...[
         ['Evidence', f.evidence],
         ['Harm', f.harm],
-        ['Suggested correction', f.correction],
+        ...(omitSuggestedCorrection ? [] : [['Suggested correction', f.correction]]),
         ['Detail', f.detail],
       ]
         .filter(([, text]) => text)
@@ -640,7 +641,7 @@ export function citesSource(root, evidence, { maxDrift = DEFAULT_CITE_SNAP_DRIFT
  * Build a concise repair prompt from a structured `review_result` for returning
  * findings to the builder session.
  */
-export function formatReviewFindingsForBuilder(reviewResult, { cwd = null } = {}) {
+export function formatReviewFindingsForBuilder(reviewResult, { cwd = null, omitSuggestedCorrection = false } = {}) {
   if (!reviewResult) return '';
   if (reviewResult.verdict === 'pass') return '';
   const lines = [];
@@ -648,7 +649,7 @@ export function formatReviewFindingsForBuilder(reviewResult, { cwd = null } = {}
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
-    lines.push(...describeFindingsInFull(listFindings(reviewResult), cwd));
+    lines.push(...describeFindingsInFull(listFindings(reviewResult), cwd, { omitSuggestedCorrection }));
     if (reviewResult.summary && reviewResult.findings?.length) {
       lines.push(`Summary: ${clipText(oneLine(reviewResult.summary), MAX_SUMMARY_CHARS)}`);
     }
@@ -695,6 +696,7 @@ export async function runIsolatedReview({
   clock = () => Date.now(),
   reviewRunner = null,
   createWorkspace = createIsolatedWorkspace,
+  groundFindings = false,
 }) {
   if (!allowReviewCalls) {
     return {
@@ -939,7 +941,13 @@ export async function runIsolatedReview({
                (rawResult.verdict === 'pass' && (!Array.isArray(rawResult.findings) || rawResult.error))) {
       failure = 'Reviewer returned an invalid or missing verdict';
     }
-    if (!failure && rawResult.verdict === 'pass' && workspace.gitDirty !== undefined) {
+    // A rejection converted to a pass must cover the same revision as a direct pass.
+    const findings = failure ? [] : normalizeFindings(rawResult.findings);
+    const normalized = { verdict: effectiveReviewVerdict(rawResult?.verdict, findings), findings };
+    const grounded = !failure && groundFindings && normalized.verdict === 'needs-fix' && !rawResult.error
+      ? filterGroundedReviewResult(normalized, { cwd })
+      : { reviewResult: normalized, droppedCount: 0 };
+    if (!failure && (rawResult.verdict === 'pass' || grounded.convertedToPass) && workspace.gitDirty !== undefined) {
       const current = captureGitObservation(cwd);
       if (!current.git || current.missing || current.git.head_sha !== (workspace.headSha ?? undefined) ||
           current.git.dirty !== workspace.gitDirty || (current.git.diff_sha256 ?? null) !== workspace.diffSha256) {
@@ -964,11 +972,9 @@ export async function runIsolatedReview({
       };
     }
 
-    const findings = normalizeFindings(rawResult.findings);
     const reviewResult = {
       reviewer_session_id: reviewerSessionId,
-      verdict: effectiveReviewVerdict(rawResult.verdict, findings),
-      findings,
+      ...grounded.reviewResult,
       ...(typeof rawResult.summary === 'string' ? { summary: clipText(rawResult.summary, 8000) } : {}),
       error: rawResult.error === undefined ? null : rawResult.error === null ? null : String(rawResult.error).slice(0, 2000),
       usage,
@@ -982,6 +988,7 @@ export async function runIsolatedReview({
         ? null
         : (reviewResult.error ?? `Review ended with verdict "${reviewResult.verdict}"`).slice(0, 1000),
       review_result: reviewResult,
+      ...(grounded.droppedCount > 0 ? { dropped_ungrounded_findings: grounded.droppedCount } : {}),
       elapsed_ms: usage.elapsed_ms ?? elapsedMs,
       spend_usd: spendUsd,
       isolationKind: workspace.kind,

@@ -18,6 +18,7 @@ import {
   SCHEMA_VERSIONS,
   validateAdapterCapabilities,
 } from '../../contracts/index.mjs';
+import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 import { countLines } from '../../detectors/helpers.mjs';
 import {
   formatReviewFindingsForBuilder,
@@ -1017,6 +1018,11 @@ export function createPiAdapter(options = {}) {
 
         const reviewBrief = event.observations?.facts?.review_brief ?? null;
         const prompt = reviewPrompt(action.message, reviewBrief);
+        const faganActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('fagan-grounded-review', {
+            model: event.model ?? sessionState.model,
+            disabledRules: [...(options.disabledRules ?? []), ...(ctx.disabledRules ?? [])],
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1042,6 +1048,7 @@ export function createPiAdapter(options = {}) {
             clock,
             reviewRunner,
             createWorkspace: options.createReviewWorkspace,
+            groundFindings: faganActive,
           });
         } finally {
           sessionState.activeReviewControllers.delete(reviewController);
@@ -1056,18 +1063,22 @@ export function createPiAdapter(options = {}) {
           sessionState.reviewPasses += 1;
         }
 
+        const effectiveReviewResult = reviewRes.review_result;
         const hasBlockingFindings =
-          reviewRes.review_result?.verdict === 'needs-fix' ||
-          (Array.isArray(reviewRes.review_result?.findings) &&
-            reviewRes.review_result.findings.some((f) => f.severity === 'blocking'));
+          effectiveReviewResult?.verdict === 'needs-fix' ||
+          (Array.isArray(effectiveReviewResult?.findings) &&
+            effectiveReviewResult.findings.some((f) => f.severity === 'blocking'));
 
         ctx.reviewOutcome = {
           ...reviewRes,
           needsRepair:
             !reviewRes.ok ||
-            reviewRes.review_result?.verdict !== 'pass' ||
+            effectiveReviewResult?.verdict !== 'pass' ||
             hasBlockingFindings,
-          repairPrompt: formatReviewFindingsForBuilder(reviewRes.review_result, { cwd }),
+          repairPrompt: formatReviewFindingsForBuilder(effectiveReviewResult, {
+            cwd,
+            omitSuggestedCorrection: faganActive,
+          }),
         };
 
         if (reviewRes.delivered) {

@@ -2909,6 +2909,33 @@ test('Deferred notes charge actual bytes on delivery and fail on rejection, canc
   assert.equal(await controller.onToolResult({ toolName: 'read', toolCallId: 'disabled' }), undefined);
 });
 
+test('Grounded review can approve only an unchanged build on an enabled host without reviewer errors', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  async function review({ disabledRules = [], adapter_id = 'pi', error, change } = {}) {
+    const adapter = createPiAdapter({
+      cwd, scratchDir, adapter_id,
+      reviewRunner: async () => {
+        change?.();
+        return {
+          verdict: 'needs-fix', error,
+          findings: [{ severity: 'blocking', path: 'src/absent.mjs', summary: 'Bad return value' }],
+        };
+      },
+    });
+    const controller = createPiHookController({ adapter, engine: reviewEngine(), role: 'build', disabledRules });
+    await controller.onSessionStart({ model: 'openrouter-mistral-contributor/mistralai/mistral-5-nano' });
+    return controller.onFinishAttempt();
+  }
+  assert.equal((await review()).accepted, true);
+  assert.equal((await review({ disabledRules: ['fagan-grounded-review'] })).reviewResult.verdict, 'needs-fix');
+  assert.equal((await review({ adapter_id: 'hermes' })).reviewResult.verdict, 'needs-fix');
+  assert.equal((await review({ error: 'Incomplete review' })).accepted, false);
+  const stale = await review({ change: () => writeFileSync(join(cwd, 'src/app.mjs'), 'export const late = true;') });
+  assert.equal(stale.accepted, false);
+  assert.match(stale.reason, /revision changed/);
+});
+
 // node --test --test-name-pattern='Refused or stale' test/pi-adapter.test.mjs
 test('Refused or stale passing verdicts cannot settle a build', async (t) => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
