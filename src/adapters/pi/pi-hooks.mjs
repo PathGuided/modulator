@@ -695,10 +695,24 @@ export function createPiHookController({
 
   // Compaction and test feedback share the current model, mode and project overrides.
   const workbenchEnabled = () => role === 'build' && adapter.getMode() === 'active' && guardOn('workbench-compaction-bridge');
+  let workbench = null;
   function getWorkbenchDir() {
     if (!workbenchEnabled()) return null;
-    return provisionWorkbenchDir(controllerScratchDir, { workbenchDir: explicitWorkbenchDir, cwd: sessionCwd });
+    const dir = workbench?.dir ?? provisionWorkbenchDir(controllerScratchDir, {
+      workbenchDir: explicitWorkbenchDir, cwd: sessionCwd,
+    });
+    if (!dir) return null;
+    try {
+      // Replacing the directory or redirecting a parent must not move the session's grant.
+      if (!lstatSync(dir).isDirectory()) return null;
+      const root = canonicalizeRepoPath(dir);
+      workbench ??= { dir, root };
+      return root === workbench.root ? dir : null;
+    } catch {
+      return null;
+    }
   }
+  adapter.setWorkbenchDir?.(getWorkbenchDir);
 
   /** Add the note of a built-in guard, unless it is off, already reported this or reached its limit. */
   function addGuardNote(notes, id, build) {
@@ -1031,6 +1045,7 @@ export function createPiHookController({
   async function onSessionStart(event = {}, ctx = {}) {
     if (started) abandonPending('Session changed before delivery');
     sessionCwd = ctx.cwd ?? cwd;
+    workbench = null;
     const rawSessionId =
       event.session_id ??
       ctx.sessionManager?.getSessionId?.() ??
@@ -1799,7 +1814,8 @@ export function createPiHookController({
     const editCommand = shellCommand ?? (hostTool === 'powershell' ? rawCommand?.trim() : null);
     const tail = editCommand ? passingTailAfterEdit(editCommand, sessionCwd) : null;
     const succeeded = !cancelled && !timedOut && !isError;
-    const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && pathVal;
+    const inCheckout = Boolean(pathVal && resolveInsideCheckout(sessionCwd, pathVal).ok);
+    const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && inCheckout;
     const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
     if (tail !== null || directEdit) {
       hasEditedFile = true;
@@ -1841,7 +1857,7 @@ export function createPiHookController({
       !timedOut &&
       guardOn('stuck-repair-tabu-ledger')
     ) {
-      if ((toolName === 'edit' || toolName === 'write') && !isError && pathVal) {
+      if ((toolName === 'edit' || toolName === 'write') && !isError && inCheckout) {
         editedFilesSinceLastVerify.add(pathVal);
       }
       if (toolName === 'bash') {
@@ -1924,11 +1940,12 @@ export function createPiHookController({
         );
       } else if (!isError && hasEditedFile) {
         addGuardNote(allNotes, 'cross-clause-reuse-check', () => {
-          if (!allSessionEditedPaths.size || !ranTests(true)) return null;
+          if (!ranTests(true)) return null;
           const note = buildCrossClauseReuseNote({
             cwd: sessionCwd,
             editedSources: [...allSessionEditedPaths],
             reported: reportedReuseClasses,
+            workbenchDir: getWorkbenchDir(),
           });
           for (const name of note?.classes ?? []) reportedReuseClasses.add(name);
           return note;
@@ -1981,7 +1998,7 @@ export function createPiHookController({
       !cancelled &&
       !timedOut &&
       !isError &&
-      pathVal
+      inCheckout
     ) {
       if (toolName === 'read') {
         const startLine = Number.isInteger(inputObj.offset) && inputObj.offset >= 1 ? inputObj.offset : 1;
@@ -2062,7 +2079,7 @@ export function createPiHookController({
       !timedOut &&
       !isError &&
       (toolName === 'edit' || toolName === 'write') &&
-      pathVal
+      inCheckout
     ) {
       addGuardNote(allNotes, 'codegen-provenance', () => {
         const hit = resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null);

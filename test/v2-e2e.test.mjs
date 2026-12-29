@@ -23,7 +23,7 @@ import fs, {
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -696,6 +696,9 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
     assert.ok(largeRes.details.storedArtifactPath, 'expected storedArtifactPath outside repo');
     assert.ok(existsSync(largeRes.details.storedArtifactPath), 'offloaded artifact file must exist');
     assert.ok(!largeRes.details.storedArtifactPath.startsWith(wsActive.dir), 'artifact must be outside repo checkout');
+    const scratch = join(wsActive.stateDir, 'modulator-v2-scratch');
+    assert.ok(fs.realpathSync(largeRes.details.storedArtifactPath).startsWith(fs.realpathSync(scratch) + sep),
+      'a run with MODULATOR_STATE_DIR must keep its scratch files under that state directory');
     assert.ok(largeRes.firstText.includes('FATAL_BOOM_MARKER'), 'offloaded pointer must preserve error lines');
 
     // 4. ts-typecheck-before-finish armed and delivered reminder on TS edit via separated user_steer

@@ -656,6 +656,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (options.scratchDir && isPathOutsideCheckout(options.scratchDir, ctx.cwd)) {
 				return join(resolve(options.scratchDir), safeId);
 			}
+			const envStateDir = env.MODULATOR_STATE_DIR?.trim();
+			if (envStateDir) {
+				const stateScratch = join(resolve(envStateDir), label, safeId);
+				if (isPathOutsideCheckout(stateScratch, ctx.cwd)) {
+					return stateScratch;
+				}
+			}
 			try {
 				const candidate = join(getAgentDir(), label, safeId);
 				if (isPathOutsideCheckout(candidate, ctx.cwd)) {

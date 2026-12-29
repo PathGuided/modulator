@@ -3,9 +3,11 @@
 // Fires at most once per stateful class when tests pass after editing a class with mutable
 // instance state + thrown errors whose workspace tests only exercise fresh instances.
 
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { isTestFilePath } from '../../habit-guards.mjs';
+import { hangupStopsRun } from '../../hangup.mjs';
 import { readBoundedCheckoutText } from './unread-coherence.mjs';
 
 const JS_TS_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx']);
@@ -56,7 +58,7 @@ export function extractStatefulThrowingClasses(sourceText) {
   return [...new Set(classes)];
 }
 
-function collectWorkspaceTestTexts(cwd) {
+function collectWorkspaceTestTexts(cwd, workbenchDir = null) {
   const texts = [];
   const stack = [''];
   while (stack.length > 0 && texts.length < MAX_TEST_FILES) {
@@ -87,7 +89,48 @@ function collectWorkspaceTestTexts(cwd) {
       if (texts.length >= MAX_TEST_FILES) break;
     }
   }
+  if (workbenchDir && typeof workbenchDir === 'string' && existsSync(workbenchDir)) {
+    try {
+      for (const ent of readdirSync(workbenchDir, { withFileTypes: true }).slice(0, 24)) {
+        if (!ent.isFile() || ent.isSymbolicLink()) continue;
+        if (!JS_TS_EXTS.has(extname(ent.name).toLowerCase())) continue;
+        const abs = join(workbenchDir, ent.name);
+        if (lstatSync(abs).size <= MAX_TEST_BYTES) texts.push(readFileSync(abs, 'utf8'));
+      }
+    } catch {
+      // Ignore unreadable workbench directory.
+    }
+  }
   return texts;
+}
+
+function resolveModifiedJsSources(cwd, editedSources = []) {
+  const isJsSource = (rel) =>
+    Boolean(rel) && !isTestFilePath(rel) && JS_TS_EXTS.has(extname(rel).toLowerCase());
+  const out = new Set(editedSources.map((s) => String(s ?? '').replace(/^\.\//, '')).filter(isJsSource));
+  if (out.size > 0) return [...out];
+  try {
+    const diffOut = execFileSync('git', ['diff', '--no-ext-diff', '--relative', '--name-only', '-z', 'HEAD', '--'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 2000,
+      detached: !hangupStopsRun,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const untrackedOut = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 2000,
+      detached: !hangupStopsRun,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    for (const rel of (diffOut + untrackedOut).split('\0')) {
+      if (isJsSource(rel)) out.add(rel);
+    }
+  } catch {
+    // Non-git workspace.
+  }
+  return [...out];
 }
 
 function testsExercisePostErrorInstanceReuse(testTexts, className) {
@@ -110,12 +153,13 @@ function testsExercisePostErrorInstanceReuse(testTexts, className) {
   return false;
 }
 
-export function buildCrossClauseReuseNote({ cwd, editedSources = [], reported = new Set() }) {
-  if (!cwd || !editedSources.length) return null;
+export function buildCrossClauseReuseNote({ cwd, editedSources = [], reported = new Set(), workbenchDir = null }) {
+  if (!cwd) return null;
+  const sources = resolveModifiedJsSources(cwd, editedSources);
+  if (sources.length === 0) return null;
 
   const candidateClasses = [];
-  for (const rel of editedSources) {
-    if (!rel || isTestFilePath(rel) || !JS_TS_EXTS.has(extname(rel).toLowerCase())) continue;
+  for (const rel of sources) {
     const src = readBoundedCheckoutText(cwd, rel);
     if (!src) continue;
     for (const cls of extractStatefulThrowingClasses(src)) {
@@ -125,7 +169,7 @@ export function buildCrossClauseReuseNote({ cwd, editedSources = [], reported = 
   }
   if (candidateClasses.length === 0) return null;
 
-  const testTexts = collectWorkspaceTestTexts(cwd);
+  const testTexts = collectWorkspaceTestTexts(cwd, workbenchDir);
   if (testTexts.length === 0) return null;
 
   const unverified = candidateClasses.filter(({ className }) => {

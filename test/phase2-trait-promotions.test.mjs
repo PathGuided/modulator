@@ -417,4 +417,37 @@ test('cross-clause-reuse-check fires once on fresh-instance-only stateful class 
 
   await pi.onSessionStart({ session_id: 'next', model: 'openrouter-meta/meta/muse-ember-1.1' }, { cwd });
   assert.doesNotMatch(await passed('t3'), /Cross-clause stateful reuse check/);
+
+  // Shell-only edits (`editedSources: []`, resolved via `git diff`) also trigger the check,
+  // and a post-error reuse probe inside `$WORKBENCH` satisfies it cleanly!
+  const shellHit = buildCrossClauseReuseNote({ cwd, editedSources: [] });
+  assert.deepEqual(shellHit?.classes.sort(), ['Lexer (src/Lexer.mjs)', 'Parser (src/Parser.mjs)']);
+  const wbDir = join(outer, 'wb-probe');
+  mkdirSync(wbDir, { recursive: true });
+  writeFileSync(
+    join(wbDir, 'reuse-probe.mjs'),
+    [
+      "import assert from 'node:assert/strict';",
+      "import { Lexer } from './src/Lexer.mjs';",
+      "import { Parser } from './src/Parser.mjs';",
+      'const lx = new Lexer(); assert.throws(() => lx.lex("x", 0)); lx.lex("ok", 5);',
+      'const ps = new Parser(); assert.throws(() => ps.lex("x", 0)); ps.lex("ok", 5);',
+    ].join('\n'),
+  );
+  assert.equal(
+    buildCrossClauseReuseNote({ cwd, editedSources: [], workbenchDir: wbDir }),
+    null,
+    'expected post-error instance reuse probe in workbenchDir to satisfy cross-clause-reuse-check',
+  );
+});
+
+// node --test --test-name-pattern='nested session' test/phase2-trait-promotions.test.mjs
+test('cross-clause-reuse-check finds tracked shell edits relative to a nested session', t => {
+  const { cwd, write } = makeRepo(t, {
+    'pkg/lexer.mjs': 'export class Lexer {}',
+    'pkg/lexer.test.mjs': 'const lexer = new Lexer();',
+  });
+  write('pkg/lexer.mjs', 'export class Lexer { lex() { this.called = true; throw new Error(); } }');
+  const note = buildCrossClauseReuseNote({ cwd: join(cwd, 'pkg') });
+  assert.deepEqual(note?.classes, ['Lexer (lexer.mjs)']);
 });
