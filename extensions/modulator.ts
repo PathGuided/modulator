@@ -1835,6 +1835,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.registerTool({
 			name: "modulator_complete_review",
+			executionMode: "sequential",
 			label: "Complete Review",
 			description:
 				"Submit structured review findings, limitations, and final verdict ('pass' or 'needs-fix'). Evaluates configured review verdict gates (at most one refusal per unresolved state) and ends the run cleanly on acceptance.",
