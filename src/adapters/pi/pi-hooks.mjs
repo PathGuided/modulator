@@ -343,6 +343,17 @@ function reminderCarriers(entries) {
   ]);
 }
 
+function hasWorkbenchManifest(entries) {
+  return entries.some((entry, index) => {
+    // Pi projects only the latest summary, even if older checkpoints are retained.
+    if (entry.type === 'compaction') {
+      return index === 0 && entry.summary?.includes(WORKBENCH_MANIFEST_MARK);
+    }
+    const content = entry.message?.content ?? entry.content;
+    return extractTextFromContent(content).includes(WORKBENCH_MANIFEST_MARK);
+  });
+}
+
 // A shared prefix must not merge two long provider call IDs.
 export function boundedCallId(id) {
   const value = String(id);
@@ -657,7 +668,7 @@ export function createPiHookController({
   const fisheyeOutlinesSeen = new Set(); // Once per file revision.
   const guardKeysSeen = new Map(); // What each built-in guard already reported.
   const packCoveredBanners = new Set();
-  let postCompactionWorkbenchPending = false;
+  let postCompactionWorkbench = null;
 
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
@@ -1086,7 +1097,7 @@ export function createPiHookController({
     storedReads.clear();
     fisheyeOutlinesSeen.clear();
     guardKeysSeen.clear();
-    postCompactionWorkbenchPending = false;
+    postCompactionWorkbench = null;
     packCoveredBanners.clear();
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
@@ -1220,7 +1231,8 @@ export function createPiHookController({
   function onSessionCompact(_event = {}, { sessionManager } = {}) {
     if (!started || !sessionManager?.buildContextEntries) return;
     const saved = reminderCarriers(sessionManager.getEntries());
-    const inContext = reminderCarriers(sessionManager.buildContextEntries());
+    const context = sessionManager.buildContextEntries();
+    const inContext = reminderCarriers(context);
     const isLost = carrier => saved.has(carrier) && !inContext.has(carrier);
     const lost = engine.getRecords().filter(({ session_id, role: from, opportunity, delivery }) => {
       if (session_id !== sessionId || opportunity.action_type !== 'tell' || delivery.prompt_position === 'start_prefix' ||
@@ -1233,11 +1245,7 @@ export function createPiHookController({
     compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
-    const alreadyAnchored = sessionManager.buildContextEntries().some((entry) => {
-      const blocks = Array.isArray(entry?.message?.content) ? entry.message.content : [];
-      return blocks.some((b) => typeof b?.text === 'string' && b.text.includes(WORKBENCH_MANIFEST_MARK));
-    });
-    postCompactionWorkbenchPending = workbenchEnabled() && !alreadyAnchored;
+    postCompactionWorkbench = workbenchEnabled() ? { anchored: hasWorkbenchManifest(context) } : null;
   }
 
   /**
@@ -1883,15 +1891,13 @@ export function createPiHookController({
       }
     }
 
-    if (
-      role === 'build' &&
-      currentMode === 'active' &&
-      postCompactionWorkbenchPending &&
-      !cancelled
-    ) {
-      postCompactionWorkbenchPending = false;
-      const wbBlock = buildCompactionWorkbenchBlock(getWorkbenchDir());
-      if (wbBlock) allNotes.push(wbBlock);
+    const afterCompaction = role === 'build' && currentMode === 'active' && !cancelled && postCompactionWorkbench;
+    if (afterCompaction) {
+      postCompactionWorkbench = null;
+      if (!afterCompaction.anchored) {
+        const wbBlock = buildCompactionWorkbenchBlock(getWorkbenchDir());
+        if (wbBlock) allNotes.push(wbBlock);
+      }
     }
 
     if (
@@ -1924,7 +1930,10 @@ export function createPiHookController({
         });
         addGuardNote(allNotes, 'workbench-compaction-bridge', () => {
           if (!ranTests(true)) return null;
-          return buildWorkbenchFalsificationNote({ cwd: sessionCwd, workbenchDir: getWorkbenchDir(), phase: 'green_milestone' });
+          // The first result may itself be a passing test. Keep its diff check without repeating the inventory.
+          return buildWorkbenchFalsificationNote({
+            cwd: sessionCwd, workbenchDir: getWorkbenchDir(), includeManifest: !afterCompaction,
+          });
         });
       }
       for (const tr of testRuns) {
