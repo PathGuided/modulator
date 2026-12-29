@@ -1,0 +1,47 @@
+{
+  "id": "multifile-shadow-trajectory-facts",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Program analysis, trajectory-conditioned static slicing, and speculative background verification",
+  "mechanism": "Run an asynchronous $0-LLM background worker during LLM think time that maintains a multi-language import/barrel/seam/test graph, runs speculative shadow affected tests with Node V8 diff-branch coverage keyed by diff_sha256, stays completely silent on mid-edit turns, and at finish delivers a trajectory-filtered packet (only unread callers, unrun affected tests, reproduced shadow failures, and 0%-executed edited lines).",
+  "hypothesis": "Background trajectory-conditioned facts with shadow V8 diff-coverage will increase multi-file build pass rate over stock-build and outperform a noisy mid-edit cold-static-dump control without causing false regressions on clean control tasks.",
+  "trigger": "Edit/write tool results schedule background work silently; finish attempt consumes the warm diff_sha256 snapshot and holds at most once when unresolved trajectory-filtered defects or coverage gaps remain.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build tool loop with no background facts and no static warnings.",
+    "cold-static-dump": "Active control that appends unfiltered static warnings (all callers regardless of reads plus generic static advisories) on every edit turn, simulating noisy mid-edit SAST.",
+    "background-trajectory-facts": "Real shipped createBackgroundFactsWorker (src/adapters/pi/background-facts.mjs) running asynchronously on edits (0 mid-edit bytes) and delivering a 1-shot trajectory-filtered finish hold when unresolved shadow failures, unread callers, unrun affected tests, or 0%-executed edited diff lines remain."
+  },
+  "primary": [
+    "stock-build",
+    "background-trajectory-facts"
+  ],
+  "tasks": [
+    "btf-01-barrel-discount",
+    "btf-02-barrel-window",
+    "btf-03-seam-pubsub",
+    "btf-04-seam-http-route",
+    "btf-05-untested-branch-cap",
+    "btf-06-untested-retry-branch",
+    "btf-07-clean-slug",
+    "btf-08-clean-clamp"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 20261229,
+  "budgetUsd": 0.4,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "In-process Pi multi-turn sessions via openModelRuntime on pinned OpenRouter routes (openrouter-tencent/tencent/hy4.1-flash, openrouter-pareto/deepseek/deepseek-v4.1-flash-1214, openrouter-mistral-contributor/mistralai/mistral-5-nano), thinking=low, maxTurns=14, allow_fallbacks=false. Identical disposable Git checkouts and tool sets across all three arms.",
+  "source": "8 self-contained multi-file ESM tasks (2 barrel-caller, 2 zero-import seam, 2 untested-branch/boundary, 2 clean controls) audited offline in check.mjs with >=2 mutants per task.",
+  "outcome": "Per episode: P if immutable task unit+downstream tests and hidden boundary checks all pass; F if any check fails; I if the session errors out. Also records cold vs warm cacheHit, finishWaitMs, mid-edit injected bytes, turns, and USD spend.",
+  "decision": "Advance per model when background-trajectory-facts meets plan.criteria against stock-build (net gains >= 2, improved tasks >= 2, losses = 0, cost/pass ratio <= 1.35) and matches or beats cold-static-dump. Retire if losses exceed gains. Otherwise hold.",
+  "limits": "8 compact synthetic multi-file ESM workspaces (1 repeat per model = 72 episodes total). Validates the trajectory-filtering + shadow V8 coverage mechanism under live LLM tool loops, not large enterprise polyglot monorepos."
+}

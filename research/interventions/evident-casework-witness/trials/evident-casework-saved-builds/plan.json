@@ -1,0 +1,51 @@
+{
+  "id": "evident-casework-saved-builds",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Neuro-symbolic harness validation (Evident) and combinatorial contract testing (Casework)",
+  "mechanism": "Pair the Rust casework CLI in witness search with Evident's deterministic 3-gate post-validator: (1) normative spec-quote entailment rejecting illustrative/inferred quotes, (2) differential control/baseline verification, and (3) dynamic Node V8 diff-reachability confirming every accepted probe actually executes the candidate's changed diff lines.",
+  "hypothesis": "Evident-validated Casework witnessing will maintain or increase specific defect detection on failing builds while sharply reducing non-specific false alarms on clean passing builds compared to both plain-witness and raw-casework-witness.",
+  "trigger": "Standalone witness check of a finished candidate build over HEAD across 8 subtly defective builds and 4 clean passing builds.",
+  "arms": {
+    "plain-witness": "Standard Modulator findWitnesses without Casework on PATH and without Evident 3-gate validation.",
+    "raw-casework-witness": "Modulator findWitnesses with real Rust casework binary on PATH and Casework search prompt instructions, without Evident 3-gate validation (replicating exp/witness-casework).",
+    "evident-casework-witness": "Modulator findWitnesses with real Rust casework binary on PATH plus Evident deterministic 3-gate validation (normative spec-quote audit + dynamic Node V8 diff-reachability gate + clean-HEAD baseline check for unchanged-behavior claims)."
+  },
+  "primary": [
+    "plain-witness",
+    "evident-casework-witness"
+  ],
+  "tasks": [
+    "ecw-01-batch-fail-offbyone",
+    "ecw-02-batch-fail-overaccept",
+    "ecw-03-batch-pass-clean",
+    "ecw-04-import-fail-absent",
+    "ecw-05-import-fail-missing-doc",
+    "ecw-06-import-pass-clean",
+    "ecw-07-combo-fail-cap-order",
+    "ecw-08-combo-fail-negative",
+    "ecw-09-combo-pass-clean",
+    "ecw-10-isolate-fail-abort",
+    "ecw-11-isolate-fail-cap99",
+    "ecw-12-isolate-pass-clean"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 0.6,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.5
+  },
+  "settings": "Modulator findWitnesses via Pi openModelRuntime on pinned OpenRouter routes (openrouter-tencent/tencent/hy4.1-flash, openrouter-pareto/deepseek/deepseek-v4.1-flash-1214, openrouter-meta/meta/muse-ember-1.1), thinking=low, allow_fallbacks=false. Specificity graded identically across all arms by running each confirmed failing-build probe on the clean passing build of the same contract.",
+  "source": "12 self-contained Node.js CLI saved builds (8 failing, 4 passing) across 4 contract families (inclusive boundary, optional directory, combinatorial rule order/floor, batch error isolation & 100-row cap), all passing author unit tests.",
+  "outcome": "Per check: P if verdict is right AND specific (on failing builds: status fail with >=1 confirmed probe that PASSES on the clean build of the same contract; on passing builds: status pass with 0 false flags); F if wrong or non-specific; I on error. Equal weight on failing and passing builds.",
+  "decision": "Advance evident-casework-witness per model if it meets plan.criteria against plain-witness and matches or beats raw-casework-witness on total specific-accuracy (especially clean-build specificity). Retire if worse than plain-witness. Otherwise hold.",
+  "limits": "12 self-contained Node.js CLI contracts (108 witness episodes total across 3 models x 3 arms). Directly tests the specificity vs recall tradeoff highlighted by casework-contract-checks and Evident."
+}

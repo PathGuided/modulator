@@ -1,0 +1,88 @@
+{
+  "planHash": "741c5643ac81948413270b3b0d3b809c9f5e887da5f9e13438c8a0e3ca28665b",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-build",
+      "marks": "PPPPPPPP",
+      "usd": 0.002909,
+      "elapsedMs": 203533
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cold-static-dump",
+      "marks": "PPPPPPPP",
+      "usd": 0.003001,
+      "elapsedMs": 212857
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "background-trajectory-facts",
+      "marks": "PPPPPPPP",
+      "usd": 0.003574,
+      "elapsedMs": 282848
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-build",
+      "marks": "PFPFPFPP",
+      "usd": 0.00229,
+      "elapsedMs": 74518
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cold-static-dump",
+      "marks": "PPPPPPPP",
+      "usd": 0.002783,
+      "elapsedMs": 87104
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "background-trajectory-facts",
+      "marks": "PPPPPPPP",
+      "usd": 0.003619,
+      "elapsedMs": 131485
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-build",
+      "marks": "FFFFPFPP",
+      "usd": 0.00329,
+      "elapsedMs": 63127
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cold-static-dump",
+      "marks": "FPFFPFPP",
+      "usd": 0.003656,
+      "elapsedMs": 67499
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "background-trajectory-facts",
+      "marks": "PPPPPPPP",
+      "usd": 0.007029,
+      "elapsedMs": 133610
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "tencent/hy4.1-flash: stock=8/8 ($0.00291), cold-static-dump=8/8 ($0.00300, 7316 mid-edit bytes), background-trajectory-facts=8/8 ($0.00357, 0 mid-edit bytes, 8 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
+      "next": "Replicate on larger repositories with tighter read budgets where cross-file callers are less likely to be read by default."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-v4.1-flash-1214: stock=5/8 ($0.00229), cold-static-dump=8/8 ($0.00278, 5337 mid-edit bytes), background-trajectory-facts=8/8 ($0.00362, 0 mid-edit bytes, 8 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
+      "next": "Graduate background trajectory facts to larger brownfield holdout repos with polyglot test cones."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "mistralai/mistral-5-nano: stock=3/8 ($0.00329), cold-static-dump=4/8 ($0.00366, 4853 mid-edit bytes), background-trajectory-facts=8/8 ($0.00703, 0 mid-edit bytes, 8 finish holds, 8/8 warm cache hits, mean finish wait 0ms, clean controls 2/2).",
+      "next": "Graduate background trajectory facts to larger brownfield holdout repos with polyglot test cones."
+    }
+  },
+  "finding": "Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03215 total spend): stock-build 16/24 ($0.00849), cold-static-dump 20/24 ($0.00944, 17506 mid-edit bytes), background-trajectory-facts 24/24 ($0.01422, 0 mid-edit bytes, 24 finish holds, 24/24 warm diff_sha256 cache hits).",
+  "next": "Evaluate scaling behavior on larger repositories (50-500 files) where stock models cannot read the full workspace in Turn 1."
+}

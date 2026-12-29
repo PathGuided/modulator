@@ -13,21 +13,22 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **418** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 192 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 176 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **420** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 193 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 177 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **623** | 146 offline · 196 decision · 250 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$75.56** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **626** | 146 offline · 197 decision · 252 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$75.72** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (192)
+## Advancing / Showing Promise (193)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [background-trajectory-facts](interventions/background-trajectory-facts/README.md) | build | 2 (2/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-29 | Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03215 total spend): stock-build 16/24 ($0.00849), cold-static-dump 20/2… |
 | [blind-workbench-verifier-synergy](interventions/blind-workbench-verifier-synergy/README.md) | build | 3 (2/0/1) | deepseek-flash: retire; Ember 1.1: advance | 2026-12-29 | meta/muse-ember-1.1: 2x2 synergy passes: 5/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 4/10 (blind-intake-spec-verifier), 8/10 (workbench… |
 | [caller-frame-mutation-isolation](interventions/caller-frame-mutation-isolation/README.md) | build | 1 (1/0/0) | deepseek-flash: retire; Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-29 | Evaluated caller-owned reference isolation across 120 paired 12-file ESM snapshot-and-restore builds (Ember 1.1, DeepSeek Flash, HY4.1 Flash) compari… |
 | [checked-return-observation-guard](interventions/checked-return-observation-guard/README.md) | build | 2 (1/1/0) | deepseek-flash: hold; Ember 1.1: retire; HY4.1 Flash: advance | 2026-12-29 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 paired 12-file ESM continuations… |
@@ -228,7 +229,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 | [casework-contract-checks](interventions/casework-contract-checks/README.md) | decision | 1 (0/0/0) | in progress | 2026-12-27 | The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember… |
 
-## Held / Mixed / Needs Follow-Up (176)
+## Held / Mixed / Needs Follow-Up (177)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -301,6 +302,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
 | [heterotic-fresh-context-repair](interventions/heterotic-fresh-context-repair/README.md) | build | 1 (0/1/0) | cross-family-hy41-ember: hold | 2026-12-25 | Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01,… |
 | [two-stage-review-witness](interventions/two-stage-review-witness/README.md) | build | 2 (0/1/1) | Ember 1.1: hold; HY4.1 Flash: retire | 2026-12-25 | harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991… |
+| [evident-casework-witness](interventions/evident-casework-witness/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-29 | Pooled 12-item specificity-graded witness verdicts across 3 pinned models (108 episodes, $0.09459 total spend): plain-witness 36/36 (specific fail 24… |
 | [bresenham-integer-error-dda](interventions/bresenham-integer-error-dda/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate integer DDA passes across 30 cells/arm: 27/30 direct (zeroDrift 29/30, boundary 27/30), 24/30 drift-free-stepping-advice (zeroDrift… |
 | [canonical-huffman-kraft-codebook](interventions/canonical-huffman-kraft-codebook/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete alphabet, Kraft and wire checks) scored 26/30 with Kraft redistribution, 17/30 direct and 14/30 with advice. |
 | [dinic-residual-level-maxflow](interventions/dinic-residual-level-maxflow/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate network-flow and duality passes across 30 cells/arm: 21/30 direct (zBridge 24/30, duality 23/30), 17/30 flow-conservation-mincut-adv… |
@@ -477,6 +479,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2026-12-29 | [background-trajectory-facts/multifile-shadow-trajectory-facts](interventions/background-trajectory-facts/trials/multifile-shadow-trajectory-facts/result.json) | build | HY4.1 Flash: hold (8→8/8); DeepSeek V4.1: advance (5→8/8); Mistral 5 Nano: advance (3→8/8) | $0.03 | Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03215 total spend): stock-build 16/24 ($0… |
+| 2026-12-29 | [background-trajectory-facts/workhorse-trio-refined-shadow-facts](interventions/background-trajectory-facts/trials/workhorse-trio-refined-shadow-facts/result.json) | build | HY4.1 Flash: hold (8→8/8); DeepSeek V4.1: advance (6→8/8); Ember 1.1: hold (7→8/8) | $0.04 | Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03658 total spend): stock-build 21/24 ($0… |
 | 2026-12-29 | [blind-workbench-verifier-synergy/deepseek-dehinted-synergy](interventions/blind-workbench-verifier-synergy/trials/deepseek-dehinted-synergy/result.json) | build | deepseek-flash: retire (9→8/10) | $1.13 | deepseek/deepseek-flash: 2x2 synergy passes: 9/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 9/10 (blind-inta… |
 | 2026-12-29 | [blind-workbench-verifier-synergy/ember-blind-workbench-synergy](interventions/blind-workbench-verifier-synergy/trials/ember-blind-workbench-synergy/result.json) | build | Ember 1.1: advance (5→8/10) | $0.36 | meta/muse-ember-1.1: 2x2 synergy passes: 5/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 4/10 (blind-intake-s… |
 | 2026-12-29 | [blind-workbench-verifier-synergy/ember-dehinted-synergy](interventions/blind-workbench-verifier-synergy/trials/ember-dehinted-synergy/result.json) | build | Ember 1.1: advance (6→8/10) | $0.39 | meta/muse-ember-1.1: 2x2 synergy passes: 6/10 (stock-build-loop), 10/10 (workbench-self-falsifier), 7/10 (blind-intake-… |
@@ -495,5 +499,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-29 | [deepseek-spec-recall-independent-review/deepseek-true-compaction-spec-recall](interventions/deepseek-spec-recall-independent-review/trials/deepseek-true-compaction-spec-recall/result.json) | build | deepseek-flash: hold (10→10/10) | $0.45 | deepseek/deepseek-flash: Passes: 10/10 [F0 10/10, rereads 10/10] (post-compaction-no-recall), 10/10 [F0 10/10, rereads… |
 | 2026-12-29 | [deepseek-spec-recall-independent-review/ember-fresh-blind-audit-vs-followup](interventions/deepseek-spec-recall-independent-review/trials/ember-fresh-blind-audit-vs-followup/result.json) | build | Ember 1.1: hold (10→10/10) | $0.15 | meta/muse-ember-1.1: Passes: 10/10 [contra 10/10, breadth 10/10] (narrow-prior-first-followup), 10/10 [contra 10/10, br… |
 | 2026-12-29 | [deepseek-spec-recall-independent-review/ember-scale22-final-audit-and-cert](interventions/deepseek-spec-recall-independent-review/trials/ember-scale22-final-audit-and-cert/result.json) | build | Ember 1.1: advance (6→9/10) | $0.12 | meta/muse-ember-1.1: Passes: 6/10 [contra 8/10, breadth 7/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/10, b… |
-| 2026-12-29 | [negative-space-referent-falsifier/deepseek-negative-space-verification](interventions/negative-space-referent-falsifier/trials/deepseek-negative-space-verification/result.json) | build | deepseek-flash: retire (8→6/10) | $0.58 | Evaluated a $0-LLM Negative-Space Referent Falsifier Guard across 10 unrelated 12-file ESM two-stage syntax+lookup reso… |
-| 2026-12-29 | [negative-space-referent-falsifier/ember-negative-space-referents](interventions/negative-space-referent-falsifier/trials/ember-negative-space-referents/result.json) | build | Ember 1.1: hold (10→10/10) | $0.19 | Evaluated a $0-LLM Negative-Space Referent Falsifier Guard across 10 unrelated 12-file ESM two-stage syntax+lookup reso… |

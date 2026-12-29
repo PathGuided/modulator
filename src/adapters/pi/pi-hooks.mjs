@@ -83,6 +83,16 @@ import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
 import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate, sourceChangedSinceCheck } from './rothermel-verify.mjs';
+import {
+  BACKGROUND_FACTS_MARK,
+  createBackgroundFactsWorker,
+  formatBackgroundFactsPacket,
+} from './background-facts.mjs';
+import {
+  CASEWORK_VERIFIER_MARK,
+  createBackgroundCaseworkWorker,
+  formatCaseworkVerifierHoldMessage,
+} from './casework-verifier.mjs';
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
@@ -574,6 +584,10 @@ export function createPiHookController({
   specVerifier = null,
   getSpecPath = null,
   lateSpecRecallThresholds = null,
+  // Opt-in $0-LLM background trajectory-conditioned program-fact & shadow verification worker.
+  backgroundFacts = process.env.PI_MODULATOR_BACKGROUND_FACTS === '1',
+  // Opt-in $0-LLM Evident-validated Casework background sweep worker.
+  backgroundCasework = process.env.PI_MODULATOR_BACKGROUND_CASEWORK === '1',
   workbenchDir: explicitWorkbenchDir = null,
   scratchDir: controllerScratchDir = null,
   disabledRules = [], // Also turns off built-in guards, see `config/builtin-guards.mjs`.
@@ -689,6 +703,24 @@ export function createPiHookController({
     getSpecPath,
     ...(lateSpecRecallThresholds ?? {}),
   });
+
+  // Opt-in background trajectory-conditioned program-fact & shadow verification worker.
+  const backgroundFactsConfig = backgroundFacts === true
+    ? { shadowTests: true, holdAtFinish: true, includeUncoveredDiffLines: true }
+    : (backgroundFacts && typeof backgroundFacts === 'object' ? { shadowTests: true, holdAtFinish: true, includeUncoveredDiffLines: true, ...backgroundFacts } : null);
+  let backgroundFactsWorker = null;
+  let backgroundFactsRefusals = 0;
+  let lastBackgroundFactsSnapshot = null;
+  let lastBackgroundFactsStats = null;
+
+  // Opt-in Evident-validated Casework background sweep worker.
+  const backgroundCaseworkConfig = backgroundCasework === true
+    ? { holdAtFinish: true, requireDiffReachability: true }
+    : (backgroundCasework && typeof backgroundCasework === 'object' ? { holdAtFinish: true, requireDiffReachability: true, ...backgroundCasework } : null);
+  let backgroundCaseworkWorker = null;
+  let backgroundCaseworkRefusals = 0;
+  let lastBackgroundCaseworkSnapshot = null;
+  let lastBackgroundCaseworkStats = null;
 
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
@@ -865,11 +897,78 @@ export function createPiHookController({
     openSpecVerifier = null;
   }
 
+  /** Stop any background facts worker while retaining read-only final telemetry for post-shutdown inspection. */
+  function dropBackgroundFacts({ clearTelemetry = false } = {}) {
+    if (backgroundFactsWorker) {
+      lastBackgroundFactsStats = backgroundFactsWorker.getStats();
+      if (!lastBackgroundFactsSnapshot) {
+        lastBackgroundFactsSnapshot = backgroundFactsWorker.getLatestSnapshot();
+      }
+      backgroundFactsWorker.dispose();
+      backgroundFactsWorker = null;
+    }
+    if (clearTelemetry) {
+      lastBackgroundFactsSnapshot = null;
+      lastBackgroundFactsStats = null;
+    }
+  }
+
+  function ensureBackgroundFactsWorker() {
+    if (!backgroundFactsConfig || role !== 'build' || adapter.getMode() !== 'active' || startMetadata.review_depth > 0) {
+      return null;
+    }
+    if (!backgroundFactsWorker) {
+      backgroundFactsWorker = createBackgroundFactsWorker({
+        cwd: sessionCwd,
+        scratchDir: controllerScratchDir,
+        debounceMs: backgroundFactsConfig.debounceMs,
+        shadowTests: backgroundFactsConfig.shadowTests,
+        shadowTimeoutMs: backgroundFactsConfig.shadowTimeoutMs,
+        maxFiles: backgroundFactsConfig.maxFiles,
+      });
+    }
+    return backgroundFactsWorker;
+  }
+
+  function dropBackgroundCasework({ clearTelemetry = false } = {}) {
+    if (backgroundCaseworkWorker) {
+      lastBackgroundCaseworkStats = backgroundCaseworkWorker.getStats();
+      backgroundCaseworkWorker.dispose();
+      backgroundCaseworkWorker = null;
+    }
+    if (clearTelemetry) {
+      lastBackgroundCaseworkSnapshot = null;
+      lastBackgroundCaseworkStats = null;
+    }
+  }
+
+  function ensureBackgroundCaseworkWorker() {
+    if (!backgroundCaseworkConfig || role !== 'build' || adapter.getMode() !== 'active' || startMetadata.review_depth > 0) {
+      return null;
+    }
+    if (!backgroundCaseworkWorker) {
+      backgroundCaseworkWorker = createBackgroundCaseworkWorker({
+        cwd: sessionCwd,
+        recipes: backgroundCaseworkConfig.recipes,
+        recipesDir: backgroundCaseworkConfig.recipesDir,
+        specText: backgroundCaseworkConfig.specText,
+        caseworkBin: backgroundCaseworkConfig.caseworkBin,
+        debounceMs: backgroundCaseworkConfig.debounceMs,
+        timeoutMs: backgroundCaseworkConfig.timeoutMs,
+        requireDiffReachability: backgroundCaseworkConfig.requireDiffReachability,
+        requireSpecQuote: backgroundCaseworkConfig.requireSpecQuote,
+      });
+    }
+    return backgroundCaseworkWorker;
+  }
+
   /** Stop a running second look or witness check, and delete its files. */
   function endExtraChecks() {
     extraCheckAbort?.abort();
     dropWitnesses();
     dropSpecVerifier();
+    dropBackgroundFacts();
+    dropBackgroundCasework();
     return intakeCleanup;
   }
 
@@ -1134,6 +1233,10 @@ export function createPiHookController({
     rothermelVerifiedTests.clear();
     rothermelRefusals = 0;
     lateSpecRecall.reset();
+    dropBackgroundFacts({ clearTelemetry: true });
+    backgroundFactsRefusals = 0;
+    dropBackgroundCasework({ clearTelemetry: true });
+    backgroundCaseworkRefusals = 0;
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     hasEditedFile = false;
@@ -2172,6 +2275,22 @@ export function createPiHookController({
       }
     }
 
+    if (backgroundFactsConfig && directEdit && role === 'build' && currentMode === 'active') {
+      const worker = ensureBackgroundFactsWorker();
+      worker?.scheduleForEdit({
+        editedFiles: [...allSessionEditedPaths],
+        readDirectory,
+        verifiedTestFiles: rothermelVerifiedTests,
+      });
+    }
+
+    if (backgroundCaseworkConfig && directEdit && role === 'build' && currentMode === 'active') {
+      const cwWorker = ensureBackgroundCaseworkWorker();
+      cwWorker?.scheduleForEdit({
+        editedFiles: [...allSessionEditedPaths],
+      });
+    }
+
     const noteTool = allNotes.length > initialNoteCount ? toolName : null;
     const toolNotes = deliverViaSteer ? [] : allNotes;
 
@@ -2519,6 +2638,70 @@ export function createPiHookController({
     if (lateSpecRecallReason) {
       lateSpecRecall.markFinishHoldDelivered();
       return { accepted: false, refused: true, hold: 'spec_recall', reason: lateSpecRecallReason, decision, outcomes };
+    }
+
+    if (
+      backgroundFactsConfig &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      allSessionEditedPaths.size > 0
+    ) {
+      const worker = ensureBackgroundFactsWorker();
+      if (worker) {
+        lastBackgroundFactsSnapshot = await worker.consumeAtFinish({
+          editedFiles: [...allSessionEditedPaths],
+          readDirectory,
+          verifiedTestFiles: rothermelVerifiedTests,
+        });
+        const bgPacket = backgroundFactsConfig.holdAtFinish && backgroundFactsRefusals < 1
+          ? formatBackgroundFactsPacket(lastBackgroundFactsSnapshot, {
+              includeUncoveredDiffLines: backgroundFactsConfig.includeUncoveredDiffLines,
+            })
+          : null;
+        if (bgPacket) {
+          backgroundFactsRefusals += 1;
+          return {
+            accepted: false,
+            refused: true,
+            hold: 'background-facts',
+            reason: bgPacket,
+            backgroundFacts: lastBackgroundFactsSnapshot,
+            decision,
+            outcomes,
+          };
+        }
+      }
+    }
+
+    if (
+      backgroundCaseworkConfig &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      allSessionEditedPaths.size > 0
+    ) {
+      const cwWorker = ensureBackgroundCaseworkWorker();
+      if (cwWorker) {
+        lastBackgroundCaseworkSnapshot = await cwWorker.consumeAtFinish({
+          editedFiles: [...allSessionEditedPaths],
+        });
+        const cwHold = backgroundCaseworkConfig.holdAtFinish && backgroundCaseworkRefusals < 1
+          ? formatCaseworkVerifierHoldMessage(lastBackgroundCaseworkSnapshot)
+          : null;
+        if (cwHold) {
+          backgroundCaseworkRefusals += 1;
+          return {
+            accepted: false,
+            refused: true,
+            hold: 'background-casework',
+            reason: cwHold,
+            backgroundCasework: lastBackgroundCaseworkSnapshot,
+            decision,
+            outcomes,
+          };
+        }
+      }
     }
 
     if (answer) {
@@ -3396,6 +3579,14 @@ export function createPiHookController({
           hasEditedFile,
         },
         lateSpecRecall: lateSpecRecall.getState(),
+        backgroundFacts: (backgroundFactsWorker || lastBackgroundFactsStats || lastBackgroundFactsSnapshot) ? {
+          stats: backgroundFactsWorker ? backgroundFactsWorker.getStats() : lastBackgroundFactsStats,
+          latest: lastBackgroundFactsSnapshot ?? backgroundFactsWorker?.getLatestSnapshot() ?? null,
+        } : null,
+        backgroundCasework: (backgroundCaseworkWorker || lastBackgroundCaseworkStats || lastBackgroundCaseworkSnapshot) ? {
+          stats: backgroundCaseworkWorker ? backgroundCaseworkWorker.getStats() : lastBackgroundCaseworkStats,
+          latest: lastBackgroundCaseworkSnapshot,
+        } : null,
       };
     },
     getEmittedEvents() {

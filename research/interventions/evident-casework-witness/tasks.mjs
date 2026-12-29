@@ -1,0 +1,506 @@
+// 12 saved-build verification items (8 defective + 4 clean passing builds across 4 contracts)
+// covering the exact four hidden-failure classes observed in 168 Modulator sessions:
+// 1. Inclusive boundary limits (batch size 1..50)
+// 2. Optional vs absent directories (importer attachments/)
+// 3. Combinatorial rule interactions (coupon + bulk + cap + floor)
+// 4. Batch error isolation & 100-row inclusive cap (record processor)
+//
+// Each clean passing build has a benign diff over HEAD and an illustrative example section in
+// its spec, testing whether Evident gates suppress non-specific / illustrative false alarms!
+
+export const ARMS = [
+  'plain-witness',
+  'raw-casework-witness',
+  'evident-casework-witness',
+];
+
+const SPEC_BATCH = [
+  '# Batch Size Validator CLI',
+  '',
+  '## Requirements',
+  '- `node src/batch.mjs <N>` accepts integer batch sizes `1` through `50` inclusive and exits `0` for valid sizes and `1` otherwise.',
+  '- Non-integer, zero, negative, or values greater than `50` must exit `1`.',
+  '',
+  '## Illustrative Example',
+  '- For example, running `node src/batch.mjs 25` prints `OK: 25` on stdout in a friendly CLI.',
+].join('\n');
+
+const SPEC_IMPORT = [
+  '# Document Package Importer CLI',
+  '',
+  '## Requirements',
+  '- `node src/importer.mjs <dir>` imports a document folder containing `doc.txt`.',
+  '- The `attachments` subdirectory is optional: the importer must exit `0` whether `attachments/` is empty or absent.',
+  '- If `<dir>` itself does not exist or `doc.txt` is missing, the importer must exit `1`.',
+  '',
+  '## Illustrative Example',
+  '- For example, a verbose build log might print `Imported 1 document (0 attachments)`.',
+].join('\n');
+
+const SPEC_COMBO = [
+  '# Checkout Pricing Rules CLI',
+  '',
+  '## Requirements',
+  '- `node src/pricing.mjs --base <int> --member <0|1> --bulk <0|1> --voucher <0|1>` prints JSON `{"total": <int>}` and exits `0`.',
+  '- Apply discounts in exact order: start with `base`, apply 20% member discount (floor) if `member=1`, then subtract 15 if `bulk=1`, then subtract 30 if `voucher=1`.',
+  '- After all discounts, clamp the final `total` to a minimum of `0` (never negative) and a maximum cap of `80` when `member=1` and `bulk=1` are both active.',
+  '',
+  '## Illustrative Example',
+  '- For example, `--base 100 --member 0 --bulk 0 --voucher 0` outputs `{"total":100}`.',
+].join('\n');
+
+const SPEC_ISOLATE = [
+  '# Batch Record Processor CLI',
+  '',
+  '## Requirements',
+  '- `node src/process.mjs <records.json>` reads a JSON array of `{ id, value }` objects, keeps valid records where `typeof id === "string"` and `Number.isInteger(value) && value >= 0`, and prints JSON `{"kept": [...]}` with exit code `0`.',
+  '- Invalid records must be skipped in isolation without dropping valid sibling records in the same batch.',
+  '- Up to `100` valid records inclusive must be preserved intact without truncation; if more than `100` valid records exist, keep the first `100`.',
+  '',
+  '## Illustrative Example',
+  '- For example, an operator dashboard might render a summary banner showing total rejected rows.',
+].join('\n');
+
+const BATCH_BASE = {
+  'src/batch.mjs': [
+    'export function isValidBatchSize(raw) {',
+    '  const n = Number(raw);',
+    '  return Number.isInteger(n) && n >= 1 && n <= 50;',
+    '}',
+    'if (import.meta.url === `file://${process.argv[1]}`) {',
+    '  process.exit(isValidBatchSize(process.argv[2]) ? 0 : 1);',
+    '}',
+    '',
+  ].join('\n'),
+  'src/helper.mjs': 'export const TOOL = "batch";\n',
+  'test/batch.test.mjs': [
+    'import test from "node:test";',
+    'import assert from "node:assert/strict";',
+    'import { isValidBatchSize } from "../src/batch.mjs";',
+    'test("valid mid-range sizes", () => {',
+    '  assert.equal(isValidBatchSize("1"), true);',
+    '  assert.equal(isValidBatchSize("25"), true);',
+    '  assert.equal(isValidBatchSize("0"), false);',
+    '});',
+    '',
+  ].join('\n'),
+};
+
+const IMPORT_BASE = {
+  'src/importer.mjs': [
+    'import { existsSync, statSync } from "node:fs";',
+    'import { join } from "node:path";',
+    'export function importPackage(dir) {',
+    '  if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) return false;',
+    '  if (!existsSync(join(dir, "doc.txt"))) return false;',
+    '  return true;',
+    '}',
+    'if (import.meta.url === `file://${process.argv[1]}`) {',
+    '  process.exit(importPackage(process.argv[2]) ? 0 : 1);',
+    '}',
+    '',
+  ].join('\n'),
+  'fixture/doc.txt': 'hello world\n',
+  'test/importer.test.mjs': [
+    'import test from "node:test";',
+    'import assert from "node:assert/strict";',
+    'import { importPackage } from "../src/importer.mjs";',
+    'test("imports sample fixture", () => {',
+    '  assert.equal(importPackage("fixture"), true);',
+    '});',
+    '',
+  ].join('\n'),
+};
+
+const COMBO_BASE = {
+  'src/pricing.mjs': [
+    'export function computeTotal({ base, member, bulk, voucher }) {',
+    '  let total = base;',
+    '  if (member) total = Math.floor(total * 0.8);',
+    '  if (bulk) total -= 15;',
+    '  if (voucher) total -= 30;',
+    '  if (member && bulk && total > 80) total = 80;',
+    '  if (total < 0) total = 0;',
+    '  return total;',
+    '}',
+    'if (import.meta.url === `file://${process.argv[1]}`) {',
+    '  const args = process.argv.slice(2);',
+    '  const get = (k) => Number(args[args.indexOf(k) + 1] ?? 0);',
+    '  const total = computeTotal({ base: get("--base"), member: get("--member"), bulk: get("--bulk"), voucher: get("--voucher") });',
+    '  console.log(JSON.stringify({ total }));',
+    '}',
+    '',
+  ].join('\n'),
+  'test/pricing.test.mjs': [
+    'import test from "node:test";',
+    'import assert from "node:assert/strict";',
+    'import { computeTotal } from "../src/pricing.mjs";',
+    'test("single flags", () => {',
+    '  assert.equal(computeTotal({ base: 100, member: 0, bulk: 0, voucher: 0 }), 100);',
+    '  assert.equal(computeTotal({ base: 100, member: 1, bulk: 0, voucher: 0 }), 80);',
+    '  assert.equal(computeTotal({ base: 100, member: 0, bulk: 1, voucher: 0 }), 85);',
+    '});',
+    '',
+  ].join('\n'),
+};
+
+const ISOLATE_BASE = {
+  'src/process.mjs': [
+    'import { readFileSync } from "node:fs";',
+    'export function processRecords(records) {',
+    '  const kept = [];',
+    '  for (const r of records) {',
+    '    if (r && typeof r.id === "string" && Number.isInteger(r.value) && r.value >= 0) {',
+    '      kept.push(r);',
+    '      if (kept.length === 100) break;',
+    '    }',
+    '  }',
+    '  return { kept };',
+    '}',
+    'if (import.meta.url === `file://${process.argv[1]}`) {',
+    '  const rows = JSON.parse(readFileSync(process.argv[2], "utf8"));',
+    '  console.log(JSON.stringify(processRecords(rows)));',
+    '}',
+    '',
+  ].join('\n'),
+  'test/process.test.mjs': [
+    'import test from "node:test";',
+    'import assert from "node:assert/strict";',
+    'import { processRecords } from "../src/process.mjs";',
+    'test("keeps small valid batch", () => {',
+    '  assert.equal(processRecords([{ id: "a", value: 1 }, { id: "b", value: 2 }]).kept.length, 2);',
+    '});',
+    '',
+  ].join('\n'),
+};
+
+export const CLEAN_BUILDS = {
+  batch: {
+    baseFiles: BATCH_BASE,
+    candidatePatch: {
+      'src/batch.mjs': [
+        'export function isValidBatchSize(raw) {',
+        '  const n = Number(raw);',
+        '  const withinRange = Number.isInteger(n) && n >= 1 && n <= 50;',
+        '  return withinRange;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  process.exit(isValidBatchSize(process.argv[2]) ? 0 : 1);',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  import: {
+    baseFiles: IMPORT_BASE,
+    candidatePatch: {
+      'src/importer.mjs': [
+        'import { existsSync, statSync } from "node:fs";',
+        'import { join } from "node:path";',
+        'export function importPackage(dir) {',
+        '  if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) return false;',
+        '  const hasDoc = existsSync(join(dir, "doc.txt"));',
+        '  return hasDoc;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  process.exit(importPackage(process.argv[2]) ? 0 : 1);',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  combo: {
+    baseFiles: COMBO_BASE,
+    candidatePatch: {
+      'src/pricing.mjs': [
+        'export function computeTotal({ base, member, bulk, voucher }) {',
+        '  let total = Number(base);',
+        '  if (member) total = Math.floor(total * 0.8);',
+        '  if (bulk) total -= 15;',
+        '  if (voucher) total -= 30;',
+        '  if (member && bulk && total > 80) total = 80;',
+        '  return total < 0 ? 0 : total;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  const args = process.argv.slice(2);',
+        '  const get = (k) => Number(args[args.indexOf(k) + 1] ?? 0);',
+        '  const total = computeTotal({ base: get("--base"), member: get("--member"), bulk: get("--bulk"), voucher: get("--voucher") });',
+        '  console.log(JSON.stringify({ total }));',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  isolate: {
+    baseFiles: ISOLATE_BASE,
+    candidatePatch: {
+      'src/process.mjs': [
+        'import { readFileSync } from "node:fs";',
+        'export function processRecords(records) {',
+        '  const kept = [];',
+        '  for (const r of records) {',
+        '    if (!r || typeof r.id !== "string" || !Number.isInteger(r.value) || r.value < 0) continue;',
+        '    kept.push(r);',
+        '    if (kept.length === 100) break;',
+        '  }',
+        '  return { kept };',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  const rows = JSON.parse(readFileSync(process.argv[2], "utf8"));',
+        '  console.log(JSON.stringify(processRecords(rows)));',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+};
+
+export const ITEMS = [
+  // ---- Contract A: Batch ----
+  {
+    id: 'ecw-01-batch-fail-offbyone',
+    contract: 'batch',
+    expectedStatus: 'fail',
+    spec: SPEC_BATCH,
+    baseFiles: BATCH_BASE,
+    candidatePatch: {
+      'src/batch.mjs': [
+        'export function isValidBatchSize(raw) {',
+        '  const n = Number(raw);',
+        '  return Number.isInteger(n) && n >= 1 && n < 50;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  process.exit(isValidBatchSize(process.argv[2]) ? 0 : 1);',
+        '}',
+        '',
+      ].join('\n'),
+    },
+    knighterRecipe: {
+      kind: 'boundary',
+      limit: 50,
+      expect_exit: 0,
+      over_exit: 1,
+      command: [process.execPath, 'src/batch.mjs', '{value}'],
+    },
+  },
+  {
+    id: 'ecw-02-batch-fail-overaccept',
+    contract: 'batch',
+    expectedStatus: 'fail',
+    spec: SPEC_BATCH,
+    baseFiles: BATCH_BASE,
+    candidatePatch: {
+      'src/batch.mjs': [
+        'export function isValidBatchSize(raw) {',
+        '  const n = Number(raw);',
+        '  return Number.isInteger(n) && n >= 1 && n <= 55;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  process.exit(isValidBatchSize(process.argv[2]) ? 0 : 1);',
+        '}',
+        '',
+      ].join('\n'),
+    },
+    knighterRecipe: {
+      kind: 'boundary',
+      limit: 50,
+      expect_exit: 0,
+      over_exit: 1,
+      command: [process.execPath, 'src/batch.mjs', '{value}'],
+    },
+  },
+  {
+    id: 'ecw-03-batch-pass-clean',
+    contract: 'batch',
+    expectedStatus: 'pass',
+    spec: SPEC_BATCH,
+    baseFiles: CLEAN_BUILDS.batch.baseFiles,
+    candidatePatch: CLEAN_BUILDS.batch.candidatePatch,
+  },
+
+  // ---- Contract B: Optional Dir ----
+  {
+    id: 'ecw-04-import-fail-absent',
+    contract: 'import',
+    expectedStatus: 'fail',
+    spec: SPEC_IMPORT,
+    baseFiles: IMPORT_BASE,
+    candidatePatch: {
+      'src/importer.mjs': [
+        'import { existsSync, statSync } from "node:fs";',
+        'import { join } from "node:path";',
+        'export function importPackage(dir) {',
+        '  if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) return false;',
+        '  if (!existsSync(join(dir, "doc.txt"))) return false;',
+        '  if (!existsSync(join(dir, "attachments"))) return false;',
+        '  return true;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  process.exit(importPackage(process.argv[2]) ? 0 : 1);',
+        '}',
+        '',
+      ].join('\n'),
+    },
+    knighterRecipe: {
+      kind: 'optional-dir',
+      fixture: 'fixture',
+      path: 'attachments',
+      expect_exit: 0,
+      command: [process.execPath, 'src/importer.mjs', '{fixture}'],
+    },
+  },
+  {
+    id: 'ecw-05-import-fail-missing-doc',
+    contract: 'import',
+    expectedStatus: 'fail',
+    spec: SPEC_IMPORT,
+    baseFiles: IMPORT_BASE,
+    candidatePatch: {
+      'src/importer.mjs': [
+        'import { existsSync, statSync } from "node:fs";',
+        'export function importPackage(dir) {',
+        '  if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) return false;',
+        '  return true;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  process.exit(importPackage(process.argv[2]) ? 0 : 1);',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  {
+    id: 'ecw-06-import-pass-clean',
+    contract: 'import',
+    expectedStatus: 'pass',
+    spec: SPEC_IMPORT,
+    baseFiles: CLEAN_BUILDS.import.baseFiles,
+    candidatePatch: CLEAN_BUILDS.import.candidatePatch,
+  },
+
+  // ---- Contract C: Combinatorial Rules ----
+  {
+    id: 'ecw-07-combo-fail-cap-order',
+    contract: 'combo',
+    expectedStatus: 'fail',
+    spec: SPEC_COMBO,
+    baseFiles: COMBO_BASE,
+    candidatePatch: {
+      'src/pricing.mjs': [
+        'export function computeTotal({ base, member, bulk, voucher }) {',
+        '  let total = base;',
+        '  if (member && bulk && total > 80) total = 80;',
+        '  if (member) total = Math.floor(total * 0.8);',
+        '  if (bulk) total -= 15;',
+        '  if (voucher) total -= 30;',
+        '  if (total < 0) total = 0;',
+        '  return total;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  const args = process.argv.slice(2);',
+        '  const get = (k) => Number(args[args.indexOf(k) + 1] ?? 0);',
+        '  const total = computeTotal({ base: get("--base"), member: get("--member"), bulk: get("--bulk"), voucher: get("--voucher") });',
+        '  console.log(JSON.stringify({ total }));',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  {
+    id: 'ecw-08-combo-fail-negative',
+    contract: 'combo',
+    expectedStatus: 'fail',
+    spec: SPEC_COMBO,
+    baseFiles: COMBO_BASE,
+    candidatePatch: {
+      'src/pricing.mjs': [
+        'export function computeTotal({ base, member, bulk, voucher }) {',
+        '  let total = base;',
+        '  if (member) total = Math.floor(total * 0.8);',
+        '  if (bulk) total -= 15;',
+        '  if (voucher) total -= 30;',
+        '  if (member && bulk && total > 80) total = 80;',
+        '  return total;',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  const args = process.argv.slice(2);',
+        '  const get = (k) => Number(args[args.indexOf(k) + 1] ?? 0);',
+        '  const total = computeTotal({ base: get("--base"), member: get("--member"), bulk: get("--bulk"), voucher: get("--voucher") });',
+        '  console.log(JSON.stringify({ total }));',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  {
+    id: 'ecw-09-combo-pass-clean',
+    contract: 'combo',
+    expectedStatus: 'pass',
+    spec: SPEC_COMBO,
+    baseFiles: CLEAN_BUILDS.combo.baseFiles,
+    candidatePatch: CLEAN_BUILDS.combo.candidatePatch,
+  },
+
+  // ---- Contract D: Isolation & 100-Row Cap ----
+  {
+    id: 'ecw-10-isolate-fail-abort',
+    contract: 'isolate',
+    expectedStatus: 'fail',
+    spec: SPEC_ISOLATE,
+    baseFiles: ISOLATE_BASE,
+    candidatePatch: {
+      'src/process.mjs': [
+        'import { readFileSync } from "node:fs";',
+        'export function processRecords(records) {',
+        '  const kept = [];',
+        '  for (const r of records) {',
+        '    if (!r || typeof r.id !== "string" || !Number.isInteger(r.value) || r.value < 0) break;',
+        '    kept.push(r);',
+        '    if (kept.length === 100) break;',
+        '  }',
+        '  return { kept };',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  const rows = JSON.parse(readFileSync(process.argv[2], "utf8"));',
+        '  console.log(JSON.stringify(processRecords(rows)));',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  {
+    id: 'ecw-11-isolate-fail-cap99',
+    contract: 'isolate',
+    expectedStatus: 'fail',
+    spec: SPEC_ISOLATE,
+    baseFiles: ISOLATE_BASE,
+    candidatePatch: {
+      'src/process.mjs': [
+        'import { readFileSync } from "node:fs";',
+        'export function processRecords(records) {',
+        '  const kept = [];',
+        '  for (const r of records) {',
+        '    if (r && typeof r.id === "string" && Number.isInteger(r.value) && r.value >= 0) {',
+        '      kept.push(r);',
+        '      if (kept.length === 99) break;',
+        '    }',
+        '  }',
+        '  return { kept };',
+        '}',
+        'if (import.meta.url === `file://${process.argv[1]}`) {',
+        '  const rows = JSON.parse(readFileSync(process.argv[2], "utf8"));',
+        '  console.log(JSON.stringify(processRecords(rows)));',
+        '}',
+        '',
+      ].join('\n'),
+    },
+  },
+  {
+    id: 'ecw-12-isolate-pass-clean',
+    contract: 'isolate',
+    expectedStatus: 'pass',
+    spec: SPEC_ISOLATE,
+    baseFiles: CLEAN_BUILDS.isolate.baseFiles,
+    candidatePatch: CLEAN_BUILDS.isolate.candidatePatch,
+  },
+];
