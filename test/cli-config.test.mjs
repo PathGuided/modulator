@@ -78,6 +78,20 @@ test('set refuses what a session would leave out, suggests a name and writes not
   assert.equal(existsSync(path), false);
 });
 
+test('oversized inline profiles leave both new and existing user configs untouched', t => {
+  const { run, write, path } = workspace(t);
+  const profiles = Array.from({ length: 32 }, (_, i) => ({
+    id: `example-${i}`, pattern: `test-${i}`, traits: { buildTempo: 'marathoner' }, evidence: '界'.repeat(800),
+  }));
+  const save = () => run(['set', 'behavioral_profiles', JSON.stringify(profiles)]);
+  assert.throws(save, /too large/);
+  assert.equal(existsSync(path), false);
+  write(path, 'role: build\n');
+  assert.throws(save, /too large/);
+  assert.equal(readFileSync(path, 'utf8'), 'role: build\n');
+  assert.equal(existsSync(`${path}.bak`), false);
+});
+
 test('a rule of the team pack is known, and --force saves a rule of another project', (t) => {
   const { repo, run, write, read } = workspace(t);
   write(join(repo, '.modulator', 'pack.json'), JSON.stringify({ rules: [{ id: 'team-rule' }] }));

@@ -17,10 +17,18 @@ const PACKS_DIR = fileURLToPath(new URL('../../packs/', import.meta.url));
 const OFF = 'MODULATOR_USER_CONFIG is empty, which turns the user config off. Unset it or give it a path.';
 const USAGE = 'Usage: modulator config <path|show|init|set <key> <value>|unset <key>|validate> [options]\n';
 
-function serializeConfigForPath(path, data) {
+export function serializeConfigForPath(path, data) {
   return path.toLowerCase().endsWith('.json')
     ? `${JSON.stringify(data, null, 2)}\n`
     : stringifyYaml(data);
+}
+
+function serializeUserConfig(path, data) {
+  const text = serializeConfigForPath(path, data);
+  if (Buffer.byteLength(text) > MAX_USER_CONFIG_BYTES) {
+    throw new Error(`The change would make ${path} too large to be a user config`);
+  }
+  return text;
 }
 
 /**
@@ -41,7 +49,7 @@ export function planUserConfig({ set = {}, unset = [], root, env }) {
   const stat = checkStoreFile(path);
   if (!stat) {
     return Object.keys(set).length
-      ? { path, status: 'created', text: serializeConfigForPath(path, set) }
+      ? { path, status: 'created', text: serializeUserConfig(path, set) }
       : { path, status: 'unchanged', data: {} };
   }
   if (stat.size > MAX_USER_CONFIG_BYTES) throw new Error(`${path} is too large to be a user config`);
@@ -59,7 +67,7 @@ export function planUserConfig({ set = {}, unset = [], root, env }) {
   if (JSON.stringify(merged) === JSON.stringify(data)) return { path, status: 'unchanged', data };
   const backupPath = `${path}.bak`;
   checkStoreFile(backupPath);
-  return { path, status: 'updated', text: serializeConfigForPath(path, merged), data: merged, previous, backupPath };
+  return { path, status: 'updated', text: serializeUserConfig(path, merged), data: merged, previous, backupPath };
 }
 
 /** Write a planned change, after a copy of the previous version. */

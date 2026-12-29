@@ -320,6 +320,7 @@ export function loadRepoConfig(repoPath) {
       source_path: configPath,
       repo_path: canonicalRepo,
       config: null,
+      ambiguous: true,
       errors: [message],
       issues: [{ code: CONTRACT_ERROR_CODES.UNKNOWN_KEY, path: configPath, message }],
     };

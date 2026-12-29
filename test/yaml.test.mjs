@@ -69,6 +69,8 @@ test('parseYamlText fails closed on tabs, duplicate keys, unclosed quotes, ancho
     '   ',
     'opinions:\n\t- minimal-changes\n',
     'role: chat\nrole: build\n',
+    '{"review_shell": false, "review_shell": true}',
+    '{"budgets": {"retries": {}, "retri\\u0065s": {}}}',
     'review_model: "unclosed\n',
     "review_model: 'unclosed\n",
     'role: &a build\nother: *a\n',

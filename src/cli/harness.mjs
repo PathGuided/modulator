@@ -325,7 +325,7 @@ async function run(argv, openModel, cancel) {
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
         mode: values.mode, stacks: values.stack, opinions: settings?.opinions, disabledRules: settings?.disabledRules,
         behavioralProfiles: settings?.behavioralProfiles,
-        useUserConfig: useConfig, stateDir, runDir, spend, minutes, onWarning: warn,
+        useUserConfig: useConfig, configEnv, stateDir, runDir, spend, minutes, onWarning: warn,
         createFileTools, saved, maxTurns, signal, startedAt, protocol: values.protocol,
         secondLook: secondLookModel && {
           complete: secondLookModel.complete, retry: secondLookModel.retry, model: secondLookModel.label, thinking: secondLookModel.thinking,

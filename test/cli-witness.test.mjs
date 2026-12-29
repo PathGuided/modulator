@@ -332,6 +332,16 @@ test('input that cannot be checked is an error before any model runs', { skip },
 
 // ---------------- Models ----------------
 
+test('witness selects the explicit config before the ambient file without calling a provider', { skip }, async t => {
+  const ws = await project(t, { change: null });
+  const env = { MODULATOR_USER_CONFIG: ws.write('ambient.json', '{"witness_models":"saved/one"}') };
+  const selected = ws.write('chosen.yaml', 'witness_models: [other/one]\n');
+  const run = await ws.run(['--prompt', TASK, '--config', selected, '--json'], env);
+  assert.equal(run.json().status, 'no-change');
+  assert.deepEqual(run.json().models, ['other/one']);
+  assert.deepEqual(ws.launches(), []);
+});
+
 test('the model comes from the flag, then the user config, then auto', { skip }, async t => {
   const ws = await project(t);
   const saved = ws.write('home/.config/modulator/config.json', '{ "witness_models": ["saved/one", "saved/two"] }');

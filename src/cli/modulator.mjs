@@ -202,8 +202,9 @@ Commands:
       Options:
         --spec <path>          File with the task or specification
         --prompt <text>        Task as text. With --spec, it comes before the file
+        --config <path>        Override the user config file path
         --model <provider/model[:thinking][,model2]|auto> One or two models (default: witness_models in
-                               ~/.config/modulator/config.json, then auto). "auto" takes a model from a
+                               the user config, then auto). "auto" takes a model from a
                                provider that you have credentials for
         --base <git-ref>       Check everything that differs from this commit (default: HEAD, so only
                                uncommitted changes)
@@ -411,15 +412,19 @@ const BUILT_IN_RULES = Object.freeze({
 });
 const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
 
-function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered, settings) {
+function configEnv(flags) {
+  return flags.config !== undefined ? { ...process.env, MODULATOR_USER_CONFIG: flags.config } : process.env;
+}
+
+function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered, settings, env = process.env) {
   let limits;
   let adapterRules = {};
   const host = { 'claude-code': CLAUDE_CODE_HOST, codex: CODEX_HOST }[adapterName];
   if (host) {
     const root = checkoutRoot(repoPath ?? process.cwd());
-    settings ??= resolveSessionConfig({ adapterId: adapterName, cwd: root });
-    const cfg = resolveHookConfig(process.env, host);
-    const prepared = prepareClaudeReviews(cfg, process.env, root, settings, discovered?.packs, host);
+    settings ??= resolveSessionConfig({ adapterId: adapterName, cwd: root, env });
+    const cfg = resolveHookConfig(env, host);
+    const prepared = prepareClaudeReviews(cfg, env, root, settings, discovered?.packs, host);
     if (discovered) {
       discovered.packs = prepared.packs;
       const checksEnabled = settings.mode === 'active' && cfg.role === 'build';
@@ -626,7 +631,7 @@ function cmdExplain(flags, io) {
   const headless = adapterId !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
   const checkout = checkoutRoot(repoPath);
-  const effectiveEnv = flags.config !== undefined ? { ...process.env, MODULATOR_USER_CONFIG: flags.config } : process.env;
+  const effectiveEnv = configEnv(flags);
   const settings = resolveSessionConfig({
     adapterId, cwd: repoPath, checkout, env: effectiveEnv, cliFlags: { stacks: flags.stack?.join(',') },
   });
@@ -666,7 +671,7 @@ function explainWithProfiles(flags, io, adapterId, repoPath, checkout, settings,
     includeFailedTeamPacks: true,
   });
 
-  const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered, settings);
+  const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered, settings, effectiveEnv);
   const { capabilities, adapterRules } = adapter;
   const packs = ['opencode', 'opencode2', 'kilo'].includes(adapter.id) ? optionalShippedStacks(discovered.packs, packsDir) : discovered.packs;
   const resolution = resolvePacks(packs, {
@@ -1742,11 +1747,12 @@ function cmdRuleInit(flags, io) {
     return 1;
   }
 
+  const existingRepoCfg = loadRepoConfig(repoPath);
+  if (existingRepoCfg.ambiguous) throw new Error(existingRepoCfg.errors.join('; '));
   const pack = buildStarterTeamPack(packId);
   writePrivateFile(packPath, `${JSON.stringify(pack, null, 2)}\n`);
 
   let configCreated = false;
-  const existingRepoCfg = loadRepoConfig(repoPath);
   const effectiveConfigPath = existingRepoCfg.exists ? existingRepoCfg.source_path : configPath;
   if (!existingRepoCfg.exists) {
     const starterConfig = {
@@ -1796,7 +1802,7 @@ function cmdRuleValidate(positionals, flags, seenFlags, io) {
   }
 
   const repoPath = seenFlags.has('repo') ? resolve(flags.repo) : null;
-  const adapter = resolveAdapterCapabilities(flags.adapter, repoPath);
+  const adapter = resolveAdapterCapabilities(flags.adapter, repoPath, undefined, undefined, configEnv(flags));
   const packPath = repoPath ? resolve(repoPath, targetPath) : resolve(targetPath);
 
   const { value: pack } = readJsonFileStrict(packPath, 'Rule pack file');
@@ -2716,7 +2722,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
     if (command === 'init') return await cmdInit(flags, out);
     if (command === 'config') return cmdConfig(rest, flags, out);
     if (command === 'check-spec') return await cmdCheckSpec(rest, flags, out);
-    if (command === 'witness') return await cmdWitness(flags, out);
+    if (command === 'witness') return await cmdWitness(flags, out, configEnv(flags));
     if (command === 'summary') return cmdSessionSummary(flags, out);
     if (command === 'detectors') return cmdDetectors(flags, out);
     if (command === 'transforms') return cmdTransforms(flags, out);

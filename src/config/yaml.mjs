@@ -347,20 +347,38 @@ function parseBlockMapping(lines, startIdx, mapIndent, target = {}) {
   return { value: target, nextIdx: idx };
 }
 
-/**
- * Parse a YAML 1.2 (or JSON) configuration string.
- * Empty or comment-only documents return `null` so callers requiring a mapping reject empty files.
- */
+// JSON.parse keeps only the last value for a repeated key. Once it has checked
+// the grammar, scan object delimiters and complete string tokens for repeated names.
+function checkJsonKeys(text) {
+  const objects = [];
+  for (const [token, key] of text.matchAll(/("(?:[^"\\]|\\.)*")\s*:?|[{}]/g)) {
+    if (token === '{') objects.push(new Set());
+    else if (token === '}') objects.pop();
+    else if (token.endsWith(':')) {
+      const name = JSON.parse(key);
+      const names = objects.at(-1);
+      if (names.has(name)) throw new SyntaxError('YAML mapping contains a duplicate key');
+      names.add(name);
+    }
+  }
+}
+
+/** Parse configuration text. Empty input throws and a comment-only document returns `null`. */
 export function parseYamlText(text) {
   if (typeof text !== 'string') throw new TypeError('Expected YAML text string');
   const clean = text.replace(/^\uFEFF/, '');
   const trimmed = clean.trim();
   if (!trimmed) throw new SyntaxError('YAML document is empty');
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    let json;
     try {
-      return JSON.parse(trimmed);
+      json = JSON.parse(trimmed);
     } catch {
       // Fall through to YAML parser for flow collections with unquoted keys/values or comments.
+    }
+    if (json !== undefined) {
+      checkJsonKeys(trimmed);
+      return json;
     }
   }
   const lines = prepareLines(clean);

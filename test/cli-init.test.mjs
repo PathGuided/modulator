@@ -129,6 +129,27 @@ test('init previews without writing, repeats safely, and replaces a different co
   assert.deepEqual(loadRepoConfig(ws.repo).config, preview.config);
 });
 
+test('init preserves legacy JSON and refuses competing repository files before any write', t => {
+  const ws = workspace(t, { '.modulator/config.json': '{}' });
+  const legacy = join(ws.repo, '.modulator', 'config.json');
+  const change = ['init', '--force', '--stack', 'go'];
+  assert.equal(ws.run(change).code, 0);
+  const previous = readFileSync(legacy, 'utf8');
+  assert.deepEqual(JSON.parse(previous), { stacks: ['go'] });
+  assert.equal(existsSync(ws.config), false);
+
+  writeFileSync(ws.config, 'stacks: [rust]\n');
+  for (const args of [[...change, '--write-user-config', '--witness', 'self'], ['rule', 'init', '--force']]) {
+    const result = ws.run(args);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /Multiple repository config files/);
+    assert.equal(readFileSync(ws.config, 'utf8'), 'stacks: [rust]\n');
+    assert.equal(readFileSync(legacy, 'utf8'), previous);
+    assert.equal(existsSync(join(ws.repo, '.modulator', 'pack.json')), false);
+    assert.equal(existsSync(ws.userConfig), false);
+  }
+});
+
 test('init rejects invalid flags and writes nothing', async t => {
   const ws = workspace(t);
   const silent = { stdout() {}, stderr() {} };
@@ -266,6 +287,31 @@ test('init routes dsh review and second look independently without Pi', { skip: 
   }
 });
 
+test('init launch commands retain mode and the selected file after saving a witness', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('pi', 'claude', 'modulator-harness');
+  const selected = join(ws.home, "user's settings.yaml");
+  const args = ['init', '--config', selected, '--mode', 'off', '--witness', 'acme/check', '--json'];
+  const { harnesses, witness } = ws.run([...args, '--write-user-config']).json();
+  const commands = id => harnesses.find(h => h.id === id).commands;
+  // Capture arguments at the shell boundary without starting any host.
+  const run = command => execFileSync('/bin/sh', ['-c', command], { cwd: ws.repo, env: { PATH: ws.bin }, encoding: 'utf8' });
+  for (const [host, command, prefix] of [
+    ['pi', commands('pi').at(-1), '--modulator-'],
+    ['pi', witness.command, '--modulator-'],
+    ...commands('modulator-harness').map(command => ['modulator-harness', command, '--']),
+  ]) {
+    ws.write(`bin/${host}`, '#!/bin/sh\nprintf "%s\\n" "$@"\n');
+    const argv = run(command).trim().split('\n');
+    assert.equal(argv[argv.indexOf(`${prefix}mode`) + 1], 'off');
+    assert.equal(argv[argv.indexOf(`${prefix}config`) + 1], selected);
+  }
+  ws.write('bin/claude', '#!/bin/sh\nprintf "%s\\n" "$MODULATOR_MODE" "$MODULATOR_USER_CONFIG"\n');
+  assert.equal(run(commands('claude').at(-1)), `off\n${selected}\n`);
+  assert.deepEqual(parseConfigText(readFileSync(selected, 'utf8')), { witness_models: ['acme/check'] });
+  assert.equal(existsSync(ws.userConfig), false);
+});
+
 test('init passes the chosen review model, second look and mode to the commands, never to the config', t => {
   const ws = workspace(t);
   ws.install('pi');
@@ -276,7 +322,7 @@ test('init passes the chosen review model, second look and mode to the commands,
   ]) {
     const { harnesses, config, mode } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', ...args]).json();
     const [pi, harness] = harnesses;
-    assert.equal(pi.commands.at(-1), ['pi', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
+    assert.equal(pi.commands.at(-1), ['pi', '--modulator-mode', 'silent', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
     assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
     assert.equal(mode, 'silent');
     assert.deepEqual(config, {});
