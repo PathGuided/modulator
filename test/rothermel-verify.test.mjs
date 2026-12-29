@@ -77,9 +77,26 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     }
     const full = 'pytest -q --import-mode importlib --log-level INFO --junitxml report.xml';
     assert.equal(classifyVerifiedTestsFromCommand(full).isFullSuite, true);
-    for (const flag of ['--collect-only', '--markers', '--fixtures-per-test']) {
+    for (const flag of ['--collect-only', '--co -q', '--markers', '--fixtures-per-test']) {
       assert.equal(classifyVerifiedTestsFromCommand('pytest ' + flag).isTestRun, false, flag);
     }
+  });
+
+  // node --test --test-name-pattern='Python runs after cd' test/rothermel-verify.test.mjs
+  it('scopes Python runs after cd and credits only known checkout paths', () => {
+    for (const [command, testPaths] of [
+      ['cd tests/unit && pytest', []],
+      ['cd checks && pytest parsertests.py', ['checks/parsertests.py']],
+      ['cd app && uv run --directory checks pytest parser.py', ['app/checks/parser.py']],
+      ['cd checks && python -m unittest discover -v', []],
+      ['cd "$dir" && pytest parser.py', []],
+      ['cd checks; pytest parser.py', []],
+    ]) {
+      assert.deepEqual(classifyVerifiedTestsFromCommand(command), {
+        isTestRun: true, isFullSuite: false, testPaths,
+      }, command);
+    }
+    assert.equal(classifyVerifiedTestsFromCommand('cd . && pytest').isFullSuite, true);
   });
 
   // node --test --test-name-pattern='logged Node checks' test/rothermel-verify.test.mjs
