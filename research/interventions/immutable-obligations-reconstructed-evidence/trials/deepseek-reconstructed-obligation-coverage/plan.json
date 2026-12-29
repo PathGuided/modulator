@@ -1,0 +1,47 @@
+{
+  "id": "deepseek-reconstructed-obligation-coverage",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Goodhart-Resistant Specification Obligation Preservation & Per-Obligation Execution-Reconstructed Verification (Strathern 1997; Leveson 1995; Fagan 1976)",
+  "mechanism": "Prospective paired comparison on official `deepseek/deepseek-flash` across 10 complex 12-file brownfield repositories (`ob-*`, 5 `REQ-*` clauses each) under realistic marathoner turn budgets (`<=56` build turns + `<=10` review turns + `<=24` repair turns, eliminating the 32-turn serial-exploration cutoff observed in `deepseek-immutable-obligations-vs-reconstructed`), comparing `mutable-matrix-manual-cert` (`main` baseline) against `immutable-obligations-reconstructed-evidence` with deterministic `uncoveredObligations` matching.",
+  "hypothesis": "Under marathoner-appropriate turn budgets (`<=56` build + `<=24` repair turns) where serial tool calls are not prematurely truncated at turn 32, `immutable-obligations-reconstructed-evidence` will eliminate certification rejections and obligation drops while preserving or improving 5-clause specification oracle pass rate with <= 1 regression on `deepseek/deepseek-flash`.",
+  "trigger": "Complex multi-requirement build tasks (`shouldActivateJuniorProtocol`: 5+ `REQ-*` clauses) with pre-edit obligation matrix capture, build completion gating, and isolated review.",
+  "arms": {
+    "mutable-matrix-manual-cert": "Current `main` protocol: mutable `matrix` overwrite on resubmission, `'Submit a new matrix first if the recorded one no longer matches the task'` on certification rejection, untyped certification checks, manual `modulator_artifact({ kind: 'certification' })`, and standard `<spec>` isolated review.",
+    "immutable-obligations-reconstructed-evidence": "Immutable `v0` Obligations + Zero Manual Certification + Per-Obligation Reconstructed Coverage: freezes initial `v0` obligations, removes manual `certification` entirely, reconstructs `{ permanentTests, workbenchProbes, staticChecks, editedTestFiles, uncoveredObligations }` deterministically from observed execution (`reconstructVerificationLedger`), holds finish once if post-edit runtime repository tests did not run or any `v0` obligation has zero detected test coverage, and injects `formatObligationEvidenceAuditBlock` into isolated review."
+  },
+  "primary": [
+    "mutable-matrix-manual-cert",
+    "immutable-obligations-reconstructed-evidence"
+  ],
+  "tasks": [
+    "ob-daemon-dual-cache-enum",
+    "ob-asymmetric-acl-rule-compiler",
+    "ob-batch-coercion-caller-isolation",
+    "ob-polymorphic-nested-envelope",
+    "ob-arena-constraint-deferred-tx",
+    "ob-k8s-nomination-queue-wakeup",
+    "ob-git-multistore-oid-peel",
+    "ob-uow-refresh-savepoint-retry",
+    "ob-conan-cross-arch-alias-lock",
+    "ob-django-correlated-outerref"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122998,
+  "settings": "Official DeepSeek API (`https://api.deepseek.com/chat/completions`, model=`deepseek-flash`, `reasoning_effort=\"high\"`, `temperature=0.2`, `max_tokens=16384`), <=56 build turns + <=10 isolated review turns (+1 verdict turn) + <=24 repair turns over 12-file brownfield Node.js v24 ESM git repositories with external `eval/spec.md` and `workbench/`.",
+  "budgetUsd": 5.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.15,
+    "maxExtraMeanMs": 240000
+  },
+  "source": "Follow-up to `deepseek-immutable-obligations-vs-reconstructed` eliminating the 32-turn serial-call cutoff so both arms are evaluated on true completion quality.",
+  "outcome": "100% pass across protected baseline integrity, native `node --test`, happy-path smoke probe, and all 5 independent requirement oracle clauses (`REQ-1` through `REQ-5`) per task.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.15, and extraMeanMs <= 240000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "20 paired end-to-end build+verify+review+repair episodes (10 tasks x 2 arms) on official `deepseek/deepseek-flash`."
+}

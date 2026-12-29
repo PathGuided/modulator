@@ -1,0 +1,48 @@
+{
+  "id": "ember-immutable-obligations-vs-reconstructed",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Goodhart-Resistant Specification Obligation Preservation & Zero-Tax Execution-Reconstructed Verification (Strathern 1997 / Goodhart 1975; Leveson 1995 Safeware; Fagan 1976)",
+  "mechanism": "3-arm prospective paired study on `meta/muse-ember-1.1` across 10 complex 12-file brownfield repositories (`ob-*`, each with 5 interacting `REQ-*` obligations, `CHANGELOG.md`, `types.d.ts`, `npm run typecheck`, and an active out-of-checkout `workbench/` directory) comparing: (1) `mutable-matrix-manual-cert` (`main` baseline: mutable `matrix` overwrite, `'Submit a new matrix first...'` certification rejection advice, untyped certification evidence, and manual `done-certification.json`), (2) `immutable-ledger-manual-cert` (frozen `v0` pre-edit obligation ledger, `reconcileMatrixRevision` blocking silent obligation deletion and N-to-1 collapsing, typed `permanent_test` / `workbench_probe` / `static_check` validation rejecting `CHANGELOG.md` and `typecheck`-only proof, and manual certification), and (3) `immutable-obligations-reconstructed-evidence` (frozen `v0` pre-edit obligation ledger + manual `certification` removed entirely, with Modulator deterministically reconstructing categorized execution evidence via `reconstructVerificationLedger`, holding finish once if only static/workbench checks ran post-edit, and auditing all `v0` obligations in isolated review via `formatObligationEvidenceAuditBlock`).",
+  "hypothesis": "Across 22/23 holdout Ember builds, manual certification was rejected on first submission and 4 runs rewrote their matrix to erase hard obligations (such as mypy warm-cache/daemon and Elixir asymmetric deny options). Preserving immutable `v0` obligations while removing manual certification ceremony (`immutable-obligations-reconstructed-evidence`) will eliminate certification-induced obligation erosion and yield >= +2 net task gains with <= 1 regression over `mutable-matrix-manual-cert` on `meta/muse-ember-1.1`.",
+  "trigger": "Complex multi-requirement build tasks (`shouldActivateJuniorProtocol`: 5+ `REQ-*` clauses) with pre-edit obligation matrix capture, out-of-checkout workbench access, build completion gating, and isolated review.",
+  "arms": {
+    "mutable-matrix-manual-cert": "Current `main` protocol: mutable `matrix` overwrite on resubmission, `'Submit a new matrix first if the recorded one no longer matches the task'` on certification rejection, untyped certification checks, manual `modulator_artifact({ kind: 'certification' })`, and standard `<spec>` isolated review.",
+    "immutable-ledger-manual-cert": "Immutable `v0` Obligation Ledger + Typed Evidence + Manual Certification: freezes initial `v0` obligations, blocks silent deletion and N-to-1 collapsing via `reconcileMatrixRevision`, separates `permanent_test` / `workbench_probe` / `static_check` (rejecting `CHANGELOG.md`, `.d.ts`, and `typecheck`-only proof), keeps manual `certification`, and injects `formatObligationEvidenceAuditBlock` into isolated review.",
+    "immutable-obligations-reconstructed-evidence": "Immutable `v0` Obligations + Zero Manual Certification + Reconstructed Evidence: freezes initial `v0` obligations, removes manual `certification` entirely, reconstructs `{ permanentTests, workbenchProbes, staticChecks, editedTestFiles }` deterministically from observed execution (`reconstructVerificationLedger`), holds finish once if post-edit runtime repository tests did not run, and injects `formatObligationEvidenceAuditBlock` into isolated review."
+  },
+  "primary": [
+    "mutable-matrix-manual-cert",
+    "immutable-obligations-reconstructed-evidence"
+  ],
+  "tasks": [
+    "ob-daemon-dual-cache-enum",
+    "ob-asymmetric-acl-rule-compiler",
+    "ob-batch-coercion-caller-isolation",
+    "ob-polymorphic-nested-envelope",
+    "ob-arena-constraint-deferred-tx",
+    "ob-k8s-nomination-queue-wakeup",
+    "ob-git-multistore-oid-peel",
+    "ob-uow-refresh-savepoint-retry",
+    "ob-conan-cross-arch-alias-lock",
+    "ob-django-correlated-outerref"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122995,
+  "settings": "Pinned OpenRouter Meta route (`https://openrouter.ai/api/v1/chat/completions`, model=`meta/muse-ember-1.1`, `provider: { only: [\"meta\"], allow_fallbacks: false }`, `reasoning: { effort: \"high\" }`, `temperature: 0.2`, `max_tokens: 16384`, `strict: false` tool schemas), <=28 build turns + <=10 isolated review turns (+1 verdict turn) + <=16 repair turns over 12-file brownfield Node.js v24 ESM git repositories with external `eval/spec.md` and `workbench/`.",
+  "budgetUsd": 3.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.15,
+    "maxExtraMeanMs": 240000
+  },
+  "source": "Motivated by HALO + transcript discovery on `run-2026-12-29-2` showing 22/23 Ember runs had initial certification rejected, 4 replaced their requirements matrix to erase unverified obligations (mypy warm-cache/daemon -> 1 alias test; Elixir allow/deny options -> generic validation), and certification accepted static typechecks and changelog entries.",
+  "outcome": "100% pass across protected baseline integrity, native `node --test`, happy-path smoke probe, and all 5 independent requirement oracle clauses (`REQ-1` through `REQ-5`) per task.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.15, and extraMeanMs <= 240000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "30 paired end-to-end build+verify+review+repair episodes (10 tasks x 3 arms) on pinned `meta/muse-ember-1.1`."
+}
