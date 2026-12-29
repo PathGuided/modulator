@@ -44,15 +44,17 @@ export function analyzeTrial(trialId, { write = false } = {}) {
         meanElapsedMs: elapsedMs / rows.length,
         workspaceTestsOkCount: rows.filter((r) => r.workspaceTestsOk).length,
         hiddenOracleFailedCount: rows.filter((r) => r.failureKind === 'hidden_oracle_failed').length,
-        unfinishedCount: rows.filter((r) => r.failureKind === 'unfinished_turn_cap').length,
+        unfinishedCount: rows.filter((r) => !r.finished).length,
+        finishedPasses: rows.filter((r) => r.finished && r.mark === 'P').length,
         diffInspections: rows.reduce((s, r) => s + (r.telemetry?.diffInspections ?? 0), 0),
         workbenchUsedEpisodes: rows.filter((r) => (r.telemetry?.workbenchRuns ?? 0) > 0 || (r.telemetry?.workbenchFiles?.length ?? 0) > 0).length,
         workbenchRuns: rows.reduce((s, r) => s + (r.telemetry?.workbenchRuns ?? 0), 0),
+        workbenchRunsPostCompact: rows.reduce((s, r) => s + (r.telemetry?.workbenchRunsPostCompact ?? 0), 0),
         workbenchExecFiles: rows.reduce((s, r) => s + (r.telemetry?.workbenchExecutableCount ?? 0), 0),
         workbenchEmpiricalFiles: rows.reduce((s, r) => s + (r.telemetry?.workbenchEmpiricalCount ?? 0), 0),
         workbenchProseFiles: rows.reduce((s, r) => s + (r.telemetry?.workbenchProseCount ?? 0), 0),
         workbenchProbeFailures: rows.reduce((s, r) => s + (r.telemetry?.workbenchProbeFailures ?? 0), 0),
-        episodesFixedAfterProbe: rows.filter((r) => (r.telemetry?.editsAfterWorkbenchFailure ?? 0) > 0).length,
+        episodesEditedAfterWorkbenchFailure: rows.filter((r) => (r.telemetry?.editsAfterWorkbenchFailure ?? 0) > 0).length,
         outputTokens: rows.reduce((s, r) => s + (r.call?.output ?? 0), 0),
       };
     }
@@ -94,7 +96,7 @@ export function analyzeTrial(trialId, { write = false } = {}) {
       extraUsdPerAttempt,
       extraMeanMs,
       decision,
-      finding: `10-task multi-subsystem passes: ${armSummary}. Primary (${treatArm} vs ${baseArm}): +${gains}/-${losses} (net ${gains - losses}), ${sign}$${extraUsdPerAttempt.toFixed(4)}/attempt, workbench used in ${tStat.workbenchUsedEpisodes}/${tStat.total} episodes (${tStat.episodesFixedAfterProbe} caught & fixed a probe failure).`,
+      finding: `10-task multi-subsystem passes: ${armSummary}. Primary (${treatArm} vs ${baseArm}): +${gains}/-${losses} (net ${gains - losses}), ${sign}$${extraUsdPerAttempt.toFixed(4)}/attempt, workbench used in ${tStat.workbenchUsedEpisodes}/${tStat.total} episodes (${tStat.episodesEditedAfterWorkbenchFailure} had source edits after a failed workbench command).`,
       next: decision === 'advance'
         ? 'Advance for cross-model transfer / runtime promotion.'
         : decision === 'retire'

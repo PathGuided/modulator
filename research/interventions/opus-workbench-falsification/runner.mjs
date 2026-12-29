@@ -10,7 +10,10 @@ import { TASK_BY_ID } from './tasks.mjs';
 
 const execFileAsync = promisify(execFile);
 
-const MAX_TURNS = 24;
+// Trials 1 and 2 used 20 turns. Only the compaction arms had 24.
+export function turnLimit(arm) {
+  return ARM_CONFIGS[arm].compactAtTurn ? 24 : 20;
+}
 const SHELL_TIMEOUT_MS = 15_000;
 const API_TIMEOUT_MS = 180_000;
 const MAX_OUTPUT_CHARS = 16_000;
@@ -277,6 +280,7 @@ async function runEpisode({ job, auth, effort = 'high' }) {
   const armCfg = ARM_CONFIGS[job.arm];
   if (!armCfg) throw new Error(`Unknown arm: ${job.arm}`);
 
+  const maxTurns = turnLimit(job.arm);
   const root = mkdtempSync(join(tmpdir(), `opus-ep-${job.task}-`));
   const workspaceDir = join(root, 'repo');
   const workbenchDir = armCfg.enableWorkbench ? join(root, 'workbench') : null;
@@ -328,7 +332,7 @@ async function runEpisode({ job, auth, effort = 'high' }) {
     ];
     const tools = makeTools(armCfg.enableWorkbench);
 
-    for (let turn = 1; turn <= MAX_TURNS; turn++) {
+    for (let turn = 1; turn <= maxTurns; turn++) {
       turnsUsed = turn;
       const resp = await callModel({ model: job.model, messages, tools, auth, effort });
       calls.push(resp.callMeta);
@@ -356,7 +360,7 @@ async function runEpisode({ job, auth, effort = 'high' }) {
       if (toolCalls.length === 0) {
         // Model replied with plain text without calling finish; prompt once or treat as finished if already tested
         if (state.greenTestRuns > 0 && state.prodEdits > 0) {
-          const hold = armCfg.onFinishAttempt({ state, cwd: workspaceDir, workbenchDir, turn, maxTurns: MAX_TURNS });
+          const hold = armCfg.onFinishAttempt({ state, cwd: workspaceDir, workbenchDir, turn, maxTurns });
           if (hold) {
             messages.push({ role: 'user', content: hold });
             continue;
@@ -536,11 +540,11 @@ async function runEpisode({ job, auth, effort = 'high' }) {
 
           if (isTestCmd && exitCode === 0 && state.prodEdits > 0) {
             state.greenTestRuns++;
-            const note = armCfg.onGreenMilestone({ state, cwd: workspaceDir, workbenchDir, turn, maxTurns: MAX_TURNS });
+            const note = armCfg.onGreenMilestone({ state, cwd: workspaceDir, workbenchDir, turn, maxTurns });
             if (note) resultText += `\n\n${note}`;
           }
         } else if (name === 'finish') {
-          const hold = armCfg.onFinishAttempt({ state, cwd: workspaceDir, workbenchDir, turn, maxTurns: MAX_TURNS });
+          const hold = armCfg.onFinishAttempt({ state, cwd: workspaceDir, workbenchDir, turn, maxTurns });
           if (hold) {
             resultText = hold;
           } else {
@@ -720,7 +724,7 @@ async function main() {
         );
         const wb = outcome.telemetry;
         console.log(
-          `[w${wid}] ${completed.length}/${sched.jobs.length} ${outcome.mark} ${job.model.split('/').pop()} | ${job.arm.padEnd(24)} | ${job.task.padEnd(28)} | turns=${String(outcome.turnsUsed).padStart(2)} wbRuns=${wb.workbenchRuns} wbFail=${wb.workbenchProbeFailures} fixAfter=${wb.editsAfterWorkbenchFailure} $${outcome.usd.toFixed(4)} (${(outcome.elapsedMs / 1000).toFixed(1)}s)${outcome.failureKind ? ` [${outcome.failureKind}]` : ''}`,
+          `[w${wid}] ${completed.length}/${sched.jobs.length} ${outcome.mark} ${job.model.split('/').pop()} | ${job.arm.padEnd(24)} | ${job.task.padEnd(28)} | turns=${String(outcome.turnsUsed).padStart(2)} wbRuns=${wb.workbenchRuns} wbFail=${wb.workbenchProbeFailures} editsAfterFailure=${wb.editsAfterWorkbenchFailure} $${outcome.usd.toFixed(4)} (${(outcome.elapsedMs / 1000).toFixed(1)}s)${outcome.failureKind ? ` [${outcome.failureKind}]` : ''}`,
         );
       } catch (err) {
         aborted = true;
@@ -746,7 +750,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Retain the collection code for provenance only. It runs model commands on
+// the host and checks spend between episodes, not before each provider call.
+if (import.meta.main) {
+  console.error('Archived study. Use analyze.mjs to replay the recorded outcomes offline.');
+  process.exitCode = 1;
+}

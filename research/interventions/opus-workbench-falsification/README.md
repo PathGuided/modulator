@@ -16,7 +16,7 @@ Three complementary mechanisms explain why translating Opus's pattern into mecha
 
 1. **External executable & empirical memory:** Persisting runnable verification scripts and captured outputs in a git-clean external `$WORKBENCH` directory lets the model recompute ground truth after edits or context compactions rather than relying on fading narrative summaries or self-confirming unit tests.
 2. **Popperian self-falsification at natural boundaries:** Happy-path unit tests written by `happy_path_prolific` builders (Ember 1.1) routinely confirm the builder's own assumptions while missing real corpus edge cases, multi-step rollback corruption, resource/subscriber leaks, or cross-module parity drift.
-3. **Mechanical scaffolding vs. upfront prose overload:** Consistent with [`caller-frame-mutation-isolation`](../caller-frame-mutation-isolation/README.md), upfront workflow prose (`opus-direct-turn0`) inflates output tokens (+29%) and causes turn-cap exhaustion on Ember, whereas a `$0-LLM` deterministic diff/sibling/fixture mirror + persistent `$WORKBENCH` manifest across compaction delivers concrete grounding at near-zero attention cost.
+3. **Mechanical scaffolding vs. upfront prose overload:** Consistent with [`caller-frame-mutation-isolation`](../caller-frame-mutation-isolation/README.md), upfront workflow prose (`opus-direct-turn0`) increased output tokens (+29%) and coincided with more unfinished episodes on Ember in Trial 2, whereas a `$0-LLM` deterministic diff/sibling/fixture mirror + persistent `$WORKBENCH` manifest across compaction delivers concrete grounding at near-zero attention cost.
 
 ## What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -32,9 +32,13 @@ Across four pre-registered prospective trials (**200 live multi-turn episodes**,
 
 ## Summary of Results (200 Live Episodes, `$4.6424` Total Spend)
 
+A pass means the final repository met the grading criteria, even if the episode reached the turn limit without a finish. Completion uses the runner’s `finished` flag. The limit was 20 turns in Trials 1–2 and 24 in Trials 3–4.
+
+Workbench use means a recorded file or a shell command referencing the workbench. Failed commands include any such command with a nonzero exit. “Edited after failure” counts episodes with a subsequent `edit_file` or `write_file` under `src/`. These events alone cannot establish that a bug was found or fixed. File categories use filename heuristics. “Other” includes all files outside the script and Markdown journal patterns, including 1,026 Git metadata files among the 1,108 in Trial 3’s Ember bridge arm.
+
 ### Trial 1: Direct Replication & Adoption Screen on Ember (`50` episodes, `$0.6358`)
 
-| Arm | Pass | Mean Turns | Spend | `$WORKBENCH` Used | Exec Scripts | Empirical Files | Prose Journals | Probe Failures Caught | Fixed After Probe | `git diff` Checks |
+| Arm | Pass | Mean Turns | Spend | `$WORKBENCH` Used | Exec Scripts | Other Files | Prose Journals | Failed Commands | Edited After Failure | `git diff` Checks |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `stock-vanilla` | `10/10` | `16.6` | `$0.1209` | `0/10` | `0` | `0` | `0` | `0` | `0` | `5` |
 | `generic-recheck-control` | `9/10` | `16.6` | `$0.1214` | `0/10` | `0` | `0` | `0` | `0` | `0` | `12` |
@@ -42,40 +46,42 @@ Across four pre-registered prospective trials (**200 live multi-turn episodes**,
 | `opus-direct-turn0` | `10/10` | `18.5` | `$0.1361` | **`10/10`** | `17` | `15` | **`0`** | **`4`** | **`4`** | `11` |
 | `opus-direct-milestone` | `10/10` | `18.0` | `$0.1417` | **`10/10`** | `13` | `8` | **`0`** | `3` | `1` | **`17`** |
 
-**Takeaway (`hold`):** Explicit-checklist specs saturated `stock-vanilla` at `10/10`, but Trial 1 proved mechanical adoption: merely exposing a writable `$WORKBENCH` neutrally (`opus-workbench-neutral`) triggered spontaneous workbench script use in `7/10` episodes at **lower cost and latency than Vanilla** (`$0.1157` vs. `$0.1209`, `101s` vs. `110s`), while guided arms achieved `10/10` adoption with **zero prose journals**.
+**Trial 1 decision — hold.** Stock passed all ten tasks. The neutral arm used the workbench in 7/10 episodes and recorded lower cost and mean latency than stock (`$0.1157` vs. `$0.1209`, `101s` vs. `110s`). Both guided arms used it in all ten episodes with zero files matching the journal pattern.
 
 ### Trial 2: Workhorse Translations on 10 Harder Multi-Subsystem Tasks (`50` episodes, `$0.7649`)
 
-| Arm | Pass | Unfinished | Mean Turns | Output Tokens | Spend | `$WORKBENCH` Used | Exec / Emp / Prose | Probe Failures Caught | Fixed After Probe |
+| Arm | Pass | Unfinished | Mean Turns | Output Tokens | Spend | `$WORKBENCH` Used | Exec / Other / Prose | Failed Commands | Edited After Failure |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `stock-vanilla` | `7/10` | `3` | `18.0` | `365.1k` | `$0.1448` | `0/10` | `0 / 0 / 0` | `0` | `0` |
-| `opus-direct-turn0` | `6/10` | `4` | `19.8` | `472.5k` (`+29%`) | `$0.1821` | `10/10` | `20 / 0 / 0` | `5` | `5` |
-| `mirror-falsifier-advisory` | `7/10` | `2` | `19.1` | `376.2k` | `$0.1476` | `10/10` | `10 / 0 / 0` | `5` | `4` |
-| `workbench-probe-gate` | `7/10` | **`1`** | `18.8` | **`361.9k`** | **`$0.1427`** | `10/10` | `10 / 25 / 0` | `3` | `3` |
-| `pure-finish-probe-gate` | `7/10` | `2` | `18.2` | `376.7k` | `$0.1476` | `10/10` | `16 / 19 / 0` | `6` | `3` |
+| `stock-vanilla` | `7/10` | `6` | `18.0` | `365.1k` | `$0.1448` | `0/10` | `0 / 0 / 0` | `0` | `0` |
+| `opus-direct-turn0` | `6/10` | `8` | `19.8` | `472.5k` (`+29%`) | `$0.1821` | `10/10` | `20 / 0 / 0` | `5` | `5` |
+| `mirror-falsifier-advisory` | `7/10` | `6` | `19.1` | `376.2k` | `$0.1476` | `10/10` | `10 / 0 / 0` | `5` | `4` |
+| `workbench-probe-gate` | `7/10` | `6` | `18.8` | **`361.9k`** | **`$0.1427`** | `10/10` | `10 / 25 / 0` | `3` | `3` |
+| `pure-finish-probe-gate` | `7/10` | `7` | `18.2` | `376.7k` | `$0.1476` | `10/10` | `16 / 19 / 0` | `6` | `3` |
 
-**Takeaway (`hold`):** Direct Turn-0 Opus framing (`opus-direct-turn0`) **hurt** Ember (`6/10` vs. `7/10`, `+29%` output tokens, `19.8/20` mean turns), causing a regression on `hard-glob-gitignore-matcher`. By contrast, **`workbench-probe-gate`** cost **less** than Vanilla (`$0.1427` vs. `$0.1448`), had the fewest unfinished runs (`1/10`), and was the **only** arm to fix the diamond reactive-signal subscriber leak in `hard-reactive-signal-graph`. Trajectory audit also caught two minor oracle quirks (`page.tmpl` block nesting and no-op `afterFlush` count), which were fixed before Trial 3.
+**Trial 2 decision — hold.** Ember passed 6/10 with `opus-direct-turn0` and 7/10 with stock. The extra failure was on `hard-glob-gitignore-matcher`. The `workbench-probe-gate` arm cost less than stock (`$0.1427` vs. `$0.1448`), tied Vanilla at six unfinished runs, and was the only arm to clear the diamond subscriber check in `hard-reactive-signal-graph`. It still failed that task on cleanup order. Trajectory audit also caught two minor oracle quirks (`page.tmpl` block nesting and no-op `afterFlush` count), which were fixed before Trial 3. The current oracle reflects those corrections. Trial 2 retains its original grades.
 
 ### Trial 3: Context Compaction + `$WORKBENCH` Bridge — Ember & DeepSeek Transfer (`60` episodes, `$2.4976`)
 
-| Model | Arm | Pass | Paired vs. Stock | Spend | Cost / Pass | Mean Time | `$WORKBENCH` Used | Post-Compact Runs | Exec / Emp / Prose | Fixed After Probe | Decision |
+| Model | Arm | Pass | Paired vs. Stock | Spend | Cost / Pass | Mean Time | `$WORKBENCH` Used | Post-Compact Commands | Exec / Other / Prose | Edited After Failure | Decision |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Ember 1.1** (`meta`) | `stock-compacted` | `6/10` | — | `$0.1807` | `$0.0301` | `151.8s` | `0/10` | `0` | `0 / 0 / 0` | `0/10` | — |
-| **Ember 1.1** (`meta`) | `workbench-compaction-bridge` | **`9/10`** | **`+3 / -0`** | `$0.2026` | `$0.0225` | `173.5s` | `10/10` | `34` | `20 / 1108 / 0` | `5/10` | — |
-| **Ember 1.1** (`meta`) | `workbench-compaction-and-falsifier` | **`9/10`** | **`+3 / -0`** | `$0.1891` | **`$0.0210` (`-30%`)** | `164.1s` | `10/10` | `38` | `19 / 0 / 0` | **`6/10`** | **`advance`** |
+| **Ember 1.1** (`meta`) | `workbench-compaction-bridge` | **`9/10`** | **`+3 / -0`** | `$0.2026` | `$0.0225` | `173.5s` | `10/10` | `37` | `20 / 1108 / 0` | `5/10` | — |
+| **Ember 1.1** (`meta`) | `workbench-compaction-and-falsifier` | **`9/10`** | **`+3 / -0`** | `$0.1891` | **`$0.0210` (`-30%`)** | `164.1s` | `10/10` | `42` | `19 / 0 / 0` | **`6/10`** | **`advance`** |
 | **DeepSeek Flash** (`official`) | `stock-compacted` | `10/10` | — | `$0.6214` | `$0.0621` | `170.2s` | `0/10` | `0` | `0 / 0 / 0` | `0/10` | — |
 | **DeepSeek Flash** (`official`) | `workbench-compaction-bridge` | `9/10` | `+0 / -1` | `$0.6138` | `$0.0682` | `160.3s` | `10/10` | `48` | `22 / 6 / 1` | `1/10` | — |
 | **DeepSeek Flash** (`official`) | `workbench-compaction-and-falsifier` | **`10/10`** | **`+0 / -0`** | `$0.6901` | `$0.0690` | `171.1s` | `10/10` | **`45`** | `21 / 46 / 0` | `1/10` | `hold` (ceiling, 0 regressions) |
 
 ### Trial 4: Two-Repeat Prospective Replication on Ember (`40` episodes, `$0.7441`) & Pooled 30-Pair Summary
 
-| Scope (Ember 1.1) | `stock-compacted` | `workbench-compaction-and-falsifier` | Paired W/L | Cost / Pass | Finished-Build Accuracy | `$WORKBENCH` Used | Fixed After Probe |
+| Scope (Ember 1.1) | `stock-compacted` | `workbench-compaction-and-falsifier` | Paired W/L | Cost / Pass | Treatment Passes Among Finished Episodes | `$WORKBENCH` Used | Edited After Failure |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Trial 3 (repeat 1, `n=10`) | `6/10` (`60.0%`) | **`9/10` (`90.0%`)** | **`+3 / -0`** | `$0.0301 -> $0.0210` | `9/9` (`100%`) | `10/10` | `6/10` |
-| Trial 4 (repeats 2–3, `n=20`) | `17/20` (`85.0%`) | **`18/20` (`90.0%`)** | **`+3 / -2`** | `$0.0211 -> $0.0214` | **`18/18` (`100%`)** | `20/20` | `10/20` |
-| **Pooled Ember (`n=30`/arm)** | **`23/30` (`76.7%`)** | **`27/30` (`90.0%`, `+13.3 pp`)** | **`+6 / -2`** | **`$0.0234 -> $0.0213` (`-9%`)** | **`27/27` (`100.0%`)** | **`30/30`** | **`16/30` (`53.3%`)** |
+| Trial 3 (repeat 1, `n=10`) | `6/10` (`60.0%`) | **`9/10` (`90.0%`)** | **`+3 / -0`** | `$0.0301 -> $0.0210` | `3/3` (`100%`) | `10/10` | `6/10` |
+| Trial 4 (repeats 2–3, `n=20`) | `17/20` (`85.0%`) | **`18/20` (`90.0%`)** | **`+3 / -2`** | `$0.0211 -> $0.0214` | **`11/11` (`100%`)** | `20/20` | `10/20` |
+| **Pooled Ember (`n=30`/arm)** | **`23/30` (`76.7%`)** | **`27/30` (`90.0%`, `+13.3 pp`)** | **`+6 / -2`** | **`$0.0234 -> $0.0213` (`-9%`)** | **`14/14` (`100.0%`)** | **`30/30`** | **`16/30` (`53.3%`)** |
 
-**Key empirical insight from Trial 4:** Across all 30 compacted Ember episodes, **`workbench-compaction-and-falsifier` had ZERO finished-but-wrong builds (`27/27 = 100.0%` hidden-oracle accuracy whenever it finished before the 24-turn cap)**, whereas `stock-compacted` finished early with undetected hidden-oracle bugs (`hard-reactive-signal-graph`, `hard-ledger-double-entry`). Both Trial 4 losses (`r1 hard-reactive-signal-graph` and `r2 hard-glob-gitignore-matcher`) were **`unfinished_turn_cap`** (the model caught a bug via its workbench probe and spent turns iterating until hitting turn 24).
+**Completion and grading.** Across Trials 3 and 4, Ember finished 14 of 30 treatment episodes and passed all 14. Another 13 passed at the turn cap without finishing. Stock finished 16 of 30 and passed 14 of those 16, with hidden-oracle failures on `hard-reactive-signal-graph` and `hard-ledger-double-entry`. DeepSeek passed all ten Trial 3 primary treatment episodes without finishing any of them.
+
+Both Trial 4 treatment losses reached the turn cap. Repeat 1 on `hard-reactive-signal-graph` recorded a failed workbench command followed by source edits. Repeat 2 on `hard-glob-gitignore-matcher` recorded no failed workbench commands. The replication alone was a **hold** (+3/−2, below the required three net gains). Pooling the same ten tasks across three repeats is descriptive.
 
 ---
 
@@ -84,10 +90,12 @@ Across four pre-registered prospective trials (**200 live multi-turn episodes**,
 - **Where this wins:** Long-horizon and compacted builds on `happy_path_prolific` models like **Ember 1.1**, where external executable/empirical working memory (`$WORKBENCH`) + `$0-LLM` compaction manifest + post-green/post-compaction diff/inventory mirror lifts pass rate from `76.7%` to `90.0%` (`+6/-2`, `-9%` cost/pass) with `0` finished-but-wrong builds.
 - **Where caution is needed:**
   1. **Never use long Turn-0 workflow prose** (`opus-direct-turn0` regressed Ember in Trial 2 at `+29%` tokens). Keep Start/Turn-0 workbench introduction to one neutral sentence.
-  2. **Respect turn/time budgets:** Both Trial 4 losses came from hitting the 24-turn cap while repairing a bug exposed by a workbench probe; in production runtimes without artificial 24-turn caps (like `pi` and `factory-harness`), this failure mode is far less severe, and capping falsification nudges at 1 advisory note avoids churn on marathoners like DeepSeek.
+  2. **Respect turn/time budgets:** Both Trial 4 treatment losses reached the 24-turn cap. The effect of a longer budget remains untested.
   3. **Real-OSS validation:** These 200 episodes cover 20 Node.js v24 ESM multi-subsystem repositories; multi-language validation on large hydrated OSS checkouts (Marked T2, ESLint T3, Go/Rust/Python repos) remains the next step after merging the runtime plumbing PRs.
 
 ## Offline Reproduction & Verification
+
+`runner.mjs` preserves the collection logic for inspection. Live dispatch is disabled to protect the original observations. The historical loop ran model commands on the host and checked spend only between episodes. Any new collection would require isolation and budget enforcement before every call. The commands below use local fixtures and recorded outcomes.
 
 ```bash
 node research/interventions/opus-workbench-falsification/check.mjs

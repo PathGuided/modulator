@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gradeWorkspace, initGitRepo, materializeRepo } from './evaluator.mjs';
 import { buildDiffAndInventoryMirror, buildWorkbenchManifest } from './interventions.mjs';
-import { ALL_TASKS } from './tasks.mjs';
+import { ALL_TASKS, readTrialJson } from './tasks.mjs';
+import { ALL_TRIAL_IDS, analyzeTrial } from './analyze.mjs';
+import { turnLimit } from './runner.mjs';
 
 async function main() {
   assert.equal(ALL_TASKS.length, 20, `expected 20 tasks, got ${ALL_TASKS.length}`);
@@ -26,6 +28,22 @@ async function main() {
       rmSync(root, { recursive: true, force: true });
     }
   }
+
+  for (const id of ALL_TRIAL_IDS) {
+    const plan = readTrialJson('plan', id);
+    const limit = Number(plan.settings.match(/<=(\d+) multi-turn/)[1]);
+    for (const arm of Object.keys(plan.arms)) assert.equal(turnLimit(arm), limit, arm);
+    const result = analyzeTrial(id);
+    assert.deepEqual(result, readTrialJson('result', id), id);
+  }
+
+  // Seven passing final trees in this replication reached the cap without finishing.
+  const replication = readTrialJson('result', 'ember-compaction-workbench-replication');
+  const treatment = replication.byModel['meta/muse-ember-1.1']['workbench-compaction-and-falsifier'];
+  assert.equal(treatment.passes, 18);
+  assert.equal(treatment.unfinishedCount, 9);
+  assert.equal(treatment.finishedPasses, 11);
+  assert.equal(treatment.episodesEditedAfterWorkbenchFailure, 10);
 
   const emptyManifest = buildWorkbenchManifest('/nonexistent-workbench-dir');
   assert.equal(emptyManifest.files.length, 0);
