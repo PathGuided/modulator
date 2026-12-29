@@ -2877,6 +2877,34 @@ test('v2 build completion waits for the affected test earlier in the same batch'
   assert.equal(finish.details.ok, true, finish.firstText);
 });
 
+// node --test --test-name-pattern='review completion waits for' test/v2-e2e.test.mjs
+test('v2 review completion waits for a caller read earlier in the same batch', async t => {
+  const ws = makeTempGitRepo({
+    'src/server.mjs': "import { routes } from './routes.mjs';\nexport const count = () => routes.length;\n",
+  });
+  t.after(ws.cleanup);
+  writeFileSync(join(ws.dir, 'src/routes.mjs'), "export const routes = ['/health', '/metrics'];\n");
+  const run = await runV2PiSession({
+    workspace: ws, env: { MODULATOR_ROLE: 'review' },
+    prompts: ['Review the workspace diff'],
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/routes.mjs' })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/routes.mjs', offset: 1, limit: 1 })], { stopReason: 'toolUse' }),
+      callTools(
+        ['read', { path: 'src/server.mjs' }],
+        ['modulator_complete_review', { verdict: 'pass', findings: [] }],
+      ),
+      finishReply,
+    ],
+  });
+  const finish = run.toolResults.find(r => r.toolName === 'modulator_complete_review');
+  assert.equal(finish?.details?.ok, true, finish?.firstText);
+  const callerRecord = run.records.find(
+    r => r.opportunity.rule_id === 'trace-callers' && r.delivery.status === 'delivered',
+  );
+  assert.equal(callerRecord?.response?.status, 'within_window');
+});
+
 // node --test --test-name-pattern='second look' test/v2-e2e.test.mjs
 test('second look: runs once after the review passed, as a check and not as findings, and the build can then end unchanged', async t => {
   const { run, looks, reviews, finishes } = await buildWithLook(t, { config: { second_look_model: 'other/extra:max' } });
