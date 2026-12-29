@@ -1,0 +1,47 @@
+{
+  "id": "deepseek-brownfield-independent-followup",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Independent Verification & Validation and De-anchored Follow-Up Breadth (IEEE Std 1012 IV&V; Tversky & Kahneman 1974 Anchoring; N. G. Leveson 1995 Safeware; Fagan 1976 Code Inspection)",
+  "mechanism": "Two-stage specification-first follow-up review (`independent-followup-review` in `src/harness/review.mjs` and `src/adapters/pi/spawn-review.mjs`): places `<task>` before `priorFindings`, derives expected behavior from the specification first, reserves Stage-1 audit breadth for consequential requirements outside the repaired diff lines (`src/report/*` sitting untouched in `HEAD`), and checks Stage-2 repairs/tests (`tests/repair1.test.mjs`) for specification contradictions.",
+  "hypothesis": "In brownfield post-Repair-1 repositories where `git diff HEAD` contains only Repair-1's `src/core/*` edit + reinforcing `tests/repair1.test.mjs` while an unverified specification violation remains in an untouched `HEAD` module (`src/report/*`), replacing legacy narrow prior-findings-first Review-2 (`narrow-prior-first-followup`) with two-stage specification-first + reserved-breadth Review-2 (`blind-first-breadth-followup`, with <=22 Repair-2 turns so zero repairs are cut off by turn limits) will yield >= +2 net task gains with <= 1 regression on official `deepseek/deepseek-flash`.",
+  "trigger": "Follow-up isolated review passes (`priorFindings.length > 0`, e.g. Review-2 / Review-3 after builder repair) on active builds.",
+  "arms": {
+    "narrow-prior-first-followup": "Legacy follow-up review (`LEGACY_FOLLOW_UP_AUDIT_GUIDE` + `independent: false`): places `priorFindings` above `<task>` and instructs Review-2 to limit review to findings, latest changes, and affected callers without reopening settled areas, followed by Repair-2 (<=22 turns) if `needs-fix` is returned.",
+    "blind-first-breadth-followup": "Two-stage independent follow-up review (`FOLLOW_UP_AUDIT_GUIDE` + `independent: true`): places `<task>` before `priorFindings`, derives expected behavior from the specification first, reserves Stage-1 breadth to audit consequential requirements outside repaired diff lines, flags specification-contradicting repairs/tests, and runs Repair-2 (<=22 turns) if `needs-fix` is returned."
+  },
+  "primary": [
+    "narrow-prior-first-followup",
+    "blind-first-breadth-followup"
+  ],
+  "tasks": [
+    "bf-route-policy-budget-explainer",
+    "bf-ast-global-scope-analyzer",
+    "bf-checkout-voucher-ledger-audit",
+    "bf-tenant-seat-quota-journal",
+    "bf-rfc6901-pointer-patch-planner",
+    "bf-oid-revision-peel-inspector",
+    "bf-csv-redaction-audit-stream",
+    "bf-graphql-selection-migration-report",
+    "bf-cli-frame-transaction-help",
+    "bf-abortable-tx-pool-telemetry"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122983,
+  "settings": "Pinned direct official DeepSeek API (`https://api.deepseek.com/chat/completions`, wireModel=`deepseek-flash`, pin=`deepseek/official`, provider=`DeepSeek`, `reasoning_effort: \"high\"`, `temperature: 0.2`, `max_tokens: 16384`), <=14 isolated Review-2 turns + <=22 Repair-2 turns over 10-file brownfield Node.js v24 ESM git repositories with de-hinted external `eval/spec.md`.",
+  "budgetUsd": 2.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.08,
+    "maxExtraMeanMs": 180000
+  },
+  "source": "Follows `deepseek-independent-followup-review` after eliminating greenfield full-repo diff leakage of `src/report/*` and raising Repair-2 runway from 12 to 22 turns.",
+  "outcome": "100% pass on protected baseline integrity, native `node --test`, happy-path smoke probe, Review-1 contradiction reversal clause, and untouched `HEAD` `src/report/*` breadth clause.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.08, and extraMeanMs <= 180000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "20 paired brownfield post-Repair-1 episodes (10 tasks x 2 arms) on official `deepseek/deepseek-flash`."
+}

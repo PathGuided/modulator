@@ -1,0 +1,47 @@
+{
+  "id": "deepseek-true-compaction-spec-recall",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Prospective Memory Retrieval Across Context Compaction (Einstein & McDaniel 2005 Prospective Memory Cues; Baddeley 2000 Episodic Buffer Refresh)",
+  "mechanism": "Single-reread `late-spec-recall` (`src/adapters/pi/late-spec-recall.mjs`): observes external `eval/spec.md` reads and `onSessionCompact()`, emitting a 1-shot post-green `[late-spec-recall]` clause-by-clause diff audit prompt (with a 1-shot pre-finish hold backstop that suppresses redundant holds once `lateRereadSatisfied` is true).",
+  "hypothesis": "Under true Pi-style session compaction — where pre-compaction messages AND pre-compaction `reasoning_content` are replaced by a structural compaction summary after the builder's first production edit to `src/core/*` (before `src/report/*` and late edge clauses are verified) — `late-spec-recall` will drive late `eval/spec.md` retrieval and yield >= +2 net first-finish (`F0`) task gains with <= 1 regression over `post-compaction-no-recall` on official `deepseek/deepseek-flash`.",
+  "trigger": "Fires after Pi session compaction (`onCompaction()`) on the first passing `node --test` run following production edits, with a 1-shot pre-finish hold if `eval/spec.md` remains unread after compaction.",
+  "arms": {
+    "post-compaction-no-recall": "End-to-end build from clean HEAD + de-hinted external `eval/spec.md` (<=34 turns) with true Pi message+CoT session compaction after the first production edit, without `late-spec-recall`.",
+    "post-compaction-late-spec-recall": "Identical end-to-end build + true Pi message+CoT session compaction, adding `createLateSpecRecallTracker` (`[late-spec-recall]` post-green prompt + single-reread-satisfied pre-finish hold backstop)."
+  },
+  "primary": [
+    "post-compaction-no-recall",
+    "post-compaction-late-spec-recall"
+  ],
+  "tasks": [
+    "bf-route-policy-budget-explainer",
+    "bf-ast-global-scope-analyzer",
+    "bf-checkout-voucher-ledger-audit",
+    "bf-tenant-seat-quota-journal",
+    "bf-rfc6901-pointer-patch-planner",
+    "bf-oid-revision-peel-inspector",
+    "bf-csv-redaction-audit-stream",
+    "bf-graphql-selection-migration-report",
+    "bf-cli-frame-transaction-help",
+    "bf-abortable-tx-pool-telemetry"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122984,
+  "settings": "Pinned direct official DeepSeek API (`https://api.deepseek.com/chat/completions`, wireModel=`deepseek-flash`, pin=`deepseek/official`, provider=`DeepSeek`, `reasoning_effort: \"high\"`, `temperature: 0.2`, `max_tokens: 16384`), <=34 build turns over 10-file Node.js v24 ESM git repositories with de-hinted external `eval/spec.md` and true Pi-style history+CoT compaction into a structural summary after the first production edit.",
+  "budgetUsd": 2.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.08,
+    "maxExtraMeanMs": 180000
+  },
+  "source": "Follows `deepseek-spec-recall-and-independent-review` after discovering that in-place `role: \"tool\"` truncation left pre-compaction `assistant.reasoning_content` (containing a full Turn-3 CoT paraphrase of `spec.md`) uncompacted in `messages` and refining `lateRereadSatisfied` to prevent double finish holds.",
+  "outcome": "100% pass at builder finish (`F0`) on protected baseline integrity, native `node --test`, happy-path smoke probe, and full 8-clause dual-subsystem specification oracle.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.08, and extraMeanMs <= 180000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "20 paired end-to-end post-compaction build episodes (10 tasks x 2 arms) on official `deepseek/deepseek-flash`."
+}

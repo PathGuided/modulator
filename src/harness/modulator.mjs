@@ -63,7 +63,7 @@ function reviewEveryBuild(loaded, maxPasses) {
 export async function startModulator({
   role, mode, preset = 'default', cwd, repoPath, stacks, stateDir, scratchDir, workbenchDir = null, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
-  specVerifier: specVerifierOption = null, specVerifierModel = null, behavioralProfiles = undefined,
+  specVerifier: specVerifierOption = null, specVerifierModel = null, specPath = null, behavioralProfiles = undefined,
   useUserConfig = false, configEnv = process.env, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
   const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
@@ -178,6 +178,7 @@ export async function startModulator({
     fileRules: fileCheckRules(resolution.activeRules),
     scratchDir,
     workbenchDir,
+    getSpecPath: specPath ? () => specPath : null,
     observeTypeScript: resolution.activeRules.some(({ rule }) =>
       ['ts_source_edited', 'node_esm_ts_import_error'].includes(rule.when?.detector) ||
       ['ts_typecheck_passed_for_head', 'esm_import_fixed_cleanly'].includes(rule.expect?.detector)),

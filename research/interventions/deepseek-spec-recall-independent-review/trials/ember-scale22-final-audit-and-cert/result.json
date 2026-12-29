@@ -1,0 +1,63 @@
+{
+  "planHash": "508ced63b273c68a1836294b54cfce3aa6f31d26d1d62833c4ef391b489d7d8d",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "narrow-prior-first-no-cert-audit",
+      "marks": "FPFPPPFFPP",
+      "usd": 0.053087326,
+      "elapsedMs": 420910
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fresh-blind-audit-cert-counter",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.062154118,
+      "elapsedMs": 507541
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "narrow-prior-first-no-cert-audit": {
+        "passes": 6,
+        "total": 10,
+        "review2FlaggedNeedsFix": 8,
+        "contradictionFixedCount": 8,
+        "breadthFixedCount": 7,
+        "usd": 0.053087326,
+        "perPass": 0.008847887666666667,
+        "meanElapsedMs": 42091
+      },
+      "fresh-blind-audit-cert-counter": {
+        "passes": 9,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 9,
+        "usd": 0.062154118,
+        "perPass": 0.0069060131111111115,
+        "meanElapsedMs": 50754.1
+      },
+      "contrasts": {
+        "fresh-blind-audit-cert-counter": {
+          "gains": 3,
+          "losses": 0,
+          "netGains": 3,
+          "extraUsdPerAttempt": 0.0009066792000000004,
+          "extraMeanMs": 8663.099999999999
+        }
+      },
+      "primaryGains": 3,
+      "primaryLosses": 0,
+      "primaryNetGains": 3,
+      "extraUsdPerAttempt": 0.0009066792000000004,
+      "extraMeanMs": 8663.099999999999,
+      "decision": "advance",
+      "finding": "Passes: 6/10 [contra 8/10, breadth 7/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/10, breadth 9/10] (fresh-blind-audit-cert-counter). Primary (fresh-blind-audit-cert-counter vs narrow-prior-first-no-cert-audit): +3/-0 (net +3), +$0.0009/attempt, +8.7s/attempt.",
+      "next": "Promote `late-spec-recall` (trait-gated to marathoner decaying-context models), `independent-followup-review` (`priorFindings` withheld in fresh follow-up audit), `certification-semantic-audit` (on-disk test excerpts in review), and `review-correction-counter-derivation` in `src/`."
+    }
+  },
+  "finding": "meta/muse-ember-1.1: Passes: 6/10 [contra 8/10, breadth 7/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/10, breadth 9/10] (fresh-blind-audit-cert-counter). Primary (fresh-blind-audit-cert-counter vs narrow-prior-first-no-cert-audit): +3/-0 (net +3), +$0.0009/attempt, +8.7s/attempt.",
+  "next": "Keep `late-spec-recall` and `independent-followup-review` active in runtime `src/` and monitor next holdout benchmark."
+}

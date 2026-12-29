@@ -1195,12 +1195,10 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.match(review.prompt, /just below, at, and just above .*reported value and the actual decision/);
     assert.doesNotMatch(review.prompt, /This is a follow-up review/);
     const followUp = reviewers.reviews()[1];
-    assert.match(followUp.prompt, /This is a follow-up review after the builder reported repairs/);
-    assert.match(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/);
-    assert.match(followUp.prompt, /do not reopen settled areas or raise speculative objections/);
-    assert.doesNotMatch(followUp.prompt, /Challenge the assumptions in the tests/);
-    assert.doesNotMatch(followUp.prompt, /every changed and newly added file in full|Check each requirement/);
-    assert.match(followUp.prompt, /affected callers/);
+    assert.match(followUp.prompt, /independent follow-up audit after a repair round/);
+    assert.doesNotMatch(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/,
+      'fresh independent follow-up audit must withhold prior review conclusions');
+    assert.ok(followUp.prompt.includes(REVIEW_AUDIT_GUIDE), 'fresh follow-up audit runs full REVIEW_AUDIT_GUIDE');
     assert.match(followUp.prompt, /exact file, line, and evidence/);
     assert.match(JSON.stringify(second.messages.at(-1)), /\+ {2}'\/metrics',/);
     // Nothing of the review enters the builder's conversation, and the builder keeps its model and level.
@@ -3312,6 +3310,37 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
     readdirSync(dirname(fenced.details.path)).sort(),
     [fenced, full, nextBuild, abandoned, replacement].map(r => basename(r.details.path)).sort(),
   );
+});
+
+test('isolated review receives certification evidence only for the current matrix', async t => {
+  const testFile = 'test/routes.test.mjs';
+  const command = 'node --test ' + testFile;
+  const matrix = clause => ['modulator_artifact', { kind: 'matrix', payload: JSON.stringify({
+    requirements: [{ id: 'REQ-1', clause, edge_or_fault_cases: ['empty route'], planned_test_file: testFile }],
+  }) }];
+  const certification = ['modulator_artifact', { kind: 'certification', payload: JSON.stringify({
+    verified_requirements: [{
+      req_id: 'REQ-1', status: 'verified', last_run_passed: true, last_run_command: command,
+      verified_cases: [{ case: 'empty route', test_file: testFile, test_name: 'rejects empty route' }],
+    }],
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  }) }];
+  for (const replace of [false, true]) {
+    const ws = makeTempGitRepo({ [testFile]: "import test from 'node:test';\ntest('rejects empty route', () => {});\n" });
+    t.after(ws.cleanup);
+    const reviewers = scriptReviewers();
+    const run = await runV2PiSession({
+      workspace: ws, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add the route'],
+      responses: [
+        addRoute, callTools(matrix('Reject empty routes'), ['bash', { command }], certification),
+        ...(replace ? [callTools(matrix('Support empty routes'))] : []),
+        callTools(['modulator_complete_build', { summary: 'Added route', tests_run: [command] }]),
+      ],
+    });
+    for (const result of run.toolResults) assert.equal(result.isError, false, result.firstText);
+    const prompt = reviewers.reviews()[0].prompt;
+    assert.equal(prompt.includes("test('rejects empty route'"), !replace);
+  }
 });
 
 // node --test --test-name-pattern='v2 evidence-linked certification' test/v2-e2e.test.mjs

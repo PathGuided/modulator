@@ -341,6 +341,111 @@ function testNamePresentInSource(sourceText, rawName) {
   return false;
 }
 
+/**
+ * Extract a bounded numbered excerpt around `testName` from `sourceText` so an isolated reviewer
+ * can verify semantically whether the cited test actually sets up the certified scenario and
+ * asserts the required outcome value rather than merely running without error.
+ */
+export function extractCertificationTestExcerpt(sourceText, rawName, maxLines = 16) {
+  const name = String(rawName ?? '').trim();
+  if (!sourceText || name.length < 3) return null;
+  const lines = sourceText.split(/\r?\n/);
+  const candidates = [name];
+  for (const sep of ['/', '::', '.']) {
+    if (name.includes(sep)) {
+      const leaf = name.split(sep).map((p) => p.trim()).filter(Boolean).at(-1);
+      if (leaf && leaf.length >= 3) candidates.push(leaf);
+    }
+  }
+  const bracket = /^([^\[\]]{3,})\[/.exec(name);
+  if (bracket) candidates.push(bracket[1].trim());
+
+  let hitIdx = -1;
+  for (const needle of candidates) {
+    hitIdx = lines.findIndex((ln) => ln.includes(needle));
+    if (hitIdx !== -1) break;
+  }
+  if (hitIdx === -1) return null;
+
+  const startIdx = Math.max(0, hitIdx - 1);
+  const endIdx = Math.min(lines.length, startIdx + maxLines);
+  const excerpt = lines
+    .slice(startIdx, endIdx)
+    .map((ln, idx) => `      ${startIdx + idx + 1}: ${ln.slice(0, 180)}`)
+    .join('\n');
+  return {
+    startLine: startIdx + 1,
+    endLine: endIdx,
+    excerpt,
+  };
+}
+
+/**
+ * Format recorded `certification` (`verified_requirements` + `verified_cases`) and optional
+ * on-disk test excerpts for isolated review so hollow or single-case tests claiming broader
+ * scenarios (e.g. single-prefix tests certifying nested multi-prefix accumulation) are exposed.
+ */
+export function formatCertificationAuditBlock(certification, matrixRows = [], cwd = null) {
+  const verified = Array.isArray(certification?.verified_requirements)
+    ? certification.verified_requirements
+    : [];
+  if (verified.length === 0) return '';
+
+  const clauseById = new Map();
+  for (const row of Array.isArray(matrixRows) ? matrixRows : []) {
+    if (typeof row?.id === 'string' && typeof row?.clause === 'string') {
+      clauseById.set(row.id.trim(), row.clause.trim());
+    }
+  }
+
+  const fileCache = new Map();
+  const loadTestText = (relPath) => {
+    if (!cwd || typeof relPath !== 'string' || !relPath.trim()) return null;
+    const key = relPath.trim();
+    if (fileCache.has(key)) return fileCache.get(key);
+    const resolved = resolveCheckoutFile(cwd, key);
+    const text = resolved ? readBoundedFileText(resolved) : null;
+    fileCache.set(key, text);
+    return text;
+  };
+
+  const rows = [];
+  let charBudget = 5500;
+  for (const entry of verified.slice(0, 10)) {
+    const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
+    const cases = Array.isArray(entry?.verified_cases) ? entry.verified_cases : [];
+    if (!reqId || cases.length === 0) continue;
+    const clause = clauseById.get(reqId);
+    const header = `- ${reqId}${clause ? ` (${clause.slice(0, 160)})` : ''}:`;
+    const caseBlocks = [];
+    for (const vc of cases.slice(0, 3)) {
+      const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
+      const testFile = typeof vc?.test_file === 'string' ? vc.test_file.trim() : '';
+      const testName = typeof vc?.test_name === 'string' ? vc.test_name.trim() : '';
+      if (!label || !testFile || !testName) continue;
+      let block = `  * Certified case ${JSON.stringify(label)} -> ${testFile} :: ${testName}`;
+      const src = loadTestText(testFile);
+      const hit = src ? extractCertificationTestExcerpt(src, testName, 14) : null;
+      if (hit) {
+        block += `\n    On-disk test excerpt (${testFile}:L${hit.startLine}..L${hit.endLine}):\n${hit.excerpt}`;
+      }
+      if (charBudget - block.length < 0) break;
+      charBudget -= block.length;
+      caseBlocks.push(block);
+    }
+    if (caseBlocks.length > 0) {
+      rows.push(`${header}\n${caseBlocks.join('\n')}`);
+    }
+    if (charBudget <= 0) break;
+  }
+
+  if (rows.length === 0) return '';
+  return [
+    'The builder submitted these requirement-to-test certification claims (unverified — inspect each cited test body and its production implementation to verify semantically that the test actually sets up the claimed scenario, such as nested/accumulated, compositional, or fault inputs rather than a single flat happy case, and asserts the required outcome value rather than merely executing without error; report any over-claimed test or unimplemented requirement case as blocking):',
+    ...rows,
+  ].join('\n');
+}
+
 function normalizeCaseLabel(text) {
   return String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 }

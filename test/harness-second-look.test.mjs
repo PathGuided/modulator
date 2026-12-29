@@ -101,13 +101,12 @@ test('harness follow-up review receives prior blocking findings and convergence 
   const firstReviewTask = userTexts(script.contexts[2])[0];
   const secondReviewTask = userTexts(script.contexts[5])[0];
   assert.match(script.contexts[2].systemPrompt, /just below, at, and just above/);
-  assert.doesNotMatch(firstReviewTask, /This is a follow-up review/);
-  assert.doesNotMatch(script.contexts[5].systemPrompt, /every changed and newly added file in full|Check each requirement/);
-  assert.match(script.contexts[5].systemPrompt, /affected callers/);
-  assert.match(secondReviewTask, /This is a follow-up review after the builder reported repairs/);
-  assert.match(secondReviewTask, /\[add\.mjs:1\] multiplies/);
+  assert.doesNotMatch(firstReviewTask, /independent follow-up audit/);
+  assert.match(script.contexts[5].systemPrompt, /independent follow-up audit/);
+  assert.match(script.contexts[5].systemPrompt, /every changed and newly added file in full/);
+  assert.match(secondReviewTask, /independent follow-up audit after a repair round/);
   assert.match(secondReviewTask, /final review pass/);
-  assert.match(secondReviewTask, /do not reopen settled areas or raise speculative objections/);
+  assert.doesNotMatch(secondReviewTask, /\[add\.mjs:1\] multiplies/, 'fresh follow-up audit must withhold earlier review conclusions');
 });
 
 test('a spec-free second look runs once after the review passes and reaches the builder as a check', async t => {
@@ -178,7 +177,8 @@ test('the second look waits until a repair passes review', async t => {
   const result = await build(setup(t), script.complete, { secondLook: lookAt(look) });
   assert.equal(result.outcome, 'finished', result.reason);
   const repairPrompt = userTexts(script.contexts[5])[0];
-  assert.match(repairPrompt, /multiplies/);
+  assert.match(repairPrompt, /independent follow-up audit/);
+  assert.doesNotMatch(repairPrompt, /multiplies/);
   assert.doesNotMatch(repairPrompt, /final review pass/);
   assert.equal(look.contexts.length, 1);
   const prompt = look.contexts[0].messages[0].content;

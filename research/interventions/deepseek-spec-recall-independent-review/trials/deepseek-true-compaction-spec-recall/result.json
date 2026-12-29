@@ -1,0 +1,75 @@
+{
+  "planHash": "c3829a18adb32a1cea847ffec29d952952c5fdf963e1db256d729f41bd4d41ec",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "post-compaction-no-recall",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.223263684,
+      "elapsedMs": 502236
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "post-compaction-late-spec-recall",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.22983381599999997,
+      "elapsedMs": 507821
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "post-compaction-no-recall": {
+        "passes": 10,
+        "total": 10,
+        "f0Passes": 10,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "lateSpecRereadEpisodes": 10,
+        "totalLateSpecRereads": 10,
+        "postGreenRecallNotes": 0,
+        "finishRecallHolds": 0,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.223263684,
+        "perPass": 0.022326368399999998,
+        "meanElapsedMs": 50223.6
+      },
+      "post-compaction-late-spec-recall": {
+        "passes": 10,
+        "total": 10,
+        "f0Passes": 10,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "lateSpecRereadEpisodes": 10,
+        "totalLateSpecRereads": 16,
+        "postGreenRecallNotes": 9,
+        "finishRecallHolds": 0,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.229833816,
+        "perPass": 0.022983381599999998,
+        "meanElapsedMs": 50782.1
+      },
+      "contrasts": {
+        "post-compaction-late-spec-recall": {
+          "gains": 0,
+          "losses": 0,
+          "netGains": 0,
+          "extraUsdPerAttempt": 0.0006570132000000006,
+          "extraMeanMs": 558.5
+        }
+      },
+      "primaryGains": 0,
+      "primaryLosses": 0,
+      "primaryNetGains": 0,
+      "extraUsdPerAttempt": 0.0006570132000000006,
+      "extraMeanMs": 558.5,
+      "decision": "hold",
+      "finding": "Passes: 10/10 [F0 10/10, rereads 10/10] (post-compaction-no-recall), 10/10 [F0 10/10, rereads 10/10] (post-compaction-late-spec-recall). Primary (post-compaction-late-spec-recall vs post-compaction-no-recall): +0/-0 (net +0), +$0.0007/attempt, +0.6s/attempt.",
+      "next": "Hold or inspect factor-level complementarity across `late-spec-recall`, `independent-followup-review`, and `certification-semantic-audit`."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 10/10 [F0 10/10, rereads 10/10] (post-compaction-no-recall), 10/10 [F0 10/10, rereads 10/10] (post-compaction-late-spec-recall). Primary (post-compaction-late-spec-recall vs post-compaction-no-recall): +0/-0 (net +0), +$0.0007/attempt, +0.6s/attempt.",
+  "next": "Inspect individual factor effects and refine thresholds if needed."
+}

@@ -1,0 +1,48 @@
+{
+  "id": "ember-fresh-blind-audit-vs-followup",
+  "design": "prospective",
+  "stage": "build",
+  "field": "De-correlated Independent Final Audit & Specification Counter-Derivation (N. G. Leveson 1995 Safeware; Knight & Leveson 1986 Multiversion Independence; Tversky & Kahneman 1974 Anchoring)",
+  "mechanism": "3-arm controlled comparison on `meta/muse-ember-1.1` testing (1) `narrow-prior-first-followup` (`main` baseline: `LEGACY_FOLLOW_UP_AUDIT_GUIDE` with `priorFindings` above `<task>`), (2) `prior-below-spec-followup` (`FOLLOW_UP_AUDIT_GUIDE` with `<task>` above `priorFindings`, still exposing previous review conclusions), and (3) `fresh-blind-final-audit` (Experiment #3 + #1: 100% fresh `REVIEW_AUDIT_GUIDE` + `INITIAL_REVIEW_BOUNDARY_GUIDE` reviewer with `priorFindings` completely withheld so prior review conclusions cannot anchor or narrow attention, paired with builder-side specification counter-derivation and `Suggested correction` de-anchoring before changing behavior).",
+  "hypothesis": "Across 7/7 holdout Ember regressions vs Vanilla (including Kubernetes and OXC), follow-up review endorsed an incorrect Review-1 interpretation reinforced by a builder regression test. On 10 brownfield post-Repair-1 workspaces combining an anchored Review-1 specification-contradicting edit + passing `tests/repair1.test.mjs` with an untouched `HEAD` `src/report/*` defect, withholding `priorFindings` completely in a fresh final audit (`fresh-blind-final-audit`) paired with builder specification counter-derivation will yield >= +2 net task gains with <= 1 regression over `narrow-prior-first-followup` on `meta/muse-ember-1.1`.",
+  "trigger": "Follow-up / final isolated review pass after builder repair (`Review-2` / `Review-3`) and builder repair finding delivery.",
+  "arms": {
+    "narrow-prior-first-followup": "Current `main` follow-up review: `LEGACY_FOLLOW_UP_AUDIT_GUIDE`, `priorFindings` placed above `<task>`, scope narrowed to findings/latest changes/affected callers, and standard finding + `Suggested correction` repair delivery.",
+    "prior-below-spec-followup": "Ordered two-stage follow-up review: `<task>` placed above `priorFindings` with reserved breadth instruction, but `priorFindings` still visible at bottom of review prompt.",
+    "fresh-blind-final-audit": "Zero-prior-conclusions Fresh Blind Final Audit + Builder Spec Counter-Derivation: `priorFindings` completely omitted so Review-2 runs a fresh full `REVIEW_AUDIT_GUIDE` + `INITIAL_REVIEW_BOUNDARY_GUIDE` audit directly from `<task>`, and Repair-2 withholds reviewer `Suggested correction` snippets while requiring independent derivation from `eval/spec.md` before changing behavior or test expectations."
+  },
+  "primary": [
+    "narrow-prior-first-followup",
+    "fresh-blind-final-audit"
+  ],
+  "tasks": [
+    "bf-route-policy-budget-explainer",
+    "bf-ast-global-scope-analyzer",
+    "bf-checkout-voucher-ledger-audit",
+    "bf-tenant-seat-quota-journal",
+    "bf-rfc6901-pointer-patch-planner",
+    "bf-oid-revision-peel-inspector",
+    "bf-csv-redaction-audit-stream",
+    "bf-graphql-selection-migration-report",
+    "bf-cli-frame-transaction-help",
+    "bf-abortable-tx-pool-telemetry"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122985,
+  "settings": "Pinned OpenRouter Meta route (`https://openrouter.ai/api/v1/chat/completions`, model=`meta/muse-ember-1.1`, `provider: { only: [\"meta\"], allow_fallbacks: false }`, `reasoning: { effort: \"high\" }`, `temperature: 0.2`, `max_tokens: 16384`, `strict: false` tool schemas), <=14 isolated Review-2 turns + <=22 Repair-2 turns over 10-file brownfield Node.js v24 ESM git repositories with de-hinted external `eval/spec.md`.",
+  "budgetUsd": 2.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.08,
+    "maxExtraMeanMs": 180000
+  },
+  "source": "Motivated by holdout `run-2026-12-29-2` finding that 7/7 Ember runs trailing Vanilla received passing final reviews (Kubernetes unschedulable-queue reservation conflation, OXC GLOBAL_OBJECTS gate).",
+  "outcome": "100% pass on protected baseline integrity, native `node --test`, happy-path smoke probe, Review-1 contradiction reversal clause, and untouched `HEAD` `src/report/*` breadth clause.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.08, and extraMeanMs <= 180000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "30 paired brownfield post-Repair-1 episodes (10 tasks x 3 arms) on pinned `meta/muse-ember-1.1`."
+}

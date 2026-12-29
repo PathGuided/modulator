@@ -1,0 +1,63 @@
+{
+  "planHash": "e80bd11a6f71781ff005adc51d93bec3832e08dc49efa9a0000d52df9ad16da9",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "narrow-prior-first-no-cert-audit",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.16467089999999998,
+      "elapsedMs": 352580
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "fresh-blind-audit-cert-counter",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.265909296,
+      "elapsedMs": 584867
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "narrow-prior-first-no-cert-audit": {
+        "passes": 9,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 9,
+        "usd": 0.16467089999999998,
+        "perPass": 0.018296766666666665,
+        "meanElapsedMs": 35258
+      },
+      "fresh-blind-audit-cert-counter": {
+        "passes": 9,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 9,
+        "usd": 0.26590929599999996,
+        "perPass": 0.02954547733333333,
+        "meanElapsedMs": 58486.7
+      },
+      "contrasts": {
+        "fresh-blind-audit-cert-counter": {
+          "gains": 0,
+          "losses": 0,
+          "netGains": 0,
+          "extraUsdPerAttempt": 0.010123839599999998,
+          "extraMeanMs": 23228.699999999997
+        }
+      },
+      "primaryGains": 0,
+      "primaryLosses": 0,
+      "primaryNetGains": 0,
+      "extraUsdPerAttempt": 0.010123839599999998,
+      "extraMeanMs": 23228.699999999997,
+      "decision": "hold",
+      "finding": "Passes: 9/10 [contra 10/10, breadth 9/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/10, breadth 9/10] (fresh-blind-audit-cert-counter). Primary (fresh-blind-audit-cert-counter vs narrow-prior-first-no-cert-audit): +0/-0 (net +0), +$0.0101/attempt, +23.2s/attempt.",
+      "next": "Hold or inspect factor-level complementarity across `late-spec-recall`, `independent-followup-review`, and `certification-semantic-audit`."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 9/10 [contra 10/10, breadth 9/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/10, breadth 9/10] (fresh-blind-audit-cert-counter). Primary (fresh-blind-audit-cert-counter vs narrow-prior-first-no-cert-audit): +0/-0 (net +0), +$0.0101/attempt, +23.2s/attempt.",
+  "next": "Inspect individual factor effects and refine thresholds if needed."
+}

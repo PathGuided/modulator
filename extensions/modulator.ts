@@ -75,7 +75,7 @@ import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
-import { checkProtocolArtifact } from "../src/junior-protocol.mjs";
+import { checkProtocolArtifact, formatCertificationAuditBlock } from "../src/junior-protocol.mjs";
 import {
 	createRecordStore,
 	createTrustStore,
@@ -363,7 +363,12 @@ function userMessages(ctx: ExtensionContext, forQuote: boolean): string[] {
 }
 
 /** What the change was asked to do. Never shortened: a partial spec would read as the whole one. */
-function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext, pendingPrompt?: string): string {
+function buildReviewTask(
+	spec: AttachedSpec | null,
+	ctx: ExtensionContext,
+	pendingPrompt?: string,
+	certificationAuditBlock = "",
+): string {
 	const messages = userMessages(ctx, false);
 	// Pi records the triggering user message after before_agent_start returns.
 	if (pendingPrompt) messages.push(userMessageText(pendingPrompt, false));
@@ -373,6 +378,7 @@ function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext, pendi
 			"The user's messages in this session, oldest first. Later messages can change earlier ones, and some can be about other work.",
 			...messages.map((text) => `<user_message>\n${text}\n</user_message>`),
 		].join("\n"),
+		certificationAuditBlock || null,
 	].filter(Boolean).join("\n\n");
 }
 
@@ -593,6 +599,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// Requirements of the matrix recorded for the current build; a certification must cover them and their edge cases.
 		let v2MatrixIds: string[] = [];
 		let v2MatrixRows: any[] = [];
+		let v2LastCertification: any = null;
 		let previousReviewPasses = 0;
 		let v2Settings: ReturnType<typeof resolveSessionConfig> | null = null;
 		let v2BuildDisabledRules: string[] | undefined;
@@ -1065,6 +1072,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
 			const runReview = options.reviewRunner ?? ((params: any) => {
 				const buildThinking = pi.getThinkingLevel();
+				const certBlock = isGuardEnabled("certification-semantic-audit", {
+					model: modelLabel,
+					disabledRules: effectiveDisabledRules,
+				})
+					? formatCertificationAuditBlock(v2LastCertification, v2MatrixRows, ctx.cwd)
+					: "";
 				return runPiSubsessionReview({
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
@@ -1074,7 +1087,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
 							explicitThinking: reviewer?.thinking ?? null,
 						}).thinking,
-					stateDir, recordsDir, eventsDir, modelProfiles, task: buildReviewTask(activeSpec, ctx),
+					stateDir, recordsDir, eventsDir, modelProfiles, task: buildReviewTask(activeSpec, ctx, undefined, certBlock),
 				});
 			});
 			const reviewRunner = (params: any) => {
@@ -1350,6 +1363,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				secondLookRunner,
 				witness,
 				specVerifier,
+				getSpecPath: v2ReviewDepth > 0 ? null : () => activeSpec?.realPath ?? activeSpec?.path ?? null,
 				// The isolated reviewer of a build gets its context from that build.
 				reviewBrief: v2ReviewDepth > 0 ? null : () => buildReviewBrief({
 					cwd: ctx.cwd, specPath: activeSpec?.path, specFailed: Boolean(specError),
@@ -1642,6 +1656,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					let rows = "";
 					let matrixIds = v2MatrixIds;
 					let matrixRows = v2MatrixRows;
+					let certification = v2LastCertification;
 					if (params.kind !== "plan") {
 						const evidence = v2Controller?.getState?.()?.verificationEvidence;
 						const check = checkProtocolArtifact(
@@ -1668,8 +1683,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						text = JSON.stringify(check.value, null, 2);
 						rows = ` (${check.requirementIds.length} requirements)`;
 						if (params.kind === "matrix") {
+							certification = null;
 							matrixIds = check.requirementIds;
 							matrixRows = Array.isArray(check.value?.requirements) ? check.value.requirements : [];
+						}
+						if (params.kind === "certification") {
+							certification = check.value;
 						}
 					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
@@ -1682,6 +1701,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					writeFileSync(outPath, `${text}\n`, { flag: "wx", mode: 0o600 });
 					v2MatrixIds = matrixIds;
 					v2MatrixRows = matrixRows;
+					v2LastCertification = certification;
 					return {
 						content: [
 							{
@@ -1810,6 +1830,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const fixed = result.reportedFixes ?? [];
 					v2MatrixIds = [];
 					v2MatrixRows = [];
+					v2LastCertification = null;
 					return {
 						content: [{
 							type: "text",
@@ -2039,6 +2060,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			previousReviewPasses = 0;
 			v2MatrixIds = [];
 			v2MatrixRows = [];
+			v2LastCertification = null;
 			v2RecordsWarned = false;
 			lastCtx = ctx;
 			const rawEngine = readTextFlag(pi, "modulator-engine").toLowerCase();
@@ -2167,6 +2189,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2FinishAccepted = false;
 					v2MatrixIds = [];
 					v2MatrixRows = [];
+					v2LastCertification = null;
 					await v2Controller?.onInput({ text }, ctx);
 					if (v2BuildDisabledRules) refreshV2ExplainForModel(ctx);
 					syncRoleThinking(ctx);
@@ -2650,6 +2673,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					if (!rawSpecPath) {
 						v2MatrixIds = [];
 						v2MatrixRows = [];
+						v2LastCertification = null;
 						activeSpec = null;
 						specError = null;
 						if (engineKind === "v1") rebuildV1Session(ctx);
@@ -2661,6 +2685,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					if (ok && activeSpec) {
 						v2MatrixIds = [];
 						v2MatrixRows = [];
+						v2LastCertification = null;
 						if (engineKind === "v1") rebuildV1Session(ctx);
 						else showStatus(ctx);
 						const warnNote = activeSpec.warnings?.length
@@ -2684,10 +2709,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						if (await loadSpecFile(ctx, rest.join(" "))) {
 							v2MatrixIds = [];
 							v2MatrixRows = [];
+							v2LastCertification = null;
 						}
 					} else if (verb === "build") {
 						v2MatrixIds = [];
 						v2MatrixRows = [];
+						v2LastCertification = null;
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;
