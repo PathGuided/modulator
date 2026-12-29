@@ -1567,6 +1567,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.registerTool({
 			name: "modulator_artifact",
+			executionMode: "sequential",
 			label: "Modulator Artifact",
 			description:
 				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout. An invalid matrix or certification returns an error that says what to fix.",
@@ -1681,6 +1682,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.registerTool({
 			name: "modulator_complete_build",
+			executionMode: "sequential",
 			label: "Complete Build",
 			description:
 				"Submit Done-Done build completion summary and executed verification commands. Evaluates configured build completion gates (at most one refusal per unresolved state) and ends the run cleanly on acceptance.",
