@@ -124,6 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reviews now credit a caller read to the original reminder. Intervening searches no longer reset its deadline or cause an extra miss when the review finishes.
 - Pi now asks for affected tests again when a shell command rewrites a previously edited source file. A passing test after the rewrite counts even in the same command.
 - Pi certification now requires a passing check after the last file edit it detects in a shell command, even when the edit and check share one command.
+- In Pi, certification and build completion now wait for earlier checks in the same batch. A passing test no longer needs to be repeated just because it ran alongside the request.
 - The scorecard now averages response times only for delivered actions. For a finish refusal, it counts turns from the refusal even when the original reminder was suppressed.
 - The pytest finish check now rejects filtered runs such as `PYTEST_ADDOPTS="-k fast" pytest`, just as it rejects `pytest -k fast`.
 - `modulator summary` no longer counts a successful call in the same batch as a later fix for a failed edit or missing path.

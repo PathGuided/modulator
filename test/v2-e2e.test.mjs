@@ -2806,14 +2806,16 @@ test('a reverted repair after a finish check fails leaves the original finding o
   assert.equal(reviewers.reviews().length, 1);
 });
 
-// node --test --test-name-pattern='reserves review' test/v2-e2e.test.mjs
-test('v2 build reserves review until the affected test has run', async t => {
-  const ws = makeTempGitRepo({
-    'test/routes.test.mjs': `import test from 'node:test';
+const metricsRouteTest = `import test from 'node:test';
 import assert from 'node:assert/strict';
 import { routes } from '../src/routes.mjs';
 test('registers metrics', () => assert(routes.includes('/metrics')));
-`,
+`;
+
+// node --test --test-name-pattern='reserves review' test/v2-e2e.test.mjs
+test('v2 build reserves review until the affected test has run', async t => {
+  const ws = makeTempGitRepo({
+    'test/routes.test.mjs': metricsRouteTest,
     'test/other.test.mjs': "import test from 'node:test';\ntest('unrelated', () => {});\n",
   });
   t.after(ws.cleanup);
@@ -2845,6 +2847,28 @@ test('registers metrics', () => assert(routes.includes('/metrics')));
   assert.equal(retry.isError, true, retry.firstText);
   assert.equal(retry.details.reviewResult?.verdict, 'needs-fix');
   assert.match(retry.firstText, /The route has no handler/);
+});
+
+// node --test --test-name-pattern='completion waits for' test/v2-e2e.test.mjs
+test('v2 build completion waits for the affected test earlier in the same batch', async t => {
+  const ws = makeTempGitRepo({ 'test/routes.test.mjs': metricsRouteTest });
+  t.after(ws.cleanup);
+  const command = 'node --test test/routes.test.mjs';
+  const run = await runV2PiSession({
+    workspace: ws, env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true },
+    prompts: ['Add a /metrics route'],
+    responses: [
+      addRoute,
+      callTools(
+        ['bash', { command }],
+        ['modulator_complete_build', { summary: 'Added metrics route', tests_run: [command] }],
+      ),
+      finishReply,
+    ],
+  });
+  const [, check, finish] = run.toolResults;
+  assert.equal(check.isError, false, check.firstText);
+  assert.equal(finish.details.ok, true, finish.firstText);
 });
 
 // node --test --test-name-pattern='second look' test/v2-e2e.test.mjs
@@ -3265,10 +3289,11 @@ test('v2 evidence-linked certification rejects unverified matrix edge cases and 
       })], { stopReason: 'toolUse' }),
       // 3) Test exists on disk now, but no passing test ran after the edit -> rejected.
       submit('certification', certPayload('defensively clones caller slice')),
-      // Re-run tests so the new test actually passes.
-      shell(check),
-      // 4) Real test file + real test name + passing post-edit test run -> accepted!
-      submit('certification', certPayload('defensively clones caller slice')),
+      // 4) Certification can use a passing post-edit check from the same batch.
+      callTools(
+        ['bash', { command: check }],
+        ['modulator_artifact', { kind: 'certification', payload: certPayload('defensively clones caller slice') }],
+      ),
       shell(append('mutates original array')),
       submit('certification', certPayload('mutates original array')),
       shell(`${check} && ${append('mutates saved array')}`),
