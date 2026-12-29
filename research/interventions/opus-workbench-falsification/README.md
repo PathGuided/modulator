@@ -26,7 +26,7 @@ Across six pre-registered prospective trials (**284 live multi-turn episodes**, 
 - **Trial 2 ([`ember-hard-workhorse-translated`](trials/ember-hard-workhorse-translated/plan.json)):** 50 Ember 1.1 episodes on 10 harder multi-subsystem repositories comparing `stock-vanilla`, direct Turn-0 replication (`opus-direct-turn0`), and three workhorse translations (`mirror-falsifier-advisory`, `workbench-probe-gate`, `pure-finish-probe-gate`).
 - **Trial 3 ([`compaction-workbench-bridge`](trials/compaction-workbench-bridge/plan.json)):** 60 compacted multi-turn episodes (controlled turn-7 context compaction, $\le 24$ turns) across **Meta Muse Ember 1.1** and **Official DeepSeek Flash** comparing `stock-compacted`, `workbench-compaction-bridge`, and `workbench-compaction-and-falsifier`.
 - **Trial 4 ([`ember-compaction-workbench-replication`](trials/ember-compaction-workbench-replication/plan.json)):** 40 fresh Ember 1.1 episodes (2 independent repeats $\times$ 10 hard tasks $\times$ 2 arms) replicating Trial 3's primary comparison (`stock-compacted` vs. `workbench-compaction-and-falsifier`).
-- **Trial 5 ([`polyglot-workbench-compaction`](trials/polyglot-workbench-compaction/plan.json)):** 54 compacted multi-turn episodes across 9 polyglot repositories (**3 Python `unittest`, 3 Go `-race`, 3 Rust Cargo**, offline with zero external dependencies) on **Meta Muse Ember 1.1** and **Official DeepSeek Flash**, comparing `stock-compacted`, `workbench-compaction-bridge`, and `workbench-compaction-and-falsifier`.
+- **Trial 5 ([`polyglot-workbench-compaction`](trials/polyglot-workbench-compaction/plan.json)):** 54 compacted multi-turn episodes across 9 polyglot repositories (**3 Python `unittest`, 3 Go (2 with `-race`), 3 Rust Cargo**, offline with zero external dependencies) on **Meta Muse Ember 1.1** and **Official DeepSeek Flash**, comparing `stock-compacted`, `workbench-compaction-bridge`, and `workbench-compaction-and-falsifier`.
 - **Trial 6 ([`hy41-flash-compaction-workbench`](trials/hy41-flash-compaction-workbench/plan.json)):** 30 compacted multi-turn episodes on **Tencent HY4.1 Flash** (`tencent/hy4.1-flash`, OpenRouter pin `tencent/fp8`, profiled as `vacuous_runner` + `heavy_marathoner` + `skeptical`) across the 10 hard multi-subsystem repositories comparing `stock-compacted`, `workbench-compaction-bridge`, and `workbench-compaction-and-falsifier`.
 - **What stays fixed within every trial:** Identical git repositories, protected baseline tests, tool schemas (`list_files`, `read_file`, `grep_files`, `edit_file`, `write_file`, `run_shell`, `finish`), pinned routes (`meta` and `tencent/fp8` on OpenRouter with `allow_fallbacks: false` and `strict` disabled; Official DeepSeek API `https://api.deepseek.com` with `reasoning_content` preserved), `reasoning effort = high`, `temperature = 0.2`, `max_tokens = 32768`, and arm-blind independent hidden multi-probe grading (`evaluator.mjs`).
 
@@ -36,7 +36,9 @@ Across six pre-registered prospective trials (**284 live multi-turn episodes**, 
 
 A pass means the final repository met the grading criteria, even if the episode reached the turn limit without a finish. Completion uses the runner’s `finished` flag. The limit was 20 turns in Trials 1–2 and 24 in Trials 3–6.
 
-Workbench use means a recorded file or a shell command referencing the workbench. Failed commands include any such command with a nonzero exit. “Edited after failure” counts episodes with a subsequent `edit_file` or `write_file` under `src/`. These events alone cannot establish that a bug was found or fixed. File categories use filename heuristics. “Other” includes all files outside the script and Markdown journal patterns, including 1,026 Git metadata files among the 1,108 in Trial 3’s Ember bridge arm.
+Workbench use means a recorded file or a shell command referencing the workbench. Failed commands include any such command with a nonzero exit. “Edited after failure” counts episodes with a subsequent `edit_file` or `write_file` to a source file. Trials 1–4 tracked paths under `src/`. Trials 5–6 used source extensions anywhere in the repository and excluded common test paths. These events alone cannot establish that a bug was found or fixed. File categories use filename heuristics. “Other” includes all files outside the script and Markdown journal patterns, including 1,026 Git metadata files among the 1,108 in Trial 3’s Ember bridge arm.
+
+The analysis counts failed hidden checks from `oracleOk` independently of workspace test results and completion. A single episode can fail both checks. The runner records `unfinished_turn_cap` for an unfinished failed build even when the oracle identified a specific defect.
 
 ### Trial 1: Direct Replication & Adoption Screen on Ember (`50` episodes, `$0.6358`)
 
@@ -85,7 +87,7 @@ Workbench use means a recorded file or a shell command referencing the workbench
 
 Both Trial 4 treatment losses reached the turn cap. Repeat 1 on `hard-reactive-signal-graph` recorded a failed workbench command followed by source edits. Repeat 2 on `hard-glob-gitignore-matcher` recorded no failed workbench commands. The replication alone was a **hold** (+3/−2, below the required three net gains). Pooling the same ten tasks across three repeats is descriptive.
 
-### Trial 5: Polyglot Compaction Validation — Python, Go (`-race`), Rust Cargo (`54` episodes, `$1.4755`)
+### Trial 5: Polyglot Compaction Validation — Python, Go, Rust Cargo (`54` episodes, `$1.4755`)
 
 | Model | Arm | Pass | Finished Passes / Unfinished | Mean Turns | Spend | `$WORKBENCH` Used | Post-Compact Commands | Exec / Other / Prose | Edited After Failure | Decision |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -96,29 +98,35 @@ Both Trial 4 treatment losses reached the turn cap. Repeat 1 on `hard-reactive-s
 | **DeepSeek Flash** (`official`) | `workbench-compaction-bridge` | `8/9` | `3/9` (`6` cap) | `22.8` | `$0.3977` | `9/9` | `35` | `12 / 465 / 0` | `2/9` | — |
 | **DeepSeek Flash** (`official`) | `workbench-compaction-and-falsifier` | `8/9` | `4/9` (`5` cap) | `23.0` | `$0.4219` | `9/9` | `50` | `18 / 8 / 0` | `1/9` | `retire` (`+0/-1`, ceiling) |
 
-**Trial 5 findings.** Both models saturated `stock-compacted` at `9/9` on the new polyglot tasks, leaving zero headroom for gains. Zero episodes failed a hidden oracle (`0/54`); all three non-passes reached the 24-turn cap (`go-diff-patch-applier` on Ember falsifier and DeepSeek bridge; `go-rate-limiter-sharded` on DeepSeek falsifier). On Ember, `workbench-compaction-bridge` (without the blocking finish hold) matched `9/9` with `0` unfinished runs (`9/9` finished vs. `8/9` on stock), fewer mean turns (`15.0` vs. `15.8`), and matching cost (`$0.0996` vs. `$0.0993`). On DeepSeek (`thorough_verifier`), extra workbench probes added `+2.8` to `+3.0` turns per episode on tasks it already solved, reinforcing trait-conditioning the falsifier off for `thorough_verifier` models and keeping the production runtime non-blocking (no finish hold).
+The plan called for Go race detection. The limiter and circuit breaker graders ran `go test -race`. The patch grader ran plain `go test`.
+
+**Trial 5 findings.** Both models saturated `stock-compacted` at `9/9` on the new polyglot tasks, leaving zero headroom for gains. All three failed episodes reached the 24-turn cap. On `go-diff-patch-applier`, the DeepSeek bridge passed the workspace suite but failed the hidden check for a mismatched hunk. The other two failures (Ember falsifier on the patch task and DeepSeek falsifier on `go-rate-limiter-sharded`) passed the oracle and failed workspace tests. On Ember, `workbench-compaction-bridge` (without the blocking finish hold) matched `9/9` with `0` unfinished runs (`9/9` finished vs. `8/9` on stock), fewer mean turns (`15.0` vs. `15.8`), and matching cost (`$0.0996` vs. `$0.0993`). On DeepSeek (`thorough_verifier`), the bridge and falsifier arms averaged 2.8 and 3.0 more turns per episode than stock, respectively. Each passed eight of nine tasks.
 
 ### Trial 6: Cross-Model Transfer on Tencent HY4.1 Flash (`30` episodes, `$0.1689`)
 
 | Model | Arm | Pass | Paired vs. Stock | Workspace Tests OK | Finished Passes / Unfinished | Spend | Cost / Pass | Mean Time | `$WORKBENCH` Used | Post-Compact Commands | Exec / Other / Prose | Edited After Failure | Decision |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **HY4.1 Flash** (`tencent/fp8`) | `stock-compacted` | `3/10` | — | `7/10` | `0/10` (`10` cap) | `$0.0569` | `$0.0190` | `232.8s` | `0/10` | `0` | `0 / 0 / 0` | `0/10` | — |
-| **HY4.1 Flash** (`tencent/fp8`) | `workbench-compaction-bridge` | `5/10` | `+3 / -1` | `9/10` | `0/10` (`10` cap) | **`$0.0528`** | `$0.0106` (`-44%`) | **`211.3s`** | `10/10` | `40` | `20 / 0 / 0` | `7/10` | — |
+| **HY4.1 Flash** (`tencent/fp8`) | `workbench-compaction-bridge` | `5/10` | `+4 / -2` | `9/10` | `0/10` (`10` cap) | **`$0.0528`** | `$0.0106` (`-44%`) | **`211.3s`** | `10/10` | `40` | `20 / 0 / 0` | `7/10` | — |
 | **HY4.1 Flash** (`tencent/fp8`) | `workbench-compaction-and-falsifier` | **`8/10`** | **`+5 / -0`** | **`10/10`** | `1/10` (`9` cap) | `$0.0593` | **`$0.0074` (`-61%`)** | `251.0s` | `10/10` | `40` | `15 / 75 / 0` | `4/10` | **`advance`** |
 
-**Trial 6 decision — advance (`+5/-0`, exact two-sided McNemar $p = 0.0625$).** On the 10 non-saturated hard compaction tasks, Tencent HY4.1 Flash (`vacuous_runner`, `heavy_marathoner`, `stale_code_cache`) improved monotonically from `3/10` (`stock-compacted`) to `5/10` (`workbench-compaction-bridge`, cheaper and faster than stock) to `8/10` (`workbench-compaction-and-falsifier`, `+5/-0`, zero regressions, `-61%` cost/pass, `10/10` workspace tests passing).
+The bridge gained four tasks and lost two against stock (`hard-template-engine` and `hard-job-dag-scheduler`). Its two losses exceed the plan’s one-loss limit. The decision below applies to the primary comparison of the falsifier arm with stock.
 
-**Completion caveat on Trial 6.** Because HY4.1 Flash is a `heavy_marathoner` (typically issuing one tool call per turn), `10/10` stock, `10/10` bridge, and `9/10` falsifier episodes reached the 24-turn limit without calling `finish` (1/10 falsifier episodes called `finish` at turn 21 and passed). All reported passes reflect final repository grading against the protected baseline, workspace test suite, and independent hidden oracle; replication under a higher turn cap remains useful follow-up work.
+**Trial 6 decision — advance (`+5/-0`, exact two-sided McNemar $p = 0.0625$).** On the 10 non-saturated hard compaction tasks, Tencent HY4.1 Flash (`vacuous_runner`, `heavy_marathoner`, `skeptical`) improved monotonically from `3/10` (`stock-compacted`) to `5/10` (`workbench-compaction-bridge`, cheaper and faster than stock) to `8/10` (`workbench-compaction-and-falsifier`, `+5/-0`, zero regressions, `-61%` cost/pass, `10/10` workspace tests passing).
+
+**Completion caveat on Trial 6.** `10/10` stock, `10/10` bridge, and `9/10` falsifier episodes reached the 24-turn limit without calling `finish` (1/10 falsifier episodes called `finish` at turn 21 and passed). All reported passes reflect final repository grading against the protected baseline, workspace test suite, and independent hidden oracle. Replication under a higher turn cap remains useful follow-up work.
 
 ---
 
 ## Limitations & Runtime Promotion Guidance
 
-- **Where this wins:** Long-horizon and compacted builds on `happy_path_prolific` models (**Ember 1.1**: pooled `23/30 -> 27/30`, `+6/-2`, `-9%` cost/pass) and `vacuous_runner` / `heavy_marathoner` models (**Tencent HY4.1 Flash**: `3/10 -> 8/10`, `+5/-0`, `-61%` cost/pass), where external executable/empirical working memory (`$WORKBENCH`) + `$0-LLM` compaction manifest + non-blocking diff/inventory mirror lifts final repository accuracy without upfront prose bloat.
+- **Where this wins:** Long-horizon and compacted builds on `happy_path_prolific` models (**Ember 1.1**: pooled `23/30 -> 27/30`, `+6/-2`, `-9%` cost/pass) and `vacuous_runner` / `heavy_marathoner` models (**Tencent HY4.1 Flash**: `3/10 -> 8/10`, `+5/-0`, `-61%` cost/pass), comparing the combined workbench and falsifier arm with stock. These trials do not isolate the contribution of each component.
 - **Where caution is needed:**
   1. **Never use long Turn-0 workflow prose** (`opus-direct-turn0` regressed Ember in Trial 2 at `+29%` tokens). Keep Start/Turn-0 workbench introduction to one neutral sentence.
-  2. **Avoid blocking finish holds on turn-capped or `thorough_verifier` builds:** Trial 5 showed every non-pass across 54 polyglot episodes was a turn-24 cap (zero hidden-oracle failures), and DeepSeek (`thorough_verifier`) spent `+2.8` to `+3.0` extra turns when prompted for extra workbench probes. Keep `workbench-compaction-bridge` trait-conditioned to `happy_path_prolific` and `vacuous_runner`, and non-blocking.
+  2. **Finish holds:** No finish hold fired in Trials 5 or 6. These trials cannot establish how blocking would affect completion. The extra turns and lower pass counts on DeepSeek in Trial 5 warrant caution for `thorough_verifier` models.
   3. **Respect turn/time budgets:** Most HY4.1 Flash episodes and both Trial 4 Ember treatment losses reached the 24-turn cap. The effect of a longer turn budget on HY4.1 Flash remains untested.
+
+The declaration matcher in the submitted collection code missed JavaScript exports and Rust public declarations with a space before the name. The offline helper now recognizes them. The recorded episodes and grades remain unchanged.
 
 ## Offline Reproduction & Verification
 

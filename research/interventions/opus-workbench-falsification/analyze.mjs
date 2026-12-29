@@ -44,7 +44,8 @@ export function analyzeTrial(trialId, { write = false } = {}) {
         meanTurns: rows.reduce((s, r) => s + (r.turnsUsed ?? 0), 0) / rows.length,
         meanElapsedMs: elapsedMs / rows.length,
         workspaceTestsOkCount: rows.filter((r) => r.workspaceTestsOk).length,
-        hiddenOracleFailedCount: rows.filter((r) => r.failureKind === 'hidden_oracle_failed').length,
+        // An unfinished episode can fail either or both checks under a single turn-cap label.
+        hiddenOracleFailedCount: rows.filter((r) => r.oracleOk === false).length,
         unfinishedCount: rows.filter((r) => !r.finished).length,
         finishedPasses: rows.filter((r) => r.finished && r.mark === 'P').length,
         diffInspections: rows.reduce((s, r) => s + (r.telemetry?.diffInspections ?? 0), 0),

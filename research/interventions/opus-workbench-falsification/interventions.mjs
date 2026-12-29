@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 
-const RE_EXPORT_SYM = /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let)|pub\s+(?:async\s+)?(?:fn|struct|enum)|func\s+(?:\([^)]*\)\s+)?|def\s+|class\s+)([A-Za-z_$][\w$]*)/;
+const RE_EXPORT_SYM = /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let)\s+|pub\s+(?:async\s+)?(?:fn|struct|enum)\s+|func\s+(?:\([^)]*\)\s+)?|def\s+|class\s+)([A-Za-z_$][\w$]*)/;
 const RE_DIFF_FILE = /^\+\+\+\s+b\/(.+)$/;
 
 /**
