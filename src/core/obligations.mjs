@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { canonicalJson, commandMatch, validateRecord } from '../contracts/index.mjs';
+import { gitPath } from '../detectors/helpers.mjs';
 import { exitCodeProves } from '../shell-command.mjs';
 import {
   boundedId,
@@ -61,6 +62,14 @@ function updateLinkedRecords(obligation, recordStore, saveRecord, mutator) {
   }
 }
 
+// edit_succeeded checks one file, even when the reminder cooldown covers the whole rule.
+export function editMismatchKey(rule, event) {
+  if (rule.if_ignored || !event.path) return null;
+  if (rule.when.detector !== 'edit_did_not_match' || rule.expect.detector !== 'edit_succeeded') return null;
+  const target = gitPath(event);
+  return target ? `${rule.id} ${target}` : null;
+}
+
 /**
  * Open or reset an obligation whenever its rule trigger matches — even if cooldown,
  * session limit, or a message cap suppresses the `tell`.
@@ -84,7 +93,9 @@ export function armOrResetObligation({
   if (!rule.expect) return null;
 
   const excerptSha = event.observations?.file_excerpts?.find((file) => file.path === event.path)?.content_sha256;
-  const key = detectorOrigin?.check ? `${rule.id} ${detectorOrigin.check}` : rule.id;
+  const key = detectorOrigin?.check
+    ? `${rule.id} ${detectorOrigin.check}`
+    : editMismatchKey(rule, event) ?? rule.id;
   const prev = obligationsMap.get(key);
   if (prev) {
     // Remember any prior revision hash so stale test results from before this edit cannot pass.

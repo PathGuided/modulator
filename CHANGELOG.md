@@ -122,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The scorecard now counts one response when a reviewer reassesses findings and keeps enough blockers to trigger the same triage rule again.
 - Pi now counts passing Node tests when a shell command saves the exit status, shows the end of an external log and exits with the saved status.
 - Pi reviews keep blocking findings that describe a computed return value or a call that never happens. Previously, the absence of the quoted text in the file could turn a rejection into a pass.
+- When edits to different files fail in one batch, `modulator summary` now counts a successful retry of the edit that triggered the delivered reminder.
 - `modulator summary` now counts a successful retry when cooldown hides a second edit mismatch on the same file. The original reminder keeps its deadline.
 - Native edit reminders keep their original deadline when a cooldown or session limit suppresses a repeat. A later edit now counts from the last delivered reminder.
 - Batch reminders keep their original response deadline when a cooldown or session limit suppresses a repeat. The delivered reminder now gets credit for a later batch or records a miss.

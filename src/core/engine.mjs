@@ -21,7 +21,6 @@ import {
   validateRulePacksForActivation,
 } from '../contracts/index.mjs';
 import { META_UV_EXPLICIT_POLICY_TELL, resolveFamilyPolicy } from '../config/family-policy.mjs';
-import { gitPath } from '../detectors/helpers.mjs';
 import { profileRules } from './model-profiles.mjs';
 import { timingRules, resolveYokedMessages } from './timing.mjs';
 import { checkMicroPlan, microArm } from './micro.mjs';
@@ -34,6 +33,7 @@ import {
 import {
   adoptObligations,
   armOrResetObligation,
+  editMismatchKey,
   evaluateObligationsForEvent,
   finalizeObligationsOnFinish,
   getUnresolvedFinishObligations,
@@ -449,14 +449,12 @@ export function createEngine({
         Object.hasOwn(rule.do, 'refuse') && rule.when.detector === 'blocking_findings_over' &&
         rule.expect.detector === 'findings_reassessed') return false;
     // A suppressed repeat must not move the open reminder's deadline.
-    const open = obligations.get(rule.id);
+    const editKey = editMismatchKey(rule, event);
+    const open = obligations.get(editKey ?? rule.id);
     if ((reason === 'cooldown' || reason === 'session_limit') && !rule.if_ignored && open?.cleared === false) {
       if (rule.when.detector === 'single_call_streak' && rule.expect.detector === 'batched_turn') return false;
       if (rule.when.detector === 'shell_rewrote_source' && rule.expect.detector === 'native_edit') return false;
-      if (reason === 'cooldown' && rule.when.detector === 'edit_did_not_match' && rule.expect.detector === 'edit_succeeded') {
-        const target = gitPath(open.origin);
-        if (open.origin.path && event.path && target && target === gitPath(event)) return false;
-      }
+      if (reason === 'cooldown' && editKey) return false;
     }
     // Missing text suppresses only the message. The rule still matched.
     if (reason === 'facts_unavailable') return true;
