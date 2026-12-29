@@ -525,6 +525,7 @@ export function createPiHookController({
   onDecision = null, // (event, decision), before anything is delivered.
   onOutcomes = null, // (outcomes)
   onToolResultActivity = null, // (outcomes, tool with a built-in note or null), after handing off the result or steer.
+  onFirstFinishAttempt = null, // ({ cwd, baseSha, turn, leafId }) before the build's first finish evaluation.
   onFinishResult = null,
   onExtraCheck = null, // (name, result) after a second look, witness check or witness replay, also if it was skipped.
   onUserSteer = null,
@@ -607,6 +608,7 @@ export function createPiHookController({
   let finalMessage = null; // The last assistant message. Settling does not receive it.
   let verdictRefused = false; // The completion tool refused a verdict and has not accepted one since.
   let askedForFindingDetails = false;
+  let firstBuildFinishCaptured = false;
   let settleContinued = false; // Settling already asked for one more reply in this run.
   const reviewSkipsTold = new Set();
   let unresolvedTold = null; // The unresolved checks of the last finish, if the user was warned.
@@ -1952,6 +1954,19 @@ export function createPiHookController({
   }
 
   async function onFinishAttempt(event = {}, ctx = {}) {
+    if (role === 'build' && !firstBuildFinishCaptured && adapter.getMode() !== 'off') {
+      firstBuildFinishCaptured = true;
+      try {
+        onFirstFinishAttempt?.({
+          cwd: sessionCwd,
+          baseSha: buildStart?.head ?? null,
+          turn,
+          leafId: ctx?.sessionManager?.getLeafId?.() ?? null,
+        });
+      } catch {
+        // A study snapshot error must not break build completion.
+      }
+    }
     const result = await finishWithReviewScope(event, ctx);
     if (event.verdict) verdictRefused = result.refused;
     onFinishResult?.(result);

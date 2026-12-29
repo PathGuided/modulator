@@ -980,6 +980,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				includeFailedTeamPacks: true,
 			});
 			if (candidatePack) rmSync(candidatePack, { force: true });
+			const study = piStudyOptions({ stateDir, cwd: ctx.cwd, env });
+			const budgets = structuredClone(discovered.config?.budgets ?? {});
+			const baseAllowReviewCalls = v2AllowReviewCalls &&
+				(budgets?.retries?.max_review_passes_per_session ?? 1) > 0 &&
+				(budgets?.retries?.max_review_depth ?? 1) > 0;
+			const studyPreset = study
+				? study.applyPreset({
+					packs: discovered.packs,
+					disabledRules: settings.disabledRules,
+					allowReviewCalls: baseAllowReviewCalls,
+				})
+				: { disabledRules: settings.disabledRules, allowReviewCalls: baseAllowReviewCalls };
+			const effectiveDisabledRules = studyPreset.disabledRules;
 			const repairPackDigest = reserveRepairReview(discovered.packs);
 			v2Discovery = discovered;
 
@@ -995,7 +1008,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				return runPiSubsessionReview({
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
-					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}),
+					...params, disabledRules: effectiveDisabledRules, ...(reviewer ? { model: reviewer.model } : {}),
 					createReviewShell: reviewShellEnabled() ? createReviewShell : undefined,
 					thinkingForModel: (model: ExtensionContext["model"]) =>
 						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
@@ -1027,7 +1040,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				pi.appendEntry(SECOND_LOOK_ENTRY);
 				warnSameModel("second look", secondLookModel, buildModel);
 				return runPiSecondLook({
-					...piHost(), ...params, disabledRules: settings.disabledRules, model: secondLookModel, thinking: pi.getThinkingLevel(),
+					...piHost(), ...params, disabledRules: effectiveDisabledRules, model: secondLookModel, thinking: pi.getThinkingLevel(),
 					spec: activeSpec?.markdown ?? null, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
@@ -1076,8 +1089,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				trustStore: v2TrustStore,
 				repoPath: ctx.cwd,
 				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
-				disabledRules: settings.disabledRules,
-				disabledRulesSource: settings.disabledRulesSource,
+				disabledRules: effectiveDisabledRules,
+				disabledRulesSource: (id: string) =>
+					settings.disabledRules.includes(id) ? settings.disabledRulesSource(id) : "study preset",
 				model: modelLabel,
 				repoBudgets: discovered.config?.budgets ?? null,
 				sessionId,
@@ -1143,12 +1157,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				throw new Error(allErrors.join("; ") || "Pack activation failed");
 			}
 
-			const budgets = structuredClone(resolution.effectiveBudgets.effective);
+			const effectiveBudgets = structuredClone(resolution.effectiveBudgets.effective);
 			// A configured limit of zero turns reviews off. Read it before subtracting used passes.
-			const allowReviewCalls = v2AllowReviewCalls &&
-				budgets.retries.max_review_passes_per_session > 0 && budgets.retries.max_review_depth > 0;
-			budgets.retries.max_review_passes_per_session = Math.max(
-				0, budgets.retries.max_review_passes_per_session - previousReviewPasses,
+			const allowReviewCalls = studyPreset.allowReviewCalls && v2AllowReviewCalls &&
+				effectiveBudgets.retries.max_review_passes_per_session > 0 && effectiveBudgets.retries.max_review_depth > 0;
+			effectiveBudgets.retries.max_review_passes_per_session = Math.max(
+				0, effectiveBudgets.retries.max_review_passes_per_session - previousReviewPasses,
 			);
 			v2Adapter = createPiAdapter({
 				cwd: ctx.cwd,
@@ -1158,7 +1172,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				allowReviewCalls,
 				reviewRunner,
 				hasPriorReview: previousReviewPasses > 0,
-				budgets,
+				budgets: effectiveBudgets,
 				storedOutputs: v2StoredOutputs,
 				attachedSpec: () => activeSpec,
 				...(options.clock ? { clock: options.clock } : {}),
@@ -1168,11 +1182,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			// that activation while retaining the Pi session ID for export.
 			const activation = randomUUID();
 			const store = v2RecordStore;
-			const study = piStudyOptions({ stateDir, cwd: ctx.cwd, env });
 			v2Engine = createEngine({
 				modelProfiles: study ? [] : modelProfiles,
 				...enginePackOptions(discovered, resolution),
-				disabledRules: settings.disabledRules,
+				disabledRules: effectiveDisabledRules,
 				...study?.engine,
 				registry: v2Registry,
 				capabilities: v2Adapter.getCapabilities(),
@@ -1205,7 +1218,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 				adapter: v2Adapter,
 				engine: v2Engine,
-				disabledRules: settings.disabledRules,
+				disabledRules: effectiveDisabledRules,
 				cwd: ctx.cwd,
 				role: v2Role,
 				mode: v2Mode,
