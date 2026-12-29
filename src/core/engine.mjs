@@ -436,13 +436,17 @@ export function createEngine({
     };
   }
 
-  function shouldArmExpectation(rule, status, reason) {
+  function shouldArmExpectation(rule, status, reason, obligations) {
     if (status === 'selected') return true;
     if (Object.hasOwn(rule.do, 'review')) return false;
     // The call threshold stays met even on the read that answers the one-time
     // caller reminder. Keep its original deadline and leave finish gates alone.
     if (reason === 'session_limit' && rule.limit?.per_session === 1 && !rule.if_ignored &&
         rule.when.detector === 'calls_made' && rule.expect.detector === 'read_outside_diff') return false;
+    // A suppressed repeat during the same streak must keep the original batch deadline.
+    if ((reason === 'cooldown' || reason === 'session_limit') && !rule.if_ignored &&
+        rule.when.detector === 'single_call_streak' && rule.expect.detector === 'batched_turn' &&
+        obligations.get(rule.id)?.cleared === false) return false;
     // Missing text suppresses only the message. The rule still matched.
     if (reason === 'facts_unavailable') return true;
     return conflictResolution.message_cap_exempts_obligation_arming !== false &&
@@ -718,7 +722,7 @@ export function createEngine({
 
       const recordId = boundedId('obs', event.session_id, ++observerRecordCounter);
       let armedObligation = null;
-      if (rule.expect && shouldArmExpectation(rule, decisionStatus, suppressionReason)) {
+      if (rule.expect && shouldArmExpectation(rule, decisionStatus, suppressionReason, session.observerObligations)) {
         armedObligation = armOrResetObligation({
           session,
           obligationsMap: session.observerObligations,
@@ -1054,7 +1058,7 @@ export function createEngine({
         let obligation = cand.obligation ?? null;
         if (obligation) {
           linkRecordToObligation(obligation, recordId);
-        } else if (rule.expect && shouldArmExpectation(rule, item.status, item.suppression_reason)) {
+        } else if (rule.expect && shouldArmExpectation(rule, item.status, item.suppression_reason, session.obligations)) {
           obligation = armOrResetObligation({
             session,
             obligationsMap: session.obligations,

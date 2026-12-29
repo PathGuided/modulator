@@ -1250,6 +1250,45 @@ describe('Evidence and finish decisions across events', () => {
     assert.equal(saved.length, count);
   });
 
+  function batchReminders(perSession) {
+    const capabilities = createStubAdapterCapabilities();
+    const adapter = createStubAdapter({ capabilities });
+    const engine = create([{
+      id: 'batch-calls',
+      when: { event: 'tool_result', detector: 'single_call_streak', params: { min: 4 } },
+      do: { tell: 'Batch independent calls.' },
+      expect: { detector: 'batched_turn', within_turns: 3 },
+      limit: { cooldown_turns: 6, per_session: perSession },
+    }], { capabilities, registry: createDefaultRegistry() });
+    const turn = (seq, count = 1) => runWithAdapter(engine, adapter, result(seq, { turn_call_count: count }));
+    return { engine, turn };
+  }
+
+  // node --test --test-name-pattern='batch reminder' test/core-engine.test.mjs
+  it('credits the delivered batch reminder when cooldown suppresses a repeat', () => {
+    const { engine, turn } = batchReminders(4);
+    for (let i = 1; i <= 5; i++) turn(i);
+    turn(6, 2);
+
+    const [reminder, repeat] = assertAllRecordsValid(engine);
+    assert.equal(reminder.delivery.status, 'delivered');
+    assert.equal(repeat.decision.suppression_reason, 'cooldown');
+    assert.equal(reminder.response.status, 'within_window');
+    assert.equal(reminder.response.deadline_turn, 7);
+    assert.equal(reminder.response.turns_after_delivery, 2);
+  });
+
+  it('records a missed batch reminder when the session limit suppresses repeats', () => {
+    const { engine, turn } = batchReminders(1);
+    for (let i = 1; i <= 8; i++) turn(i);
+
+    const [reminder, repeat] = assertAllRecordsValid(engine);
+    assert.equal(reminder.delivery.status, 'delivered');
+    assert.equal(repeat.decision.suppression_reason, 'session_limit');
+    assert.equal(reminder.response.status, 'miss');
+    assert.equal(reminder.response.deadline_turn, 7);
+  });
+
   // node --test --test-name-pattern='replacing an expired reminder' test/core-engine.test.mjs
   it('preserves an unknown response when replacing an expired reminder', () => {
     const engine = create([{
