@@ -100,11 +100,13 @@ test('harness follow-up review receives prior blocking findings and convergence 
   assert.equal(result.outcome, 'finished', result.reason);
   const firstReviewTask = userTexts(script.contexts[2])[0];
   const secondReviewTask = userTexts(script.contexts[5])[0];
+  assert.match(script.contexts[2].systemPrompt, /just below, at, and just above/);
   assert.doesNotMatch(firstReviewTask, /This is a follow-up review/);
   assert.doesNotMatch(script.contexts[5].systemPrompt, /every changed and newly added file in full|Check each requirement/);
   assert.match(script.contexts[5].systemPrompt, /affected callers/);
-  assert.match(secondReviewTask, /This is a follow-up review after the builder repaired findings/);
+  assert.match(secondReviewTask, /This is a follow-up review after the builder reported repairs/);
   assert.match(secondReviewTask, /\[add\.mjs:1\] multiplies/);
+  assert.match(secondReviewTask, /final review pass/);
   assert.match(secondReviewTask, /do not reopen settled areas or raise speculative objections/);
 });
 
@@ -175,6 +177,9 @@ test('the second look waits until a repair passes review', async t => {
   const script = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), text(PASS), text('Nothing else.')]);
   const result = await build(setup(t), script.complete, { secondLook: lookAt(look) });
   assert.equal(result.outcome, 'finished', result.reason);
+  const repairPrompt = userTexts(script.contexts[5])[0];
+  assert.match(repairPrompt, /multiplies/);
+  assert.doesNotMatch(repairPrompt, /final review pass/);
   assert.equal(look.contexts.length, 1);
   const prompt = look.contexts[0].messages[0].content;
   assert.match(prompt, /a \+ b/);

@@ -29,14 +29,14 @@ const ROLE_PROMPT = {
   review: REVIEW_PROMPT,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, followUp }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview }) {
   const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
     `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     protocol?.planning ? `After the plan is accepted, a reply without a tool call ends the task.` : `A reply without a tool call ends the task.`,
-    role === 'review' && followUp ? FOLLOW_UP_REVIEW_PROMPT : ROLE_PROMPT[role],
+    role === 'review' && repairReview ? FOLLOW_UP_REVIEW_PROMPT : ROLE_PROMPT[role],
     protocol?.instructions,
     startText,
   ].filter(Boolean).join('\n\n');
@@ -92,8 +92,8 @@ export async function runSession({
   role, task, cwd, repoPath = cwd, complete, repairComplete = complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
-  followUp = false, saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
-  opinions = [], disabledRules = [], useUserConfig = false,
+  repairReview = false, saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
+  opinions = [], disabledRules = [], useUserConfig = false, verifierSearch = undefined,
 }) {
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -120,13 +120,18 @@ export async function runSession({
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
-  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, followUp, priorFindings, isFinalReviewPass }) {
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, priorFindings, isFinalReviewPass }) {
+    const guidance = formatFollowUpReviewGuidance({ priorFindings, isFinalReviewPass });
+    const parentRemainingMs = Math.max(0, remainingMs());
+    const reviewWindowMs = typeof maxElapsedMs === 'number' && Number.isFinite(maxElapsedMs) && maxElapsedMs > 0
+      ? Math.min(maxElapsedMs, parentRemainingMs)
+      : parentRemainingMs;
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, stateDir, spend,
-      startedAt, minutes, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, followUp,
+      startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
       task: [
-        followUp && formatFollowUpReviewGuidance({ priorFindings, isFinalReviewPass }),
+        guidance,
         task,
         reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`,
       ].filter(Boolean).join('\n\n'),
@@ -142,7 +147,8 @@ export async function runSession({
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview, disabledRules: activeDisabledRules } = await startModulator({
     role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
-    fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced,
+    fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook), task,
+    verifierSearch, verifierLimits: () => ({ spend, signal, remainingMs: remainingMs() }),
     onUserSteer: (text, details) => {
       const message = { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() };
       const key = reminderKey(message, messages.at(-1));
@@ -172,7 +178,7 @@ export async function runSession({
       return null;
     },
   });
-  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, followUp });
+  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview });
   let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
   const earlierTurns = saved?.turns ?? 0;
   let turn = earlierTurns;
@@ -589,5 +595,6 @@ export async function runSession({
   } finally {
     killGroups(groups);
     witnessCheck?.dispose();
+    await controller.endExtraChecks();
   }
 }

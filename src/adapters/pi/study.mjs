@@ -1,8 +1,14 @@
 // Private, per-stage observations for the development A/B runner. The general
 // record store intentionally omits message text and individual review usage.
-import { appendFileSync, constants, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { isPathOutsideCheckout } from './observations.mjs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { appendFileSync, constants, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { resolveQuietBuildDisabledRules } from '../../config/builtin-guards.mjs';
+import { checkoutRoot, isPathOutsideCheckout } from './observations.mjs';
+
+const F0_GIT_TIMEOUT_MS = 30_000;
+const F0_GIT_MAX_BUFFER = 32 * 1024 * 1024;
 
 /**
  * Path of the pack that the A/B runner compares, or null. The runner keeps it outside the working
@@ -12,11 +18,72 @@ export function studyCandidatePack(env = process.env) {
   return (env.PI_MODULATOR_AB_STAGE && env.PI_MODULATOR_AB_CANDIDATE_PACK) || null;
 }
 
+/**
+ * Export a unified binary patch (`f0.patch`) of the builder's working tree (including commits made
+ * since `baseSha` and untracked non-ignored files) into `stateDir` without touching or locking the
+ * checkout's own `.git/index`.
+ */
+export function captureStudyPreFinishPatch({ cwd, stateDir, baseSha = null, patchName = 'f0.patch' }) {
+  if (!cwd || !stateDir || !isPathOutsideCheckout(stateDir, cwd)) {
+    return { ok: false, error: 'State directory must be outside checkout' };
+  }
+  if (basename(patchName) !== patchName) return { ok: false, error: 'Expected a patch filename' };
+  const cleanEnv = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
+  Object.assign(cleanEnv, {
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+  });
+  let tmpDir;
+  const git = (dir, args, extraEnv = {}, binary = false) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      env: { ...cleanEnv, ...extraEnv },
+      encoding: binary ? 'buffer' : 'utf8',
+      timeout: F0_GIT_TIMEOUT_MS,
+      maxBuffer: F0_GIT_MAX_BUFFER,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+  try {
+    const root = git(cwd, ['rev-parse', '--show-toplevel']).replace(/\n$/, '');
+    if (!isPathOutsideCheckout(stateDir, root)) {
+      return { ok: false, error: 'State directory must be outside checkout' };
+    }
+    const base = (baseSha && baseSha.trim()) || git(root, ['rev-parse', 'HEAD']).trim();
+    tmpDir = mkdtempSync(join(stateDir, '.f0-idx-'));
+    const indexEnv = { GIT_INDEX_FILE: join(tmpDir, 'index') };
+    git(root, ['read-tree', base], indexEnv);
+    git(root, ['add', '-A', '--', '.', ':(exclude).modulator'], indexEnv);
+    const patchBuf = git(
+      root,
+      ['diff', '--cached', '--no-ext-diff', '--no-textconv', '--binary', base, '--'],
+      indexEnv,
+      true,
+    );
+    const destPath = join(stateDir, patchName);
+    writeFileSync(destPath, patchBuf, { mode: 0o600, flag: 'wx' });
+    const sha256 = createHash('sha256').update(patchBuf).digest('hex');
+    return { ok: true, path: patchName, baseSha: base, bytes: patchBuf.length, sha256 };
+  } catch (err) {
+    return { ok: false, error: String(err?.message ?? err).slice(0, 500) };
+  } finally {
+    if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export function piStudyOptions({ stateDir, cwd, env = process.env }) {
   const stage = env.PI_MODULATOR_AB_STAGE;
   if (!stage) return null;
-  if (!['build', 'review', 'repair'].includes(stage) || !isPathOutsideCheckout(stateDir, cwd)) {
+  if (!['build', 'review', 'repair'].includes(stage) || !cwd || !isPathOutsideCheckout(stateDir, checkoutRoot(cwd))) {
     throw new Error('Invalid study stage or state directory');
+  }
+  const presetRaw = env.PI_MODULATOR_AB_PRESET?.trim().toLowerCase() || null;
+  if (presetRaw && presetRaw !== 'quiet') {
+    throw new Error(`Invalid study preset "${env.PI_MODULATOR_AB_PRESET}". Expected "quiet".`);
   }
   const arm = env.PI_MODULATOR_TIMING_ARM;
   const silentRuleIds = env.PI_MODULATOR_SILENT_RULES?.split(',').filter(Boolean) ?? [];
@@ -29,16 +96,36 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
     }
   }
   let lastTurn = null;
+  let appliedPresetLog = null;
+  let f0Captured = false;
   function log(row) {
     appendFileSync(join(stateDir, 'ab-' + stage + '.jsonl'), JSON.stringify(row) + '\n', {
       mode: 0o600, flag: constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW,
     });
   }
   return {
+    preset: presetRaw,
+    applyPreset({ packs = [], disabledRules = [], allowReviewCalls = true } = {}) {
+      if (presetRaw !== 'quiet' || stage !== 'build') {
+        return { disabledRules, allowReviewCalls };
+      }
+      const nextDisabled = resolveQuietBuildDisabledRules(packs, disabledRules);
+      appliedPresetLog = {
+        type: 'preset',
+        preset: 'quiet',
+        allow_review_calls: false,
+        disabled_rules_count: nextDisabled.length,
+        disabled_rules: nextDisabled,
+      };
+      return { disabledRules: nextDisabled, allowReviewCalls: false };
+    },
     engine: {
       silentRuleIds, timingStudy: arm ? { arm, queue } : null,
     },
-    activated() { log({ type: 'activated' }); },
+    activated() {
+      log({ type: 'activated', ...(presetRaw ? { preset: presetRaw } : {}) });
+      if (appliedPresetLog) log(appliedPresetLog);
+    },
     hooks: {
       onEvent(event) {
         lastTurn = event.turn;
@@ -47,21 +134,42 @@ export function piStudyOptions({ stateDir, cwd, env = process.env }) {
           log({ type: 'review', reviewer_session_id, usage, verdict, findings: findings?.length ?? 0, at: event.timestamp });
         }
       },
+      onFirstFinishAttempt({ cwd: finishCwd = cwd, baseSha = null, turn = lastTurn, leafId = null } = {}) {
+        if (stage !== 'build' || f0Captured) return;
+        f0Captured = true;
+        // Reloading the extension creates new hooks for the same build.
+        const snapshotPath = join(stateDir, 'f0-snapshot.json');
+        if (lstatSync(snapshotPath, { throwIfNoEntry: false })) return;
+        const snap = captureStudyPreFinishPatch({ cwd: finishCwd, stateDir, baseSha });
+        const record = {
+          turn,
+          leaf_id: leafId,
+          ok: snap.ok,
+          ...(snap.ok
+            ? { patch: snap.path, base_sha: snap.baseSha, bytes: snap.bytes, sha256: snap.sha256 }
+            : { error: snap.error }),
+        };
+        writeFileSync(snapshotPath, JSON.stringify(record, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+      },
       // The cost of these checks is otherwise only part of the build's total.
       onExtraCheck(check, result) {
         log({
           type: 'extra_check', check, model: result?.model ?? null, usage: result?.usage ?? null,
-          found: (result?.picks ?? result?.witnesses)?.length ?? null, skipped: result?.skipped ?? null,
+          found: result?.found ?? (result?.picks ?? result?.witnesses)?.length ?? null, skipped: result?.skipped ?? null,
           ...(check === 'witness replay' && result?.witnesses ? { invalid: result.invalid ?? 0 } : {}),
+          ...(result?.classification ? { classification: result.classification } : {}),
+          ...(result?.postRepairOutcome ? { post_repair: result.postRepairOutcome } : {}),
+          ...(result?.parseError ? { parse_error: result.parseError } : {}),
         });
       },
       // Why a build ended without a review appears nowhere else when it settles without the completion tool.
       onFinishResult(result) {
         log({
           type: 'finish', turn: lastTurn, accepted: result.accepted,
-          repair_after: result.enteredRepairPhase ? result.reviewResult.reviewer_session_id : null,
+          repair_after: result.enteredRepairPhase ? result.reviewResult?.reviewer_session_id ?? null : null,
           skip_reason: result.reviewSkipReason ?? null,
           blocked_reason: result.reviewBlocked ? result.reason : null,
+          ...(result.verifierOutcome ? { verifier_outcome: result.verifierOutcome } : {}),
         });
       },
       onDelivery(event, actions, outcomes) {

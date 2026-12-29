@@ -1,7 +1,18 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
+import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
-import { createPiAdapter, createPiHookController, buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
+import { resolveWitnessModel } from '../config/user-config.mjs';
+import {
+  buildPiAdapterCapabilities,
+  createPiAdapter,
+  createPiHookController,
+  evaluateSpecProbesAtFinish,
+  prepareSpecProbes,
+  replaySpecVerifierAfterRepair,
+  resolveSpecVerifierConfig,
+} from '../adapters/pi/index.mjs';
+import { searchInSession } from '../adapters/pi/witness.mjs';
 import { computePackDigest } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
@@ -19,19 +30,19 @@ const DECIDED_BY_MESSAGES = new Set([
   'path_found', 'path_not_found', 'shell_rewrote_source', 'single_call_streak', 'single_lookup_streak',
   'batched_turn', 'long_shell_output', 'output_over',
 ]);
-// Allow an extra review of a repair in unattended builds.
-const REVIEW_PASSES = 3;
+// Default to two passes (initial review + repair verification), matching Pi.
+// Reserve one extra pass when --second-look is configured so a repair after it can still be reviewed.
+const REVIEW_PASSES = 2;
 
-// The bundled review rule runs at most twice per session and skips some models by name.
-// Nobody watches this session, so review every build and every repair. A team
-// pack is approved by digest and stays as its team wrote it.
-function reviewEveryBuild(loaded) {
+// The bundled review rule skips some models by name. Nobody watches this session,
+// so review every build and repair. A team pack is approved by digest and stays as written.
+function reviewEveryBuild(loaded, maxPasses) {
   if (loaded.layer !== 'universal') return loaded;
   const pack = structuredClone(loaded.pack);
   for (const rule of pack.rules) {
     if (!rule.do?.review) continue;
     delete rule.when.model;
-    rule.limit = { ...rule.limit, per_session: REVIEW_PASSES };
+    rule.limit = { ...rule.limit, per_session: maxPasses };
   }
   pack.digest = computePackDigest(pack);
   return { ...loaded, pack, digest: pack.digest };
@@ -50,12 +61,14 @@ function reviewEveryBuild(loaded) {
  */
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
-  fileTools = false, saved = null, selfReview = true, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
-  useUserConfig = false,
+  fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
+  useUserConfig = false, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
+  const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
+  loadBehavioralProfileOverrides(repoPath, process.env, onWarning);
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, opinions, registry, includeFailedTeamPacks: true });
-  discovered.packs = discovered.packs.map(reviewEveryBuild);
+  discovered.packs = discovered.packs.map((loaded) => reviewEveryBuild(loaded, maxPasses));
   const disabledRules = [...new Set([
     ...NOT_APPLICABLE,
     ...(fileTools ? [] : NEEDS_FILE_TOOLS),
@@ -65,7 +78,7 @@ export async function startModulator({
   const resolution = resolvePacks(discovered.packs, {
     registry,
     capabilities: buildPiAdapterCapabilities({
-      budgets: { retries: { max_review_passes_per_session: REVIEW_PASSES } },
+      budgets: { retries: { max_review_passes_per_session: maxPasses } },
     }),
     trustStore: createTrustStore({ stateDir }),
     repoPath,
@@ -96,8 +109,41 @@ export async function startModulator({
   const gates = new Set(resolution.activeRules.filter(({ rule }) => rule.if_ignored?.refuse).map(({ rule }) => rule.id));
   let openGates = [];
   const events = [];
+  const specVerifierCfg = reviewDepth > 0 || role !== 'build' ? null : resolveSpecVerifierConfig(process.env);
+  const specVerifier = !specVerifierCfg ? null : {
+    mode: specVerifierCfg.mode,
+    modelReference: specVerifierCfg.modelReference,
+    // The harness applies repository limits and checks the turn budget before onTurnStart.
+    startOnTurn: true,
+    async prepare({ buildModel, ...params }) {
+      const { spend, signal, remainingMs } = verifierLimits?.() ?? {};
+      if (spend && spend.usd >= spend.limit) return { status: 'skipped', skipped: 'the spending limit was reached' };
+      if (remainingMs <= 0 || signal?.aborted) return { status: 'skipped', skipped: 'the run ended' };
+      const result = await prepareSpecProbes({
+        ...params,
+        signal: signal ? AbortSignal.any([signal, params.signal]) : params.signal,
+        remainingMs: Math.min(params.remainingMs, remainingMs ?? Infinity),
+        runSearch(request) {
+          // The builder can spend the remaining budget while intake copies the checkout.
+          request.signal.throwIfAborted();
+          if (spend && spend.usd >= spend.limit) return { error: 'the spending limit was reached' };
+          return (verifierSearch ?? searchInSession())(request);
+        },
+        model: resolveWitnessModel(specVerifierCfg.modelReference, buildModel) || buildModel,
+        buildModel,
+        inspectCandidate: specVerifierCfg.mode === 'finish',
+        scratchDir,
+        reviewDepth,
+        task,
+      });
+      if (spend) spend.usd += result.usage?.spend_usd ?? 0;
+      return result;
+    },
+    evaluate: (prepared, params) => evaluateSpecProbesAtFinish(prepared, { ...params, task }),
+    replay: (heldState, params) => replaySpecVerifierAfterRepair(heldState, params),
+  };
   const controller = createPiHookController({
-    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer, disabledRules,
+    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer, disabledRules, specVerifier,
     retainEvents: false,
     fixHelp: null,
     rejectionHelp: 'Write one line per rejection in your final reply. For a requirement conflict use Rejected <number>: "<exact words from the task>". For a factual error use Rejected <number> evidence: <path>:<line>: <exact source text, 8+ characters>. The user must verify your interpretation.',
@@ -145,7 +191,7 @@ export async function startModulator({
     parentLimits: budgets.parent_task_limits,
     // Restored review results are replayed into the same event list.
     canReviewAgain: () => events.filter(event => event.review_result).length <
-      Math.min(REVIEW_PASSES, budgets.retries.max_review_passes_per_session),
+      Math.min(maxPasses, budgets.retries.max_review_passes_per_session),
     reviewRequired: mode === 'active' && selfReview && resolution.activeRules.some(
       ({ pack_layer, rule }) => pack_layer === 'universal' && rule.id === 'fresh-self-review',
     ),

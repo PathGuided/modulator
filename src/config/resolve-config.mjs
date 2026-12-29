@@ -68,6 +68,13 @@ export function resolveSessionConfig({
   sources.notices = notices.source;
   sources.captureEvents = user.config.capture_events ? user.path : 'default';
   sources.modelProfiles = user.config.model_profiles ? user.path : 'default';
+  const explicitReviewShell = chosen('reviewShell');
+  const reviewShell = explicitReviewShell != null
+    ? (explicitReviewShell.value === true || text(explicitReviewShell) === 'on')
+    : (adapterId === 'pi' && user.config.review_shell === 'on');
+  sources.reviewShell = explicitReviewShell != null
+    ? explicitReviewShell.source
+    : (adapterId === 'pi' && user.config.review_shell ? user.path : 'default');
 
   const explicitRole = chosen('role', 'MODULATOR_ROLE');
   const role = text(explicitRole) || user.config.role || (adapterId === 'strix' ? 'build' : 'chat');
@@ -92,6 +99,9 @@ export function resolveSessionConfig({
 
   const models = {};
   const notes = [];
+  if (adapterId !== 'pi' && user.config.review_shell) {
+    notes.push(`"review_shell" in ${user.path} has no effect here, because this host has no such setting`);
+  }
   sources.models = {};
   for (const [check, key] of Object.entries(MODELS)) {
     const saved = [user.config[key] ?? []].flat().join(',');
@@ -109,6 +119,7 @@ export function resolveSessionConfig({
     mode, role, stacks, opinions, models,
     notices: notices.value,
     captureEvents: user.config.capture_events === 'on',
+    reviewShell,
     modelProfiles: user.config.model_profiles ?? null,
     disabledRules: [...disabled.keys()],
     disabledRulesSource: (id) => disabled.get(id) ?? 'config',

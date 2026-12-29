@@ -29,6 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { loadPiExtension } from './load-pi-extension.mjs';
 import { loadHostPi } from '../demo/run-demo.mjs';
+import { resolveBehavioralProfile, setCustomBehavioralOverrides } from '../src/config/family-policy.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import { REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
 import { REVIEW_TOOLS, parseReviewVerdict, readChange, reviewDiff, runPiSecondLook, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
@@ -975,6 +976,90 @@ test('v2 E2E: a truncated JSON file with comments is reported where it ends, not
   assert.match(run.toolResults[0].reminders.join('\n'), /tsconfig\.json appears truncated .*(?:end of JSON|after array element)/);
 });
 
+// node --test --test-name-pattern='intake authors' test/v2-e2e.test.mjs
+test('intake authors probes with the first user prompt before Pi records it', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const task = 'Add a setup note to the README.';
+  const authors = [];
+  const build = [
+    callTools(['write', { path: 'README.md', content: 'Setup' }]),
+    callTools(['modulator_complete_build', { summary: 'Added setup note' }]),
+  ];
+  const run = await runV2PiSession({
+    workspace, provider: 'fixture', modelId: 'builder',
+    env: {
+      MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet',
+      PI_MODULATOR_AB_VERIFIER: 'intake',
+    },
+    prompts: [task],
+    responses: Array(3).fill(ctx => {
+      const prompt = messageText(ctx.messages.find(message => message.role === 'user'));
+      if (prompt.includes('<task>')) {
+        authors.push(prompt);
+        return piAi.fauxAssistantMessage('{"obligations":[]}');
+      }
+      return build.shift()(ctx);
+    }),
+  });
+  assert.equal(run.toolResults.at(-1).details.ok, true);
+  assert.equal(authors.length, 1);
+  assert.equal(authors[0].split(task).length, 2);
+});
+
+// node --test --test-name-pattern='quiet study keeps' test/v2-e2e.test.mjs
+test('a quiet study keeps the first build patch across a stack reload without calling review', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  let reviews = 0;
+  const run = await runV2PiSession({
+    workspace,
+    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build', PI_MODULATOR_AB_PRESET: 'quiet' },
+    prompts: ['Update README', '/modulator stack elixir', 'Update README again'],
+    responses: ['First', 'Second'].flatMap(content => [
+      callTools(['write', { path: 'README.md', content }]),
+      callTools(['modulator_complete_build', { summary: 'Updated README' }]),
+    ]),
+    extensionOptions: {
+      reviewRunner() {
+        reviews += 1;
+        return { verdict: 'pass', findings: [] };
+      },
+    },
+  });
+  assert.equal(run.toolResults[1].details.ok, true);
+  assert.equal(run.toolResults[3].details.ok, true);
+  assert.equal(reviews, 0);
+  const patch = readFileSync(join(workspace.stateDir, 'f0.patch'), 'utf8');
+  assert.match(patch, /^\+First$/m);
+  assert.doesNotMatch(patch, /^\+Second$/m);
+});
+
+// node --test --test-name-pattern='stack reload preserves the follow-up' test/v2-e2e.test.mjs
+test('a Pi stack reload preserves the follow-up review deadline', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const requests = [];
+  await runV2PiSession({
+    workspace, env: { MODULATOR_ROLE: 'build' },
+    prompts: ['Update README', '/modulator stack elixir', 'Update README again'],
+    responses: ['First', 'Second'].flatMap(content => [
+      callTools(['write', { path: 'README.md', content }]),
+      callTools(['modulator_complete_build', { summary: 'Updated README' }]),
+    ]),
+    extensionOptions: {
+      reviewRunner({ followUp, maxElapsedMs }) {
+        requests.push({ followUp, maxElapsedMs });
+        return { verdict: 'pass', findings: [] };
+      },
+    },
+  });
+  assert.deepEqual(requests, [
+    { followUp: false, maxElapsedMs: 900_000 },
+    { followUp: true, maxElapsedMs: 600_000 },
+  ]);
+});
+
 test('v2 E2E: isolated worktree Review runs outside builder checkout, returns findings for repair, and cleans up', async () => {
   const ws = makeTempGitRepo();
   // The reviewer reads the diff and then submits, so its usage spans two requests. It also leaves a file in
@@ -1070,7 +1155,7 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.match(review.prompt, /just below, at, and just above .*reported value and the actual decision/);
     assert.doesNotMatch(review.prompt, /This is a follow-up review/);
     const followUp = reviewers.reviews()[1];
-    assert.match(followUp.prompt, /This is a follow-up review after the builder repaired findings/);
+    assert.match(followUp.prompt, /This is a follow-up review after the builder reported repairs/);
     assert.match(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/);
     assert.match(followUp.prompt, /do not reopen settled areas or raise speculative objections/);
     assert.doesNotMatch(followUp.prompt, /Challenge the assumptions in the tests/);
@@ -1149,8 +1234,9 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
       assert.equal(passRun.toolResults[5].details.ok, true);
       assert.equal(passRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
         'a stack reload keeps the used review passes and reports the skip once the 2-pass limit is reached');
-      assert.match(passing.reviews()[1].prompt, /This is a follow-up review in this session/);
-      assert.match(passing.reviews()[1].prompt, /do not reopen settled areas or raise speculative objections/);
+      assert.ok(passing.reviews()[1].prompt.includes(REVIEW_AUDIT_GUIDE),
+        'an unrelated change after a pass still gets a full audit despite the shorter deadline');
+      assert.doesNotMatch(passing.reviews()[1].prompt, /builder reported repairs/);
       assert.equal(passing.reviews().length, 2,
         'a build session runs up to two automatic reviews, including across a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);
@@ -2049,7 +2135,17 @@ test('an isolated reviewer reads its settings and Git state apart from the build
   const reviewers = scriptReviewers({ reviews: [(ctx, request) => request.first ? toolCall('modulator_review_diff', {})
     : toolCall('modulator_complete_review', { verdict: 'pass', findings: [] })] });
   const host = await scriptedHost(t, ws, reviewers);
+  // The reviewer shares the builder's accepted traits. A path in the original
+  // checkout must stay rejected even though it is outside the review copy.
+  const bundle = join(other.dir, 'traits.json');
+  writeFileSync(bundle, JSON.stringify({
+    schema_version: SCHEMA_VERSIONS.BEHAVIORAL_PROFILE,
+    profiles: [{ id: 'rejected', pattern: 'model', traits: { buildTempo: 'sprinter' } }],
+  }));
+  setCustomBehavioralOverrides([{ id: 'parent', pattern: 'model', traits: { buildTempo: 'marathoner' } }]);
+  t.after(() => setCustomBehavioralOverrides([]));
   const build = {
+    MODULATOR_BEHAVIORAL_PROFILES: bundle,
     MODULATOR_ROLE: 'build', MODULATOR_MODE: 'off', PI_MODULATOR_AB_STAGE: 'build',
     GIT_DIR: join(other.dir, '.git'), GIT_WORK_TREE: other.dir,
   };
@@ -2075,13 +2171,14 @@ test('an isolated reviewer reads its settings and Git state apart from the build
   assert.equal(result.verdict, 'pass', result.error);
   // Not `deepEqual`, which would print every variable when it fails.
   assert.ok(isDeepStrictEqual({ ...process.env }, processEnv), 'process.env changed');
+  assert.equal(resolveBehavioralProfile('fixture/model').sources.buildTempo, 'custom:parent');
   const { env: reviewEnv, ...settings } = reviewOptions;
   assert.deepEqual(
     Object.fromEntries(Object.entries(reviewEnv).filter(([name]) => /^(PI_MODULATOR_|MODULATOR_|GIT_)/.test(name))),
     { MODULATOR_ROLE: 'review', MODULATOR_MODE: 'active', MODULATOR_REVIEW_DEPTH: '1', MODULATOR_USER_CONFIG: '' },
   );
   assert.deepEqual(settings, {
-    noReview: true, disabledRules: ['review-live-probe'], modelProfiles: [],
+    noReview: true, inheritBehavioralOverrides: true, disabledRules: ['review-live-probe'], modelProfiles: [],
     // Folders inside the project move next to the copy.
     stateDir: join(ws.outer, 'state'), recordsDir: join(ws.outer, 'own-records'), eventsDir: join(ws.outer, 'events'),
   });
@@ -2231,6 +2328,74 @@ test('Pi review shell checks the changed behavior in its copy and refuses a suit
   assert.match(results[2], /verified public route/);
   assert.equal(run.toolResults.at(-1).details.reviewResult?.verdict, 'pass');
   assert.equal(run.gitStatus, ' M src/routes.mjs\n');
+});
+
+// node --test --test-name-pattern='Pi review shell user config' test/v2-e2e.test.mjs
+test('Pi review shell user config copies symlinked dependencies and scopes follow-up shell prompts', async t => {
+  // Exercise both the ignored directory scan and an untracked link, even with a global ignore file.
+  const ws = makeTempGitRepo({ '.gitignore': 'vendor\n!node_modules\n' });
+  t.after(ws.cleanup);
+  const externalDeps = join(ws.outer, 'external-node-modules');
+  mkdirSync(externalDeps, { recursive: true });
+  writeFileSync(join(externalDeps, 'fixture'), 'symlinked-ready');
+  symlinkSync(externalDeps, join(ws.dir, 'node_modules'), 'dir');
+  symlinkSync(externalDeps, join(ws.dir, 'vendor'), 'dir');
+
+  let round = 0;
+  const results = [];
+  const reviewers = scriptReviewers({
+    reviews: [
+      (ctx, request) => {
+        if (request.first) {
+          round = 1;
+          return toolCall('bash', { command: 'node check-dep.mjs' });
+        }
+        results.push(messageText(ctx.messages.findLast(m => m.role === 'toolResult')));
+        if (results.length === 1) return toolCall('modulator_review_diff', {});
+        return toolCall('modulator_complete_review', {
+          verdict: 'needs-fix',
+          findings: [{ severity: 'HIGH', file: 'src/routes.mjs', line: 1, summary: 'Missing guard', evidence: 'no guard', correction: 'add guard' }],
+          summary: 'Needs guard',
+        });
+      },
+      (ctx, request) => {
+        if (request.first) round = 2;
+        return toolCall('modulator_complete_review', { verdict: 'pass', findings: [], summary: 'Fixed' });
+      },
+    ],
+  });
+  const run = await runV2PiSession({
+    workspace: ws,
+    reviewers,
+    env: { MODULATOR_ROLE: 'build' },
+    config: { review_shell: 'on' },
+    otherModelIds: ['meta/muse-ember-1.1'],
+    flags: { 'modulator-review-model': 'openrouter/meta/muse-ember-1.1' },
+    prompts: ['Add a /metrics route'],
+    responses: [
+      addRoute,
+      callTools(['write', {
+        path: 'check-dep.mjs',
+        content: "import { readFileSync } from 'node:fs';\nfor (const dir of ['node_modules', 'vendor']) console.log(readFileSync(dir + '/fixture', 'utf8'));\n",
+      }]),
+      complete(),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+        path: 'src/routes.mjs', edits: [{ oldText: "'/metrics',", newText: "'/metrics', // guarded" }],
+      })], { stopReason: 'toolUse' }),
+      complete(),
+    ],
+  });
+
+  assert.equal(round, 2);
+  assert.match(results[0], /symlinked-ready\s+symlinked-ready/);
+  assert.match(results[1], /diff --git a\/check-dep\.mjs/);
+  assert.match(results[1], /diff --git a\/src\/routes\.mjs/);
+  assert.doesNotMatch(results[1], /node_modules\/fixture/);
+  assert.doesNotMatch(reviewers.reviews()[0].prompt, /leaves them out: .*"node_modules"/);
+  assert.match(reviewers.reviews()[0].prompt, /permitted non-default option/);
+  assert.doesNotMatch(reviewers.reviews()[1].prompt, /permitted non-default option/);
+  assert.match(reviewers.reviews()[1].prompt, /verify that repaired behaviors work/);
+  assert.equal(run.toolResults.at(-1).details.reviewResult?.verdict, 'pass');
 });
 
 // node --test --test-name-pattern='v2 build can read' test/v2-e2e.test.mjs

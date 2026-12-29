@@ -83,6 +83,134 @@
       "minLength": 1,
       "maxLength": 200
     },
+    "traitClause": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "feedbackStance": {
+          "oneOf": [
+            { "type": "string", "enum": ["skeptical", "balanced", "deferential"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["skeptical", "balanced", "deferential"] }
+            }
+          ]
+        },
+        "buildTempo": {
+          "oneOf": [
+            { "type": "string", "enum": ["sprinter", "balanced", "marathoner", "heavy_marathoner"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["sprinter", "balanced", "marathoner", "heavy_marathoner"] }
+            }
+          ]
+        },
+        "verifierBias": {
+          "oneOf": [
+            { "type": "string", "enum": ["overconfident_oracle", "balanced", "slow_explorer"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["overconfident_oracle", "balanced", "slow_explorer"] }
+            }
+          ]
+        },
+        "directiveStyle": {
+          "oneOf": [
+            { "type": "string", "enum": ["explicit_enumerated", "structured_ledger", "formal_algorithmic", "concise", "balanced"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["explicit_enumerated", "structured_ledger", "formal_algorithmic", "concise", "balanced"] }
+            }
+          ]
+        },
+        "reasoningElasticity": {
+          "oneOf": [
+            { "type": "string", "enum": ["high_benefits_both", "front_loaded_elastic", "workload_asymmetric", "overthink_degrades", "balanced"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["high_benefits_both", "front_loaded_elastic", "workload_asymmetric", "overthink_degrades", "balanced"] }
+            }
+          ]
+        },
+        "fixationMode": {
+          "oneOf": [
+            { "type": "string", "enum": ["local_oscillator", "thrash_rewriter", "symptom_masker", "self_correcting", "balanced"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["local_oscillator", "thrash_rewriter", "symptom_masker", "self_correcting", "balanced"] }
+            }
+          ]
+        },
+        "specInterpretation": {
+          "oneOf": [
+            { "type": "string", "enum": ["literal_compartmentalizer", "defensive_extrapolator", "example_anchorer", "holistic_integrator", "balanced"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["literal_compartmentalizer", "defensive_extrapolator", "example_anchorer", "holistic_integrator", "balanced"] }
+            }
+          ]
+        },
+        "selfTestDiscipline": {
+          "oneOf": [
+            { "type": "string", "enum": ["happy_path_prolific", "thorough_verifier", "vacuous_runner", "late_skimmer", "balanced"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["happy_path_prolific", "thorough_verifier", "vacuous_runner", "late_skimmer", "balanced"] }
+            }
+          ]
+        },
+        "contextDecayProfile": {
+          "oneOf": [
+            { "type": "string", "enum": ["stale_code_cache", "constraint_dropper", "recency_anchored", "resilient", "balanced"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["stale_code_cache", "constraint_dropper", "recency_anchored", "resilient", "balanced"] }
+            }
+          ]
+        },
+        "toolHabitProfile": {
+          "oneOf": [
+            { "type": "string", "enum": ["parallel_surgical", "serial_explorer", "shell_rewriter", "deliberate_sequential", "balanced"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": { "type": "string", "enum": ["parallel_surgical", "serial_explorer", "shell_rewriter", "deliberate_sequential", "balanced"] }
+            }
+          ]
+        }
+      }
+    },
+    "traitPredicate": {
+      "oneOf": [
+        { "$ref": "#/$defs/traitClause" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/traitClause" }
+        }
+      ]
+    },
     "modelCondition": {
       "oneOf": [
         {
@@ -108,6 +236,12 @@
             "exclude_group": {
               "type": "string",
               "enum": ["frontier"]
+            },
+            "traits": {
+              "$ref": "#/$defs/traitPredicate"
+            },
+            "exclude_traits": {
+              "$ref": "#/$defs/traitPredicate"
             }
           }
         }

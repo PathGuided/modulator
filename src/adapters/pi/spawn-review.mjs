@@ -22,7 +22,7 @@ export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_dif
 const DIFF_PART_CHARS = 60_000;
 
 /** Return status and diff from character `offset`, and say how to get the rest. */
-export async function reviewDiff(cwd, offset = 0) {
+export async function reviewDiff(cwd, offset = 0, { includeUntracked = true } = {}) {
   // Count the full text for the continuation notice, keeping only this page.
   let page = '';
   let length = 0;
@@ -48,7 +48,7 @@ export async function reviewDiff(cwd, offset = 0) {
       });
     });
   }
-  await git('status', '--short', '-uall');
+  await git('status', '--short', includeUntracked ? '-uall' : '-uno');
   append('\n');
   await git('diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--');
   if (offset > 0 && offset >= length) return `[Nothing at offset ${offset}. The diff has ${length} characters.]`;
@@ -87,21 +87,175 @@ export function mapCompletionFindingsToV2(findings) {
 }
 
 /**
- * Parse JSON that a model wrote. Models quote code in it and escape characters that JSON does not let them escape,
- * such as \` or \d. Such a backslash stays in the text. Any other error throws.
+ * Losslessly repair string literals in JSON that a model wrote:
+ * - strips a leading UTF-8 BOM,
+ * - hex-encodes raw control bytes (0x00-0x1f) inside string literals instead of failing JSON.parse,
+ * - doubles backslashes that start non-JSON escapes such as \` or \d inside string literals.
+ */
+export function sanitizeJsonStringLiterals(rawText) {
+  const text = String(rawText ?? '').replace(/^\uFEFF/, '');
+  let out = '';
+  let inString = false;
+  let hadRawControls = false;
+  let hadInvalidEscapes = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const code = text.charCodeAt(i);
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === '\\') {
+      const next = text[i + 1];
+      if (next === undefined) {
+        out += '\\\\';
+        hadInvalidEscapes = true;
+        continue;
+      }
+      if ('"\\/bfnrt'.includes(next)) {
+        out += '\\' + next;
+        i += 1;
+        continue;
+      }
+      if (next === 'u' && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) {
+        out += text.slice(i, i + 6);
+        i += 5;
+        continue;
+      }
+      out += '\\\\';
+      hadInvalidEscapes = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = false;
+      out += ch;
+      continue;
+    }
+    if (code >= 0 && code <= 0x1f) {
+      out += `\\u${code.toString(16).padStart(4, '0')}`;
+      hadRawControls = true;
+      continue;
+    }
+    out += ch;
+  }
+  return { text: out, hadRawControls, hadInvalidEscapes };
+}
+
+/**
+ * Parse JSON that a model wrote. Models quote code in it, emit raw control bytes inside string
+ * literals, or escape characters that JSON does not let them escape, such as \` or \d.
+ * Such bytes and backslashes stay in the text. Any structural syntax error still throws.
  */
 export function parseModelJson(text) {
+  const cleaned = String(text ?? '').replace(/^\uFEFF/, '');
   try {
-    return JSON.parse(text);
+    return JSON.parse(cleaned);
   } catch (error) {
-    const repaired = text.replace(/\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})|\\/g, (match) => match === '\\' ? '\\\\' : match);
-    if (repaired === text) throw error;
+    const { text: repaired } = sanitizeJsonStringLiterals(cleaned);
+    if (repaired === cleaned) throw error;
     return JSON.parse(repaired);
   }
 }
 
 /** Some providers leave a draft ending in `</think>` or `</think:id>` before the answer. */
 export const THINKING_PREFIX = /^[\s\S]*<\/think(?::[^>]*)?>/;
+
+function salvageTopLevelJsonObjects(sanitizedText) {
+  const salvaged = [];
+  let arrayDepth = 0;
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  for (let i = 0; i < sanitizedText.length; i += 1) {
+    const ch = sanitizedText[i];
+    if (inString) {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === '[') arrayDepth += 1;
+    if (ch === ']') {
+      arrayDepth -= 1;
+      // A closed array followed by other text can be a draft before the real answer.
+      if (arrayDepth === 0) return sanitizedText.slice(i + 1).trim() ? [] : salvaged;
+    }
+    if (ch === '{') {
+      if (depth === 0 && arrayDepth === 1) start = i;
+      depth += 1;
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        try {
+          salvaged.push(JSON.parse(sanitizedText.slice(start, i + 1)));
+        } catch {
+          // Skip unrecoverable element and continue scanning remaining siblings.
+        }
+        start = -1;
+      }
+    }
+  }
+  return salvaged;
+}
+
+/**
+ * Structured model-JSON decoder for verifiers and study workers.
+ * Strips UTF-8 BOMs, `</think>` prefixes, and fenced code blocks, preserves raw control bytes
+ * inside strings, and salvages completed objects from truncated JSON arrays while always
+ * reporting parse errors explicitly rather than silently returning an empty list.
+ */
+export function parseControlSafeModelJson(rawText) {
+  const text = String(rawText ?? '').trim();
+  const direct = decodeModelAnswer(text);
+  // A quoted closing tag is data. A provider draft can itself start with JSON.
+  if (direct.ok && !direct.salvaged) return direct;
+  const answer = text.replace(/^[\s\S]*?<\/think(?::[^>]*)?>/, '').trim();
+  if (answer === text) return direct;
+  const decoded = decodeModelAnswer(answer);
+  return decoded.ok || !direct.ok ? decoded : direct;
+}
+
+function decodeModelAnswer(body) {
+  // A truncated batch may never reach its closing fence.
+  if (body.startsWith('```')) body = body.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const { text: sanitized, hadRawControls, hadInvalidEscapes } = sanitizeJsonStringLiterals(body);
+  try {
+    return {
+      ok: true,
+      value: JSON.parse(sanitized),
+      salvaged: false,
+      hadRawControls,
+      hadInvalidEscapes,
+      parseError: null,
+    };
+  } catch (error) {
+    if (sanitized.startsWith('[')) {
+      const items = salvageTopLevelJsonObjects(sanitized);
+      if (items.length > 0) {
+        return {
+          ok: true,
+          value: items,
+          salvaged: true,
+          hadRawControls,
+          hadInvalidEscapes,
+          parseError: error.message,
+        };
+      }
+    }
+    return {
+      ok: false,
+      value: null,
+      salvaged: false,
+      hadRawControls,
+      hadInvalidEscapes,
+      parseError: error.message,
+    };
+  }
+}
 
 function parseFinalMessage(message) {
   if (message.stopReason !== 'stop' || !Array.isArray(message.content) ||
@@ -250,7 +404,7 @@ export async function runPiSubsessionReview(params) {
   if (!params.createReviewShell || params.signal?.aborted) return reviewWithRetry(params);
   const shell = await params.createReviewShell(params);
   try {
-    return await reviewWithRetry({ ...params, shell });
+    return await reviewWithRetry({ ...params, shell, omittedLinks: shell.omittedLinks ?? params.omittedLinks });
   } finally {
     shell.stop();
   }
@@ -290,27 +444,23 @@ async function reviewOnce(params) {
     return { verdict: 'failed', findings: [], error: 'Missing builder model' };
   }
   const request = prompt === reviewBrief ? null : prompt;
+  const guidance = formatFollowUpReviewGuidance(params);
   const inputForModel = reviewer => [
-    !params.followUp && task
+    !guidance && task
       ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
       : 'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
-    !params.followUp && task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
-    params.followUp ? FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
+    !guidance && task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
+    guidance ? FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
     params.shell && [
-      params.followUp
-        ? 'Use bash in this disposable copy to check the repair or latest changes independently.'
+      guidance
+        ? 'Use bash in this disposable copy to verify that repaired behaviors work and confirm any suspected remaining defect with a concrete reproduction.'
         : 'Use bash in this disposable copy to verify a consequential requested behavior independently. Derive the expected public result from the request before looking at the tests.',
-      !params.followUp && resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
+      !guidance && resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
         'Choose a guarantee that must hold across inputs or configurations. Exercise it with a permitted non-default option that changes how the input is processed. Try an input whose representation changes along that path. Verify that the option took effect and compare the observable results.',
       'Run only a small reproduction or a specific affected test file or case. Never run the full suite, even if requested. Stay in this copy, use installed dependencies, avoid network access, and do not edit project files.',
       'Give the command and observed result. Treat a setup error, unavailable dependency or pre-existing failure as inconclusive. If no focused check is available, state the gap.',
     ].filter(Boolean).join(' '),
-    params.followUp
-      ? formatFollowUpReviewGuidance({
-          priorFindings: params.priorFindings,
-          isFinalReviewPass: Boolean(params.isFinalReviewPass),
-        })
-      : INITIAL_REVIEW_BOUNDARY_GUIDE,
+    guidance || INITIAL_REVIEW_BOUNDARY_GUIDE,
     'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
     params.omittedLinks?.length &&
       `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
@@ -321,6 +471,8 @@ async function reviewOnce(params) {
   // variable would make the review a part of the study.
   const env = Object.fromEntries(Object.entries(process.env)
     .filter(([key]) => !key.startsWith('GIT_') && !key.startsWith('PI_MODULATOR_')));
+  // The shared process already has the traits checked against the original project.
+  delete env.MODULATOR_BEHAVIORAL_PROFILES;
   Object.assign(env, {
     MODULATOR_ROLE: 'review', MODULATOR_MODE: 'active', MODULATOR_REVIEW_DEPTH: String(reviewDepth),
     // It does not read the user config again, because the check that this file is outside the
@@ -339,6 +491,7 @@ async function reviewOnce(params) {
     // Rules the user turned off stay off in the review.
     disabledRules: params.disabledRules ?? [],
     modelProfiles: params.modelProfiles ?? [],
+    inheritBehavioralOverrides: true,
     stateDir: outsideProject(params.stateDir, 'state'),
     recordsDir: outsideProject(params.recordsDir, 'records'),
     eventsDir: params.eventsDir ? outsideProject(params.eventsDir, 'events') : null,

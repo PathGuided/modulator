@@ -5,6 +5,8 @@ import {
   ACTION_TARGET_SET,
   ACTION_TYPE_SET,
   ALLOWED_ACTIONS_BY_EVENT,
+  BEHAVIORAL_TRAIT_KEYS,
+  BEHAVIORAL_TRAIT_VALUES,
   CAPABILITY_FLAGS,
   CONTRACT_ERROR_CODES,
   DECISION_STATUS_SET,
@@ -770,11 +772,66 @@ const RULE_ALLOWED = new Set([
 const WHEN_ALLOWED = new Set([
   'event', 'role', 'model', 'detector', 'params', 'tool', 'path', 'command', 'verdict', 'finish_kind',
 ]);
-const MODEL_COND_ALLOWED = new Set(['include', 'exclude', 'exclude_group']);
+const MODEL_COND_ALLOWED = new Set(['include', 'exclude', 'exclude_group', 'traits', 'exclude_traits']);
+const TRAIT_AXIS_ALLOWED = new Set(BEHAVIORAL_TRAIT_KEYS);
 const CHANGE_OBJ_ALLOWED = new Set(['transform', 'params']);
 const EXPECT_ALLOWED = new Set(['detector', 'params', 'command', 'within_turns']);
 const IF_IGNORED_ALLOWED = new Set(['refuse', 'blocks_review']);
 const LIMIT_ALLOWED = new Set(['per_session', 'cooldown_turns']);
+
+function validateTraitClause(clause, path, issues, ruleId) {
+  if (!isPlainObject(clause)) {
+    addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, path, `${path}: expected trait predicate object`, ruleId);
+    return;
+  }
+  checkUnknownKeys(clause, TRAIT_AXIS_ALLOWED, path, issues, ruleId);
+  const keys = Object.keys(clause);
+  if (keys.length === 0) {
+    addIssue(issues, CONTRACT_ERROR_CODES.MISSING_REQUIRED, path, `${path}: trait predicate must specify at least one trait dimension`, ruleId);
+    return;
+  }
+  for (const key of keys) {
+    if (!TRAIT_AXIS_ALLOWED.has(key)) continue;
+    const allowedValues = BEHAVIORAL_TRAIT_VALUES[key];
+    const val = clause[key];
+    const checkVal = (v, vPath) => {
+      if (typeof v !== 'string' || !allowedValues.includes(v)) {
+        addIssue(
+          issues,
+          CONTRACT_ERROR_CODES.INVALID_ENUM,
+          vPath,
+          `${vPath}: expected one of: ${allowedValues.join(', ')}`,
+          ruleId,
+        );
+      }
+    };
+    if (typeof val === 'string') {
+      checkVal(val, `${path}.${key}`);
+    } else if (Array.isArray(val) && val.length >= 1 && val.length <= 16) {
+      val.forEach((v, idx) => checkVal(v, `${path}.${key}[${idx}]`));
+    } else {
+      addIssue(
+        issues,
+        CONTRACT_ERROR_CODES.INVALID_TYPE,
+        `${path}.${key}`,
+        `${path}.${key}: expected trait value string or non-empty array of trait values`,
+        ruleId,
+      );
+    }
+  }
+}
+
+function validateTraitPredicate(pred, path, issues, ruleId) {
+  if (Array.isArray(pred)) {
+    if (pred.length === 0 || pred.length > 16) {
+      addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, path, `${path}: expected non-empty array of <= 16 trait clauses`, ruleId);
+      return;
+    }
+    pred.forEach((clause, idx) => validateTraitClause(clause, `${path}[${idx}]`, issues, ruleId));
+    return;
+  }
+  validateTraitClause(pred, path, issues, ruleId);
+}
 
 function validateModelCondition(cond, path, issues, ruleId) {
   if (typeof cond === 'string') {
@@ -782,13 +839,13 @@ function validateModelCondition(cond, path, issues, ruleId) {
     return;
   }
   if (!isPlainObject(cond)) {
-    addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, path, `${path}: expected model pattern string or { include?, exclude?, exclude_group? } object`, ruleId);
+    addIssue(issues, CONTRACT_ERROR_CODES.INVALID_TYPE, path, `${path}: expected model pattern string or { include?, exclude?, exclude_group?, traits?, exclude_traits? } object`, ruleId);
     return;
   }
   checkUnknownKeys(cond, MODEL_COND_ALLOWED, path, issues, ruleId);
   const keys = Object.keys(cond);
   if (keys.length === 0) {
-    addIssue(issues, CONTRACT_ERROR_CODES.MISSING_REQUIRED, path, `${path}: model condition must specify at least one of "include", "exclude" or "exclude_group"`, ruleId);
+    addIssue(issues, CONTRACT_ERROR_CODES.MISSING_REQUIRED, path, `${path}: model condition must specify at least one of "include", "exclude", "exclude_group", "traits" or "exclude_traits"`, ruleId);
     return;
   }
   if (Object.hasOwn(cond, 'exclude_group') && !isModelGroup(cond.exclude_group)) {
@@ -802,6 +859,10 @@ function validateModelCondition(cond, path, issues, ruleId) {
     } else {
       arr.forEach((p, idx) => checkNonEmptyString(p, 200, `${path}.${field}[${idx}]`, issues, ruleId));
     }
+  }
+  for (const field of ['traits', 'exclude_traits']) {
+    if (!Object.hasOwn(cond, field)) continue;
+    validateTraitPredicate(cond[field], `${path}.${field}`, issues, ruleId);
   }
 }
 

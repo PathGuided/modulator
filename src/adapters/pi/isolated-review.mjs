@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import {
   FINDING_SEVERITY_SET,
   REVIEW_OUTCOME_VERDICT_SET,
@@ -36,6 +37,8 @@ import {
 // together, so that a stuck Git does not hold the agent for minutes.
 const COPY_TIMEOUT_MS = 60_000;
 const STATUS_TIMEOUT_MS = 10_000;
+export const DEFAULT_REVIEW_TIMEOUT_MS = 15 * 60_000;
+export const DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
 export const REVIEW_OPT_OUT_REASON = 'Additional review calls disabled by configuration';
 
@@ -364,16 +367,22 @@ function oneLine(text) {
   return text.replace(/\s+/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '').trim();
 }
 
-// Only the compact, single-line claims go to the next reviewer.
-export function priorBlockingFindings(result) {
-  return listFindings(result)
-    .filter(f => f.severity === 'blocking')
-    .slice(0, 20)
-    .map(f => ({
+// Keep the builder's finding numbers. Rejections are not claims of a fix.
+export function priorRepairFindings(result, fixes) {
+  const findings = listFindings(result);
+  const fixed = new Set(fixes);
+  const numbers = findingsToAnswer(result).filter(number => fixed.has(number));
+  // A partial checklist would silently drop repairs. Use the full audit instead.
+  if (numbers.length > 20) return [];
+  return numbers.map(number => {
+    const f = findings[number - 1];
+    return {
+      number,
       ...(f.path ? { path: clipText(oneLine(f.path), MAX_LOCATION_CHARS) } : {}),
       ...(f.line ? { line: f.line } : {}),
       summary: clipText(oneLine(f.summary), 300),
-    }));
+    };
+  });
 }
 
 // Multi-line text keeps its layout. The mark on every line shows whose text it is.
@@ -475,7 +484,7 @@ function clipDiskAnchor(text, room, { relPath, start, end, centerLine, body }) {
 }
 
 /** Every finding with its number, and what the reviewer gave to reproduce and correct it. */
-function describeFindingsInFull(findings, cwd = null) {
+function describeFindingsInFull(findings, cwd = null, { omitSuggestedCorrection = false } = {}) {
   const texts = findings.map(f => {
     const anchor = readDiskAnchor(cwd, f.path, f.line);
     const parts = [
@@ -483,7 +492,7 @@ function describeFindingsInFull(findings, cwd = null) {
       ...[
         ['Evidence', f.evidence],
         ['Harm', f.harm],
-        ['Suggested correction', f.correction],
+        ...(omitSuggestedCorrection ? [] : [['Suggested correction', f.correction]]),
         ['Detail', f.detail],
       ]
         .filter(([, text]) => text)
@@ -650,7 +659,7 @@ export function citesSource(root, evidence, { maxDrift = DEFAULT_CITE_SNAP_DRIFT
  * Build a concise repair prompt from a structured `review_result` for returning
  * findings to the builder session.
  */
-export function formatReviewFindingsForBuilder(reviewResult, { cwd = null } = {}) {
+export function formatReviewFindingsForBuilder(reviewResult, { cwd = null, omitSuggestedCorrection = false } = {}) {
   if (!reviewResult) return '';
   if (reviewResult.verdict === 'pass') return '';
   const lines = [];
@@ -658,7 +667,7 @@ export function formatReviewFindingsForBuilder(reviewResult, { cwd = null } = {}
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
-    lines.push(...describeFindingsInFull(listFindings(reviewResult), cwd));
+    lines.push(...describeFindingsInFull(listFindings(reviewResult), cwd, { omitSuggestedCorrection }));
     if (reviewResult.summary && reviewResult.findings?.length) {
       lines.push(`Summary: ${clipText(oneLine(reviewResult.summary), MAX_SUMMARY_CHARS)}`);
     }
@@ -689,6 +698,7 @@ export async function runIsolatedReview({
   reviewDepth = 0,
   maxReviewDepth = 1,
   currentReviewPasses = 0,
+  hasPriorReview = false,
   maxReviewPasses = 2,
   allowReviewCalls = true,
   prompt = '',
@@ -699,12 +709,13 @@ export async function runIsolatedReview({
   budgetLimits = {},
   spentMs = 0,
   spentUsd = 0,
-  reviewTimeoutMs = null,
+  reviewTimeoutMs = undefined,
   signal = null,
   preferWorktree = true,
   clock = () => Date.now(),
   reviewRunner = null,
   createWorkspace = createIsolatedWorkspace,
+  groundFindings = false,
 }) {
   if (!allowReviewCalls) {
     return {
@@ -847,7 +858,13 @@ export async function runIsolatedReview({
   }
 
   const setupMs = elapsed();
-  const effectiveTimeoutMs = [remainingBudgetMs === null ? null : Math.max(0, remainingBudgetMs - setupMs), reviewTimeoutMs]
+  // A host can restore review history while budgeting only the remaining passes.
+  const followUp = hasPriorReview || currentReviewPasses > 0;
+  const defaultReviewTimeoutMs = followUp
+    ? DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS
+    : DEFAULT_REVIEW_TIMEOUT_MS;
+  const resolvedReviewTimeoutMs = reviewTimeoutMs === undefined ? defaultReviewTimeoutMs : reviewTimeoutMs;
+  const effectiveTimeoutMs = [remainingBudgetMs === null ? null : Math.max(0, remainingBudgetMs - setupMs), resolvedReviewTimeoutMs]
     .filter((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)
     .reduce((acc, v) => (acc === null ? v : Math.min(acc, v)), null);
 
@@ -899,7 +916,7 @@ export async function runIsolatedReview({
     const runnerPromise = Promise.resolve().then(() =>
       reviewRunner({
         reviewerSessionId,
-        followUp: currentReviewPasses > 0,
+        followUp,
         reviewPass: currentReviewPasses + 1,
         maxReviewPasses,
         isFinalReviewPass: currentReviewPasses + 1 >= maxReviewPasses,
@@ -947,7 +964,13 @@ export async function runIsolatedReview({
                (rawResult.verdict === 'pass' && (!Array.isArray(rawResult.findings) || rawResult.error))) {
       failure = 'Reviewer returned an invalid or missing verdict';
     }
-    if (!failure && rawResult.verdict === 'pass' && workspace.gitDirty !== undefined) {
+    // A rejection converted to a pass must cover the same revision as a direct pass.
+    const findings = failure ? [] : normalizeFindings(rawResult.findings);
+    const normalized = { verdict: effectiveReviewVerdict(rawResult?.verdict, findings), findings };
+    const grounded = !failure && groundFindings && normalized.verdict === 'needs-fix' && !rawResult.error
+      ? filterGroundedReviewResult(normalized, { cwd })
+      : { reviewResult: normalized, droppedCount: 0 };
+    if (!failure && (rawResult.verdict === 'pass' || grounded.convertedToPass) && workspace.gitDirty !== undefined) {
       const current = captureGitObservation(cwd);
       if (!current.git || current.missing || current.git.head_sha !== (workspace.headSha ?? undefined) ||
           current.git.dirty !== workspace.gitDirty || (current.git.diff_sha256 ?? null) !== workspace.diffSha256) {
@@ -972,11 +995,9 @@ export async function runIsolatedReview({
       };
     }
 
-    const findings = normalizeFindings(rawResult.findings);
     const reviewResult = {
       reviewer_session_id: reviewerSessionId,
-      verdict: effectiveReviewVerdict(rawResult.verdict, findings),
-      findings,
+      ...grounded.reviewResult,
       ...(typeof rawResult.summary === 'string' ? { summary: clipText(rawResult.summary, 8000) } : {}),
       error: rawResult.error === undefined ? null : rawResult.error === null ? null : String(rawResult.error).slice(0, 2000),
       usage,
@@ -990,6 +1011,7 @@ export async function runIsolatedReview({
         ? null
         : (reviewResult.error ?? `Review ended with verdict "${reviewResult.verdict}"`).slice(0, 1000),
       review_result: reviewResult,
+      ...(grounded.droppedCount > 0 ? { dropped_ungrounded_findings: grounded.droppedCount } : {}),
       elapsed_ms: usage.elapsed_ms ?? elapsedMs,
       spend_usd: spendUsd,
       isolationKind: workspace.kind,

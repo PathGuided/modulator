@@ -35,6 +35,7 @@ import {
   isPathOutsideCheckout,
 } from '../src/adapters/pi/index.mjs';
 import { checkJson, computeElixirInputDigest, computeTsInputDigest } from '../src/adapters/pi/observations.mjs';
+import { DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS, DEFAULT_REVIEW_TIMEOUT_MS } from '../src/adapters/pi/isolated-review.mjs';
 import { captureObservationsForEvent as captureDshObservations } from '../src/adapters/dsh/observations.mjs';
 import { captureObservationsForEvent as captureOpenCodeObservations } from '../src/adapters/opencode/observations.mjs';
 import { createStackSession } from '../src/adapters/stack-session.mjs';
@@ -2908,6 +2909,33 @@ test('Deferred notes charge actual bytes on delivery and fail on rejection, canc
   assert.equal(await controller.onToolResult({ toolName: 'read', toolCallId: 'disabled' }), undefined);
 });
 
+test('Grounded review can approve only an unchanged build on an enabled host without reviewer errors', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  async function review({ disabledRules = [], adapter_id = 'pi', error, change } = {}) {
+    const adapter = createPiAdapter({
+      cwd, scratchDir, adapter_id,
+      reviewRunner: async () => {
+        change?.();
+        return {
+          verdict: 'needs-fix', error,
+          findings: [{ severity: 'blocking', path: 'src/absent.mjs', summary: 'Bad return value' }],
+        };
+      },
+    });
+    const controller = createPiHookController({ adapter, engine: reviewEngine(), role: 'build', disabledRules });
+    await controller.onSessionStart({ model: 'openrouter-mistral-contributor/mistralai/mistral-5-nano' });
+    return controller.onFinishAttempt();
+  }
+  assert.equal((await review()).accepted, true);
+  assert.equal((await review({ disabledRules: ['fagan-grounded-review'] })).reviewResult.verdict, 'needs-fix');
+  assert.equal((await review({ adapter_id: 'hermes' })).reviewResult.verdict, 'needs-fix');
+  assert.equal((await review({ error: 'Incomplete review' })).accepted, false);
+  const stale = await review({ change: () => writeFileSync(join(cwd, 'src/app.mjs'), 'export const late = true;') });
+  assert.equal(stale.accepted, false);
+  assert.match(stale.reason, /revision changed/);
+});
+
 // node --test --test-name-pattern='Refused or stale' test/pi-adapter.test.mjs
 test('Refused or stale passing verdicts cannot settle a build', async (t) => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
@@ -5408,4 +5436,59 @@ test('user_steer separates mid-session reminders from tool_result, respects sile
   await rt.emit('turn_end');
   assert.equal(steered.length, 2, 'silent mode never steers');
   assert.deepEqual(activityAfterSteers, [1, 2]);
+});
+
+// node --test --test-name-pattern='runIsolatedReview applies default per-review' test/pi-adapter.test.mjs
+test('runIsolatedReview applies default per-review time budgets for initial and follow-up reviews', async (t) => {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'review-timeout-defaults-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const cwd = join(outer, 'repo');
+  const scratchDir = join(outer, 'scratch');
+  mkdirSync(cwd, { recursive: true });
+  execFileSync('git', ['init', '-q'], { cwd });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd });
+  writeFileSync(join(cwd, 'a.mjs'), 'export const a = 1;\n');
+  execFileSync('git', ['add', '.'], { cwd });
+  execFileSync('git', ['commit', '-qm', 'init'], { cwd });
+
+  const observed = [];
+  const runPass = (extra = {}) => runIsolatedReview({
+    cwd,
+    scratchDir,
+    parentSessionId: 'sess-budget',
+    model: 'deepseek/deepseek-flash',
+    maxReviewPasses: 3,
+    reviewRunner: async (req) => {
+      observed.push({ followUp: req.followUp, maxElapsedMs: req.maxElapsedMs });
+      return { verdict: 'pass', findings: [] };
+    },
+    ...extra,
+  });
+
+  // Pass 0 defaults to DEFAULT_REVIEW_TIMEOUT_MS (15m).
+  const initial = await runPass({ currentReviewPasses: 0 });
+  assert.equal(initial.ok, true);
+  assert.equal(observed[0].followUp, false);
+  assert.equal(observed[0].maxElapsedMs, DEFAULT_REVIEW_TIMEOUT_MS);
+
+  // Pass 1+ defaults to DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS (10m).
+  const followUp = await runPass({ currentReviewPasses: 1 });
+  assert.equal(followUp.ok, true);
+  assert.equal(observed[1].followUp, true);
+  assert.equal(observed[1].maxElapsedMs, DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS);
+
+  // Tighter parent remaining budget still wins over the default cap.
+  const tighter = await runPass({
+    currentReviewPasses: 0,
+    budgetLimits: { max_elapsed_ms: 60_000 },
+    spentMs: 10_000,
+  });
+  assert.equal(tighter.ok, true);
+  assert.ok(observed[2].maxElapsedMs <= 50_000 && observed[2].maxElapsedMs > 0);
+
+  // Explicit reviewTimeoutMs: null keeps review unbounded when no parent budget is set.
+  const unbounded = await runPass({ currentReviewPasses: 1, reviewTimeoutMs: null });
+  assert.equal(unbounded.ok, true);
+  assert.equal(observed[3].maxElapsedMs, null);
 });

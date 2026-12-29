@@ -17,6 +17,7 @@ export const SCHEMA_VERSIONS = deepFreeze({
   RULE_PACK: 'pathguided-modulator-rule-pack/v2',
   RECORD: 'pathguided-modulator-record/v2',
   ADAPTER_CAPABILITIES: 'pathguided-modulator-adapter-capabilities/v2',
+  BEHAVIORAL_PROFILE: 'pathguided-modulator-behavioral-profile/v1',
 });
 
 export const ROLES = deepFreeze(['chat', 'build', 'review']);
@@ -59,6 +60,49 @@ export const MODEL_GROUPS = deepFreeze({
     exclude: LOW_COST_GPT,
   },
 });
+
+/**
+ * Allowed values for each behavioral trait dimension in `resolveBehavioralProfile`
+ * and `when.model.traits` / `when.model.exclude_traits`.
+ */
+export const BEHAVIORAL_TRAIT_VALUES = deepFreeze({
+  feedbackStance: ['skeptical', 'balanced', 'deferential'],
+  buildTempo: ['sprinter', 'balanced', 'marathoner', 'heavy_marathoner'],
+  verifierBias: ['overconfident_oracle', 'balanced', 'slow_explorer'],
+  directiveStyle: ['explicit_enumerated', 'structured_ledger', 'formal_algorithmic', 'concise', 'balanced'],
+  reasoningElasticity: [
+    'high_benefits_both',
+    'front_loaded_elastic',
+    'workload_asymmetric',
+    'overthink_degrades',
+    'balanced',
+  ],
+  fixationMode: ['local_oscillator', 'thrash_rewriter', 'symptom_masker', 'self_correcting', 'balanced'],
+  specInterpretation: [
+    'literal_compartmentalizer',
+    'defensive_extrapolator',
+    'example_anchorer',
+    'holistic_integrator',
+    'balanced',
+  ],
+  selfTestDiscipline: [
+    'happy_path_prolific',
+    'thorough_verifier',
+    'vacuous_runner',
+    'late_skimmer',
+    'balanced',
+  ],
+  contextDecayProfile: ['stale_code_cache', 'constraint_dropper', 'recency_anchored', 'resilient', 'balanced'],
+  toolHabitProfile: [
+    'parallel_surgical',
+    'serial_explorer',
+    'shell_rewriter',
+    'deliberate_sequential',
+    'balanced',
+  ],
+});
+
+export const BEHAVIORAL_TRAIT_KEYS = deepFreeze(Object.keys(BEHAVIORAL_TRAIT_VALUES));
 
 export const CANONICAL_PHASES = deepFreeze(['chat', 'build', 'review', 'repair']);
 

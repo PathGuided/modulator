@@ -19,36 +19,22 @@ export const FOLLOW_UP_AUDIT_GUIDE = [
 
 export const REVIEW_TEST_SCOPE = 'If you can run commands, run only a new probe or a specific test file or case affected by the change. Never run the full suite, even if the task requests it. If you cannot narrow the command, skip it and report the gap.';
 
-// Additional boundary check included on initial isolated reviews (not follow-up convergence passes).
 export const INITIAL_REVIEW_BOUNDARY_GUIDE =
   'For each limit the change enforces, trace inputs just below, at, and just above the limit. Check both the reported value and the actual decision against the requirement, even if the test asserts only one.';
 
-/**
- * Scope a follow-up review for convergence instead of starting an open-ended re-audit.
- * Lists prior blocking findings so the reviewer verifies the repair directly and avoids
- * non-converging rounds of speculative objections.
- */
+// Prior attempts affect the deadline. Only an answered repair narrows the audit.
 export function formatFollowUpReviewGuidance({ priorFindings = [], isFinalReviewPass = false } = {}) {
-  const list = (Array.isArray(priorFindings) ? priorFindings : [])
-    .filter((f) => f && typeof f.summary === 'string' && f.summary.trim())
-    .slice(0, 20)
-    .map((f, i) => {
-      const loc = f.path ? `[${f.path}${f.line ? `:${f.line}` : ''}] ` : '';
-      return `${i + 1}. ${loc}${f.summary.trim().slice(0, 300)}`;
-    });
-
-  const intro = list.length > 0
-    ? [
-      'This is a follow-up review after the builder repaired findings from an earlier review. First verify that each prior blocking finding below is genuinely fixed in the current code without introducing a regression:',
-      ...list,
-    ].join('\n')
-    : 'This is a follow-up review in this session. Focus on verifying the latest changes against the request and checking for concrete regressions.';
-
-  const convergence = isFinalReviewPass
-    ? 'This is the final review pass for this build. Report a blocking finding only if a prior blocking finding remains unresolved or the repair introduced a concrete regression or unambiguous violation of an explicit requirement; do not open new speculative or stylistic objections.'
-    : 'Report a new blocking finding only for an unambiguous violation of an explicit requirement or a concrete regression introduced by the repair; do not reopen settled areas or raise speculative objections.';
-
-  return `${intro}\n\n${convergence}`;
+  if (!priorFindings.length) return '';
+  const list = priorFindings.map(f => {
+    const loc = f.path ? `[${f.path}${f.line ? `:${f.line}` : ''}] ` : '';
+    return `${f.number}. ${loc}${f.summary}`;
+  });
+  return [
+    'This is a follow-up review after the builder reported repairs. Verify each finding below in the current code and check affected callers for regressions.',
+    ...list,
+    isFinalReviewPass && 'This is the final review pass for this build. Decide from the available evidence and report any unresolved blockers.',
+    'Report concrete regressions and demonstrable violations of explicit requirements even if they predate the repair. Focus on the affected behavior and do not reopen settled areas or raise speculative objections.',
+  ].filter(Boolean).join('\n');
 }
 
 function reviewPrompt(guide) {
@@ -61,7 +47,8 @@ Use "needs-fix" when there is at least one blocking finding.`;
 }
 
 export const REVIEW_PROMPT = reviewPrompt(`Judge whether it does what was asked and what it breaks. Read the surrounding code.
-${REVIEW_AUDIT_GUIDE}`);
+${REVIEW_AUDIT_GUIDE}
+${INITIAL_REVIEW_BOUNDARY_GUIDE}`);
 export const FOLLOW_UP_REVIEW_PROMPT = reviewPrompt(FOLLOW_UP_AUDIT_GUIDE);
 
 // The builder has no completion tool here, so it rejects findings in its reply.
