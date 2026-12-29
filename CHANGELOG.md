@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi now identifies the first accepted requirements matrix in isolated reviews and coverage warnings without assuming it preceded code edits.
 - Pi no longer reports that unit tests passed after `mix compile` alone.
 - Certification no longer accepts `node --check` or `node -c` as proof that a named test ran.
 - The headless harness now reports rejected findings and their evidence when the builder fixes other findings and the follow-up review passes.

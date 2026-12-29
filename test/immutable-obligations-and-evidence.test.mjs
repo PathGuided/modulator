@@ -474,6 +474,8 @@ test('reconstructVerificationLedger reconstructs categorized evidence and holds 
   const partialGate = evaluateReconstructedObligationGate(partialLedger, { hasEditedFile: true });
   assert.equal(partialGate.ok, false);
   assert.match(partialGate.reason, /REQ-2.*savepoint rollback collection restore/);
+  assert.match(partialGate.reason, /first accepted matrix/i);
+  assert.doesNotMatch(partialGate.reason, /pre-edit/i);
 
   // Add test covering REQ-2 and verify gate passes cleanly:
   writeFileSync(
@@ -496,7 +498,7 @@ test('reconstructVerificationLedger reconstructs categorized evidence and holds 
   assert.equal(evaluateReconstructedObligationGate(greenLedger, { hasEditedFile: true }).ok, true);
 
   const auditBlock = formatObligationEvidenceAuditBlock(greenLedger, { cwd });
-  assert.match(auditBlock, /Immutable initial pre-edit verification obligations/);
+  assert.match(auditBlock, /Immutable verification obligations from the first accepted matrix/i);
   assert.match(auditBlock, /"warm daemon cache"/);
   assert.match(auditBlock, /"JSON metadata cache"/);
   assert.match(auditBlock, /Permanent repository runtime test commands \(since last edit\): "node --test tests\/daemon\.test\.mjs"/);
