@@ -11,6 +11,7 @@ import {
   replaySpecVerifierAfterRepair,
   resolveSpecVerifierConfig,
 } from '../adapters/pi/index.mjs';
+import { searchInSession } from '../adapters/pi/witness.mjs';
 import { computePackDigest } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
@@ -60,7 +61,7 @@ function reviewEveryBuild(loaded, maxPasses) {
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
-  useUserConfig = false, task = '',
+  useUserConfig = false, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
   const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
   const registry = createDefaultRegistry();
@@ -109,14 +110,30 @@ export async function startModulator({
   const specVerifier = !specVerifierCfg ? null : {
     mode: specVerifierCfg.mode,
     modelReference: specVerifierCfg.modelReference,
-    prepare: ({ buildModel, ...params }) =>
-      prepareSpecProbes({
+    // The harness applies repository limits and checks the turn budget before onTurnStart.
+    startOnTurn: true,
+    async prepare({ buildModel, ...params }) {
+      const { spend, signal, remainingMs } = verifierLimits?.() ?? {};
+      if (spend && spend.usd >= spend.limit) return { status: 'skipped', skipped: 'the spending limit was reached' };
+      if (remainingMs <= 0 || signal?.aborted) return { status: 'skipped', skipped: 'the run ended' };
+      const result = await prepareSpecProbes({
         ...params,
+        signal: signal ? AbortSignal.any([signal, params.signal]) : params.signal,
+        remainingMs: Math.min(params.remainingMs, remainingMs ?? Infinity),
+        runSearch(request) {
+          // The builder can spend the remaining budget while intake copies the checkout.
+          request.signal.throwIfAborted();
+          if (spend && spend.usd >= spend.limit) return { error: 'the spending limit was reached' };
+          return (verifierSearch ?? searchInSession())(request);
+        },
         model: resolveWitnessModel(specVerifierCfg.modelReference, buildModel) || buildModel,
         scratchDir,
         reviewDepth,
         task,
-      }),
+      });
+      if (spend) spend.usd += result.usage?.spend_usd ?? 0;
+      return result;
+    },
     evaluate: (prepared, params) => evaluateSpecProbesAtFinish(prepared, { ...params, task }),
     replay: (heldState, params) => replaySpecVerifierAfterRepair(heldState, params),
   };

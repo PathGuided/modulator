@@ -43,6 +43,7 @@ import {
   isPathOutsideCheckout,
   projectPath,
   resolveInsideCheckout,
+  runGit,
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, listFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
@@ -607,6 +608,7 @@ export function createPiHookController({
   let witnessSearched = false; // A search ran since the last accepted finish.
   let witnessedChange; // The change that finish accepted.
   let intakeSpecVerifier = null; // Concurrent Turn-0 clean-HEAD probe author when specVerifier.mode === 'intake'.
+  let intakeCleanup = null;
   let openSpecVerifier = null; // Single-hold spec-verifier state awaiting post-repair replay.
   let specVerifierUsed = false; // At most one finish verifier pass per session.
   let lastVerifierOutcome = null; // Terminal verifier outcome recorded on accepted finish.
@@ -790,7 +792,8 @@ export function createPiHookController({
   function dropSpecVerifier() {
     if (intakeSpecVerifier) {
       intakeSpecVerifier.abort.abort();
-      intakeSpecVerifier.prepared?.dispose?.();
+      intakeSpecVerifier.discard();
+      intakeCleanup = intakeSpecVerifier.promise.then(() => undefined);
       intakeSpecVerifier = null;
     }
     openSpecVerifier?.prepared?.dispose?.();
@@ -802,6 +805,7 @@ export function createPiHookController({
     extraCheckAbort?.abort();
     dropWitnesses();
     dropSpecVerifier();
+    return intakeCleanup;
   }
 
   /** Extra checks by other models run only in an active build that is not itself a review. */
@@ -814,7 +818,7 @@ export function createPiHookController({
     return Boolean(specVerifier) && role === 'build' && adapter.getMode() === 'active' && !(startMetadata.review_depth > 0);
   }
 
-  function maybeStartIntakeSpecVerifier(ctx = {}) {
+  function maybeStartIntakeSpecVerifier(ctx = {}, pendingPrompt) {
     if (!allowsSpecVerifier() || specVerifier.mode !== 'intake' || intakeSpecVerifier || specVerifierUsed || openSpecVerifier) {
       return;
     }
@@ -828,25 +832,27 @@ export function createPiHookController({
     const root = checkoutRoot(sessionCwd);
     const baseSha = buildStart?.head ?? null;
     const remainingMs = (maxElapsedMs ?? Infinity) - Math.max(elapsedMs(), accounting.spentMs);
-    const record = { abort, prepared: null, accounted: false, promise: null };
+    const record = { abort, prepared: null, promise: null, discard };
+    function discard() {
+      record.discarded = true;
+      const res = record.prepared;
+      if (!res) return; // Still running. The completion handler will discard it.
+      record.prepared = null;
+      res.dispose?.();
+      if (limits.charge_reviews_and_retries !== false && sessionId === session) addUsage(res.usage);
+      if (res.usage) onExtraCheck?.('spec verifier author', {
+        ...res,
+        found: res.probes?.length ?? null,
+        skipped: res.skipped ?? 'build ended before finish verification',
+        classification: 'intake_cancelled',
+      });
+    }
     record.promise = Promise.resolve()
-      .then(() => specVerifier.prepare({ root, baseSha, buildModel: model, remainingMs, signal: abort.signal, ctx }))
+      .then(() => specVerifier.prepare({ root, baseSha, buildModel: model, remainingMs, signal: abort.signal, ctx, pendingPrompt }))
       .catch((error) => ({ status: 'error', skipped: String(error?.message ?? error) }))
       .then((res) => {
         record.prepared = res;
-        if (!record.accounted && (cancellationRecorded || sessionId !== session || abort.signal.aborted)) {
-          record.accounted = true;
-          if (limits.charge_reviews_and_retries !== false && sessionId === session) addUsage(res?.usage);
-          if (res?.usage) {
-            onExtraCheck?.('spec verifier author', {
-              ...res,
-              found: res?.probes?.length ?? null,
-              skipped: res?.skipped ?? 'build ended before finish verification',
-              classification: 'intake_cancelled',
-            });
-          }
-          res?.dispose?.();
-        }
+        if (record.discarded) discard();
         return res;
       });
     intakeSpecVerifier = record;
@@ -1375,7 +1381,7 @@ export function createPiHookController({
     }
 
     const start = await startSwitchedRole(ctx);
-    maybeStartIntakeSpecVerifier(ctx);
+    if (!specVerifier?.startOnTurn) maybeStartIntakeSpecVerifier(ctx, event.prompt);
     const tail = pendingTurnTailMessages.splice(0);
     if (!start && !tail.length) return undefined;
     return {
@@ -2713,6 +2719,7 @@ export function createPiHookController({
         git,
         (params) => specVerifier.replay(heldState, params),
       );
+      if (replay.skipped || replay.stop || replay.ended) heldState.prepared?.dispose?.();
       if (replay.stop) return replay.stop;
       lastVerifierOutcome = replay.verifierOutcome ?? 'accepted_after_hold_inconclusive';
       return null;
@@ -2721,77 +2728,56 @@ export function createPiHookController({
     if (specVerifierUsed) return null;
     specVerifierUsed = true;
 
-    let prepared;
-    if (specVerifier.mode === 'intake' && intakeSpecVerifier) {
-      const intake = intakeSpecVerifier;
-      intakeSpecVerifier = null;
-      prepared = await runExtraCheck(
-        'spec verifier author',
-        event,
-        ctx,
-        git,
-        async ({ signal }) => {
+    let authored;
+    const prepared = await runExtraCheck(
+      'spec verifier author', event, ctx, git,
+      async (params) => {
+        const intake = intakeSpecVerifier;
+        if (intake) {
+          // Transfer ownership only once the budget check has let us consume intake.
+          intakeSpecVerifier = null;
           const onAbort = () => intake.abort.abort();
-          signal?.addEventListener('abort', onAbort, { once: true });
+          if (params.signal.aborted) onAbort();
+          params.signal.addEventListener('abort', onAbort, { once: true });
           try {
-            const res = await intake.promise;
-            const alreadyAccounted = intake.accounted;
-            intake.accounted = true;
-            return {
-              ...res,
-              ...(alreadyAccounted ? { usage: undefined } : {}),
-              found: res?.probes?.length ?? null,
-              ...(res?.status && res.status !== 'ready' ? { classification: 'verifier_fault_bypass' } : {}),
-            };
+            authored = await intake.promise;
           } finally {
-            signal?.removeEventListener('abort', onAbort);
+            params.signal.removeEventListener('abort', onAbort);
           }
-        },
-        resolveWitnessModel(specVerifier.modelReference, model),
-      );
-    } else {
-      prepared = await runExtraCheck(
-        'spec verifier author',
-        event,
-        ctx,
-        git,
-        async (params) => {
-          const res = await specVerifier.prepare({ ...params, ctx });
-          return {
-            ...res,
-            found: res?.probes?.length ?? null,
-            ...(res?.status && res.status !== 'ready' ? { classification: 'verifier_fault_bypass' } : {}),
-          };
-        },
-        resolveWitnessModel(specVerifier.modelReference, model),
-      );
-    }
-
+        } else {
+          authored = await specVerifier.prepare({ ...params, ctx });
+        }
+        return {
+          ...authored,
+          found: authored?.probes?.length ?? null,
+          ...(authored?.status && authored.status !== 'ready' ? { classification: 'verifier_fault_bypass' } : {}),
+        };
+      },
+      resolveWitnessModel(specVerifier.modelReference, model),
+    );
+    if (prepared.stop || prepared.ended || prepared.skipped || prepared.status !== 'ready') authored?.dispose?.();
     if (prepared.stop) return prepared.stop;
-    if (prepared.ended) {
-      prepared.dispose?.();
-      return null;
-    }
+    if (prepared.ended) return null;
     if (prepared.skipped || prepared.status !== 'ready') {
-      prepared.dispose?.();
       lastVerifierOutcome = 'verifier_fault_bypass';
       tellCheckSkipped('spec verifier', prepared.skipped ?? 'probe authoring did not succeed', ctx);
       return null;
     }
 
-    const changedFiles = [...(git?.changed_files ?? []), ...(git?.untracked_files ?? [])];
     const evaluated = await runExtraCheck(
       'spec verifier gate',
       event,
       ctx,
       git,
-      (params) =>
-        specVerifier.evaluate(prepared, {
-          ...params,
-          changedFiles,
-          readDirectory,
-          ctx,
-        }),
+      (params) => {
+        // Status alone misses edits committed since the build began.
+        const base = params.baseSha ?? prepared.baseSha;
+        const tracked = base && base !== git?.head_sha
+          ? runGit(params.root, ['diff', '--name-only', '--no-renames', '-z', base, '--']).split('\0').filter(Boolean)
+          : git?.changed_files ?? [];
+        const changedFiles = [...tracked, ...(git?.untracked_files ?? [])];
+        return specVerifier.evaluate(prepared, { ...params, changedFiles, readDirectory, ctx });
+      },
       prepared.model,
     );
     if (evaluated.stop) {
@@ -2803,7 +2789,8 @@ export function createPiHookController({
       return null;
     }
     if (!evaluated.hold) {
-      lastVerifierOutcome = evaluated.verifierOutcome ?? 'abstained_no_hold';
+      if (evaluated.skipped) prepared.dispose?.();
+      lastVerifierOutcome = evaluated.verifierOutcome ?? (evaluated.skipped ? 'verifier_fault_bypass' : 'abstained_no_hold');
       if (evaluated.skipped) tellCheckSkipped('spec verifier', evaluated.skipped, ctx);
       return null;
     }

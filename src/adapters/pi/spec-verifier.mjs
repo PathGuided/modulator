@@ -412,6 +412,9 @@ export async function prepareSpecProbes({
       });
     }
 
+    if (parsed.obligations.length && !probes.length) {
+      return { status: 'error', model, skipped: 'No reported probe file could be loaded', ...spent };
+    }
     ready = {
       status: 'ready',
       model,
@@ -697,7 +700,6 @@ export async function evaluateSpecProbesAtFinish(prepared, {
     }
 
     // Focus cap = 1 highest-signal verified obligation; retain probes for single post-repair replay.
-    keepPreparedForReplay = true;
     const target = admissibleFailing[0];
     const message = formatSpecVerifierHoldMessage({
       model: prepared.model,
@@ -705,6 +707,7 @@ export async function evaluateSpecProbesAtFinish(prepared, {
       cwd: root,
       readDirectory,
     });
+    keepPreparedForReplay = true;
     return {
       hold: true,
       model: prepared.model,
@@ -777,7 +780,8 @@ export async function replaySpecVerifierAfterRepair(heldState, {
       };
     }
 
-    if (minReplay.status === 'probe-invalid') {
+    if (minReplay.status === 'probe-invalid' ||
+        (minReplay.status === 'passed' && posReplay.status === 'passed' && withheldReplay?.status === 'probe-invalid')) {
       return {
         model: prepared.model,
         found: 0,
@@ -807,7 +811,7 @@ export async function replaySpecVerifierAfterRepair(heldState, {
       };
     }
 
-    if (withheldReplay && withheldReplay.status !== 'passed' && withheldReplay.status !== 'probe-invalid') {
+    if (withheldReplay && withheldReplay.status !== 'passed') {
       return {
         model: prepared.model,
         found: 1,

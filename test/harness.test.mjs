@@ -399,6 +399,62 @@ test('a committed change must be uncommitted so it can be reviewed', async t => 
   assert.equal(result.reviewed, true);
 });
 
+// node --test --test-name-pattern='verifier spending|verifier intake' test/harness.test.mjs
+test('verifier spending shares the build limit and stops authoring at the cap', async t => {
+  const prior = process.env.PI_MODULATOR_AB_VERIFIER;
+  t.after(() => {
+    if (prior === undefined) delete process.env.PI_MODULATOR_AB_VERIFIER;
+    else process.env.PI_MODULATOR_AB_VERIFIER = prior;
+  });
+  process.env.PI_MODULATOR_AB_VERIFIER = 'finish';
+  for (const limit of [0.02, 1]) {
+    const repo = setup(t);
+    configure(repo, { disabled_rules: ['fresh-self-review'] });
+    const spend = { usd: 0, limit };
+    let calls = 0;
+    const result = await build(repo, scripted([fix('+'), text('Done.')]).complete, {
+      spend,
+      async verifierSearch({ onMessage }) {
+        calls++;
+        onMessage({ role: 'assistant', content: [text({ obligations: [] })] });
+        return { usage: { spend_usd: 0.05 } };
+      },
+    });
+    assert.equal(result.outcome, 'finished', result.reason);
+    assert.equal(calls, limit === 1 ? 1 : 0);
+    assert.equal(Math.round(spend.usd * 100), limit === 1 ? 7 : 2);
+  }
+});
+
+test('a turn limit cancels verifier intake and accounts for its final usage before return', { timeout: 10000 }, async t => {
+  const prior = process.env.PI_MODULATOR_AB_VERIFIER;
+  t.after(() => {
+    if (prior === undefined) delete process.env.PI_MODULATOR_AB_VERIFIER;
+    else process.env.PI_MODULATOR_AB_VERIFIER = prior;
+  });
+  process.env.PI_MODULATOR_AB_VERIFIER = 'intake';
+  const repo = setup(t);
+  const spend = { usd: 0, limit: 1 };
+  const started = Promise.withResolvers();
+  const script = scripted([fix('+')]);
+  let cancelled = false;
+  const result = await build(repo, async ctx => {
+    await started.promise;
+    return script.complete(ctx);
+  }, {
+    maxTurns: 1, spend, signal: AbortSignal.timeout(5000),
+    async verifierSearch({ signal }) {
+      started.resolve();
+      await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+      cancelled = true;
+      return { usage: { spend_usd: 0.03 } };
+    },
+  });
+  assert.equal(result.outcome, 'turn-limit');
+  assert.equal(cancelled, true);
+  assert.equal(Math.round(spend.usd * 100), 4);
+});
+
 test('self-reviews count toward the spending limit', async t => {
   const repo = setup(t);
   const { complete } = scripted([fix('+'), text('Done.'), bash('git diff HEAD')], 0.4);

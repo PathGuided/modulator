@@ -147,6 +147,40 @@ describe('Spec-First Executable Finish Verifier', () => {
     assert.equal(walkthroughOnly.status, 'ILLUSTRATIVE_EXAMPLE_ONLY');
   });
 
+  // node --test --test-name-pattern='unavailable probe|invalid withheld' test/spec-verifier.test.mjs
+  it('distinguishes an unavailable probe file from a valid empty reply', async () => {
+    const root = join(scratch, 'missing');
+    const baseSha = initTestRepo(root, { 'README.md': 'Before' });
+    const prepared = await prepareSpecProbes({
+      root, baseSha, scratchDir: scratch, task: 'Update the README.',
+      async runSearch({ onMessage }) {
+        onMessage(makeAssistantMessage(JSON.stringify({ obligations: [
+          { file: 'missing.mjs', run_cmd: 'node missing.mjs', positive_control_cmd: 'node missing.mjs' },
+        ] })));
+        return {};
+      },
+    });
+    const result = await evaluateSpecProbesAtFinish(prepared, { root });
+    assert.equal(result.verifierOutcome, 'verifier_fault_bypass');
+    assert.match(result.skipped, /probe file/);
+  });
+
+  it('reports an invalid withheld command as inconclusive after both primary checks pass', async () => {
+    const root = join(scratch, 'repaired');
+    const baseSha = initTestRepo(root, { 'README.md': 'Before' });
+    writeFileSync(join(root, 'README.md'), 'After');
+    const dir = join(scratch, 'probes', 'authored');
+    mkdirSync(dir, { recursive: true });
+    const result = await replaySpecVerifierAfterRepair({
+      prepared: { model: 'fixture/model' },
+      target: {
+        path: join(dir, 'probe.sh'), code: 'test -s README.md',
+        runCmd: 'test -s README.md', positiveControlCmd: 'test -f README.md', withheldCmd: 'exit 127',
+      },
+    }, { root, baseSha });
+    assert.equal(result.postRepairOutcome, 'replay_inconclusive');
+  });
+
   it('authors probes strictly from clean HEAD (zero builder diff/test leakage) and gates on positive control + post-repair anti-masking', async () => {
     const repo = join(scratch, 'repo');
     const baseSha = initTestRepo(repo, {
@@ -375,6 +409,61 @@ describe('Spec-First Executable Finish Verifier', () => {
     const general = await replaySpecVerifierAfterRepair(heldState, { root: repo, baseSha });
     assert.equal(general.postRepairOutcome, 'repaired_general');
     assert.equal(general.verifierOutcome, 'repaired_general');
+  });
+
+  // node --test --test-name-pattern='committed targets|unconsumed intake' test/spec-verifier.test.mjs
+  it('includes committed targets alongside untracked edits at finish', async () => {
+    const cwd = join(scratch, 'commits');
+    initTestRepo(cwd, { 'target.js': 'before', 'legacy.js': 'untouched' });
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({ cwd, registry, mode: 'active', allowReviewCalls: false });
+    let paths;
+    const controller = createPiHookController({
+      cwd, adapter, role: 'build',
+      engine: createEngine({ packs: [], registry, capabilities: adapter.getCapabilities() }),
+      specVerifier: {
+        mode: 'finish', modelReference: 'self',
+        async prepare() { return { status: 'ready', probes: [] }; },
+        async evaluate(_, { changedFiles }) {
+          paths = changedFiles;
+          return { hold: false };
+        },
+      },
+    });
+    await controller.onSessionStart({ session_id: 'commits', role: 'build', model: 'fixture/model' }, { cwd });
+    writeFileSync(join(cwd, 'target.js'), 'after');
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'work'], { cwd, env: GIT_ENV });
+    writeFileSync(join(cwd, 'other.js'), 'extra');
+    await controller.onFinishAttempt({}, { cwd });
+    assert.deepEqual(paths.sort(), ['other.js', 'target.js']);
+  });
+
+  it('records unconsumed intake usage once and disposes probes when no change is made', async () => {
+    const cwd = join(scratch, 'unchanged');
+    initTestRepo(cwd, { 'README.md': 'unchanged' });
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({ cwd, registry, mode: 'active', allowReviewCalls: false });
+    const costs = [];
+    let disposed = 0;
+    const controller = createPiHookController({
+      cwd, adapter, role: 'build',
+      engine: createEngine({ packs: [], registry, capabilities: adapter.getCapabilities() }),
+      onExtraCheck: (_, result) => costs.push(result.usage.spend_usd),
+      specVerifier: {
+        mode: 'intake', modelReference: 'self',
+        async prepare() {
+          return { status: 'ready', probes: [], usage: { spend_usd: 0.05 }, dispose() { disposed++; } };
+        },
+      },
+    });
+    await controller.onSessionStart({ session_id: 'no-change', role: 'build', model: 'fixture/model' }, { cwd });
+    await controller.onBeforeAgentStart({}, { cwd });
+    await new Promise(resolve => setImmediate(resolve));
+    const result = await controller.onFinishAttempt({}, { cwd });
+    assert.equal(result.verifierOutcome, 'abstained_no_hold');
+    await controller.endExtraChecks();
+    assert.deepEqual(costs, [0.05]);
+    assert.equal(disposed, 1);
   });
 
   it('drives concurrent intake, synchronous finish, generic-recheck, and loud parse_error through createPiHookController + study log', async () => {

@@ -356,8 +356,10 @@ function userMessages(ctx: ExtensionContext, forQuote: boolean): string[] {
 }
 
 /** What the change was asked to do. Never shortened: a partial spec would read as the whole one. */
-function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext): string {
+function buildReviewTask(spec: AttachedSpec | null, ctx: ExtensionContext, pendingPrompt?: string): string {
 	const messages = userMessages(ctx, false);
+	// Pi records the triggering user message after before_agent_start returns.
+	if (pendingPrompt) messages.push(userMessageText(pendingPrompt, false));
 	return [
 		spec && `The spec the user attached, in full:\n<spec>\n${spec.markdown}\n</spec>`,
 		messages.length > 0 && [
@@ -1089,7 +1091,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const specVerifier = !specVerifierCfg ? null : {
 				mode: specVerifierCfg.mode,
 				modelReference: specVerifierCfg.modelReference,
-				async prepare({ buildModel, ctx: prepCtx, ...params }: any) {
+				async prepare({ buildModel, ctx: prepCtx, pendingPrompt, ...params }: any) {
 					const model = resolveWitnessModel(specVerifierCfg.modelReference, buildModel);
 					if (!model) return { status: "skipped", skipped: "Pi did not report the provider and model of the build" };
 					const activeCtx = prepCtx ?? lastCtx ?? ctx;
@@ -1099,7 +1101,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						scratchDir,
 						thinking: pi.getThinkingLevel(),
 						reviewDepth: v2ReviewDepth,
-						task: buildReviewTask(activeSpec, activeCtx),
+						task: buildReviewTask(activeSpec, activeCtx, pendingPrompt),
 						runSearch: searchInSession(piHost()),
 					});
 					const readable = v2StoredOutputs.get(sessionId) ?? new Set<string>();
@@ -2153,9 +2155,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			};
 		});
 
-		pi.on("turn_start", async (event) => {
+		pi.on("turn_start", async (event, ctx) => {
 			if (engineKind === "v2") {
-				await v2Controller?.onTurnStart(event);
+				await v2Controller?.onTurnStart(event, ctx);
 				return;
 			}
 			v1Session?.startTurn();
