@@ -1,0 +1,50 @@
+{
+  "id": "multifile-schuler-checked-return-observation-guard",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Mutation Testing & Dynamic Oracle Quality (David Schuler & Andreas Zeller 2011 Checked Coverage, IEEE TSE 39(5); Gerard Meszaros 2007 xUnit Test Patterns Humble/Smoke Assertion)",
+  "mechanism": "Scans passing test runs (exitCode === 0, 0 failures) in <3ms ($0-LLM) for test blocks that invoke an imported module under test, bind or print its returned value (console.log, local binding), and assert at most liveness/shape (assert.ok, doesNotThrow, typeof, key-in, or 0 assertions) without asserting concrete domain fields or classifications; appends [modulator: unchecked-return-observation] naming the exact weak test location and verbatim printed stdout lines from the passing run.",
+  "hypothesis": "Higher multi-file bug detection and repair completion rates on prolific happy-path sprinter builders (Muse Ember 1.1) where Exit-code-0 habit capture masks an incorrect classification printed in the agent's own smoke test, while measuring heterogeneous effects across marathoner profiles (DeepSeek Flash and HY4.1 Flash) and outperforming static upfront assertion-quality prose.",
+  "trigger": "Deterministic $0-LLM (<3ms) post-test tool_result hook firing only when a test runner exits 0 with 0 failures and an executed test file contains a test block capturing or logging an SUT return value with 0 concrete value-equality/membership assertions on that binding.",
+  "arms": {
+    "stock-silent-exit-zero": "Stock native node --test tool result (TAP/spec stdout including any console.log lines + Exit code 0) with zero additional runtime diagnostic.",
+    "upfront-assertion-quality-prose": "Adds an upfront system-prompt instruction warning never to rely on assert.ok, doesNotThrow, typeof, or console.log inspection without asserting concrete expected classification and field values against the specification.",
+    "schuler-checked-return-guard": "$0-LLM (<3ms) runtime [modulator: unchecked-return-observation] diagnostic appended onto passing Exit-code-0 test tool results naming the weak test block (file:line) and verbatim printed stdout lines, staying silent on void doesNotThrow calls, failing runs, and debug-logged concrete value assertions."
+  },
+  "primary": [
+    "stock-silent-exit-zero",
+    "schuler-checked-return-guard"
+  ],
+  "tasks": [
+    "policy-delegated-deny-precedence",
+    "markdown-sanitizer-svg-script-disposition",
+    "budget-circuit-breaker-halfopen-classification",
+    "semver-lockfile-workspace-drift-verdict",
+    "sql-migration-lock-hazard-severity",
+    "webhook-replay-skew-quarantine",
+    "orm-rollback-dirty-entity-state",
+    "rate-limiter-cost-tier-classification",
+    "route-canary-header-stickiness-verdict",
+    "taint-sink-contextual-escape-classification"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122901,
+  "settings": "Official DeepSeek API (deepseek/deepseek-flash, https://api.deepseek.com) and pinned single-provider OpenRouter routes (meta for meta/muse-ember-1.1 with strict:false, tencent/fp8 for tencent/hy4.1-flash) with allow_fallbacks=false, reasoning effort=high, temperature=0.2, max_tokens=16384, <=6 multi-turn continuation turns (up to 4 batched tool calls/turn) over 12-file Node.js v24 ESM workspaces running native node --test.",
+  "budgetUsd": 1.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.025,
+    "maxExtraMeanMs": 60000
+  },
+  "source": "Modulator 7e254797 (post-#880/#881/#882), observed Ember 1.1 build session printing wrong classification under a no-error smoke assertion, targeting src/adapters/pi/pi-hooks.mjs post-test guard notes and behavioral trait selfTestDiscipline.",
+  "outcome": "100% pass on native node --test across the 12-file ESM workspace and independent hidden cross-module behavioral oracle, with zero protected baseline test modifications.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.025, and extraMeanMs <= 60000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluated on 10 12-file Node.js v24 ESM checkpointed continuations under <=6 turns starting after an initial oracle-weak edge test pass; static lexical dataflow targets JS/TS node:test/vitest/jest syntax and requires per-language AST/pattern adapters for Python pytest, Go testing, or Rust cargo test."
+}
