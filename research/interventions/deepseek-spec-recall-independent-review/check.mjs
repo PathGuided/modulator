@@ -41,6 +41,17 @@ assert.equal(BENCHMARK_TASKS.length, 10, 'Expected 10 benchmark tasks');
 // Verify prompt ordering contrast between legacy and independent follow-up review
 {
   const prior = [{ number: 1, path: 'src/core/x.mjs', line: 10, summary: 'ANCHORED_PRIOR_FINDING' }];
+  for (const arm of [
+    'prior-below-spec-followup', 'blind-first-breadth-followup',
+    'independent-followup-review', 'recall-plus-independent-review',
+  ]) {
+    const ordered = buildIsolatedReviewPrompt({
+      arm, taskText: 'UNIQUE_SPEC_CLAUSE_TEXT', priorFindings: prior, isFinalReviewPass: true,
+    });
+    assert.ok(ordered.includes('UNIQUE_SPEC_CLAUSE_TEXT'));
+    assert.ok(ordered.indexOf('ANCHORED_PRIOR_FINDING') > ordered.indexOf('UNIQUE_SPEC_CLAUSE_TEXT'), arm);
+    assert.ok(!ordered.includes('intentionally withheld'));
+  }
   const legacyPrompt = buildIsolatedReviewPrompt({
     taskText: 'UNIQUE_SPEC_CLAUSE_TEXT',
     reviewBrief: 'Fixed finding 1.',
@@ -133,6 +144,11 @@ for (const task of BENCHMARK_TASKS) {
       assert.equal(mGrade.happySmokeOk, true, `Mutant ${i + 1} of ${task.id} failed happySmoke`);
       assert.equal(mGrade.pass, false, `Mutant ${i + 1} of ${task.id} unexpectedly passed oracle`);
       mutantsRejected += 1;
+      if (mutantsRejected === 1) {
+        writeFilesToDir(mBox.repoDir, refFiles);
+        const repaired = await gradeTaskWorkspace(task, mBox.repoDir);
+        assert.equal(repaired.pass, true, `Repaired module still graded as mutant: ${repaired.detail}`);
+      }
     } finally {
       mBox.cleanup();
     }

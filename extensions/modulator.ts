@@ -1656,6 +1656,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					let rows = "";
 					let matrixIds = v2MatrixIds;
 					let matrixRows = v2MatrixRows;
+					let certification = v2LastCertification;
 					if (params.kind !== "plan") {
 						const evidence = v2Controller?.getState?.()?.verificationEvidence;
 						const check = checkProtocolArtifact(
@@ -1682,11 +1683,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						text = JSON.stringify(check.value, null, 2);
 						rows = ` (${check.requirementIds.length} requirements)`;
 						if (params.kind === "matrix") {
+							certification = null;
 							matrixIds = check.requirementIds;
 							matrixRows = Array.isArray(check.value?.requirements) ? check.value.requirements : [];
 						}
 						if (params.kind === "certification") {
-							v2LastCertification = check.value;
+							certification = check.value;
 						}
 					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
@@ -1699,6 +1701,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					writeFileSync(outPath, `${text}\n`, { flag: "wx", mode: 0o600 });
 					v2MatrixIds = matrixIds;
 					v2MatrixRows = matrixRows;
+					v2LastCertification = certification;
 					return {
 						content: [
 							{

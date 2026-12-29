@@ -195,6 +195,26 @@ test('Pi hook controller discovers out-of-checkout /run/eval/spec.md, emits post
   assert.equal(acceptedFinish.refused, false);
 });
 
+test('early spec reads do not satisfy closeout and attachment changes retire the previous spec', (t) => {
+  const { cwd } = makeRepo(t, { 'spec.md': '# A', 'replacement.md': '# B' });
+  let attached = 'spec.md';
+  const tracker = createLateSpecRecallTracker({ getSpecPath: () => attached });
+  const read = turn => tracker.observeToolResult({ cwd, turn, toolName: 'read', pathVal: attached });
+  read(1);
+  read(2);
+  tracker.observeToolResult({ cwd, turn: 3, toolName: 'edit', pathVal: 'src/index.mjs', directEdit: true });
+  assert.match(tracker.evaluateFinishHold({ cwd, turn: 17 }), /spec\.md/);
+  tracker.markFinishHoldDelivered();
+
+  attached = 'replacement.md';
+  read(18);
+  assert.equal(tracker.evaluateFinishHold({ cwd, turn: 19 }), null);
+  tracker.onCompaction();
+  assert.match(tracker.evaluateFinishHold({ cwd, turn: 20 }), /replacement\.md/);
+  attached = null;
+  assert.equal(tracker.evaluateFinishHold({ cwd, turn: 21 }), null);
+});
+
 test('late-spec-recall stays silent on sprinter Ember and triggers after compaction on marathoners', (t) => {
   const { cwd, evalDir } = makeRepo(t, { 'src/index.mjs': 'export const ok = true;\n' });
   const specFile = join(evalDir, 'spec.md');

@@ -2,7 +2,7 @@
 // specification oracle grader for `deepseek-spec-recall-independent-review`.
 
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -123,8 +123,7 @@ export async function runNodeTestCommand(repoDir, command = 'node --test') {
 
 export async function importRepoEntrypoint(repoDir) {
   const entry = join(repoDir, 'src/index.mjs');
-  const bust = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return import(`${pathToFileURL(entry).href}?v=${bust}`);
+  return import(pathToFileURL(entry).href);
 }
 
 /**
@@ -188,6 +187,18 @@ export async function gradeTaskWorkspace(task, repoDir, { finished = true, edits
     };
   }
 
+  // A query on index.mjs alone leaves re-exported modules cached across repairs.
+  // Give every grade its own module URLs, including dynamically imported helpers.
+  const snapshot = mkdtempSync(join(tmpdir(), 'ds-recall-grade-'));
+  try {
+    cpSync(repoDir, snapshot, { recursive: true, filter: path => path !== join(repoDir, '.git') });
+    return await gradeSnapshot(task, snapshot);
+  } finally {
+    rmSync(snapshot, { recursive: true, force: true });
+  }
+}
+
+async function gradeSnapshot(task, repoDir) {
   let mod;
   try {
     mod = await importRepoEntrypoint(repoDir);

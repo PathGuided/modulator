@@ -168,6 +168,7 @@ export function createLateSpecRecallTracker({
   finishMinTurn = 16,
   finishStaleTurns = 14,
 } = {}) {
+  let explicitPath = null;
   let trackedResolvedPath = null;
   let trackedDisplayPath = null;
   let lastSpecReadTurn = 0;
@@ -179,36 +180,45 @@ export function createLateSpecRecallTracker({
   let finishHoldFired = false;
 
   function reset() {
+    productionEditCount = 0;
+    explicitPath = null;
+    resetSpec();
+  }
+
+  function resetSpec() {
     trackedResolvedPath = null;
     trackedDisplayPath = null;
     lastSpecReadTurn = 0;
     specReadCount = 0;
     lateRereadSatisfied = false;
     compactedSinceLastRead = false;
-    productionEditCount = 0;
     postGreenFired = false;
     finishHoldFired = false;
   }
 
   function syncExplicitSpec(cwd) {
-    if (trackedResolvedPath || typeof getSpecPath !== 'function') return;
+    if (typeof getSpecPath !== 'function') return;
     const raw = getSpecPath();
-    if (typeof raw !== 'string' || !raw.trim()) return;
-    const abs = canonicalOrResolved(cwd, raw.trim());
-    if (!existsSync(abs)) return;
-    trackedResolvedPath = abs;
-    trackedDisplayPath = formatDisplayPath(cwd, raw.trim(), abs);
-    lastSpecReadTurn = 0;
+    const next = typeof raw === 'string' && raw.trim() ? canonicalOrResolved(cwd, raw.trim()) : null;
+    if (next === explicitPath) return;
+    explicitPath = next;
+    if (next && next === trackedResolvedPath) return;
+    // Attachments can change between turns. Keep the build's edits, but discard
+    // read history and one-shot prompts belonging to the previous document.
+    resetSpec();
+    if (!next || !existsSync(next)) return;
+    trackedResolvedPath = next;
+    trackedDisplayPath = formatDisplayPath(cwd, raw.trim(), next);
   }
 
   function recordSpecRead(cwd, rawPath, absPath, turn) {
-    const isSubsequentRead = Boolean(trackedResolvedPath) && (specReadCount >= 1 || productionEditCount >= 1);
+    const isLateRead = Boolean(trackedResolvedPath) && (productionEditCount > 0 || compactedSinceLastRead);
     trackedResolvedPath = absPath;
     if (!trackedDisplayPath) {
       trackedDisplayPath = formatDisplayPath(cwd, rawPath, absPath);
     }
     specReadCount += 1;
-    if (isSubsequentRead) {
+    if (isLateRead) {
       lateRereadSatisfied = true;
     }
     lastSpecReadTurn = Math.max(0, Number.isInteger(turn) ? turn : 0);

@@ -1,6 +1,5 @@
-// Live runner for Trial 1 (`deepseek-independent-followup-review`) and
-// Trial 2 (`deepseek-spec-recall-and-independent-review`) on official `deepseek/deepseek-flash`.
-//
+// Archived episode implementations. The public runner only replays recorded outcomes.
+// New live trials require a separate plan and budget enforcement before each call.
 // Directly imports and exercises Modulator's production modules:
 // - `src/adapters/pi/late-spec-recall.mjs` (`createLateSpecRecallTracker`)
 // - `src/harness/review.mjs` (`REVIEW_AUDIT_GUIDE`, `INITIAL_REVIEW_BOUNDARY_GUIDE`,
@@ -20,7 +19,8 @@ import {
   formatFollowUpReviewGuidance,
 } from '../../../src/harness/review.mjs';
 import { formatCertificationAuditBlock } from '../../../src/junior-protocol.mjs';
-import { assignments } from '../../trials/paired.mjs';
+import assert from 'node:assert/strict';
+import { analyze } from './analyze.mjs';
 import {
   captureWorkspaceDiff,
   createEpisodeSandbox,
@@ -42,15 +42,6 @@ const MAX_OUTPUT_CHARS = 14_000;
 const DS_MISS_PER_M = 0.30;
 const DS_HIT_PER_M = 0.006;
 const DS_OUT_PER_M = 1.20;
-
-function loadAuthKeys() {
-  const authPath = join(process.env.HOME ?? '', '.pi/agent/auth.json');
-  const auth = existsSync(authPath) ? JSON.parse(readFileSync(authPath, 'utf8')) : {};
-  return {
-    deepseekKey: process.env.DEEPSEEK_API_KEY ?? auth.deepseek?.key ?? null,
-    openrouterKey: process.env.OPENROUTER_API_KEY ?? auth.openrouter?.key ?? null,
-  };
-}
 
 function truncateText(text, max = MAX_OUTPUT_CHARS) {
   const s = String(text ?? '');
@@ -456,7 +447,7 @@ function executeReadOnlyTool(name, args, repoDir, evalDir, { allowEvalRead = fal
 }
 
 /**
- * Construct the exact isolated review prompt matching `src/adapters/pi/spawn-review.mjs` (`reviewOnce`).
+ * Reconstruct the three prompt variants specified in the archived plans.
  */
 export function buildIsolatedReviewPrompt({
   taskText,
@@ -464,9 +455,14 @@ export function buildIsolatedReviewPrompt({
   priorFindings = [],
   isFinalReviewPass = false,
   independentFollowUp = true,
+  arm = null,
 }) {
   const hasPrior = Array.isArray(priorFindings) && priorFindings.length > 0;
-  const guidance = hasPrior
+  const ordered = hasPrior && [
+    'blind-first-breadth-followup', 'prior-below-spec-followup',
+    'independent-followup-review', 'recall-plus-independent-review',
+  ].includes(arm);
+  const guidance = hasPrior && !ordered
     ? formatFollowUpReviewGuidance({
         priorFindings,
         isFinalReviewPass,
@@ -484,10 +480,15 @@ export function buildIsolatedReviewPrompt({
       'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
     guidance && !independentFollowUp ? LEGACY_FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
     (!guidance || independentFollowUp) && INITIAL_REVIEW_BOUNDARY_GUIDE,
+    ordered && 'First derive the expected behavior from the task and check a consequential path outside the repaired lines. Then verify the repairs and their tests against the specification, including any contradictions with the earlier findings.',
     guidance,
     'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
     taskBlock,
     briefBlock,
+    ordered && [
+      'Earlier findings are unverified claims. Check them independently.',
+      ...priorFindings.map(f => `${f.number}. [${f.path}:${f.line}] ${f.summary}`),
+    ].join('\n'),
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -527,6 +528,7 @@ async function runIsolatedReviewSubsession({
   priorFindings = [],
   isFinalReviewPass = false,
   independentFollowUp = true,
+  arm = null,
   auth,
   maxTurns = 10,
   callsSink,
@@ -537,6 +539,7 @@ async function runIsolatedReviewSubsession({
     priorFindings,
     isFinalReviewPass,
     independentFollowUp,
+    arm,
   });
   const messages = [
     {
@@ -975,6 +978,7 @@ async function runFollowupReviewEpisode({ job, auth, brownfield = false }) {
       priorFindings: freshBlindAudit ? [] : task.followupScenario.priorFindings,
       isFinalReviewPass: true,
       independentFollowUp,
+      arm: job.arm,
       auth,
       maxTurns: brownfield ? 14 : 10,
       callsSink: calls,
@@ -1272,6 +1276,7 @@ async function runEndToEnd2x2Episode({ job, auth }) {
             priorFindings: priorBlocking.length > 0 ? priorBlocking : review1.findings,
             isFinalReviewPass: true,
             independentFollowUp,
+            arm: job.arm,
             auth,
             maxTurns: 14,
             callsSink: calls,
@@ -1471,90 +1476,22 @@ async function runScale22FollowupEpisode({ job, auth }) {
   }
 }
 
-export async function runTrial(trialId, { concurrency = 5 } = {}) {
-  const trialDir = join(HERE, 'trials', trialId);
-  const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
-  const { planHash, jobs } = assignments(plan);
-  const auth = loadAuthKeys();
-  const partialPath = join(trialDir, 'observations.partial.json');
-  const outPath = join(trialDir, 'observations.json');
-
-  const completed = new Map();
-  if (existsSync(partialPath)) {
-    try {
-      const prev = JSON.parse(readFileSync(partialPath, 'utf8'));
-      if (prev.planHash === planHash && Array.isArray(prev.outcomes)) {
-        for (const row of prev.outcomes) {
-          completed.set(`${row.model}|${row.repeat}|${row.task}|${row.arm}`, row);
-        }
-      }
-    } catch {
-      // Ignore corrupt partial checkpoint
-    }
-  }
-
-  const date = new Date().toISOString().slice(0, 10);
-  const isScale22Followup =
-    trialId === 'ember-scale22-final-audit-and-cert' ||
-    trialId === 'deepseek-scale22-final-audit-and-cert';
-  const isFollowupOnly =
-    isScale22Followup ||
-    trialId === 'deepseek-independent-followup-review' ||
-    trialId === 'deepseek-brownfield-independent-followup' ||
-    trialId === 'ember-fresh-blind-audit-vs-followup';
-  const isBrownfieldFollowup =
-    trialId === 'deepseek-brownfield-independent-followup' ||
-    trialId === 'ember-fresh-blind-audit-vs-followup';
-  const isTrueCompactionRecall = trialId === 'deepseek-true-compaction-spec-recall';
-  const pending = jobs.filter((j) => !completed.has(`${j.model}|${j.repeat}|${j.task}|${j.arm}`));
-
-  console.log(`[${trialId}] Running ${pending.length}/${jobs.length} episodes (concurrency=${concurrency})...`);
-
-  let cursor = 0;
-  async function worker() {
-    while (cursor < pending.length) {
-      const idx = cursor;
-      cursor += 1;
-      const job = pending[idx];
-      const row = isScale22Followup
-        ? await runScale22FollowupEpisode({ job, auth })
-        : isFollowupOnly
-          ? await runFollowupReviewEpisode({ job, auth, brownfield: isBrownfieldFollowup })
-          : isTrueCompactionRecall
-            ? await runTrueCompactionRecallEpisode({ job, auth })
-            : await runEndToEnd2x2Episode({ job, auth });
-      completed.set(`${row.model}|${row.repeat}|${row.task}|${row.arm}`, row);
-      writeFileSync(
-        partialPath,
-        JSON.stringify({ planHash, date, outcomes: [...completed.values()] }, null, 2),
-      );
-      const extra = isFollowupOnly
-        ? `rev2=${row.review2Verdict}(${row.review2BlockingFindings}) contra=${row.contradictionFixed} breadth=${row.breadthFixed}`
-        : `f0=${row.f0Pass ? 'P' : 'F'}->${row.mark} rereads=${row.lateSpecRereads} r1=${row.review1Verdict ?? '-'} r2=${row.review2Verdict ?? '-'}`;
-      console.log(
-        `[${trialId}] (${completed.size}/${jobs.length}) ${row.arm} | ${row.task} => ${row.mark} ($${row.usd.toFixed(4)}, ${(row.elapsedMs / 1000).toFixed(1)}s) ${extra}${row.mark === 'F' ? ` [${row.failureKind}: ${String(row.failureDetail).slice(0, 90)}]` : ''}`,
-      );
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, pending.length)) }, () => worker()));
-
-  const orderedOutcomes = jobs.map((j) => completed.get(`${j.model}|${j.repeat}|${j.task}|${j.arm}`));
-  const payload = { planHash, date, outcomes: orderedOutcomes };
-  writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`);
-  console.log(`[${trialId}] Wrote ${outPath}`);
-  return payload;
+export async function runTrial(trialId) {
+  if (typeof trialId !== 'string' || !/^[a-z0-9-]+$/.test(trialId)) throw new Error('Invalid trial ID');
+  const dir = join(HERE, 'trials', trialId);
+  const observations = JSON.parse(readFileSync(join(dir, 'observations.json'), 'utf8'));
+  const result = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'));
+  assert.deepEqual(JSON.parse(JSON.stringify(analyze(observations, trialId))), result, trialId);
+  return observations;
 }
 
 if (import.meta.main) {
-  const tIdx = process.argv.indexOf('--trial');
-  const cIdx = process.argv.indexOf('--concurrency');
-  const concurrency = cIdx !== -1 ? Number(process.argv[cIdx + 1]) : 5;
-  const trialIds =
-    tIdx !== -1
-      ? [process.argv[tIdx + 1]]
-      : ['deepseek-independent-followup-review', 'deepseek-spec-recall-and-independent-review'];
-  for (const id of trialIds) {
-    await runTrial(id, { concurrency });
+  const index = process.argv.indexOf('--trial');
+  const ids = index === -1
+    ? readdirSync(join(HERE, 'trials'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)
+    : [process.argv[index + 1]];
+  for (const id of ids) {
+    const { outcomes } = await runTrial(id);
+    console.log(`[${id}] Verified ${outcomes.length} archived outcomes offline.`);
   }
 }
