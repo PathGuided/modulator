@@ -9,9 +9,9 @@ import { ALL_TRIAL_IDS, analyzeTrial } from './analyze.mjs';
 import { turnLimit } from './runner.mjs';
 
 async function main() {
-  assert.equal(ALL_TASKS.length, 20, `expected 20 tasks, got ${ALL_TASKS.length}`);
+  assert.equal(ALL_TASKS.length, 29, `expected 29 tasks, got ${ALL_TASKS.length}`);
   const ids = new Set(ALL_TASKS.map((t) => t.id));
-  assert.equal(ids.size, 20, 'duplicate task ids');
+  assert.equal(ids.size, 29, 'duplicate task ids');
 
   for (const task of ALL_TASKS) {
     const root = mkdtempSync(join(tmpdir(), `opus-check-${task.id}-`));
@@ -45,9 +45,15 @@ async function main() {
   assert.equal(treatment.finishedPasses, 11);
   assert.equal(treatment.episodesEditedAfterWorkbenchFailure, 10);
 
+  const hy = readTrialJson('result', 'hy41-flash-compaction-workbench').byModel['tencent/hy4.1-flash'];
+  assert.equal(hy['stock-compacted'].passes, 3);
+  assert.equal(hy['workbench-compaction-bridge'].passes, 5);
+  assert.equal(hy['workbench-compaction-and-falsifier'].passes, 8);
+  assert.equal(hy.decision, 'advance');
+
   const emptyManifest = buildWorkbenchManifest('/nonexistent-workbench-dir');
   assert.equal(emptyManifest.files.length, 0);
-  console.log(`\nAll ${ALL_TASKS.length}/20 tasks verified offline!`);
+  console.log(`\nAll ${ALL_TASKS.length}/29 tasks and ${ALL_TRIAL_IDS.length} trials verified offline!`);
 }
 
 main().catch((err) => {

@@ -8,6 +8,7 @@ import { readTrialJson } from './tasks.mjs';
 export const EXPECTED_PINS = {
   'meta/muse-ember-1.1': { pin: 'meta', provider: 'Meta' },
   'deepseek/deepseek-flash': { pin: 'deepseek/official', provider: 'DeepSeek' },
+  'tencent/hy4.1-flash': { pin: 'tencent/fp8', provider: 'Tencent' },
 };
 
 export function analyzeTrial(trialId, { write = false } = {}) {
@@ -96,7 +97,7 @@ export function analyzeTrial(trialId, { write = false } = {}) {
       extraUsdPerAttempt,
       extraMeanMs,
       decision,
-      finding: `10-task multi-subsystem passes: ${armSummary}. Primary (${treatArm} vs ${baseArm}): +${gains}/-${losses} (net ${gains - losses}), ${sign}$${extraUsdPerAttempt.toFixed(4)}/attempt, workbench used in ${tStat.workbenchUsedEpisodes}/${tStat.total} episodes (${tStat.episodesEditedAfterWorkbenchFailure} had source edits after a failed workbench command).`,
+      finding: `${plan.tasks.length}-task multi-subsystem passes: ${armSummary}. Primary (${treatArm} vs ${baseArm}): +${gains}/-${losses} (net ${gains - losses}), ${sign}$${extraUsdPerAttempt.toFixed(4)}/attempt, workbench used in ${tStat.workbenchUsedEpisodes}/${tStat.total} episodes (${tStat.episodesEditedAfterWorkbenchFailure} had source edits after a failed workbench command).`,
       next: decision === 'advance'
         ? 'Advance for cross-model transfer / runtime promotion.'
         : decision === 'retire'
@@ -127,6 +128,8 @@ export const ALL_TRIAL_IDS = [
   'ember-hard-workhorse-translated',
   'compaction-workbench-bridge',
   'ember-compaction-workbench-replication',
+  'polyglot-workbench-compaction',
+  'hy41-flash-compaction-workbench',
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {

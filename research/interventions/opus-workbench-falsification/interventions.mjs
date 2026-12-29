@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 
-const RE_EXPORT_SYM = /^\+\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let)\s+([A-Za-z_$][\w$]*)/;
+const RE_EXPORT_SYM = /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let)|pub\s+(?:async\s+)?(?:fn|struct|enum)|func\s+(?:\([^)]*\)\s+)?|def\s+|class\s+)([A-Za-z_$][\w$]*)/;
 const RE_DIFF_FILE = /^\+\+\+\s+b\/(.+)$/;
 
 /**
@@ -60,13 +60,13 @@ export function buildDiffAndInventoryMirror(cwd) {
     let entries = [];
     try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
-      if (e.name === '.git' || e.name === 'node_modules') continue;
+      if (e.name === '.git' || e.name === 'node_modules' || e.name === 'target' || e.name === '__pycache__') continue;
       const full = join(dir, e.name);
       if (e.isDirectory()) walk(full);
       else if (e.isFile()) {
         const rel = relative(cwd, full).split(sep).join('/');
-        if (rel.startsWith('src/') && !modifiedFiles.has(rel)) untouchedSrc.push(rel);
-        if (rel.startsWith('fixtures/') || rel.startsWith('corpus/') || rel.startsWith('samples/')) {
+        if (/\.(?:mjs|js|ts|py|go|rs)$/.test(rel) && !/(?:^|\/)tests?\/|_test\.go$/.test(rel) && !modifiedFiles.has(rel)) untouchedSrc.push(rel);
+        if (rel.startsWith('fixtures/') || rel.startsWith('corpus/') || rel.startsWith('samples/') || rel.startsWith('testdata/')) {
           fixtures.push(rel);
         }
       }
@@ -88,7 +88,7 @@ export function buildDiffAndInventoryMirror(cwd) {
     }
   }
   if (untouchedSrc.length > 0) {
-    lines.push(`Untouched source modules in src/: ${untouchedSrc.slice(0, 10).join(', ')} (verify whether any requirement or parity seam touches them)`);
+    lines.push(`Untouched source modules: ${untouchedSrc.slice(0, 10).join(', ')} (verify whether any requirement or parity seam touches them)`);
   }
   if (fixtures.length > 0) {
     const dirs = [...new Set(fixtures.map((f) => f.split('/').slice(0, -1).join('/')))];
@@ -115,7 +115,7 @@ export function buildWorkbenchManifest(workbenchDir) {
         const st = statSync(full);
         const ext = extname(rel).toLowerCase();
         let kind = 'empirical';
-        if (['.mjs', '.js', '.cjs', '.ts', '.py', '.sh'].includes(ext)) kind = 'executable';
+        if (['.mjs', '.js', '.cjs', '.ts', '.py', '.sh', '.go', '.rs'].includes(ext)) kind = 'executable';
         else if (['.md'].includes(ext) && /todo|plan|journal|notes/i.test(rel)) kind = 'prose';
         let firstLine = '';
         try {
@@ -220,7 +220,7 @@ export const ARM_CONFIGS = {
       return [
         '[modulator: subsystem diff & falsification check] Unit tests pass. Before finishing, try to disprove your implementation:',
         mirror,
-        `Write and run one standalone adversarial verification script in \`${workbenchDir}/probe.mjs\` (\`node "$WORKBENCH/probe.mjs"\`) testing real repo fixtures (if any), multi-step/error/rollback/in-flight races, caller-mutation/leak invariants, and every untouched sibling module seam. Fix any failure before finishing.`,
+        `Write and run one standalone adversarial verification script in \`${workbenchDir}\` (using the repo's language/runtime) testing real repo fixtures/testdata (if any), multi-step/error/rollback/concurrency races, resource/leak invariants, and untouched sibling modules. Fix any failure before finishing.`,
       ].filter(Boolean).join('\n');
     },
     onFinishAttempt: ({ state, cwd, workbenchDir, turn, maxTurns }) => {
@@ -287,7 +287,7 @@ export const ARM_CONFIGS = {
       return [
         '[modulator: subsystem diff & falsification check] Unit tests pass. Before finishing, try to break your own implementation:',
         mirror,
-        `Write and run one standalone adversarial verification script in \`${workbenchDir}/probe.mjs\` (\`node "$WORKBENCH/probe.mjs"\`) testing real repo fixtures (if any), multi-step/error/rollback/in-flight races, caller-mutation/leak invariants, and every untouched sibling module seam. Fix any failure before finishing.`,
+        `Write and run one standalone adversarial verification script in \`${workbenchDir}\` (using the repo's language/runtime) testing real repo fixtures/testdata (if any), multi-step/error/rollback/concurrency races, resource/leak invariants, and untouched sibling modules. Fix any failure before finishing.`,
       ].filter(Boolean).join('\n');
     },
     onFinishAttempt: ({ state, cwd, workbenchDir, turn, maxTurns }) => {
@@ -300,7 +300,7 @@ export const ARM_CONFIGS = {
         '[modulator: post-compaction-falsification-hold] You have not yet run a standalone disproving probe in `$WORKBENCH` since compaction.',
         mirror,
         wb.summary,
-        `Re-read the original task requirements verbatim, then run or extend a standalone probe in \`${workbenchDir}/probe.mjs\` (\`node "$WORKBENCH/probe.mjs"\`) targeting the hardest untried edge cases (repo fixtures, rollback/error reuse, subscriber/timer/buffer leaks, or cross-module parity). Fix any defect it exposes, re-run \`node --test\`, then call \`finish\`.`,
+        `Re-read the original task requirements verbatim, then write/run or extend a standalone verification probe in \`${workbenchDir}\` (outside git, using the repo's runtime) targeting the hardest untried edge cases (repo fixtures/testdata, rollback/error reuse, race/leak counts, or cross-module parity). Fix any defect it exposes, re-run the repo test suite, then call \`finish\`.`,
       ].filter(Boolean).join('\n');
     },
   },

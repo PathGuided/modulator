@@ -1,0 +1,48 @@
+{
+  "id": "hy41-flash-compaction-workbench",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Cross-Model Context Compaction & Persistent External Working Memory (Tencent HY4.1 Flash / vacuous_runner Transfer Test)",
+  "mechanism": "Tests whether the persistent git-clean $WORKBENCH + $0-LLM executable/empirical compaction manifest + post-compaction <task> re-anchor (with and without the post-green diff/inventory falsifier + 1-shot post-compaction finish probe hold) transfers to Tencent HY4.1 Flash (profiled as vacuous_runner + heavy_marathoner + skeptical).",
+  "hypothesis": "Across the 10 hard multi-subsystem tasks under controlled turn-7 context compaction on Tencent HY4.1 Flash (pinned tencent/fp8), workbench-compaction-and-falsifier and/or workbench-compaction-bridge will improve pass rate over stock-compacted with <= 1 regression, strong $WORKBENCH adoption, and bounded cost/latency.",
+  "trigger": "Controlled mid-build compaction at turn 7 across all arms; automatic $0-LLM $WORKBENCH manifest + diff/inventory mirror + post-compaction <task> re-anchor in both workbench arms, plus post-green falsification note and 1-shot finish hold in workbench-compaction-and-falsifier.",
+  "arms": {
+    "stock-compacted": "Standard build loop with controlled turn-7 context compaction (300-word narrative note + git diff --stat), no $WORKBENCH, no toolkit manifest, and no falsification nudges.",
+    "workbench-compaction-bridge": "Persistent writable $WORKBENCH outside git + automatic $0-LLM $WORKBENCH executable/empirical manifest + diff/inventory mirror + post-compaction <task> re-anchor (no extra post-green or finish holds).",
+    "workbench-compaction-and-falsifier": "Persistent writable $WORKBENCH outside git + automatic $0-LLM $WORKBENCH executable/empirical manifest + diff/inventory mirror + post-compaction <task> re-anchor + post-green falsification note and 1-shot post-compaction finish probe hold."
+  },
+  "primary": [
+    "stock-compacted",
+    "workbench-compaction-and-falsifier"
+  ],
+  "tasks": [
+    "hard-template-engine",
+    "hard-ini-dotenv-merger",
+    "hard-glob-gitignore-matcher",
+    "hard-http-router-middleware",
+    "hard-orm-unit-of-work",
+    "hard-job-dag-scheduler",
+    "hard-stream-chunk-framer",
+    "hard-reactive-signal-graph",
+    "hard-ledger-double-entry",
+    "hard-semver-dep-resolver"
+  ],
+  "models": [
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122966,
+  "settings": "Pinned OpenRouter Tencent FP8 route (tencent/hy4.1-flash, only: ['tencent/fp8'], allow_fallbacks: false), reasoning effort=high, temperature=0.2, max_tokens=32768, <=24 multi-turn build turns with controlled context compaction at turn 7 over the 10 hard multi-subsystem repositories.",
+  "budgetUsd": 1.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.04,
+    "maxExtraMeanMs": 120000
+  },
+  "source": "Cross-model transfer test of PathGuided/modulator#904/#905/#906 to Tencent HY4.1 Flash (vacuous_runner + skeptical).",
+  "outcome": "100% pass on protected baseline integrity, workspace test suite, and independent hidden multi-probe oracle.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.04, and extraMeanMs <= 120000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "30 live compacted episodes (10 hard tasks x 3 arms x 1 model, repeats: 1)."
+}

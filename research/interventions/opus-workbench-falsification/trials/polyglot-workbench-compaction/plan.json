@@ -1,0 +1,48 @@
+{
+  "id": "polyglot-workbench-compaction",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Polyglot Context Compaction & Persistent External Working Memory (Python, Go, Rust Transfer of Opus 3-State Memory + $0-LLM Diff/Inventory Falsification)",
+  "mechanism": "Tests whether the persistent git-clean $WORKBENCH + $0-LLM executable/empirical compaction manifest + post-compaction <task> re-anchor + subsystem diff/inventory falsification probe transfers beyond Node.js ESM to 9 multi-subsystem repositories across Python (3), Go with -race (3), and Rust Cargo (3) under controlled turn-7 context compaction.",
+  "hypothesis": "Across 9 polyglot repositories (Python, Go, Rust) under turn-7 context compaction on Meta Muse Ember 1.1 and Official DeepSeek Flash, workbench-compaction-and-falsifier will improve or preserve pass rates with <= 1 regression per model, high $WORKBENCH adoption across all three languages, and bounded cost/latency.",
+  "trigger": "Controlled mid-build compaction at turn 7 (both arms), automatic $0-LLM $WORKBENCH manifest + polyglot diff/inventory mirror + post-compaction <task> re-anchor, plus post-green falsification note and 1-shot post-compaction finish hold if zero $WORKBENCH probes ran.",
+  "arms": {
+    "stock-compacted": "Standard polyglot build loop with controlled turn-7 context compaction (300-word narrative note + git diff --stat), no $WORKBENCH, no toolkit manifest, and no falsification nudges.",
+    "workbench-compaction-bridge": "Persistent writable $WORKBENCH outside git + automatic $0-LLM $WORKBENCH executable/empirical manifest + polyglot diff/inventory mirror + post-compaction <task> re-anchor (no extra post-green or finish holds — mirrors thorough_verifier production posture).",
+    "workbench-compaction-and-falsifier": "Persistent writable $WORKBENCH outside git + automatic $0-LLM $WORKBENCH executable/empirical manifest + polyglot diff/inventory mirror + post-compaction <task> re-anchor + post-green falsification note and 1-shot post-compaction finish probe hold."
+  },
+  "primary": [
+    "stock-compacted",
+    "workbench-compaction-and-falsifier"
+  ],
+  "tasks": [
+    "py-cron-tz-scheduler",
+    "py-csv-dialect-pipeline",
+    "py-di-scope-container",
+    "go-rate-limiter-sharded",
+    "go-http-circuit-breaker",
+    "go-diff-patch-applier",
+    "rs-wal-segment-store",
+    "rs-glob-route-trie",
+    "rs-interval-merge-index"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122955,
+  "settings": "Pinned OpenRouter Meta route (only: ['meta'], allow_fallbacks: false, strict disabled) and Official DeepSeek API (deepseek/deepseek-flash, https://api.deepseek.com, reasoning_content preserved), reasoning effort=high, temperature=0.2, max_tokens=32768, <=24 multi-turn build turns with controlled context compaction at turn 7 over 9 polyglot repositories (3 Python unittest, 3 Go -race, 3 Rust Cargo).",
+  "budgetUsd": 4.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.06,
+    "maxExtraMeanMs": 120000
+  },
+  "source": "Polyglot generalization test of PathGuided/modulator#904/#905/#906 across Python, Go, and Rust.",
+  "outcome": "100% pass on protected baseline integrity, native language test suite (python3 -m unittest / go test -race / cargo test), and independent hidden multi-probe oracle.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.06, and extraMeanMs <= 120000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "54 live compacted polyglot episodes (9 tasks across Python, Go, Rust x 3 arms x 2 models, repeats: 1)."
+}
