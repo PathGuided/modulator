@@ -1,0 +1,50 @@
+{
+  "id": "ember-opus-direct-replication",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Empirical Software Verification & External Working Memory (Iterative Self-Falsification; Persistent Executable & Empirical Scratch Workspaces)",
+  "mechanism": "Provides a dedicated persistent writable workbench ($WORKBENCH) outside the git repository for executable verification scripts and saved baselines, combined with Opus's iterative self-falsification cycle (implement subsystem -> inspect git diff -> revisit original requirements -> construct and run a disproving experiment in $WORKBENCH -> resolve discrepancies before finishing).",
+  "hypothesis": "Giving Meta Muse Ember 1.1 a git-clean writable $WORKBENCH paired with a single event-triggered post-green self-falsification milestone will increase 10-task multi-subsystem pass rates over stock-vanilla and over an equal-attention generic recheck control, while separating friction removal (opus-workbench-neutral) and upfront Turn-0 framing (opus-direct-turn0) from just-in-time milestone delivery (opus-direct-milestone).",
+  "trigger": "Neutral Turn-0 $WORKBENCH availability (opus-workbench-neutral), upfront Turn-0 Opus workflow framing (opus-direct-turn0), or a single event-triggered post-first-green-test milestone after production edits (generic-recheck-control and opus-direct-milestone).",
+  "arms": {
+    "stock-vanilla": "Standard multi-turn Node.js v24 ESM build loop with read_file, list_files, grep_files, edit_file, write_file, run_shell, and finish; no $WORKBENCH directory and no self-falsification prompts.",
+    "generic-recheck-control": "Identical to stock-vanilla plus a single generic post-first-green-test reminder asking the builder to review its git diff against all requirements before finishing.",
+    "opus-workbench-neutral": "Exposes a persistent writable $WORKBENCH directory outside git in one neutral Turn-0 sentence with zero behavioral framing or mid-build nudges.",
+    "opus-direct-turn0": "Exposes writable $WORKBENCH plus compact Turn-0 framing of Opus's executable/empirical working memory and 5-step iterative self-falsification loop (no Markdown journals, zero mid-build nudges).",
+    "opus-direct-milestone": "Exposes writable $WORKBENCH neutrally at Turn 0 plus a single event-triggered milestone reminder after the first passing test run following production edits prompting git diff inspection, verbatim requirement check, and one standalone disproving experiment in $WORKBENCH."
+  },
+  "primary": [
+    "stock-vanilla",
+    "opus-direct-milestone"
+  ],
+  "tasks": [
+    "markdown-link-rewriter",
+    "sql-identifier-migrator",
+    "config-expr-evaluator",
+    "tx-kv-savepoint-store",
+    "workflow-retry-ledger",
+    "cache-ttl-eviction-ring",
+    "pubsub-scoped-broker",
+    "pool-lease-scheduler",
+    "cli-command-registry-parity",
+    "audit-log-redaction-pipeline"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122911,
+  "settings": "Pinned OpenRouter Meta route (only: ['meta'], allow_fallbacks: false, strict mode disabled on tools, verified response.provider === 'Meta'), reasoning effort=high, temperature=0.2, max_tokens=32768, <=20 multi-turn build turns over 10 multi-subsystem Node.js v24 ESM git repositories.",
+  "budgetUsd": 3.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.05,
+    "maxExtraMeanMs": 120000
+  },
+  "source": "Modulator ca38fdfe; motivated by 39-session Opus behavioral analysis showing 36/39 temp-path scratch usage, 29/39 disposable verification probes, 0 persistent Markdown TODO journals, and iterative diff + falsification experiments during implementation.",
+  "outcome": "100% pass on protected baseline integrity, native workspace node --test, and independent hidden multi-probe oracle covering corpus invariants, adversarial multi-step state/rollback, resource-leakage metrics, and cross-subsystem parity.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.05, and extraMeanMs <= 120000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "50 live multi-turn Ember episodes (10 tasks x 5 arms, repeats: 1) in Node.js v24 ESM repositories; winning direct or translated mechanisms require repeat validation and DeepSeek transfer testing before runtime promotion."
+}

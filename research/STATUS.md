@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **415** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 189 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **416** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 190 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 176 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **607** | 146 offline · 196 decision · 234 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$63.31** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **611** | 146 offline · 196 decision · 238 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$67.95** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (189)
+## Advancing / Showing Promise (190)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -30,6 +30,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [caller-frame-mutation-isolation](interventions/caller-frame-mutation-isolation/README.md) | build | 1 (1/0/0) | deepseek-flash: retire; Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-29 | Evaluated caller-owned reference isolation across 120 paired 12-file ESM snapshot-and-restore builds (Ember 1.1, DeepSeek Flash, HY4.1 Flash) compari… |
 | [checked-return-observation-guard](interventions/checked-return-observation-guard/README.md) | build | 2 (1/1/0) | deepseek-flash: hold; Ember 1.1: retire; HY4.1 Flash: advance | 2026-12-29 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 paired 12-file ESM continuations… |
+| [opus-workbench-falsification](interventions/opus-workbench-falsification/README.md) | build | 4 (1/3/0) | deepseek-flash: hold; Ember 1.1: advance + hold | 2026-12-29 | Evaluated compaction-workbench-bridge across 60 live multi-turn episodes (stock-compacted, workbench-compaction-bridge, workbench-compaction-and-fals… |
 | [async-infection-caller-guard](interventions/async-infection-caller-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | The async slice scored 13/30 versus 2/30 for stock under a grader that skipped the safe caller on eight tasks. |
 | [boundary-builder](interventions/boundary-builder/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; Mistral 5 Nano: advance | 2026-12-27 | Both families preserved final correctness and post-edit verification with the named excerpt. |
 | [call-first](interventions/call-first/README.md) | build | 3 (2/1/0) | DeepSeek V4.1: advance + hold; deterministic: advance; Mistral 5 Nano: advance + hold | 2026-12-27 | Both reviewers distinguished all four matched caller pairs with rotation. |
@@ -485,12 +486,12 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-29 | [negative-space-referent-falsifier/deepseek-negative-space-verification](interventions/negative-space-referent-falsifier/trials/deepseek-negative-space-verification/result.json) | build | deepseek-flash: retire (8→6/10) | $0.58 | Evaluated a $0-LLM Negative-Space Referent Falsifier Guard across 10 unrelated 12-file ESM two-stage syntax+lookup reso… |
 | 2026-12-29 | [negative-space-referent-falsifier/ember-negative-space-referents](interventions/negative-space-referent-falsifier/trials/ember-negative-space-referents/result.json) | build | Ember 1.1: hold (10→10/10) | $0.19 | Evaluated a $0-LLM Negative-Space Referent Falsifier Guard across 10 unrelated 12-file ESM two-stage syntax+lookup reso… |
 | 2026-12-29 | [negative-space-referent-falsifier/ember-unprimed-negative-space-referents](interventions/negative-space-referent-falsifier/trials/ember-unprimed-negative-space-referents/result.json) | build | Ember 1.1: advance (8→10/10) | $0.23 | Evaluated a $0-LLM Negative-Space Referent Falsifier Guard across 10 unrelated 12-file ESM two-stage syntax+lookup reso… |
+| 2026-12-29 | [opus-workbench-falsification/compaction-workbench-bridge](interventions/opus-workbench-falsification/trials/compaction-workbench-bridge/result.json) | build | Ember 1.1: advance (6→9/10); deepseek-flash: hold (10→10/10) | $2.50 | Evaluated compaction-workbench-bridge across 60 live multi-turn episodes (stock-compacted, workbench-compaction-bridge,… |
+| 2026-12-29 | [opus-workbench-falsification/ember-compaction-workbench-replication](interventions/opus-workbench-falsification/trials/ember-compaction-workbench-replication/result.json) | build | Ember 1.1: hold (17→18/20) | $0.74 | Evaluated ember-compaction-workbench-replication across 40 live multi-turn episodes (stock-compacted, workbench-compact… |
+| 2026-12-29 | [opus-workbench-falsification/ember-hard-workhorse-translated](interventions/opus-workbench-falsification/trials/ember-hard-workhorse-translated/result.json) | build | Ember 1.1: hold (7→7/10) | $0.76 | Evaluated ember-hard-workhorse-translated across 50 live multi-turn episodes (stock-vanilla, opus-direct-turn0, mirror-… |
+| 2026-12-29 | [opus-workbench-falsification/ember-opus-direct-replication](interventions/opus-workbench-falsification/trials/ember-opus-direct-replication/result.json) | build | Ember 1.1: hold (10→10/10) | $0.64 | Evaluated ember-opus-direct-replication across 50 live multi-turn episodes (stock-vanilla, generic-recheck-control, opu… |
 | 2026-12-29 | [repeated-operation-accumulation-probe/ember-accumulation-probe](interventions/repeated-operation-accumulation-probe/trials/ember-accumulation-probe/result.json) | build | Ember 1.1: retire (10→6/10) | $0.21 | Evaluated a $0-LLM Repeated-Operation Resource Accumulation Probe across 10 unrelated 12-file ESM async/event/pool serv… |
 | 2026-12-28 | [requested-behavior-replay/assertions](interventions/requested-behavior-replay/trials/assertions/result.json) | offline | scripted: hold (6→8/8) | $0.00 | A passing command missed two faulty outcomes. |
 | 2026-12-28 | [requested-behavior-replay/required](interventions/requested-behavior-replay/trials/required/result.json) | offline | scripted: hold (3→8/8) | $0.00 | Stock accepted five of six unfinished sequences. |
 | 2026-12-28 | [requested-behavior-replay/selection](interventions/requested-behavior-replay/trials/selection/result.json) | offline | selection: retire (8→8/9) | $0.00 | Both authors found the same additional disagreement outside the three targeted behaviors. |
 | 2026-12-27 | [abi-export-and-syntax-write-guard/multifile-post-write-abi-clobber-and-syntax-guard](interventions/abi-export-and-syntax-write-guard/trials/multifile-post-write-abi-clobber-and-syntax-guard/result.json) | build | DeepSeek V4.1: hold (10→10/10); Mistral 5 Nano: hold (10→10/10); HY4.1 Flash: hold (10→10/10) | $0.11 | Across 30 paired 12-file ESM refactoring sessions per arm (90 total, $0.10963 spend), stock-eof-partial-write scored 30… |
-| 2026-12-27 | [amdahl-serial-lookup-frontier-batcher/multifile-amdahl-unread-import-frontier-prefetch](interventions/amdahl-serial-lookup-frontier-batcher/trials/multifile-amdahl-unread-import-frontier-prefetch/result.json) | build | DeepSeek V4.1: retire (7→7/10); Mistral 5 Nano: hold (10→10/10); HY4.1 Flash: retire (1→0/10) | $0.04 | Evaluated a $0-LLM (<3ms) Amdahl Unread 1-Hop ESM Graph-Frontier Prefetcher at minStreak=2 consecutive single-call look… |
-| 2026-12-27 | [async-infection-caller-guard/multifile-nystrom-async-color-propagation](interventions/async-infection-caller-guard/trials/multifile-nystrom-async-color-propagation/result.json) | build | DeepSeek V4.1: hold (0→0/10); Mistral 5 Nano: advance (0→9/10); HY4.1 Flash: retire (2→4/10) | $0.03 | The async slice scored 13/30 versus 2/30 for stock under a grader that skipped the safe caller on eight tasks. |
-| 2026-12-27 | [blackbox-sprt-effort-escalator/blackbox-multifile-surprise-effort-escalation](interventions/blackbox-sprt-effort-escalator/trials/blackbox-multifile-surprise-effort-escalation/result.json) | build | HY4.1 Flash: hold (5→6/8); DeepSeek V4.1: hold (7→7/8); Mistral 5 Nano: hold (7→7/8) | $0.08 | Across 24 paired black-box sessions per arm on repositories with 13–15 files (72 total, $0.07655 spend), static low eff… |
-| 2026-12-27 | [boundary-builder/pilot](interventions/boundary-builder/trials/pilot/result.json) | build | DeepSeek V4.1: advance (1→2/2); Mistral 5 Nano: advance (1→2/2) | $0.0040 | Both families preserved final correctness and post-edit verification with the named excerpt. |

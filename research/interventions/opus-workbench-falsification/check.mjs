@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gradeWorkspace, initGitRepo, materializeRepo } from './evaluator.mjs';
+import { buildDiffAndInventoryMirror, buildWorkbenchManifest } from './interventions.mjs';
+import { ALL_TASKS, readTrialJson } from './tasks.mjs';
+import { ALL_TRIAL_IDS, analyzeTrial } from './analyze.mjs';
+import { turnLimit } from './runner.mjs';
+
+async function main() {
+  assert.equal(ALL_TASKS.length, 20, `expected 20 tasks, got ${ALL_TASKS.length}`);
+  const ids = new Set(ALL_TASKS.map((t) => t.id));
+  assert.equal(ids.size, 20, 'duplicate task ids');
+
+  for (const task of ALL_TASKS) {
+    const root = mkdtempSync(join(tmpdir(), `opus-check-${task.id}-`));
+    try {
+      materializeRepo(task, root);
+      await initGitRepo(root);
+      const res = await gradeWorkspace(task, root);
+      assert.equal(res.workspaceTestsOk, true, `Baseline tests FAILED for ${task.id}: ${res.detail}`);
+      assert.equal(res.oracleOk, false, `Baseline unexpectedly PASSED oracle for ${task.id}`);
+      const mirror = buildDiffAndInventoryMirror(root);
+      assert.equal(typeof mirror, 'string');
+      console.log(`  OK baseline ${task.id.padEnd(32)} (${task.family}) — baseline tests pass, hidden oracle fails as expected`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  for (const id of ALL_TRIAL_IDS) {
+    const plan = readTrialJson('plan', id);
+    const limit = Number(plan.settings.match(/<=(\d+) multi-turn/)[1]);
+    for (const arm of Object.keys(plan.arms)) assert.equal(turnLimit(arm), limit, arm);
+    const result = analyzeTrial(id);
+    assert.deepEqual(result, readTrialJson('result', id), id);
+  }
+
+  // Seven passing final trees in this replication reached the cap without finishing.
+  const replication = readTrialJson('result', 'ember-compaction-workbench-replication');
+  const treatment = replication.byModel['meta/muse-ember-1.1']['workbench-compaction-and-falsifier'];
+  assert.equal(treatment.passes, 18);
+  assert.equal(treatment.unfinishedCount, 9);
+  assert.equal(treatment.finishedPasses, 11);
+  assert.equal(treatment.episodesEditedAfterWorkbenchFailure, 10);
+
+  const emptyManifest = buildWorkbenchManifest('/nonexistent-workbench-dir');
+  assert.equal(emptyManifest.files.length, 0);
+  console.log(`\nAll ${ALL_TASKS.length}/20 tasks verified offline!`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

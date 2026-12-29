@@ -1,0 +1,50 @@
+{
+  "id": "ember-hard-workhorse-translated",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Empirical Software Verification & Workhorse-Translated Self-Falsification (Deterministic Diff/Inventory Mirroring + Executable Workbench Probes)",
+  "mechanism": "Compares direct Opus Turn-0 replication against three workhorse-translated variants on 10 harder multi-subsystem repositories with implicit cross-module seams, real fixture corpora, stateful rollbacks, and resource-leak invariants: (1) $0-LLM deterministic subsystem diff + untouched sibling src + corpus mirror delivered after first green tests (mirror-falsifier-advisory), (2) mirror + 1-shot pre-finish hold when zero $WORKBENCH probes ran (workbench-probe-gate), and (3) zero mid-build interruption + 1-shot finish-time diff/inventory mirror & workbench falsification hold (pure-finish-probe-gate).",
+  "hypothesis": "On harder multi-subsystem repositories where stock Ember misses subtle corpus, rollback, leak, or cross-module parity defects, translating Opus's self-falsification into a $0-LLM diff+inventory mirror paired with a 1-shot executable workbench falsification probe (pure-finish-probe-gate or workbench-probe-gate) will outperform stock-vanilla and direct Turn-0 replication.",
+  "trigger": "Upfront Turn-0 Opus framing (opus-direct-turn0), deterministic post-first-green-test diff+inventory mirror (mirror-falsifier-advisory, workbench-probe-gate), and 1-shot finish-time hold when zero $WORKBENCH probes ran (workbench-probe-gate, pure-finish-probe-gate).",
+  "arms": {
+    "stock-vanilla": "Standard multi-turn build loop with no $WORKBENCH and no falsification prompts.",
+    "opus-direct-turn0": "Writable $WORKBENCH plus compact Turn-0 Opus 3-state workflow framing (zero mid-build nudges).",
+    "mirror-falsifier-advisory": "Writable $WORKBENCH plus $0-LLM post-first-green diff, modified symbols, untouched src/ siblings, and discovered fixture corpus mirror with a 1-probe workbench falsification recipe (non-blocking).",
+    "workbench-probe-gate": "Same post-first-green $0-LLM diff+inventory mirror plus a 1-shot pre-finish hold if the builder tries to finish with zero $WORKBENCH probe executions.",
+    "pure-finish-probe-gate": "100% Vanilla during the entire build (zero mid-build interruptions; neutral $WORKBENCH availability) plus a 1-shot finish-time $0-LLM diff+inventory mirror and workbench falsification probe hold if zero $WORKBENCH probes ran."
+  },
+  "primary": [
+    "stock-vanilla",
+    "pure-finish-probe-gate"
+  ],
+  "tasks": [
+    "hard-template-engine",
+    "hard-ini-dotenv-merger",
+    "hard-glob-gitignore-matcher",
+    "hard-http-router-middleware",
+    "hard-orm-unit-of-work",
+    "hard-job-dag-scheduler",
+    "hard-stream-chunk-framer",
+    "hard-reactive-signal-graph",
+    "hard-ledger-double-entry",
+    "hard-semver-dep-resolver"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 2026122922,
+  "settings": "Pinned OpenRouter Meta route (only: ['meta'], allow_fallbacks: false, strict mode disabled on tools, verified response.provider === 'Meta'), reasoning effort=high, temperature=0.2, max_tokens=32768, <=20 multi-turn build turns over 10 harder multi-subsystem Node.js v24 ESM git repositories.",
+  "budgetUsd": 3.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.05,
+    "maxExtraMeanMs": 120000
+  },
+  "source": "Follow-up to ember-opus-direct-replication (where Ember adopted $WORKBENCH in 10/10 guided episodes and 7/10 neutral episodes, but stock-vanilla saturated at 10/10 on explicit-checklist specs).",
+  "outcome": "100% pass on protected baseline integrity, native workspace node --test, and independent hidden multi-probe oracle.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.05, and extraMeanMs <= 120000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "50 live multi-turn Ember episodes (10 harder multi-subsystem tasks x 5 arms, repeats: 1); winning mechanisms transfer to Official DeepSeek Flash in Trial 3."
+}
