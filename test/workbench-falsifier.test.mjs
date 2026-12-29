@@ -39,12 +39,15 @@ function makeRepo(t, files = {}) {
   return { outer, cwd, write };
 }
 
-test('workbench-compaction-bridge guard activates for happy_path_prolific Ember and respects disable', () => {
+test('workbench-compaction-bridge guard activates for happy_path_prolific Ember and vacuous_runner HY4.1 Flash and respects disable', () => {
   const ember = 'openrouter-meta/meta/muse-ember-1.1';
+  const hy = 'openrouter-tencent/tencent/hy4.1-flash';
   const deepseek = 'deepseek/deepseek-flash';
   assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: ember }), true);
+  assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: hy }), true);
   assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: deepseek }), false);
   assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: ember, disabledRules: ['workbench-compaction-bridge'] }), false);
+  assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: hy, disabledRules: ['workbench-compaction-bridge'] }), false);
 });
 
 test('provisionWorkbenchDir and buildWorkbenchManifest classify executable, empirical, and prose artifacts', (t) => {
