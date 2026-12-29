@@ -263,15 +263,22 @@ test('a summary-only blocker reaches the repair reviewer as one finding', async 
   assert.match(contexts[5].messages[0].content, /^1\. Wrong operator\. Use addition\.$/m);
 });
 
-test('a mixed repair keeps the original finding number and omits rejected and advisory items', async t => {
+test('a mixed repair reports the rejection and sends only the numbered fix for review', async t => {
   const review = { ...REJECT, findings: [
     { severity: 'blocking', summary: 'Rejected request' },
     { severity: 'advisory', summary: 'Optional cleanup' },
     ...REJECT.findings,
   ] };
-  const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), REJECTION, text(PASS)]);
+  const followUp = { ...PASS, findings: [{ severity: 'advisory', summary: 'Add an example' }] };
+  const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), REJECTION, text(followUp)]);
   const result = await build(setup(t), complete);
   assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+  assert.equal(result.rejected_findings?.length, 1);
+  const [rejection] = result.rejected_findings;
+  assert.match(rejection.requirement, /Make add\(\) add\./);
+  assert.equal(result.findings[rejection.number - 1].summary, 'Rejected request');
+  assert.ok(result.findings.some(finding => finding.summary === 'Add an example'));
   const prompt = contexts[5].messages[0].content;
   assert.match(prompt, /^3\. \[add\.mjs:1\] multiplies$/m);
   assert.doesNotMatch(prompt, /Rejected request|Optional cleanup/);
