@@ -34,9 +34,9 @@ import {
   resolveInsideCheckout,
 } from './observations.mjs';
 
-// Git writes the whole project for a review, which can take long. This is the limit for all steps
-// together, so that a stuck Git does not hold the agent for minutes.
-const COPY_TIMEOUT_MS = 60_000;
+// Git writes the whole project for a review. A large project on a busy machine can need more than
+// a minute. This is the limit for all steps together, so that a stuck Git does not hold the agent forever.
+const COPY_TIMEOUT_MS = 5 * 60_000;
 const STATUS_TIMEOUT_MS = 10_000;
 // Active reviews are governed by the subsession liveness and loop watchdog rather than an
 // arbitrary total wall-clock ceiling unless a caller or pack explicitly sets a time budget.
@@ -818,7 +818,7 @@ export async function runIsolatedReview({
         findings: [],
         summary: 'Review cancelled before launch.',
         error: 'Cancelled before launch',
-        usage: { elapsed_ms: 0 },
+        usage: { elapsed_ms: 0, spend_usd: 0 },
       },
       elapsed_ms: 0,
       spend_usd: 0,
@@ -851,7 +851,7 @@ export async function runIsolatedReview({
         findings: [],
         summary: 'Isolated review workspace setup failed.',
         error: String(err?.message ?? err).slice(0, 2000),
-        usage: { elapsed_ms: setupMs },
+        usage: { elapsed_ms: setupMs, spend_usd: 0 },
       },
       elapsed_ms: setupMs,
       spend_usd: 0,
