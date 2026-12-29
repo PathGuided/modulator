@@ -13,21 +13,22 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **416** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 190 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **417** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 191 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 176 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **611** | 146 offline · 196 decision · 238 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$67.95** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **614** | 146 offline · 196 decision · 241 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$69.84** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (190)
+## Advancing / Showing Promise (191)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [blind-workbench-verifier-synergy](interventions/blind-workbench-verifier-synergy/README.md) | build | 3 (2/0/1) | deepseek-flash: retire; Ember 1.1: advance | 2026-12-29 | meta/muse-ember-1.1: 2x2 synergy passes: 5/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 4/10 (blind-intake-spec-verifier), 8/10 (workbench… |
 | [caller-frame-mutation-isolation](interventions/caller-frame-mutation-isolation/README.md) | build | 1 (1/0/0) | deepseek-flash: retire; Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-29 | Evaluated caller-owned reference isolation across 120 paired 12-file ESM snapshot-and-restore builds (Ember 1.1, DeepSeek Flash, HY4.1 Flash) compari… |
 | [checked-return-observation-guard](interventions/checked-return-observation-guard/README.md) | build | 2 (1/1/0) | deepseek-flash: hold; Ember 1.1: retire; HY4.1 Flash: advance | 2026-12-29 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 paired 12-file ESM continuations… |
 | [opus-workbench-falsification](interventions/opus-workbench-falsification/README.md) | build | 4 (1/3/0) | deepseek-flash: hold; Ember 1.1: advance + hold | 2026-12-29 | Evaluated compaction-workbench-bridge across 60 live multi-turn episodes (stock-compacted, workbench-compaction-bridge, workbench-compaction-and-fals… |
@@ -475,6 +476,9 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2026-12-29 | [blind-workbench-verifier-synergy/deepseek-dehinted-synergy](interventions/blind-workbench-verifier-synergy/trials/deepseek-dehinted-synergy/result.json) | build | deepseek-flash: retire (9→8/10) | $1.13 | deepseek/deepseek-flash: 2x2 synergy passes: 9/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 9/10 (blind-inta… |
+| 2026-12-29 | [blind-workbench-verifier-synergy/ember-blind-workbench-synergy](interventions/blind-workbench-verifier-synergy/trials/ember-blind-workbench-synergy/result.json) | build | Ember 1.1: advance (5→8/10) | $0.36 | meta/muse-ember-1.1: 2x2 synergy passes: 5/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 4/10 (blind-intake-s… |
+| 2026-12-29 | [blind-workbench-verifier-synergy/ember-dehinted-synergy](interventions/blind-workbench-verifier-synergy/trials/ember-dehinted-synergy/result.json) | build | Ember 1.1: advance (6→8/10) | $0.39 | meta/muse-ember-1.1: 2x2 synergy passes: 6/10 (stock-build-loop), 10/10 (workbench-self-falsifier), 7/10 (blind-intake-… |
 | 2026-12-29 | [caller-frame-mutation-isolation/multifile-reynolds-caller-frame-isolation](interventions/caller-frame-mutation-isolation/trials/multifile-reynolds-caller-frame-isolation/result.json) | build | Ember 1.1: advance (2→10/10); deepseek-flash: retire (2→2/10); HY4.1 Flash: advance (3→6/10) | $0.63 | Evaluated caller-owned reference isolation across 120 paired 12-file ESM snapshot-and-restore builds (Ember 1.1, DeepSe… |
 | 2026-12-29 | [checked-return-observation-guard/multifile-schuler-checked-return-observation-guard](interventions/checked-return-observation-guard/trials/multifile-schuler-checked-return-observation-guard/result.json) | build | Ember 1.1: hold (0→1/10); deepseek-flash: hold (0→0/10); HY4.1 Flash: hold (0→0/10) | $0.24 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 pa… |
 | 2026-12-29 | [checked-return-observation-guard/post-edit-unchecked-return-closeout](interventions/checked-return-observation-guard/trials/post-edit-unchecked-return-closeout/result.json) | build | Ember 1.1: retire (8→6/10); deepseek-flash: hold (8→9/10); HY4.1 Flash: advance (7→9/10) | $0.33 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 pa… |
@@ -492,6 +496,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-29 | [opus-workbench-falsification/ember-opus-direct-replication](interventions/opus-workbench-falsification/trials/ember-opus-direct-replication/result.json) | build | Ember 1.1: hold (10→10/10) | $0.64 | Evaluated ember-opus-direct-replication across 50 live multi-turn episodes (stock-vanilla, generic-recheck-control, opu… |
 | 2026-12-29 | [repeated-operation-accumulation-probe/ember-accumulation-probe](interventions/repeated-operation-accumulation-probe/trials/ember-accumulation-probe/result.json) | build | Ember 1.1: retire (10→6/10) | $0.21 | Evaluated a $0-LLM Repeated-Operation Resource Accumulation Probe across 10 unrelated 12-file ESM async/event/pool serv… |
 | 2026-12-28 | [requested-behavior-replay/assertions](interventions/requested-behavior-replay/trials/assertions/result.json) | offline | scripted: hold (6→8/8) | $0.00 | A passing command missed two faulty outcomes. |
-| 2026-12-28 | [requested-behavior-replay/required](interventions/requested-behavior-replay/trials/required/result.json) | offline | scripted: hold (3→8/8) | $0.00 | Stock accepted five of six unfinished sequences. |
-| 2026-12-28 | [requested-behavior-replay/selection](interventions/requested-behavior-replay/trials/selection/result.json) | offline | selection: retire (8→8/9) | $0.00 | Both authors found the same additional disagreement outside the three targeted behaviors. |
-| 2026-12-27 | [abi-export-and-syntax-write-guard/multifile-post-write-abi-clobber-and-syntax-guard](interventions/abi-export-and-syntax-write-guard/trials/multifile-post-write-abi-clobber-and-syntax-guard/result.json) | build | DeepSeek V4.1: hold (10→10/10); Mistral 5 Nano: hold (10→10/10); HY4.1 Flash: hold (10→10/10) | $0.11 | Across 30 paired 12-file ESM refactoring sessions per arm (90 total, $0.10963 spend), stock-eof-partial-write scored 30… |

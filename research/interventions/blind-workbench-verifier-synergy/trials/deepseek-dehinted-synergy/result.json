@@ -1,0 +1,161 @@
+{
+  "planHash": "ca7fa413eca31a77bd1df4394f2f230f4099ec82811ebccd5090b8e5ed102490",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build-loop",
+      "marks": "PPPPPPPPCP",
+      "usd": 0.206850036,
+      "elapsedMs": 581762
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "workbench-self-falsifier",
+      "marks": "PPPPPPPPCP",
+      "usd": 0.245007156,
+      "elapsedMs": 671919
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "blind-intake-spec-verifier",
+      "marks": "PPPPPPPPCP",
+      "usd": 0.30521111999999995,
+      "elapsedMs": 866384
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "workbench-plus-blind-verifier",
+      "marks": "PPPPPCPPCP",
+      "usd": 0.3763878,
+      "elapsedMs": 1006420
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "stock-build-loop": {
+        "passes": 9,
+        "total": 10,
+        "usd": 0.206850036,
+        "perPass": 0.022983337333333333,
+        "meanTurns": 13.2,
+        "meanElapsedMs": 58176.2,
+        "happySmokeOkCount": 9,
+        "adversarialOracleOkCount": 9,
+        "escapedBlindSpotCount": 0,
+        "unfinishedCount": 1,
+        "builderOutputTokens": 152489,
+        "verifierOutputTokens": 0,
+        "outputTokens": 152489,
+        "workbenchUsedEpisodes": 0,
+        "workbenchProbeRuns": 0,
+        "blindProbesRegistered": 0,
+        "blindAdmissibleHolds": 0,
+        "blindRescuedAfterHold": 0,
+        "blindFilterBreakdown": {}
+      },
+      "workbench-self-falsifier": {
+        "passes": 9,
+        "total": 10,
+        "usd": 0.24500715599999998,
+        "perPass": 0.027223017333333332,
+        "meanTurns": 15.7,
+        "meanElapsedMs": 67191.9,
+        "happySmokeOkCount": 9,
+        "adversarialOracleOkCount": 9,
+        "escapedBlindSpotCount": 0,
+        "unfinishedCount": 1,
+        "builderOutputTokens": 180959,
+        "verifierOutputTokens": 0,
+        "outputTokens": 180959,
+        "workbenchUsedEpisodes": 9,
+        "workbenchProbeRuns": 38,
+        "blindProbesRegistered": 0,
+        "blindAdmissibleHolds": 0,
+        "blindRescuedAfterHold": 0,
+        "blindFilterBreakdown": {}
+      },
+      "blind-intake-spec-verifier": {
+        "passes": 9,
+        "total": 10,
+        "usd": 0.30521111999999995,
+        "perPass": 0.03391234666666666,
+        "meanTurns": 12.8,
+        "meanElapsedMs": 86638.4,
+        "happySmokeOkCount": 9,
+        "adversarialOracleOkCount": 9,
+        "escapedBlindSpotCount": 0,
+        "unfinishedCount": 1,
+        "builderOutputTokens": 132354,
+        "verifierOutputTokens": 98287,
+        "outputTokens": 230641,
+        "workbenchUsedEpisodes": 0,
+        "workbenchProbeRuns": 0,
+        "blindProbesRegistered": 23,
+        "blindAdmissibleHolds": 0,
+        "blindRescuedAfterHold": 0,
+        "blindFilterBreakdown": {
+          "verified_clean": 18,
+          "inactive_positive_control": 1
+        }
+      },
+      "workbench-plus-blind-verifier": {
+        "passes": 8,
+        "total": 10,
+        "usd": 0.3763878,
+        "perPass": 0.047048475,
+        "meanTurns": 12.8,
+        "meanElapsedMs": 100642,
+        "happySmokeOkCount": 8,
+        "adversarialOracleOkCount": 8,
+        "escapedBlindSpotCount": 0,
+        "unfinishedCount": 2,
+        "builderOutputTokens": 170534,
+        "verifierOutputTokens": 116124,
+        "outputTokens": 286658,
+        "workbenchUsedEpisodes": 8,
+        "workbenchProbeRuns": 22,
+        "blindProbesRegistered": 22,
+        "blindAdmissibleHolds": 0,
+        "blindRescuedAfterHold": 0,
+        "blindFilterBreakdown": {
+          "verified_clean": 20
+        }
+      },
+      "contrasts": {
+        "workbench-self-falsifier": {
+          "gains": 0,
+          "losses": 0,
+          "netGains": 0,
+          "extraUsdPerAttempt": 0.003815711999999999,
+          "extraMeanMs": 9015.699999999997
+        },
+        "blind-intake-spec-verifier": {
+          "gains": 0,
+          "losses": 0,
+          "netGains": 0,
+          "extraUsdPerAttempt": 0.009836108399999996,
+          "extraMeanMs": 28462.199999999997
+        },
+        "workbench-plus-blind-verifier": {
+          "gains": 0,
+          "losses": 1,
+          "netGains": -1,
+          "extraUsdPerAttempt": 0.016953776400000002,
+          "extraMeanMs": 42465.8
+        }
+      },
+      "factorialInteraction": -0.1,
+      "primaryGains": 0,
+      "primaryLosses": 1,
+      "primaryNetGains": -1,
+      "extraUsdPerAttempt": 0.016953776400000002,
+      "extraMeanMs": 42465.8,
+      "decision": "retire",
+      "finding": "2x2 synergy passes: 9/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 9/10 (blind-intake-spec-verifier), 8/10 (workbench-plus-blind-verifier). Primary (workbench-plus-blind-verifier vs stock-build-loop): +0/-1 (net -1, 2x2 interaction -10.0 pp), +$0.0170/attempt, 0 admissible blind F0 holds (0 rescued to pass).",
+      "next": "Retire or narrow blind-probe triggers where regressions exceeded threshold."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: 2x2 synergy passes: 9/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 9/10 (blind-intake-spec-verifier), 8/10 (workbench-plus-blind-verifier). Primary (workbench-plus-blind-verifier vs stock-build-loop): +0/-1 (net -1, 2x2 interaction -10.0 pp), +$0.0170/attempt, 0 admissible blind F0 holds (0 rescued to pass).",
+  "next": "Inspect blind probe admissibility and per-archetype complementarity before runtime wiring."
+}
