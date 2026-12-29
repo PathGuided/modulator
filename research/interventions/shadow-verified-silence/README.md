@@ -28,17 +28,17 @@ The original directory names included task and arm labels that Pi can include in
 
 | Model | `stock-build` | `mid-edit-static-guards` | `shadow-verified-silence` | Mid-Edit Noise (Static vs Shadow) | Clean-Control Holds (Shadow) | Static Alarms Dynamically Suppressed | Warm `diff_sha256` Hits | Decision |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| **DeepSeek V4.1 Flash** | `6/8` (`$0.00196`) | `8/8` (`$0.00256`) | **`8/8`** (`$0.00269`) | `3,101B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **advance** |
-| **Muse Ember 1.1** | `6/8` (`$0.00373`) | `8/8` (`$0.00584`) | **`8/8`** (`$0.00635`) | `3,087B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **advance** |
+| **DeepSeek V4.1 Flash** | `6/8` (`$0.00196`) | `8/8` (`$0.00256`) | **`8/8`** (`$0.00269`) | `3,101B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **hold** |
+| **Muse Ember 1.1** | `6/8` (`$0.00373`) | `8/8` (`$0.00584`) | **`8/8`** (`$0.00635`) | `3,087B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **hold** |
 | **HY4.1 Flash** | `8/8` (`$0.00224`) | `7/8` (`$0.00295`) | **`8/8`** (`$0.00290`) | `2,792B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **hold** |
-| **Pooled (72 episodes)** | `20/24` (`$0.00793`) | `23/24` (`$0.01136`) | **`24/24`** (`$0.01194`) | `8,980B` -> **`0B`** | **`0/12`** | **`21`** | **`24/24` (`100%`)** | **2 advance, 1 hold** |
+| **Pooled (72 episodes)** | `20/24` (`$0.00793`) | `23/24` (`$0.01136`) | **`24/24`** (`$0.01194`) | `8,980B` -> **`0B`** | **`0/12`** | **`21`** | **`24/24` (`100%`)** | **3 hold (pending blinded rerun)** |
 
 ## Key Findings
 
 1. **Matches/beats mid-edit static guards with zero mid-edit noise:** Both primary target workhorse models (**DeepSeek V4.1 Flash** and **Muse Ember 1.1**) jumped from `6/8` stock to **`8/8` (`+2` net gains, `0` losses)** while cutting mid-edit context injection from **`~3.1 KB` to `0B`**.
 2. **One difference on the seam task.** On **HY4.1 Flash**, `mid-edit-static-guards` regressed `svs-02-seam-alert-topic` (`8/8` -> `7/8`), whereas `shadow-verified-silence` preserved `8/8`.
 3. **100% clean-control suppression & 100% warm cache hits:** Across all 12 clean-control runs, `shadow-verified-silence` suppressed **`21/21`** buffered static false alarms dynamically (`0/12` clean holds) and hit the pre-warmed `diff_sha256` shadow cache on **`24/24` (`100%`)** finish checks.
-4. **Cost tradeoff:** Because finish-time holds on the 4 defect traps add one extra repair turn after the agent thought it was done, `shadow-verified-silence` spent slightly more than `mid-edit-static-guards` on DeepSeek (`$0.00269` vs `$0.00256`) and Ember (`$0.00635` vs `$0.00584`), well within `maxCostPerPassRatio <= 1.35` on both models (cost-per-pass `1.03x` on DeepSeek, `1.28x` on Ember vs stock). The two advance decisions warrant replication with neutral paths before wider use.
+4. **Cost tradeoff:** Because finish-time holds on the 4 defect traps add one extra repair turn after the agent thought it was done, `shadow-verified-silence` spent slightly more than `mid-edit-static-guards` on DeepSeek (`$0.00269` vs `$0.00256`) and Ember (`$0.00635` vs `$0.00584`), well within `maxCostPerPassRatio <= 1.35` on both models (cost-per-pass `1.03x` on DeepSeek, `1.28x` on Ember vs stock). All three model cells stay on `hold` until replicated with neutral workspace paths.
 
 ## Reproducing
 

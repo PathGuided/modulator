@@ -63,19 +63,22 @@ for (const model of plan.models) {
   const st = telemetry.get(`${model}::stock-build`);
   const mid = telemetry.get(`${model}::mid-edit-static-guards`);
   const svs = telemetry.get(`${model}::shadow-verified-silence`);
+  const blinded = obsDoc.blindedPaths === true;
   let decision = 'hold';
-  if (a.status === 'promising' && svs.passes >= mid.passes &&
+  if (blinded && a.status === 'promising' && svs.passes >= mid.passes &&
       svs.midEditBytes < mid.midEditBytes && svs.cleanHolds < mid.cleanWarnings) decision = 'advance';
   else if (a.status === 'harmful' || svs.passes < st.passes) decision = 'retire';
 
   byModel[model] = {
     decision,
     finding: `${model}: stock=${st.passes}/8 ($${st.usd.toFixed(5)}), mid-edit-static=${mid.passes}/8 ($${mid.usd.toFixed(5)}, ${mid.midEditBytes}B mid-edit), shadow-verified-silence=${svs.passes}/8 ($${svs.usd.toFixed(5)}, 0B mid-edit, ${svs.holds} holds, ${svs.cleanHolds}/4 clean holds, ${svs.suppressed} static alarms suppressed dynamically, ${svs.cacheHits}/8 warm cache hits).`,
-    next: decision === 'advance'
-      ? 'Replicate with neutral workspace paths before expanding the guard set.'
-      : decision === 'retire'
-        ? 'Do not replace synchronous guards on this route.'
-        : 'Replicate on larger multi-module repositories with higher baseline miss rates.',
+    next: !blinded && a.status === 'promising'
+      ? 'Replicate with neutral workspace paths before advancing.'
+      : decision === 'advance'
+        ? 'Expand evaluation over the broader built-in guard set.'
+        : decision === 'retire'
+          ? 'Do not replace synchronous guards on this route.'
+          : 'Replicate on larger multi-module repositories with higher baseline miss rates.',
   };
 }
 

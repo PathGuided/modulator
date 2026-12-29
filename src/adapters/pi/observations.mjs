@@ -539,7 +539,14 @@ function pathsShownInDiff(patch, output) {
  */
 export function captureGitObservation(cwd, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS;
-  const { diffReads, diffOutput = null, diffTruncated = false, sessionStartMs = Infinity } = options;
+  const {
+    diffReads,
+    diffOutput = null,
+    diffTruncated = false,
+    sessionStartMs = Infinity,
+    disabledRules = [],
+  } = options;
+  const headPackageLock = isGuardEnabled('head-package-gate-lock', { disabledRules });
   const absCwd = resolve(cwd);
 
   try {
@@ -653,6 +660,16 @@ export function captureGitObservation(cwd, options = {}) {
       }
       if (untracked.has(path) && RE_LEFTOVER_COPY.test(path) && existsSync(file.replace(RE_LEFTOVER_COPY, ''))) {
         problems.push(('Leftover copy or rejected patch ' + path).slice(0, 1000));
+      }
+      if (
+        headPackageLock &&
+        untracked.has(path) &&
+        changedFiles.length > 0 &&
+        isScratchSubprojectManifestPath(path)
+      ) {
+        problems.push(
+          (`Untracked scratch subproject manifest ${path} cannot verify modified repository files; remove the temporary subproject and run the owning project's checks`).slice(0, 1000),
+        );
       }
     }
 
@@ -1220,20 +1237,63 @@ export function computeElixirInputDigest(cwd, options = {}) {
   return digestElixirInputs(listed);
 }
 
-function digestElixirInputs(listed) {
+function digestElixirInputs(listed, options) {
   return digestInputs(listed, 'elixir',
-    rel => !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS), 'elixir');
+    rel => !/(?:^|\/)(?:_build|deps)\//.test(rel) && matchesAnyGlob(rel, ELIXIR_INPUT_GLOBS), 'elixir', undefined, options);
 }
 
-function digestInputs(listed, prefix, isInput, tool, baseline) {
+const RE_SCRATCH_SUBPROJECT_DIR =
+  /^(?:gate[_-]?proj|tmp[_-]?proj|temp[_-]?proj|scratch(?:[_-]?(?:proj|app|pkg|check))?|dummy(?:[_-]?(?:proj|app|pkg))?|fake(?:[_-]?(?:proj|app|pkg))?|smoke[_-]?proj|_?gate[_-]?check)$/i;
+const RE_SUBPROJECT_MANIFEST_NAME =
+  /^(?:mix\.exs|Cargo\.toml|package\.json|go\.mod|pyproject\.toml|pubspec\.yaml|pytest\.ini|setup\.py|setup\.cfg|tox\.ini|\.?mypy\.ini)$/;
+
+function isScratchSubprojectManifestPath(relPath) {
+  const norm = String(relPath ?? '').replaceAll('\\', '/');
+  const parts = norm.split('/').filter(Boolean);
+  if (parts.length < 2) return false;
+  const base = parts.at(-1);
+  if (!RE_SUBPROJECT_MANIFEST_NAME.test(base)) return false;
+  return parts.slice(0, -1).some((seg) => RE_SCRATCH_SUBPROJECT_DIR.test(seg));
+}
+
+function isProjectManifestForTool(tool, relPath) {
+  const base = posix.basename(relPath);
+  if (tool === 'elixir') return base === 'mix.exs';
+  if (tool === 'rust') return base === 'Cargo.toml';
+  if (tool === 'go') return base === 'go.mod';
+  if (tool === 'flutter') return base === 'pubspec.yaml';
+  if (tool === 'pytest' || tool === 'mypy') {
+    return /^(?:pyproject\.toml|setup\.py|pytest\.ini|setup\.cfg|tox\.ini|\.?mypy\.ini)$/.test(base);
+  }
+  return false;
+}
+
+function digestInputs(listed, prefix, isInput, tool, baseline, { headPackageLock = true } = {}) {
   if (listed === undefined) return { digest: null, files: [], missing: null };
   if (!listed) return { missing: `${prefix}_input_digest_incomplete` };
   const paths = listed.files.map(rel => rel.replace(/\\/g, '/')).filter(rel => rel && !hasIgnoredSegment(rel));
-  const scope = tool && projectScope(tool, paths, isInput,
+  let scopePaths = paths;
+  if (headPackageLock && tool && listed.fromGit && listed.tracked?.size > 0) {
+    const trackedManifests = [...listed.tracked].filter((f) => isProjectManifestForTool(tool, f));
+    const trackedManifestRemoved = trackedManifests.some((f) => !existsSync(join(listed.root, f)));
+    const hasTrackedInputs = [...listed.tracked].some((f) => isInput(f));
+    if (!trackedManifestRemoved) {
+      scopePaths = paths.filter((rel) => {
+        if (listed.tracked.has(rel) || !isProjectManifestForTool(tool, rel)) return true;
+        if (posix.dirname(rel) === '.') return true;
+        if (isScratchSubprojectManifestPath(rel)) return false;
+        // If HEAD had tracked sources for this stack without any project manifest, never let an
+        // untracked nested manifest hijack projectScope and drop the tracked sources.
+        if (hasTrackedInputs && trackedManifests.length === 0) return false;
+        return true;
+      });
+    }
+  }
+  const scope = tool && projectScope(tool, scopePaths, isInput,
     path => existsSync(join(listed.root, path)),
     path => readSmallFileInsideCheckout(listed.root, path, 64 * 1024)?.text, baseline);
   if (scope?.incomplete) return { missing: `${prefix}_input_digest_too_many_projects` };
-  const inputs = paths.filter(rel => isInput(rel) &&
+  const inputs = paths.filter(rel => isInput(rel) && !isScratchSubprojectManifestPath(rel) &&
     (!scope || scope.owner(rel) || (tool === 'go' && posix.basename(rel) === 'go.work')));
   if (scope?.supporting) inputs.push(...scope.supporting);
   const result = hashInputFiles(canonicalPath(listed.root), inputs, prefix, scope && projectSnapshot(scope));
@@ -1524,15 +1584,45 @@ function fileCheckMissing(check, cwd, root) {
   return `no installed command for this check (${[...names].join(', ')})`;
 }
 
+function bootstrapElixirTestFolder(command, baseDir, root) {
+  const trimmed = String(command ?? '').trim();
+  if (!trimmed || /[|;`\n]/.test(trimmed)) return null;
+  const m = /^(?:(?:[A-Za-z_]\w*=\S+\s+)*)(?:\.\/)?bin\/elixir\s+(?:-r\s+[\w./-]+\s+)*([\w./-]+_test\.exs)$/.exec(trimmed);
+  if (!m) return null;
+  const testTarget = resolveInsideCheckout(root, resolve(baseDir, m[1]));
+  if (!testTarget.ok || !existsSync(testTarget.absPath)) return null;
+  let cur = dirname(testTarget.absPath);
+  while (true) {
+    const inside = resolveInsideCheckout(root, cur);
+    if (!inside.ok) return null;
+    if (existsSync(join(inside.absPath, 'mix.exs'))) return inside.relPath;
+    if (inside.relPath === '.' || cur === dirname(cur)) break;
+    cur = dirname(cur);
+  }
+  return !existsSync(join(root, 'mix.exs')) ? '.' : null;
+}
+
 // A literal change to a Mix project inside this checkout followed by a
 // recognized check. Keep wrappers, pipes and status handling in mixCheckCommand.
 function mixFolder(command, cwd) {
-  if (mixCheckCommand(command, cwd)) return cwd ? resolveInsideCheckout(checkoutRoot(cwd), cwd).relPath : '.';
-  const cd = cwd && /^cd ([\w.\/-]+) && (.+)$/.exec(command?.trim());
+  const cleaned = String(command ?? '')
+    .trim()
+    .replace(/^(?:export\s+)?PATH=[^\s;|`]+\s*;\s*/, '');
+  const root = cwd ? checkoutRoot(cwd) : null;
+  if (mixCheckCommand(cleaned, cwd)) return cwd ? resolveInsideCheckout(root, cwd).relPath : '.';
+  if (cwd && root) {
+    const boot = bootstrapElixirTestFolder(cleaned, cwd, root);
+    if (boot) return boot;
+  }
+  const cd = cwd && /^cd ([\w.\/-]+) && (.+)$/.exec(cleaned);
   if (!cd) return null;
-  const target = resolveInsideCheckout(checkoutRoot(cwd), resolve(cwd, cd[1]));
-  return target.ok && existsSync(join(target.absPath, 'mix.exs')) && mixCheckCommand(cd[2], target.absPath)
-    ? target.relPath : null;
+  const target = resolveInsideCheckout(root, resolve(cwd, cd[1]));
+  if (!target.ok) return null;
+  if (mixCheckCommand(cd[2], target.absPath) && (target.relPath === '.' || existsSync(join(target.absPath, 'mix.exs')))) {
+    return target.relPath;
+  }
+  const bootAfterCd = bootstrapElixirTestFolder(cd[2], target.absPath, root);
+  return bootAfterCd;
 }
 
 export function isMixCheck(command, cwd) {
@@ -3323,6 +3413,7 @@ export function captureObservationsForEvent({
     const gitRes = captureGitObservation(cwd, {
       timeoutMs: gitTimeoutMs,
       sessionStartMs: Date.now() - safeElapsed,
+      disabledRules,
       diffReads,
       diffTruncated,
       diffOutput: tool === 'bash' && isGitDiffCommand(command) && !isError && !cancelled && !timedOut &&
@@ -3418,7 +3509,7 @@ export function captureObservationsForEvent({
   }
 
   captureStackObservations({
-    cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
+    cwd, disabledRules, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
     outputTruncated: diffTruncated,
     tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
     fileChecks, fileStartDigests,
@@ -3529,13 +3620,14 @@ function noteUnverifiedInputs(prefix, context, eventType, finishStatus, facts) {
 // Pi and dsh share input snapshots and verification evidence. Host-specific
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
-  cwd, eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
+  cwd, disabledRules = [], eventType, finishStatus, tool, command, isError, exitCode, cancelled, timedOut, outputExcerpt, outputText,
   outputTruncated = false,
   tsContext, elixirContext, elixirStartDigest, powerShellMix, gitTimeoutMs, gitObs, cmdAnalysis, isPendingEsmRerun,
   captureTestRun = true,
   fileChecks = [], fileStartDigests = null, shellCommand = command,
   facts, missing, testRuns,
 }) {
+  const headPackageLock = isGuardEnabled('head-package-gate-lock', { disabledRules });
   const observeInputs = cwd && (eventType === 'start' ||
     (eventType === 'tool_result' && ['edit', 'write', 'bash'].includes(tool)) ||
     (eventType === 'finish' && finishStatus === 'attempt'));
@@ -3551,7 +3643,7 @@ export function captureStackObservations({
     : null;
 
   if (elixirContext && observeInputs) {
-    recordInputDigest('elixir', elixirContext, digestElixirInputs(listed), eventType, facts, missing);
+    recordInputDigest('elixir', elixirContext, digestElixirInputs(listed, { headPackageLock }), eventType, facts, missing);
   } else if (eventType === 'tool_result' && elixirContext?.lastDigest) {
     repeatInputDigest('elixir', elixirContext, facts);
   }
@@ -3559,7 +3651,7 @@ export function captureStackObservations({
   for (const check of fileChecks) {
     const { prefix } = check;
     if (observeInputs) {
-      const inputs = digestInputs(listed, prefix, check.isInput, check.tool, check.projects?.baseline);
+      const inputs = digestInputs(listed, prefix, check.isInput, check.tool, check.projects?.baseline, { headPackageLock });
       if (check.tool === 'pytest') check.projectOwner = inputs.projectOwner;
       recordInputDigest(prefix, check, inputs, eventType, facts, missing);
     } else if (eventType === 'tool_result' && check.lastDigest) {
@@ -3683,7 +3775,15 @@ export function captureStackObservations({
         (!powerShellMix.needsSummary || hasExUnitFailures(outputText));
       const mixDir = elixirContext && (mixFolder(command, cwd) ??
         (knownMixFailure && powerShellMix.verifiesInputs ? resolveInsideCheckout(repoRoot, cwd).relPath : null));
-      const mixCheck = mixDir != null && (!elixirContext.projects?.required?.size || elixirContext.projects.required.has(mixDir));
+      const isBootstrapElixirRun = Boolean(mixDir && /\bbin\/elixir\b[^\n]*_test\.exs\b/.test(runCommandForObs));
+      const mixAllowedWithoutRequired = !headPackageLock
+        ? true
+        : elixirContext?.projects?.baseline?.size
+          ? mixDir === '.' || elixirContext.projects.baseline.has(mixDir)
+          : mixDir === '.';
+      const mixCheck = mixDir != null && (elixirContext.projects?.required?.size
+        ? elixirContext.projects.required.has(mixDir)
+        : mixAllowedWithoutRequired);
       const tr = captureTestRun
         ? extractTestRunObservation({
             command: runCommandForObs,
@@ -3695,8 +3795,8 @@ export function captureStackObservations({
             outputTruncated,
             revisionSha256: mixCheck ? facts.elixir_input_digest : useTsRevision ? tsDigest : gitRevSha,
             cwd,
-            target: typecheckTarget,
-            allowExactCommand: isPendingEsmRerun,
+            target: isBootstrapElixirRun ? `elixir:test:${mixDir}` : typecheckTarget,
+            allowExactCommand: isPendingEsmRerun || isBootstrapElixirRun,
             knownMixFailure,
           })
         : null;

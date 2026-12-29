@@ -26,9 +26,13 @@ export const REVIEW_TEST_SCOPE = 'If you can run commands, run only a new probe 
 export const INITIAL_REVIEW_BOUNDARY_GUIDE =
   'For each limit the change enforces, trace inputs just below, at, and just above the limit. Check both the reported value and the actual decision against the requirement, even if the test asserts only one.';
 
+export const SIBLING_ASSUMPTION_REVIEW_GUIDE =
+  'Whenever you find a defect caused by a faulty structural assumption — such as unbounded scope or AST ancestor traversal, mismatched allocation/cleanup ownership, partial cache or state invalidation across multiple representations, or asymmetric option/mode rules — search sibling modules, analyzers, serializers, handlers, and callers across the workspace for parallel implementations of that same assumption and cite every affected site in your findings rather than stopping at the first file.';
+
 export const FOLLOW_UP_AUDIT_GUIDE = [
   INDEPENDENT_FOLLOW_UP_NOTE,
   REVIEW_AUDIT_GUIDE,
+  SIBLING_ASSUMPTION_REVIEW_GUIDE,
   INITIAL_REVIEW_BOUNDARY_GUIDE,
 ].join('\n');
 
@@ -70,6 +74,7 @@ Use "needs-fix" when there is at least one blocking finding.`;
 
 export const REVIEW_PROMPT = reviewPrompt(`Judge whether it does what was asked and what it breaks. Read the surrounding code.
 ${REVIEW_AUDIT_GUIDE}
+${SIBLING_ASSUMPTION_REVIEW_GUIDE}
 ${INITIAL_REVIEW_BOUNDARY_GUIDE}`);
 export const FOLLOW_UP_REVIEW_PROMPT = reviewPrompt(FOLLOW_UP_AUDIT_GUIDE);
 export const LEGACY_FOLLOW_UP_REVIEW_PROMPT = reviewPrompt(LEGACY_FOLLOW_UP_AUDIT_GUIDE);

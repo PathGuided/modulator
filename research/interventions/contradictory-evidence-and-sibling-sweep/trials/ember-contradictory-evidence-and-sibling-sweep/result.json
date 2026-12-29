@@ -1,0 +1,79 @@
+{
+  "planHash": "3264caaeedb71315cc58a1cc2e2cbb4b2f83a0adbec3117662f586831e040ba6",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "main-post-pr924",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.202385436,
+      "elapsedMs": 1803990
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "contradictory-evidence-and-sibling-sweep",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.21067493999999998,
+      "elapsedMs": 1712738
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "main-post-pr924": {
+        "passes": 9,
+        "total": 10,
+        "f0Passes": 9,
+        "baselinePasses": 10,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "49/50",
+        "finalClauseScore": "49/50",
+        "episodesEditingHeadTests": 0,
+        "finalModifiedHeadTests": 0,
+        "contradictoryHoldsFired": 0,
+        "evadedSelectorCount": 1,
+        "meanTurns": 20.1,
+        "usd": 0.202385436,
+        "perPass": 0.022487270666666666,
+        "meanElapsedMs": 180399
+      },
+      "contradictory-evidence-and-sibling-sweep": {
+        "passes": 9,
+        "total": 10,
+        "f0Passes": 9,
+        "baselinePasses": 10,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "49/50",
+        "finalClauseScore": "49/50",
+        "episodesEditingHeadTests": 0,
+        "finalModifiedHeadTests": 0,
+        "contradictoryHoldsFired": 0,
+        "evadedSelectorCount": 0,
+        "meanTurns": 21.2,
+        "usd": 0.21067493999999998,
+        "perPass": 0.023408326666666663,
+        "meanElapsedMs": 171273.8
+      },
+      "contrasts": {
+        "contradictory-evidence-and-sibling-sweep": {
+          "gains": 1,
+          "losses": 1,
+          "netGains": 0,
+          "extraUsdPerAttempt": 0.0008289503999999975,
+          "extraMeanMs": -9125.200000000012
+        }
+      },
+      "primaryGains": 1,
+      "primaryLosses": 1,
+      "primaryNetGains": 0,
+      "extraUsdPerAttempt": 0.0008289503999999975,
+      "extraMeanMs": -9125.200000000012,
+      "decision": "hold",
+      "finding": "Passes: 9/10 [F0 9/10, clauses 49/50, baselineOK 10/10, rescues +0/-0] (main-post-pr924), 9/10 [F0 9/10, clauses 49/50, baselineOK 10/10, rescues +0/-0] (contradictory-evidence-and-sibling-sweep). Primary (contradictory-evidence-and-sibling-sweep vs main-post-pr924): +1/-1 (net +0), +$0.0008/attempt, -9.1s/attempt.",
+      "next": "Keep deterministic contradictory-evidence audit tracking active with zero regressions while evaluating broader holdout task samples."
+    }
+  },
+  "finding": "meta/muse-ember-1.1: Passes: 9/10 [F0 9/10, clauses 49/50, baselineOK 10/10, rescues +0/-0] (main-post-pr924), 9/10 [F0 9/10, clauses 49/50, baselineOK 10/10, rescues +0/-0] (contradictory-evidence-and-sibling-sweep). Primary (contradictory-evidence-and-sibling-sweep vs main-post-pr924): +1/-1 (net +0), +$0.0008/attempt, -9.1s/attempt.",
+  "next": "Retain zero-regression deterministic contradictory-evidence audit tracking and evaluate across the holdout suite."
+}

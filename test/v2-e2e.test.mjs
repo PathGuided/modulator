@@ -2782,14 +2782,17 @@ test('an isolated reviewer receives custom instructions alongside the build repo
   assert.equal(delivery.injected_bytes, Buffer.byteLength(instruction));
 });
 
-// node --test --test-name-pattern='Pi reserves a third|Pi respects an explicit two|Pi stops after three' test/v2-e2e.test.mjs
-for (const [name, { limit, route = '/v1/private/metrics', thirdFinding }] of [
-  ['Pi reserves a third review for a repair of the second review findings', {}],
-  ['Pi reserves a third review when a repair restores a rejected revision', {
+// node --test --test-name-pattern='Pi reserves extra|Pi respects an explicit two|Pi stops after four' test/v2-e2e.test.mjs
+for (const [name, { limit, route = '/v1/private/metrics', thirdFinding, fourthFinding }] of [
+  ['Pi reserves extra reviews for repairs of second and third review findings', {}],
+  ['Pi reserves extra reviews when a repair restores a rejected revision', {
     route: '/metrics', thirdFinding: 'Route should be private',
   }],
   ['Pi respects an explicit two-review limit even after a repair', { limit: 2 }],
-  ['Pi stops after three reviews even if another repair follows', { thirdFinding: 'Route needs the current version' }],
+  ['Pi stops after four reviews even if another repair follows', {
+    thirdFinding: 'Route needs the current version',
+    fourthFinding: 'Route needs auth tag',
+  }],
 ]) {
   test(name, async t => {
     const workspace = makeTempGitRepo(limit === undefined ? {} : {
@@ -2803,6 +2806,7 @@ for (const [name, { limit, route = '/v1/private/metrics', thirdFinding }] of [
     const reviewers = scriptReviewers({ reviews: [
       repair('Route should be private'), repair('Route needs a version'),
       thirdFinding ? repair(thirdFinding) : { verdict: 'pass', findings: [] },
+      ...(thirdFinding ? [fourthFinding ? repair(fourthFinding) : { verdict: 'pass', findings: [] }] : []),
     ] });
     const run = await runV2PiSession({
       workspace, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a private versioned metrics route'],
@@ -2811,6 +2815,7 @@ for (const [name, { limit, route = '/v1/private/metrics', thirdFinding }] of [
         editRoute('/metrics', '/private/metrics'), complete(),
         editRoute('/private/metrics', route), complete(),
         ...(thirdFinding ? [editRoute(route, '/v2/private/metrics'), complete()] : []),
+        ...(fourthFinding ? [editRoute('/v2/private/metrics', '/v2/private/auth/metrics'), complete()] : []),
       ],
     });
     const finishes = run.toolResults.filter(r => r.toolName === 'modulator_complete_build');
@@ -2819,12 +2824,20 @@ for (const [name, { limit, route = '/v1/private/metrics', thirdFinding }] of [
       assert.equal(finishes[2].details.refused, true);
       assert.equal(finishes[2].details.reviewResult?.verdict, 'needs-fix');
     }
-    assert.equal(reviewers.reviews().length, limit ?? 3);
-    assert.match(reviewers.reviews().at(-1).prompt, /final review pass/);
-    assert.match(reviewers.reviews().at(-1).prompt, limit === 2 ? /Route should be private/ : /Route needs a version/);
+    if (fourthFinding) {
+      assert.equal(finishes[3].details.refused, true);
+      assert.equal(finishes[3].details.reviewResult?.verdict, 'needs-fix');
+    }
+    const expectedReviews = limit ?? (thirdFinding ? 4 : 3);
+    assert.equal(reviewers.reviews().length, expectedReviews);
+    if (expectedReviews === 4 || limit) {
+      assert.match(reviewers.reviews().at(-1).prompt, /final review pass/);
+    }
+    assert.match(reviewers.reviews().at(-1).prompt, /independent follow-up audit after a repair round/);
+    assert.doesNotMatch(reviewers.reviews().at(-1).prompt, /Route should be private|Route needs a version/);
     const last = finishes.at(-1).details;
     assert.equal(last.ok, true);
-    if (limit || thirdFinding) assert.match(last.reviewSkipReason, /limit/);
+    if (limit || fourthFinding) assert.match(last.reviewSkipReason, /limit/);
     else assert.equal(last.reviewResult.verdict, 'pass');
   });
 }

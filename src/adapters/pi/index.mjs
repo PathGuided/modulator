@@ -76,3 +76,11 @@ export {
   extractSpecPathsFromCommand,
   isCandidateSpecPath,
 } from './late-spec-recall.mjs';
+
+export {
+  createContradictoryEvidenceTracker,
+  formatContradictoryEvidenceAuditBlock,
+  hasNarrowTestSelector,
+  inspectModifiedHeadTestFiles,
+  isBaselineTestFilePath,
+} from './contradictory-evidence.mjs';

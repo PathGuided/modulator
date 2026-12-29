@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **425** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 194 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 181 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **426** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 193 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 183 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **634** | 146 offline · 199 decision · 258 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$81.63** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **636** | 146 offline · 199 decision · 260 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$84.66** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (194)
+## Advancing / Showing Promise (193)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -34,7 +34,6 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [checked-return-observation-guard](interventions/checked-return-observation-guard/README.md) | build | 2 (1/1/0) | deepseek-flash: hold; Ember 1.1: retire; HY4.1 Flash: advance | 2026-12-29 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 paired 12-file ESM continuations… |
 | [deepseek-spec-recall-independent-review](interventions/deepseek-spec-recall-independent-review/README.md) | build | 7 (1/6/0) | deepseek-flash: hold; Ember 1.1: advance + hold | 2026-12-29 | meta/muse-ember-1.1: Passes: 6/10 [contra 8/10, breadth 7/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/10, breadth 9/10] (fresh-blind-audi… |
 | [opus-workbench-falsification](interventions/opus-workbench-falsification/README.md) | build | 6 (2/3/1) | deepseek-flash: hold/retire; Ember 1.1: advance + hold/retire; HY4.1 Flash: advance | 2026-12-29 | Evaluated compaction-workbench-bridge across 60 live multi-turn episodes (stock-compacted, workbench-compaction-bridge, workbench-compaction-and-fals… |
-| [shadow-verified-silence](interventions/shadow-verified-silence/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: hold | 2026-12-29 | Shadow verification passed 24/24 versus 20/24 stock in potentially unblinded builds. |
 | [async-infection-caller-guard](interventions/async-infection-caller-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | The async slice scored 13/30 versus 2/30 for stock under a grader that skipped the safe caller on eight tasks. |
 | [boundary-builder](interventions/boundary-builder/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; Mistral 5 Nano: advance | 2026-12-27 | Both families preserved final correctness and post-edit verification with the named excerpt. |
 | [call-first](interventions/call-first/README.md) | build | 3 (2/1/0) | DeepSeek V4.1: advance + hold; deterministic: advance; Mistral 5 Nano: advance + hold | 2026-12-27 | Both reviewers distinguished all four matched caller pairs with rotation. |
@@ -230,14 +229,16 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 | [casework-contract-checks](interventions/casework-contract-checks/README.md) | decision | 1 (0/0/0) | in progress | 2026-12-27 | The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember… |
 
-## Held / Mixed / Needs Follow-Up (181)
+## Held / Mixed / Needs Follow-Up (183)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [contradictory-evidence-and-sibling-sweep](interventions/contradictory-evidence-and-sibling-sweep/README.md) | build | 2 (0/2/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-29 | deepseek/deepseek-flash: Passes: 7/10 [F0 7/10, clauses 42/50, baselineOK 9/10, rescues +0/-0] (main-post-pr924), 8/10 [F0 8/10, clauses 48/50, basel… |
 | [immutable-obligations-reconstructed-evidence](interventions/immutable-obligations-reconstructed-evidence/README.md) | build | 4 (0/2/2) | deepseek-flash: hold/retire; Ember 1.1: hold/retire | 2026-12-29 | deepseek/deepseek-flash: Passes: 3/10 [F0 3/10, clauses 18/50, certRej 9, droppedOb 1] (mutable-matrix-manual-cert), 3/10 [F0 3/10, clauses 15/50, ce… |
 | [shadow-spy-input-harvesting](interventions/shadow-spy-input-harvesting/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-29 | The spy found 0 violations in 24 potentially unblinded builds. |
+| [shadow-verified-silence](interventions/shadow-verified-silence/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-29 | Shadow verification passed 24/24 versus 20/24 stock in potentially unblinded builds. |
 | [abi-export-and-syntax-write-guard](interventions/abi-export-and-syntax-write-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 30 paired 12-file ESM refactoring sessions per arm (90 total, $0.10963 spend), stock-eof-partial-write scored 30/30 (100.0%), prose-preserve-e… |
 | [amdahl-serial-lookup-frontier-batcher](interventions/amdahl-serial-lookup-frontier-batcher/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM (<3ms) Amdahl Unread 1-Hop ESM Graph-Frontier Prefetcher at minStreak=2 consecutive single-call lookups against stock minStreak=3… |
 | [blackbox-sprt-effort-escalator](interventions/blackbox-sprt-effort-escalator/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 24 paired black-box sessions per arm on repositories with 13–15 files (72 total, $0.07655 spend), static low effort scored 19/24 (79.2%), stat… |
@@ -494,6 +495,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-29 | [checked-return-observation-guard/post-edit-unchecked-return-closeout](interventions/checked-return-observation-guard/trials/post-edit-unchecked-return-closeout/result.json) | build | Ember 1.1: retire (8→6/10); deepseek-flash: hold (8→9/10); HY4.1 Flash: advance (7→9/10) | $0.33 | Evaluated a $0-LLM Schuler-Zeller Checked-Return & Unasserted-Observation Guard on native node --test runs across 90 pa… |
 | 2026-12-29 | [compositional-lifecycle-falsifier/ember-compositional-invariant-retention](interventions/compositional-lifecycle-falsifier/trials/ember-compositional-invariant-retention/result.json) | build | Ember 1.1: retire (9→7/10) | $0.14 | Evaluated a $0-LLM Compositional Lifecycle Falsifier across 10 unrelated 12-file ESM stateful services comparing stock… |
 | 2026-12-29 | [compositional-lifecycle-falsifier/ember-compositional-lifecycle](interventions/compositional-lifecycle-falsifier/trials/ember-compositional-lifecycle/result.json) | build | Ember 1.1: hold (8→9/10) | $0.14 | Evaluated a $0-LLM Compositional Lifecycle Falsifier across 10 unrelated 12-file ESM stateful services comparing stock… |
+| 2026-12-29 | [contradictory-evidence-and-sibling-sweep/deepseek-contradictory-evidence-and-sibling-sweep](interventions/contradictory-evidence-and-sibling-sweep/trials/deepseek-contradictory-evidence-and-sibling-sweep/result.json) | build | deepseek-flash: hold (7→8/10) | $2.62 | deepseek/deepseek-flash: Passes: 7/10 [F0 7/10, clauses 42/50, baselineOK 9/10, rescues +0/-0] (main-post-pr924), 8/10… |
+| 2026-12-29 | [contradictory-evidence-and-sibling-sweep/ember-contradictory-evidence-and-sibling-sweep](interventions/contradictory-evidence-and-sibling-sweep/trials/ember-contradictory-evidence-and-sibling-sweep/result.json) | build | Ember 1.1: hold (9→9/10) | $0.41 | meta/muse-ember-1.1: Passes: 9/10 [F0 9/10, clauses 49/50, baselineOK 10/10, rescues +0/-0] (main-post-pr924), 9/10 [F0… |
 | 2026-12-29 | [corpus-differential-preservation-harness/deepseek-corpus-differential-verification](interventions/corpus-differential-preservation-harness/trials/deepseek-corpus-differential-verification/result.json) | build | deepseek-flash: retire (4→1/10) | $0.84 | Evaluated a $0-LLM Corpus-Differential Behavior-Preservation Harness Guard across 10 unrelated 12-file ESM code/query/c… |
 | 2026-12-29 | [corpus-differential-preservation-harness/ember-corpus-differential](interventions/corpus-differential-preservation-harness/trials/ember-corpus-differential/result.json) | build | Ember 1.1: retire (9→7/10) | $0.25 | Evaluated a $0-LLM Corpus-Differential Behavior-Preservation Harness Guard across 10 unrelated 12-file ESM code/query/c… |
 | 2026-12-29 | [corpus-differential-preservation-harness/ember-unprimed-corpus-differential](interventions/corpus-differential-preservation-harness/trials/ember-unprimed-corpus-differential/result.json) | build | Ember 1.1: retire (6→5/10) | $0.28 | Evaluated a $0-LLM Corpus-Differential Behavior-Preservation Harness Guard across 10 unrelated 12-file ESM code/query/c… |
@@ -502,5 +505,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-29 | [deepseek-spec-recall-independent-review/deepseek-scale22-final-audit-and-cert](interventions/deepseek-spec-recall-independent-review/trials/deepseek-scale22-final-audit-and-cert/result.json) | build | deepseek-flash: hold (9→9/10) | $0.43 | deepseek/deepseek-flash: Passes: 9/10 [contra 10/10, breadth 9/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/… |
 | 2026-12-29 | [deepseek-spec-recall-independent-review/deepseek-spec-recall-and-independent-review](interventions/deepseek-spec-recall-independent-review/trials/deepseek-spec-recall-and-independent-review/result.json) | build | deepseek-flash: hold (8→8/10) | $2.07 | deepseek/deepseek-flash: Passes: 8/10 [F0 8/10, rereads 10/10] (control-modulator-loop), 9/10 [F0 9/10, rereads 10/10]… |
 | 2026-12-29 | [deepseek-spec-recall-independent-review/deepseek-true-compaction-spec-recall](interventions/deepseek-spec-recall-independent-review/trials/deepseek-true-compaction-spec-recall/result.json) | build | deepseek-flash: hold (10→10/10) | $0.45 | deepseek/deepseek-flash: Passes: 10/10 [F0 10/10, rereads 10/10] (post-compaction-no-recall), 10/10 [F0 10/10, rereads… |
-| 2026-12-29 | [deepseek-spec-recall-independent-review/ember-fresh-blind-audit-vs-followup](interventions/deepseek-spec-recall-independent-review/trials/ember-fresh-blind-audit-vs-followup/result.json) | build | Ember 1.1: hold (10→10/10) | $0.15 | meta/muse-ember-1.1: Passes: 10/10 [contra 10/10, breadth 10/10] (narrow-prior-first-followup), 10/10 [contra 10/10, br… |
-| 2026-12-29 | [deepseek-spec-recall-independent-review/ember-scale22-final-audit-and-cert](interventions/deepseek-spec-recall-independent-review/trials/ember-scale22-final-audit-and-cert/result.json) | build | Ember 1.1: advance (6→9/10) | $0.12 | meta/muse-ember-1.1: Passes: 6/10 [contra 8/10, breadth 7/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/10, b… |
