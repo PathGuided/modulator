@@ -40,7 +40,6 @@ We then ran a pre-registered 108-episode prospective paired trial ([`trials/evid
 ## Offline Verification
 
 ```bash
-node --test test/casework-verifier.test.mjs
 node research/interventions/evident-casework-witness/check.mjs
 node research/interventions/evident-casework-witness/analyze.mjs
 ```
