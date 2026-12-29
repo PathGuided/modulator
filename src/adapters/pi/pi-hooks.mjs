@@ -94,6 +94,8 @@ import { buildTimeoutLivenessNote } from './timeout-liveness-triage.mjs';
 import { buildCharnovOscillationSnapshot } from './charnov-oscillation-reset.mjs';
 import { buildCrossClauseReuseNote } from './cross-clause-reuse-check.mjs';
 import {
+  WORKBENCH_MANIFEST_MARK,
+  buildCompactionWorkbenchBlock,
   buildWorkbenchFalsificationNote,
   provisionWorkbenchDir,
 } from './workbench-falsifier.mjs';
@@ -339,6 +341,17 @@ function reminderCarriers(entries) {
       return type === 'message' && message.role === 'toolResult' ? [`call:${boundedCallId(message.toolCallId)}`] : [];
     }),
   ]);
+}
+
+function hasWorkbenchManifest(entries) {
+  return entries.some((entry, index) => {
+    // Pi projects only the latest summary, even if older checkpoints are retained.
+    if (entry.type === 'compaction') {
+      return index === 0 && entry.summary?.includes(WORKBENCH_MANIFEST_MARK);
+    }
+    const content = entry.message?.content ?? entry.content;
+    return extractTextFromContent(content).includes(WORKBENCH_MANIFEST_MARK);
+  });
 }
 
 // A shared prefix must not merge two long provider call IDs.
@@ -655,7 +668,7 @@ export function createPiHookController({
   const fisheyeOutlinesSeen = new Set(); // Once per file revision.
   const guardKeysSeen = new Map(); // What each built-in guard already reported.
   const packCoveredBanners = new Set();
-  let postCompactionWorkbenchPending = false;
+  let postCompactionWorkbench = null;
 
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
@@ -1084,7 +1097,7 @@ export function createPiHookController({
     storedReads.clear();
     fisheyeOutlinesSeen.clear();
     guardKeysSeen.clear();
-    postCompactionWorkbenchPending = false;
+    postCompactionWorkbench = null;
     packCoveredBanners.clear();
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
@@ -1218,7 +1231,8 @@ export function createPiHookController({
   function onSessionCompact(_event = {}, { sessionManager } = {}) {
     if (!started || !sessionManager?.buildContextEntries) return;
     const saved = reminderCarriers(sessionManager.getEntries());
-    const inContext = reminderCarriers(sessionManager.buildContextEntries());
+    const context = sessionManager.buildContextEntries();
+    const inContext = reminderCarriers(context);
     const isLost = carrier => saved.has(carrier) && !inContext.has(carrier);
     const lost = engine.getRecords().filter(({ session_id, role: from, opportunity, delivery }) => {
       if (session_id !== sessionId || opportunity.action_type !== 'tell' || delivery.prompt_position === 'start_prefix' ||
@@ -1231,7 +1245,7 @@ export function createPiHookController({
     compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
-    postCompactionWorkbenchPending = workbenchEnabled();
+    postCompactionWorkbench = workbenchEnabled() ? { anchored: hasWorkbenchManifest(context) } : null;
   }
 
   /**
@@ -1397,15 +1411,22 @@ export function createPiHookController({
     }
 
     const startSections = adapter.getStartPrefixSections(sessionId);
-    if (Object.keys(startSections).length > 0) {
+    const wbDir = getWorkbenchDir();
+    const combinedSections = {
+      ...startSections,
+      ...(wbDir ? {
+        workbench: `A persistent scratch workbench directory is available at \`${wbDir}\` (outside git) for reusable verification scripts, probes, or captured baseline outputs without dirtying git status.`,
+      } : {}),
+    };
+    if (Object.keys(combinedSections).length > 0) {
       if (!event.systemPromptOptions) event.systemPromptOptions = {};
       // Patch ONLY systemPromptOptions.sections with the frozen start prefix;
       // NEVER replace raw systemPrompt string or alter start prefix mid-session.
       event.systemPromptOptions.sections = {
         ...(event.systemPromptOptions.sections ?? {}),
-        ...startSections,
+        ...combinedSections,
       };
-      settleTells(null);
+      if (Object.keys(startSections).length > 0) settleTells(null);
     }
 
     const start = await startSwitchedRole(ctx);
@@ -1870,6 +1891,15 @@ export function createPiHookController({
       }
     }
 
+    const afterCompaction = role === 'build' && currentMode === 'active' && !cancelled && postCompactionWorkbench;
+    if (afterCompaction) {
+      postCompactionWorkbench = null;
+      if (!afterCompaction.anchored) {
+        const wbBlock = buildCompactionWorkbenchBlock(getWorkbenchDir());
+        if (wbBlock) allNotes.push(wbBlock);
+      }
+    }
+
     if (
       role === 'build' &&
       currentMode === 'active' &&
@@ -1900,9 +1930,10 @@ export function createPiHookController({
         });
         addGuardNote(allNotes, 'workbench-compaction-bridge', () => {
           if (!ranTests(true)) return null;
-          const phase = postCompactionWorkbenchPending ? 'post_compaction' : 'green_milestone';
-          postCompactionWorkbenchPending = false;
-          return buildWorkbenchFalsificationNote({ cwd: sessionCwd, workbenchDir: getWorkbenchDir(), phase });
+          // The first result may itself be a passing test. Keep its diff check without repeating the inventory.
+          return buildWorkbenchFalsificationNote({
+            cwd: sessionCwd, workbenchDir: getWorkbenchDir(), includeManifest: !afterCompaction,
+          });
         });
       }
       for (const tr of testRuns) {

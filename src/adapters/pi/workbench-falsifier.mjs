@@ -13,13 +13,41 @@ import { isTestFilePath } from '../../habit-guards.mjs';
 export const WORKBENCH_MANIFEST_MARK = '[harness] Persistent workbench artifacts:';
 
 const EXEC_EXTS = new Set([
-  '.mjs', '.js', '.cjs', '.ts', '.mts', '.cts', '.py', '.sh', '.bash', '.rb', '.go', '.rs', '.ex', '.exs', '.pl',
+  '.mjs', '.js', '.cjs', '.ts', '.mts', '.cts', '.py', '.sh', '.bash', '.zsh', '.ps1', '.rb', '.go', '.rs', '.ex', '.exs', '.pl', '.lua', '.php',
+]);
+const SOURCE_EXTS = new Set([
+  ...EXEC_EXTS,
+  '.jsx', '.tsx', '.java', '.kt', '.kts', '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.cs', '.sql', '.html', '.css', '.scss',
 ]);
 const PROSE_NAME = /(?:todo|plan|journal|notes|checklist|progress|summary)/i;
-const CORPUS_DIRS = new Set(['fixtures', 'fixture', 'corpus', 'samples', 'testdata', 'test-fixtures']);
+const CORPUS_DIRS = new Set(['fixtures', 'fixture', 'corpus', 'samples', 'testdata', 'test-fixtures', 'test_data', 'goldens', 'snapshots']);
 const RE_DIFF_FILE = /^\+\+\+\s+b\/(.+)$/;
-const RE_EXPORT_DECL =
-  /^\+\s*(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|interface|type)|pub\s+(?:async\s+)?(?:fn|struct|enum)|func\s+|def\s+|defmodule\s+)([^\n{;]{0,90})/;
+const COMMON_DECLARATIONS = [
+  /^export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|interface|type)\b/,
+  /^pub(?:\([^)]+\))?\s+(?:async\s+)?(?:fn|struct|enum|trait)\b/,
+  /^(?:func\s+(?:\([^)]+\)\s+)?[A-Z]|type\s+[A-Z]\w*\s+(?:struct|interface)\b)/,
+  /^(?:(?:async\s+)?def|class|defmodule|function)\s+[A-Za-z_]/,
+  /^public\s+(?:static\s+|final\s+|abstract\s+|async\s+)*(?:class\b|interface\b|enum\b|record\b|struct\b|fun\b|function\b|void\b|[A-Za-z_][\w<>[\]?]*\s+[A-Za-z_])/,
+];
+
+// Confine language-specific forms to their own files so calls and SQL strings in other languages stay out.
+function isDeclaration(file, line) {
+  if (COMMON_DECLARATIONS.some(pattern => pattern.test(line))) return true;
+  switch (extname(file).toLowerCase()) {
+    case '.c': case '.h': case '.cc': case '.cpp': case '.cxx': case '.hpp':
+      return /^(?!(?:return|static|throw)\b)(?:(?:extern|inline|const|unsigned|signed)\s+)*[\w:]+\s+[*&]*[\w:]+\s*\(/.test(line);
+    case '.kt': case '.kts':
+      return /^(?:suspend\s+)?fun\s+\w+/.test(line);
+    case '.sql':
+      return /^create\s+(?:or\s+replace\s+)?(?:table|view|function|procedure|index|trigger)\b/i.test(line);
+    case '.sh': case '.bash': case '.zsh':
+      return /^[A-Za-z_]\w*\s*\(\s*\)\s*(?:\{|$)/.test(line);
+    case '.ps1':
+      return /^function\s+[\w-]+/i.test(line);
+    default:
+      return false;
+  }
+}
 
 /**
  * Provision a persistent git-clean workbench folder inside an external scratch directory.
@@ -145,11 +173,11 @@ export function buildDiffAndInventoryMirror(cwd, { maxChars = 1400 } = {}) {
       modifiedFiles.add(curFile);
       continue;
     }
-    if (!curFile || line.startsWith('+++')) continue;
-    const dm = RE_EXPORT_DECL.exec(line);
-    if (dm) {
+    if (!curFile || !line.startsWith('+') || line.startsWith('+++')) continue;
+    const added = line.slice(1).trim();
+    if (isDeclaration(curFile, added)) {
       const list = modifiedDecls.get(curFile) ?? [];
-      const sig = line.slice(1).trim().replace(/\s*\{\s*$/, '').slice(0, 88);
+      const sig = added.replace(/\s*\{\s*$/, '').slice(0, 88);
       if (list.length < 3 && !list.includes(sig)) list.push(sig);
       modifiedDecls.set(curFile, list);
     }
@@ -177,7 +205,7 @@ export function buildDiffAndInventoryMirror(cwd, { maxChars = 1400 } = {}) {
     for (const e of entries) {
       if (!e.isFile() || e.name.startsWith('.')) continue;
       const rel = `${relDir}/${e.name}`;
-      if (!modifiedFiles.has(rel) && !isTestFilePath(rel) && EXEC_EXTS.has(extname(e.name).toLowerCase())) {
+      if (!modifiedFiles.has(rel) && !isTestFilePath(rel) && SOURCE_EXTS.has(extname(e.name).toLowerCase())) {
         untouchedSiblings.push(rel);
       }
     }
@@ -251,10 +279,10 @@ export function buildCompactionWorkbenchBlock(workbenchDir, { maxChars = 1800 } 
 /**
  * Build a concise 1-shot falsification note after a passing test milestone or compaction.
  */
-export function buildWorkbenchFalsificationNote({ cwd, workbenchDir, phase = 'green_milestone' }) {
+export function buildWorkbenchFalsificationNote({ cwd, workbenchDir, phase = 'green_milestone', includeManifest = true }) {
   const mirror = buildDiffAndInventoryMirror(cwd);
-  const manifest = workbenchDir ? buildWorkbenchManifest(workbenchDir) : { summary: '', files: [] };
-  if (!mirror && !manifest.summary) return null;
+  const inventory = workbenchDir && (includeManifest || !mirror) ? buildWorkbenchManifest(workbenchDir).summary : '';
+  if (!mirror && !inventory) return null;
 
   const targetHint = workbenchDir
     ? `in \`${workbenchDir}\` (outside git)`
@@ -266,7 +294,7 @@ export function buildWorkbenchFalsificationNote({ cwd, workbenchDir, phase = 'gr
       : '[workbench-falsification-check] Unit tests pass, but happy-path tests often miss corpus, stateful, leak, or cross-module defects. Before finishing:',
   ];
   if (mirror) lines.push(mirror);
-  if (manifest.summary) lines.push(manifest.summary);
+  if (includeManifest && inventory) lines.push(inventory);
   lines.push(
     `Action: re-read every clause in the task specification verbatim, then write/run ONE standalone disproving probe ${targetHint} exercising the hardest untried cases (real fixture/corpus files if present, adversarial multi-step/rollback/error reuse, observable resource/timer/listener cleanup, or cross-module parity across untouched sibling files). Fix any discrepancy and re-run tests.`,
   );
