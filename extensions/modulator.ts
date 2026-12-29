@@ -1257,6 +1257,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const digestRoles = stackDigestRoles(resolution.activeRules);
 			v2Controller = createPiHookController({
 				...study?.hooks,
+				scratchDir,
 				// Both a completion tool and a plain final reply can start or finish a repair.
 				onDecision: activity.decide,
 				onOutcomes: activity.report,

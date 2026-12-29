@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { extractTestRunObservation, sha256Prefixed } from '../adapters/pi/observations.mjs';
+import { WORKBENCH_MANIFEST_MARK, buildCompactionWorkbenchBlock, buildWorkbenchManifest } from '../adapters/pi/workbench-falsifier.mjs';
 import { testCaseName } from '../shell-command.mjs';
 
 // Code and command output have about 3.6 characters per token. A low number shortens early rather than late.
@@ -255,7 +256,7 @@ function stepsOf(messages, reminders) {
   return messages.flatMap(message => {
     if (message.role === 'toolResult' || reminders?.has(message)) return [];
     if (isRecord(message)) return blocksOf(message).slice(1, -1)
-      .filter(block => !ledgerEntries.has(block) && !block.text?.startsWith(HUNK_MARK)).map(({ text }) => text);
+      .filter(block => !ledgerEntries.has(block) && !block.text?.startsWith(HUNK_MARK) && !block.text?.startsWith(WORKBENCH_MANIFEST_MARK)).map(({ text }) => text);
     return blocksOf(message).flatMap(block => {
       if (block.type === 'thinking') {
         const thought = block.thinking.trim();
@@ -462,14 +463,17 @@ export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CH
   return renderLedger(collectLedger(evictedMessages, maxChars));
 }
 
+export { buildWorkbenchManifest as workbenchManifest, buildCompactionWorkbenchBlock };
+
 /**
  * Shorten `messages`, or return null when nothing can go.
  *
  * `note` is the agent's reply to `noteRequest`. `changed` comes from `changedFiles`.
+ * `workbench` is an optional $0-LLM manifest/re-anchor block from `buildCompactionWorkbenchBlock`.
  * The result is the first message, then `inserted`, then the last `kept` messages.
  * `tokens` estimates the size up to the last reply, as a provider would have reported it.
  */
-export function compact(messages, { window, role = 'build', note = '', changed = null, reminders, hunks = '' }) {
+export function compact(messages, { window, role = 'build', note = '', changed = null, reminders, hunks = '', workbench = '' }) {
   const chars = (window || ASSUMED_WINDOW) * CHARS_PER_TOKEN;
   const replies = messages.flatMap(({ role: from }, index) => from === 'assistant' ? [index] : []);
   if (!replies.length) return null;
@@ -496,7 +500,8 @@ export function compact(messages, { window, role = 'build', note = '', changed =
   ].filter(Boolean).join('\n');
   const end = `[harness] The latest steps follow in full. Carry on with the work in progress, and do not start again. If the task refers to other documents, read them again when you need them. ${TEXT[role].end}`;
   const hunkBlock = typeof hunks === 'string' && hunks.trim() ? [hunks.trim()] : [];
-  const record = { role: 'user', content: [header, ...steps, ...hunkBlock, end].map(text => ({ type: 'text', text })), timestamp: Date.now() };
+  const workbenchBlock = typeof workbench === 'string' && workbench.trim() ? [workbench.trim()] : [];
+  const record = { role: 'user', content: [header, ...steps, ...hunkBlock, ...workbenchBlock, end].map(text => ({ type: 'text', text })), timestamp: Date.now() };
 
   const block = ledger && record.content.find(b => b.text === ledger);
   if (block) ledgerEntries.set(block, entries);

@@ -1,0 +1,192 @@
+import './clear-settings.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+
+import {
+  WORKBENCH_MANIFEST_MARK,
+  buildCompactionWorkbenchBlock,
+  buildDiffAndInventoryMirror,
+  buildPiAdapterCapabilities,
+  buildWorkbenchFalsificationNote,
+  buildWorkbenchManifest,
+  createPiAdapter,
+  createPiHookController,
+  provisionWorkbenchDir,
+} from '../src/adapters/pi/index.mjs';
+import { isGuardEnabled } from '../src/config/builtin-guards.mjs';
+import { createEngine } from '../src/core/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import { compact } from '../src/harness/compaction.mjs';
+
+function makeRepo(t, files = {}) {
+  const outer = realpathSync.native(mkdtempSync(join(tmpdir(), 'modulator-wb-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const cwd = join(outer, 'repo');
+  mkdirSync(cwd, { recursive: true });
+  const write = (rel, content) => {
+    const abs = join(cwd, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content, 'utf8');
+  };
+  for (const [rel, content] of Object.entries(files)) write(rel, content);
+  execFileSync('git', ['init', '-q'], { cwd });
+  execFileSync('git', ['add', '-A'], { cwd });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init'], { cwd });
+  return { outer, cwd, write };
+}
+
+test('workbench-compaction-bridge guard activates for happy_path_prolific Ember and respects disable', () => {
+  const ember = 'openrouter-meta/meta/muse-ember-1.1';
+  const deepseek = 'deepseek/deepseek-flash';
+  assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: ember }), true);
+  assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('workbench-compaction-bridge', { model: ember, disabledRules: ['workbench-compaction-bridge'] }), false);
+});
+
+test('provisionWorkbenchDir and buildWorkbenchManifest classify executable, empirical, and prose artifacts', (t) => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'modulator-wb-dir-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const wb = provisionWorkbenchDir(join(root, 'scratch'));
+  assert.ok(wb && existsSync(wb));
+  assert.equal(buildWorkbenchManifest(wb).summary, '');
+
+  writeFileSync(join(wb, 'probe.mjs'), 'import assert from "node:assert";\nconsole.log("ok");\n');
+  writeFileSync(join(wb, 'baseline.txt'), 'pass: 12\nfail: 0\n');
+  writeFileSync(join(wb, 'todo.md'), '- item 1\n');
+
+  const manifest = buildWorkbenchManifest(wb);
+  assert.equal(manifest.counts.executable, 1);
+  assert.equal(manifest.counts.empirical, 1);
+  assert.equal(manifest.counts.prose, 1);
+  assert.match(manifest.summary, /\[executable\] probe\.mjs/);
+  assert.match(manifest.summary, /\[empirical\] baseline\.txt/);
+  assert.match(manifest.summary, /\[prose\] todo\.md/);
+});
+
+// node --test --test-name-pattern='workbench limits|untracked module' test/workbench-falsifier.test.mjs
+test('workbench limits apply to flat directories and exclude checkout paths', t => {
+  const { cwd, outer } = makeRepo(t, { 'README.md': 'project' });
+  const inside = join(cwd, 'inside');
+  assert.equal(provisionWorkbenchDir(outer, { cwd, workbenchDir: inside }), null);
+  assert.equal(existsSync(inside), false);
+  const wb = provisionWorkbenchDir(outer, { cwd });
+  for (let i = 0; i < 12; i++) writeFileSync(join(wb, i + '.log'), 'passed');
+  const manifest = buildWorkbenchManifest(wb, { maxFiles: 2, maxChars: 100 });
+  assert.equal(manifest.files.length, 4);
+  assert.ok(manifest.summary.length <= 100);
+});
+
+test('an untracked module alone triggers the workbench note', t => {
+  const { cwd, write } = makeRepo(t, { 'README.md': 'project' });
+  write('new-module.mjs', 'export const value = 1;');
+  assert.match(buildWorkbenchFalsificationNote({ cwd }).text, /new-module\.mjs/);
+});
+
+test('buildDiffAndInventoryMirror reports diff stat, untouched sibling src files, and fixtures without spawnSync', (t) => {
+  const src = readFileSync(new URL('../src/adapters/pi/workbench-falsifier.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\bspawnSync\b/);
+
+  const { cwd, outer, write } = makeRepo(t, {
+    'src/parser.mjs': 'export function parse(x) { return x; }\n',
+    'src/serializer.mjs': 'export function serialize(x) { return String(x); }\n',
+    'fixtures/cases/a.txt': 'sample\n',
+  });
+  write('src/parser.mjs', 'export function parseStrict(x) { return x.trim(); }\n');
+
+  const mirror = buildDiffAndInventoryMirror(cwd);
+  assert.match(mirror, /Current worktree diff summary:/);
+  assert.match(mirror, /src\/parser\.mjs/);
+  assert.match(mirror, /Untouched sibling modules in edited dirs: src\/serializer\.mjs/);
+  assert.match(mirror, /Fixture\/corpus dirs discovered: fixtures/);
+  assert.equal(buildDiffAndInventoryMirror(outer), '');
+});
+
+test('compact embeds persistent workbench manifest and replaces stale manifest across repeated compactions', (t) => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'modulator-wb-compact-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const wb = provisionWorkbenchDir(join(root, 'scratch'));
+  writeFileSync(join(wb, 'shards.sh'), '#!/usr/bin/env bash\nnode --test\n');
+  writeFileSync(join(wb, 'fail.txt'), 'case-7\n');
+
+  const messages = [
+    { role: 'user', content: [{ type: 'text', text: 'Implement feature X.' }] },
+    { role: 'assistant', content: [{ type: 'text', text: 'Step 1 ' + 'a'.repeat(4000) }] },
+    { role: 'user', content: [{ type: 'text', text: 'continue' }] },
+    { role: 'assistant', content: [{ type: 'text', text: 'Step 2 ' + 'b'.repeat(4000) }] },
+    { role: 'assistant', content: [{ type: 'text', text: 'Latest reply' }] },
+  ];
+
+  const wbBlock = buildCompactionWorkbenchBlock(wb);
+  const first = compact(messages, { window: 3000, role: 'build', workbench: wbBlock });
+  assert.ok(first);
+  const recordText = first.messages[1].content.map((b) => b.text).join('\n');
+  assert.ok(recordText.includes(WORKBENCH_MANIFEST_MARK));
+  assert.match(recordText, /\[executable\] shards\.sh/);
+  assert.match(recordText, /\[empirical\] fail\.txt/);
+  assert.match(recordText, /Post-compaction re-anchor:/);
+
+  // Second compaction replaces the prior workbench block cleanly (never duplicates it).
+  writeFileSync(join(wb, 'probe2.mjs'), 'console.log("v2");\n');
+  const secondMsgs = [
+    ...first.messages,
+    { role: 'user', content: [{ type: 'text', text: 'more ' + 'c'.repeat(5000) }] },
+    { role: 'assistant', content: [{ type: 'text', text: 'final reply' }] },
+  ];
+  const second = compact(secondMsgs, {
+    window: 3000,
+    role: 'build',
+    workbench: buildCompactionWorkbenchBlock(wb),
+  });
+  assert.ok(second);
+  const secondText = second.messages[1].content.map((b) => b.text).join('\n');
+  assert.equal(secondText.split(WORKBENCH_MANIFEST_MARK).length - 1, 1, 'workbench manifest should not duplicate');
+  assert.match(secondText, /\[executable\] probe2\.mjs/);
+});
+
+test('pi hook controller emits workbench falsification note after passing test run on Ember', async (t) => {
+  const { cwd, outer, write } = makeRepo(t, {
+    'src/parser.mjs': 'export function parse(s) { return s; }\n',
+    'src/schema.mjs': 'export function schema() { return {}; }\n',
+    'fixtures/sample.txt': 'hello\n',
+  });
+  const scratchDir = join(outer, 'scratch');
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const pi = createPiHookController({ adapter, engine, cwd, scratchDir, role: 'build', mode: 'active' });
+  await pi.onSessionStart(
+    { session_id: 'wb-sess', role: 'build', mode: 'active', model: 'openrouter-meta/meta/muse-ember-1.1' },
+    { cwd },
+  );
+
+  const editCall = {
+    toolName: 'edit',
+    toolCallId: 'e1',
+    input: { path: 'src/parser.mjs', oldText: 'return s;', newText: 'return s.trim();' },
+  };
+  write('src/parser.mjs', 'export function parse(s) { return s.trim(); }\n');
+  await pi.onToolCall(editCall);
+  await pi.onToolResult({ ...editCall, isError: false, content: [{ type: 'text', text: 'ok' }] });
+
+  const testCall = { toolName: 'bash', toolCallId: 't1', input: { command: 'node --test' } };
+  await pi.onToolCall(testCall);
+  const res = await pi.onToolResult({
+    ...testCall,
+    isError: false,
+    exitCode: 0,
+    content: [{ type: 'text', text: '✔ passes (1ms)\n' }],
+  });
+  const joined = (res?.content ?? []).map((b) => b.text).join('\n');
+  assert.match(joined, /\[workbench-falsification-check\]/);
+  assert.match(joined, /src\/schema\.mjs/);
+  assert.match(joined, /fixtures/);
+
+  // Explicit helper returns null when nothing changed and workbench is empty.
+  const emptyNote = buildWorkbenchFalsificationNote({ cwd: outer, workbenchDir: null });
+  assert.equal(emptyNote, null);
+});

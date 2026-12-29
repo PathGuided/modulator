@@ -93,6 +93,10 @@ import { buildOchiaiFailingTestNote } from './ochiai-test-triage.mjs';
 import { buildTimeoutLivenessNote } from './timeout-liveness-triage.mjs';
 import { buildCharnovOscillationSnapshot } from './charnov-oscillation-reset.mjs';
 import { buildCrossClauseReuseNote } from './cross-clause-reuse-check.mjs';
+import {
+  buildWorkbenchFalsificationNote,
+  provisionWorkbenchDir,
+} from './workbench-falsifier.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -549,6 +553,8 @@ export function createPiHookController({
   witness = null,
   // Opt-in spec-first executable finish verifier: { mode, modelReference, prepare(params), evaluate(prepared, params), replay(held, params) }.
   specVerifier = null,
+  workbenchDir: explicitWorkbenchDir = null,
+  scratchDir: controllerScratchDir = null,
   disabledRules = [], // Also turns off built-in guards, see `config/builtin-guards.mjs`.
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
@@ -649,6 +655,7 @@ export function createPiHookController({
   const fisheyeOutlinesSeen = new Set(); // Once per file revision.
   const guardKeysSeen = new Map(); // What each built-in guard already reported.
   const packCoveredBanners = new Set();
+  let postCompactionWorkbenchPending = false;
 
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
@@ -667,6 +674,13 @@ export function createPiHookController({
   const observedFailedTestCommands = new Map();
 
   const guardOn = (id) => isGuardEnabled(id, { model, disabledRules });
+
+  // Compaction and test feedback share the current model, mode and project overrides.
+  const workbenchEnabled = () => role === 'build' && adapter.getMode() === 'active' && guardOn('workbench-compaction-bridge');
+  function getWorkbenchDir() {
+    if (!workbenchEnabled()) return null;
+    return provisionWorkbenchDir(controllerScratchDir, { workbenchDir: explicitWorkbenchDir, cwd: sessionCwd });
+  }
 
   /** Add the note of a built-in guard, unless it is off, already reported this or reached its limit. */
   function addGuardNote(notes, id, build) {
@@ -1070,6 +1084,7 @@ export function createPiHookController({
     storedReads.clear();
     fisheyeOutlinesSeen.clear();
     guardKeysSeen.clear();
+    postCompactionWorkbenchPending = false;
     packCoveredBanners.clear();
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
@@ -1216,6 +1231,7 @@ export function createPiHookController({
     compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
+    postCompactionWorkbenchPending = workbenchEnabled();
   }
 
   /**
@@ -1871,9 +1887,9 @@ export function createPiHookController({
         addGuardNote(allNotes, 'ochiai-failing-test-triage', () => ranTests(false) &&
           buildOchiaiFailingTestNote({ cwd: sessionCwd, rawText, passedCaseHistory }),
         );
-      } else if (!isError && allSessionEditedPaths.size > 0) {
+      } else if (!isError && hasEditedFile) {
         addGuardNote(allNotes, 'cross-clause-reuse-check', () => {
-          if (!ranTests(true)) return null;
+          if (!allSessionEditedPaths.size || !ranTests(true)) return null;
           const note = buildCrossClauseReuseNote({
             cwd: sessionCwd,
             editedSources: [...allSessionEditedPaths],
@@ -1881,6 +1897,12 @@ export function createPiHookController({
           });
           for (const name of note?.classes ?? []) reportedReuseClasses.add(name);
           return note;
+        });
+        addGuardNote(allNotes, 'workbench-compaction-bridge', () => {
+          if (!ranTests(true)) return null;
+          const phase = postCompactionWorkbenchPending ? 'post_compaction' : 'green_milestone';
+          postCompactionWorkbenchPending = false;
+          return buildWorkbenchFalsificationNote({ cwd: sessionCwd, workbenchDir: getWorkbenchDir(), phase });
         });
       }
       for (const tr of testRuns) {
@@ -3223,6 +3245,7 @@ export function createPiHookController({
     attachToPi,
     onSessionStart,
     onSessionCompact,
+    getWorkbenchDir,
     restore,
     onModelSelect,
     onInput,

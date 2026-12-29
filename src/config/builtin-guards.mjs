@@ -88,6 +88,12 @@ export const BUILTIN_GUARDS = Object.freeze([
       selfTestDiscipline: ['happy_path_prolific'],
     },
   }),
+  // Opus 3-state compaction workbench bridge & subsystem diff/inventory falsification check (advanced +3/-0 on Ember 1.1; zero-regression transfer on DeepSeek Flash).
+  guard('workbench-compaction-bridge', 'Surface persistent workbench scripts/baselines across compaction and trigger a subsystem diff + falsification probe after green tests', HOOK_HOSTS, {
+    traits: {
+      selfTestDiscipline: ['happy_path_prolific'],
+    },
+  }),
   // Phase 2 promotion: Fagan disk-grounded review filtering & suggestion de-anchoring (advanced on deferential sprinter Mistral; retired on marathoner DeepSeek).
   guard('fagan-grounded-review', 'Drop contradicted phantom prose review findings and strip untested code prescriptions on deferential sprinters', ['pi', 'harness'], {
     traits: {

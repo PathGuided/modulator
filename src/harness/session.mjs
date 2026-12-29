@@ -11,7 +11,7 @@ import { reviewTestScopeRefusal } from '../review-test-scope.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
-import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger, worktreeHunks } from './compaction.mjs';
+import { buildCompactionWorkbenchBlock, changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger, worktreeHunks } from './compaction.mjs';
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
 import { FOLLOW_UP_REVIEW_PROMPT, formatFollowUpReviewGuidance, REVIEW_PROMPT, splitReport } from './review.mjs';
@@ -93,7 +93,7 @@ export async function runSession({
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
   repairReview = false, saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
-  opinions = [], disabledRules = [], useUserConfig = false, verifierSearch = undefined,
+  opinions = [], disabledRules = [], useUserConfig = false, verifierSearch = undefined, workbenchDir = null,
 }) {
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -146,7 +146,7 @@ export async function runSession({
   const reminderCalls = { ...saved?.reminderCalls };
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview, disabledRules: activeDisabledRules } = await startModulator({
-    role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
+    role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), workbenchDir, model, sessionId, reviewDepth, reviewRunner, onWarning,
     fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook), task,
     verifierSearch, verifierLimits: () => ({ spend, signal, remainingMs: remainingMs() }),
     onUserSteer: (text, details) => {
@@ -523,6 +523,7 @@ export async function runSession({
       window, role, note, reminders: steerDetails,
       changed: changedFiles(cwd, baseSha ?? 'HEAD'),
       hunks: worktreeHunks(cwd, baseSha ?? 'HEAD'),
+      workbench: buildCompactionWorkbenchBlock(controller.getWorkbenchDir()),
     });
     if (result) {
       ({ messages, tokens: context } = result);

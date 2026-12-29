@@ -87,6 +87,33 @@ test('a build that outgrows the window keeps its task, its note and what it chan
   assert.equal(Math.round(result.usage.cost.total * 100), 6, 'the note is paid for by this run');
 });
 
+// node --test --test-name-pattern='workbench' test/harness-compaction.test.mjs
+test('shell edits and compaction share the configured workbench only in eligible builds', async t => {
+  const model = 'openrouter-meta/meta/muse-ember-1.1';
+  for (const [options, enabled] of [
+    [{ model }, true],
+    [{ model, disabledRules: ['workbench-compaction-bridge'] }, false],
+    [{ model, mode: 'silent' }, false],
+    [{ model, mode: 'off' }, false],
+    [{ model: 'mock/workhorse' }, false],
+  ]) {
+    const repo = setup(t);
+    const workbenchDir = join(repo.outer, 'custom');
+    mkdirSync(workbenchDir);
+    writeFileSync(join(workbenchDir, 'saved-probe.mjs'), 'export const value = 1;');
+    const run = scripted([fix(), bash('node --test'), long('FIRST'), long('SECOND'), bash('true')]);
+    const result = await build(repo, run.complete, { ...options, workbenchDir, maxTurns: 5 });
+    assert.equal(result.outcome, 'turn-limit', result.reason);
+    const afterTests = all(run.contexts[2].messages);
+    assert.equal(afterTests.includes('[workbench-falsification-check]'), enabled);
+    assert.equal(afterTests.includes('saved-probe.mjs'), enabled);
+    const record = run.contexts.at(-1).messages[1];
+    assert.equal(record.role, 'user');
+    assert.equal(all(record).includes('Persistent workbench artifacts:'), enabled);
+    assert.equal(all(record).includes('saved-probe.mjs'), enabled);
+  }
+});
+
 test('continuing a build counts the last tool result once when deciding whether to pay for a note', async t => {
   const repo = setup(t);
   const first = scripted([fix(), long('FIRST', 3000), long('LAST', 3400)]);
