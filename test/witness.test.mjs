@@ -475,6 +475,17 @@ test('a search offers no tool that could start a file of the copy', { skip }, as
   assert.deepEqual(relative.launches[0].tools, ['read', 'bash', 'write', 'ls']);
 });
 
+test('an exhausted search budget skips the witness request', async t => {
+  const ws = makeProject(t);
+  ws.write('src/total.mjs', BUGGY);
+  const runSearch = t.mock.fn(async () => ({}));
+  const found = await findWitnesses({
+    root: ws.dir, scratchDir: ws.scratch, model: 'other/extra', task: TASK, timeoutMs: 0, runSearch,
+  });
+  assert.equal(runSearch.mock.callCount(), 0);
+  assert.match(found.skipped, /time limit/);
+});
+
 test('a search that takes too long stops at its time limit', { skip }, async t => {
   const { found, ws } = await search(t, [], { hang: true, timeoutMs: 1500 });
   assert.match(found.skipped, /more than 1500 ms/);

@@ -206,7 +206,7 @@ export const DEFAULT_MODEL_BEHAVIORAL_OVERRIDES = Object.freeze([
   }),
   Object.freeze({
     id: 'deepseek-v4.1-flash',
-    pattern: 'deepseek-v4.1-flash*',
+    pattern: 'deepseek-*flash*',
     summary: 'DeepSeek V4.1 Flash builds methodically with front-loaded/low reasoning elasticity, oscillates locally under stuck repairs, and complies deferentially with authoritative feedback.',
     evidence: 'M39 build curve, PR #448 review curve, and Stage A-C F0->F1 counterfactuals (4/4 task passes with hypothesis-framed single-target verifier).',
     traits: Object.freeze({

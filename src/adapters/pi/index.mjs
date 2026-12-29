@@ -44,3 +44,10 @@ export {
   resolveSpecVerifierConfig,
   specVerifierPrompt,
 } from './spec-verifier.mjs';
+
+export {
+  HEARTBEAT_THROTTLE_MS,
+  SUBSESSION_WATCHDOG_LIMITS,
+  createSubsessionWatchdog,
+  startSubsessionWatchdog,
+} from './subsession-watchdog.mjs';

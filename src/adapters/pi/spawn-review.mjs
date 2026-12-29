@@ -4,6 +4,7 @@
 // check of dsh and Claude Code still starts `pi`, through `runPiOnce`.
 import { spawn } from 'node:child_process';
 import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
+import { startSubsessionWatchdog } from './subsession-watchdog.mjs';
 import { clipFindingText, clipText, effectiveReviewVerdict, findingDetails } from './isolated-review.mjs';
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
@@ -329,8 +330,9 @@ export function extraCheckModel(reference, buildThinking = null, { workload = nu
  * Resolves to `{ code, reason, stderr, usage }`, or to `{ launchError }`. Never rejects. The commands
  * that Pi started and left running are stopped when it exits.
  */
-export function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
+export function runPiOnce(args, { cwd, env, input, signal, onMessage, heartbeatPath = null, watchdogLimits, watchdogPollMs }) {
   return new Promise(resolve => {
+    if (signal?.aborted) return resolve({ launchError: 'Pi launch cancelled' });
     let child;
     try {
       child = spawnPi('pi', args, {
@@ -339,18 +341,26 @@ export function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
     } catch (error) {
       return resolve({ launchError: error.message });
     }
+    const guard = startSubsessionWatchdog({
+      signal,
+      limits: watchdogLimits,
+      ...(watchdogPollMs !== undefined ? { pollIntervalMs: watchdogPollMs } : {}),
+      heartbeatPath,
+      cwd,
+    });
     // Pi reads its prompt from stdin. A spec can exceed the argument size limit,
     // and the reviewer cannot read files outside its copy.
     child.stdin.on('error', () => {}); // An early exit is reported on close.
     child.stdin.end(input);
     const abort = () => stopPi(child);
-    signal?.addEventListener('abort', abort, { once: true });
+    guard.signal.addEventListener('abort', abort, { once: true });
     let stderr = '';
     const usage = createUsageCounter();
     const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
     lines.on('line', line => {
       let event;
       try { event = JSON.parse(line); } catch { return; }
+      guard.observeEvent(event);
       if (event?.type !== 'message_end') return;
       const msg = event.message;
       if (msg?.role === 'assistant') usage.add(msg);
@@ -359,13 +369,22 @@ export function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-500); });
     child.once('error', error => {
-      signal?.removeEventListener('abort', abort);
+      guard.signal.removeEventListener('abort', abort);
+      guard.stop();
       resolve({ launchError: error.message });
     });
     child.once('exit', () => stopPi(child));
     child.once('close', (code, reason) => {
-      signal?.removeEventListener('abort', abort);
-      resolve({ code, reason, stderr: stderr.trim(), usage: usage.total() });
+      guard.signal.removeEventListener('abort', abort);
+      const watchdogVerdict = guard.abortedByWatchdog();
+      guard.stop();
+      const wdText = watchdogVerdict ? `${watchdogVerdict.reason}: ${watchdogVerdict.detail}` : '';
+      resolve({
+        code,
+        reason: watchdogVerdict?.reason ?? reason,
+        stderr: [wdText, stderr.trim()].filter(Boolean).join(' '),
+        usage: usage.total(),
+      });
     });
   });
 }
@@ -375,7 +394,7 @@ export function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
  * session. `host` has `piAgent`, the Pi package of that session, its `modelRegistry` and its
  * `currentModel`. Resolves as `runInProcessSession` does. Never rejects.
  */
-async function runOnHost({ piAgent, modelRegistry, currentModel }, reference, options) {
+async function runOnHost({ piAgent, modelRegistry, currentModel, heartbeatPath = null, watchdogLimits, watchdogPollMs }, reference, options) {
   let runtime;
   try {
     runtime = await openModelRuntime(piAgent, modelRegistry);
@@ -386,7 +405,15 @@ async function runOnHost({ piAgent, modelRegistry, currentModel }, reference, op
     const { thinkingForModel, inputForModel, ...session } = options;
     if (inputForModel) session.input = inputForModel(model);
     if (thinkingForModel) session.thinking = thinkingForModel(model);
-    return await runInProcessSession({ ...session, piAgent, modelRuntime, model });
+    return await runInProcessSession({
+      heartbeatPath,
+      ...(watchdogLimits !== undefined ? { watchdogLimits } : {}),
+      ...(watchdogPollMs !== undefined ? { watchdogPollMs } : {}),
+      ...session,
+      piAgent,
+      modelRuntime,
+      model,
+    });
   } catch (error) {
     return { error: error.message };
   } finally {
@@ -516,9 +543,10 @@ async function reviewOnce(params) {
   if (signal?.aborted) return usage ? { ...cancelled, usage } : cancelled;
   // A JSON reply may still be awaiting reassessment when the next request fails.
   if (error && !usedTool) verdict = null;
+  const stalled = typeof error === 'string' && error.startsWith('stalled_no_activity:');
   const result = verdict ?? {
-    verdict: 'failed', findings: [],
-    error: error ? `Pi review failed: ${error}` : 'Missing valid final review verdict',
+    verdict: stalled ? 'timeout' : 'failed', findings: [],
+    error: error ? `Pi review ${stalled ? 'stalled' : 'failed'}: ${error}` : 'Missing valid final review verdict',
     ...(failedMessage && { failedMessage }),
   };
   return usage ? { ...result, usage } : result;
@@ -655,37 +683,39 @@ function secondLookPrompt({ spec, task, diff, interfaceCone = '' }) {
  */
 export async function runPiSecondLook({
   root, baseSha = null, model: reference, thinking: buildThinking = null, spec = null, task = '',
-  remainingMs = Infinity, signal = null, disabledRules = [], ...host
+  timeoutMs = null, remainingMs = Infinity, signal = null, disabledRules = [], ...host
 }) {
   const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'second_look' });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
-  const timeoutMs = Math.floor(Math.min(SECOND_LOOK_TIMEOUT_MS, remainingMs));
-  if (!(timeoutMs > 0)) return { skipped: 'the time limit was reached' };
-  const timeout = AbortSignal.timeout(timeoutMs);
-  const limit = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const stopped = () => signal?.aborted ? 'it was cancelled' : `it took more than ${timeoutMs} ms`;
+  const finiteCaps = [timeoutMs, remainingMs].filter(v => typeof v === 'number' && Number.isFinite(v));
+  const capMs = finiteCaps.length ? Math.floor(Math.min(...finiteCaps)) : null;
+  if (capMs !== null && !(capMs > 0)) return { skipped: 'the time limit was reached' };
+  const timeout = capMs !== null ? AbortSignal.timeout(capMs) : null;
+  const limit = [signal, timeout].filter(Boolean);
+  const activeLimit = limit.length > 1 ? AbortSignal.any(limit) : (limit[0] ?? new AbortController().signal);
+  const stopped = () => signal?.aborted ? 'it was cancelled' : `it took more than ${capMs} ms`;
 
   let request;
   try {
-    limit.throwIfAborted();
-    const diff = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: limit });
+    activeLimit.throwIfAborted();
+    const diff = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: activeLimit });
     if (!diff.trim()) return { skipped: 'there is no change to look at' };
     const interfaceCone = extractInterfaceCone(root, diff, { disabledRules });
     request = secondLookPrompt({ spec, task, diff, interfaceCone });
   } catch (error) {
-    return { skipped: limit.aborted ? stopped() : error.message };
+    return { skipped: activeLimit.aborted ? stopped() : error.message };
   }
 
   let picks = null;
   // A session without tools keeps Pi's system prompt and retries a failed request.
   const { error, usage } = await runOnHost(host, model, {
-    cwd: root, thinking, tools: [], input: request.prompt, signal: limit,
+    cwd: root, thinking, tools: [], input: request.prompt, signal: activeLimit,
     onMessage(message) {
       if (message?.role === 'assistant') picks = parseSecondLookPicks(message, request.mode);
     },
   });
   const spent = usage ? { usage } : {};
-  if (limit.aborted) return { skipped: stopped(), ...spent };
+  if (activeLimit.aborted) return { skipped: stopped(), ...spent };
   if (picks === null && error) return { skipped: `the request failed: ${error}`, ...spent };
   if (picks === null) return { skipped: `the reply named no ${request.mode}`, ...spent };
   if (picks.length === 0) return { model, mode: request.mode, picks: [], abstained: true, ...spent };

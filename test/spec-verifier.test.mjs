@@ -220,6 +220,17 @@ describe('Spec-First Executable Finish Verifier', () => {
     }
   });
 
+  it('an exhausted search budget skips probe authoring', async t => {
+    const root = join(scratch, 'exhausted');
+    const baseSha = initTestRepo(root, { 'README.md': 'Before' });
+    const runSearch = t.mock.fn(async () => ({}));
+    const result = await prepareSpecProbes({
+      root, baseSha, scratchDir: scratch, task: 'Update the README.', timeoutMs: 0, runSearch,
+    });
+    assert.equal(runSearch.mock.callCount(), 0);
+    assert.equal(result.status, 'timeout');
+  });
+
   it('distinguishes an unavailable probe file from a valid empty reply', async () => {
     const root = join(scratch, 'missing');
     const baseSha = initTestRepo(root, { 'README.md': 'Before' });

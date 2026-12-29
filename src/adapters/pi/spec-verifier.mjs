@@ -33,7 +33,7 @@ import {
 export const SPEC_VERIFIER_MARK = '[modulator spec-verifier]';
 export const GENERIC_RECHECK_MARK = '[modulator finish-recheck]';
 export const VERIFIER_MODES = new Set(['finish', 'intake', 'generic-recheck']);
-export const SPEC_VERIFIER_AUTHOR_TIMEOUT_MS = 12 * 60_000;
+export const SPEC_VERIFIER_AUTHOR_TIMEOUT_MS = null;
 export const SPEC_VERIFIER_PROBE_TIMEOUT_MS = 45_000;
 export const MAX_SPEC_OBLIGATIONS = 6;
 
@@ -399,6 +399,9 @@ export async function prepareSpecProbes({
   let ready = null;
   try {
     limit.throwIfAborted();
+    if (Number.isFinite(timeoutMs) && timeoutMs <= 0) {
+      return { status: 'timeout', model, skipped: 'the time limit was reached' };
+    }
     if (inspectCandidate && !baseline && !(await hasChange(root, { baseSha, signal: limit }))) {
       return { status: 'skipped', model, skipped: 'there is no change to check' };
     }
@@ -411,7 +414,7 @@ export async function prepareSpecProbes({
       ? await copyProject({ root, baseSha, baseline, scratchDir: container, signal: limit })
       : await copyCleanBaseProject({ root, baseSha, scratchDir: container, signal: limit });
 
-    const authorTimeout = AbortSignal.timeout(timeoutMs);
+    const authorTimeout = Number.isFinite(timeoutMs) ? AbortSignal.timeout(timeoutMs) : null;
     const depth = String(reviewDepth + 1);
     let lastReply = null;
     const { error, usage } = await runSearch({
@@ -427,18 +430,19 @@ export async function prepareSpecProbes({
         builderTraits: builderProfile.traits,
       }),
       marks: { MODULATOR_REVIEW_DEPTH: depth },
-      signal: AbortSignal.any([limit, authorTimeout]),
+      signal: authorTimeout ? AbortSignal.any([limit, authorTimeout]) : limit,
       onMessage(message) {
         if (message?.role === 'assistant') lastReply = message;
       },
     });
     if (usage) spent = { usage };
     limit.throwIfAborted();
-    if (authorTimeout.aborted) {
+    if (authorTimeout?.aborted) {
       return { status: 'timeout', model, skipped: `probe authoring took more than ${timeoutMs} ms`, ...spent };
     }
     if (error) {
-      return { status: 'error', model, skipped: error, ...spent };
+      const stalled = typeof error === 'string' && error.includes('stalled_no_activity:');
+      return { status: stalled ? 'timeout' : 'error', model, skipped: error, ...spent };
     }
 
     const parsed = parseSpecVerifierReply(lastReply);

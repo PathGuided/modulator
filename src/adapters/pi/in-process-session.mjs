@@ -2,6 +2,7 @@
 // history, model, thinking level, tools and folder, so it cannot change the conversation that started it,
 // and it needs neither a `pi` on the PATH nor a second runtime.
 import { join } from 'node:path';
+import { startSubsessionWatchdog } from './subsession-watchdog.mjs';
 
 /**
  * The model that `reference` (`provider/model`, without a thinking level) names, or an error.
@@ -87,17 +88,25 @@ export async function openModelRuntime(piAgent, modelRegistry) {
  */
 export async function runInProcessSession({
   piAgent, modelRuntime, cwd, model, thinking = null, tools, customTools = [], extensionFactories = [],
-  input, signal = null, onMessage, onUsage,
+  input, signal = null, onMessage, onUsage, heartbeatPath = null, watchdogLimits, watchdogPollMs,
 }) {
   const usage = createUsageCounter();
   const finish = error => ({ ...(error ? { error } : {}), ...(usage.total() ? { usage: usage.total() } : {}) });
+  const guard = startSubsessionWatchdog({
+    signal,
+    limits: watchdogLimits,
+    ...(watchdogPollMs !== undefined ? { pollIntervalMs: watchdogPollMs } : {}),
+    heartbeatPath,
+    cwd,
+  });
+  const activeSignal = guard.signal;
   let session = null;
   let unsubscribe = null;
   let last = null;
   let stop = null;
   const aborted = new Promise(resolve => {
     stop = () => resolve('aborted');
-    signal?.addEventListener('abort', stop, { once: true });
+    activeSignal.addEventListener('abort', stop, { once: true });
   });
 
   async function run() {
@@ -111,13 +120,14 @@ export async function runInProcessSession({
     await resourceLoader.reload();
     const { errors } = resourceLoader.getExtensions();
     if (errors.length) throw new Error(errors.map(({ error }) => error).join('; '));
-    if (signal?.aborted) return;
+    if (activeSignal.aborted) return;
     ({ session } = await piAgent.createAgentSession({
       cwd, agentDir, modelRuntime, model, ...(thinking ? { thinkingLevel: thinking } : {}), tools, customTools,
       resourceLoader, settingsManager, sessionManager: piAgent.SessionManager.inMemory(cwd),
     }));
-    if (signal?.aborted) return;
+    if (activeSignal.aborted) return;
     unsubscribe = session.subscribe(event => {
+      guard.observeEvent(event);
       if (event.type !== 'message_end') return;
       const { message } = event;
       if (message?.role === 'assistant') {
@@ -129,15 +139,19 @@ export async function runInProcessSession({
       onMessage?.(message);
     });
     await session.bindExtensions({ mode: 'json', onError() {} });
-    if (signal?.aborted) return;
+    if (activeSignal.aborted) return;
     await session.prompt(input, { expandPromptTemplates: false });
   }
 
   try {
-    if (signal?.aborted) return finish('aborted');
+    const abortMessage = () => {
+      const verdict = guard.abortedByWatchdog();
+      return verdict ? `${verdict.reason}: ${verdict.detail}` : 'aborted';
+    };
+    if (activeSignal.aborted) return finish(abortMessage());
     const running = run();
     running.catch(() => {}); // Still running after an abort.
-    if (await Promise.race([running, aborted]) === 'aborted') return finish('aborted');
+    if (await Promise.race([running, aborted]) === 'aborted') return finish(abortMessage());
     if (['error', 'aborted'].includes(last?.stopReason)) {
       return { ...finish(last.errorMessage || `Request ${last.stopReason}`), failedMessage: last };
     }
@@ -145,7 +159,8 @@ export async function runInProcessSession({
   } catch (error) {
     return finish(String(error?.message ?? error) || 'unknown error');
   } finally {
-    signal?.removeEventListener('abort', stop);
+    activeSignal.removeEventListener('abort', stop);
+    guard.stop();
     unsubscribe?.();
     // Pi sends this event when a program ends, but not from `dispose`. Extensions close their files on it.
     try { await session?.extensionRunner?.emit({ type: 'session_shutdown', reason: 'quit' }); } catch {}
