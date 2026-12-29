@@ -2155,9 +2155,14 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true, isMixCompile: rest[1] === 'compile' };
   }
   const pytest = pytestInvocation(rest);
-  if (pytest || DIRECT_TEST_RUNNERS.has(headBase)) {
+  // A project manager can run an unrelated executable named unittest.
+  const unittest = pytest ? null : pythonToolInvocation(rest, 'unittest', { moduleOnly: true });
+  if (unittest?.args.some(arg => /^(?:--help|-[vqfcb]*h.*)$/.test(arg))) {
+    return { kind: 'other', raw: rawText };
+  }
+  if (pytest || unittest || DIRECT_TEST_RUNNERS.has(headBase)) {
     // Reject invalid tokens for legacy parity
-    if ((pytest?.args ?? rest.slice(1)).every((t) => RE_SAFE_TOKEN.test(t) || t.includes(' '))) {
+    if (((pytest ?? unittest)?.args ?? rest.slice(1)).every((t) => RE_SAFE_TOKEN.test(t) || t.includes(' '))) {
       return { kind: 'test_run', raw: rawText, isPytest: Boolean(pytest) };
     }
   }

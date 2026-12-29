@@ -645,7 +645,7 @@ export function pytestInvocation(words, assignments) {
 }
 
 /** Identify the program after launcher options, keeping project selectors separate from tool arguments. */
-export function pythonToolInvocation(words, target) {
+export function pythonToolInvocation(words, target, { moduleOnly = false } = {}) {
   const toolName = word => isCurrentDirectoryTool(word) ? '' : posix.basename(withoutToolExtension(word).replaceAll('\\', '/')).toLowerCase();
   const project = [];
   let index = 0;
@@ -680,7 +680,7 @@ export function pythonToolInvocation(words, target) {
   }
   if (index >= words.length) return null;
   const program = toolName(words[index]);
-  if (program === target) return { project, args: words.slice(index + 1) };
+  if (!moduleOnly && program === target) return { project, args: words.slice(index + 1) };
   if (!/^(?:python[\d.]*|py)$/.test(program)) return null;
   for (index += 1; index < words.length; index += 1) {
     const module = /^-[bBdEIOPqRsSuvx]*m(.*)$/.exec(words[index]);
@@ -1054,11 +1054,16 @@ const RE_PASSED_SUMMARY = new RegExp([
   '^OK \\(\\d+ tests?, \\d+ assertions?\\)',
 ].join('|'));
 
+const RE_UNITTEST_RAN = /^Ran [1-9]\d* tests? in [\d.]+s$/;
+const RE_UNITTEST_OK = /^OK(?: \([^)]*\))?$/;
+
 /** Read a runner's own totals: true passed, false failed, null when they are not shown. */
 export function readTestSummary(lines) {
   const trimmed = lines.map((line) => line.trim()).filter((line) => line.length <= 512);
   if (trimmed.some((line) => RE_FAILED_SUMMARY.test(line))) return false;
-  return trimmed.some((line) => RE_PASSED_SUMMARY.test(line)) ? true : null;
+  if (trimmed.some((line) => RE_PASSED_SUMMARY.test(line))) return true;
+  if (trimmed.some((line) => RE_UNITTEST_RAN.test(line)) && trimmed.some((line) => RE_UNITTEST_OK.test(line))) return true;
+  return null;
 }
 
 // Printed by node:test, TAP, Jest and Vitest when every test is skipped or removed.
