@@ -43,6 +43,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { stringifyYaml } from '../src/packs/local-files.mjs';
 import { parseArgs } from 'node:util';
 import { deflateRawSync } from 'node:zlib';
 import { spawnPi, stopPi } from '../src/adapters/pi/pi-process.mjs';
@@ -3316,8 +3317,8 @@ async function runStages({
     const { args, env } = invocation;
     if (stateDir) env.PI_MODULATOR_AB_STAGE = stage;
     if (invocation.userConfig) {
-      env.MODULATOR_USER_CONFIG = join(dir, 'user-config.json');
-      writeFileSync(env.MODULATOR_USER_CONFIG, `${JSON.stringify(invocation.userConfig)}\n`, 'utf8');
+      env.MODULATOR_USER_CONFIG = join(dir, 'user-config.yaml');
+      writeFileSync(env.MODULATOR_USER_CONFIG, stringifyYaml(invocation.userConfig), 'utf8');
     }
     Object.assign(runnerEnv, env);
     const outFile = join(dir, primary ? 'events.jsonl' : stage + '-events.jsonl');

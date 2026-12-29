@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import {
   CONTRACT_ERROR_CODES,
   PACK_LAYER_SET,
-  RUN_MODE_SET,
   SCHEMA_VERSIONS,
   computePackDigest,
   loadSchema,
@@ -19,48 +18,44 @@ import {
   assertPackNoPrivilegeExpansion,
 } from './trust-store.mjs';
 import { detectStacks as detectProjectStacks } from './detect-stacks.mjs';
-import { canonicalizeRepoPath, isPathInsideDir, parseJsonText } from './local-files.mjs';
+import { canonicalizeRepoPath, isPathInsideDir, parseConfigText, parseJsonText } from './local-files.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_BUNDLED_PACKS_DIR = resolve(HERE, '..', '..', 'packs');
 
 export const MODULATOR_DIR_NAME = '.modulator';
-export const MODULATOR_CONFIG_FILE = 'config.json';
+export const MODULATOR_CONFIG_FILE = 'config.yaml';
+const REPO_CONFIG_CANDIDATES = Object.freeze(['config.yaml', 'config.yml', 'config.json']);
 export const MODULATOR_PACK_FILE = 'pack.json';
 export const MODULATOR_RULES_FILE = 'rules.json';
 
 const RE_SLUG = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const RE_STACK_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const budgetDefinitions = loadSchema('adapterCapabilities').$defs;
+const REPO_BUDGET_SECTIONS = new Set(['retries', 'parent_task_limits']);
 
 const CONFIG_ALLOWED_KEYS = new Set([
   'schema_version',
   'stacks',
   'extra_stacks',
   'disabled_rules',
-  'mode',
-  'preset',
-  'local_only',
-  'use_universal',
-  'retention',
-  'redaction',
   'budgets',
 ]);
 
-// These choose who gets the code and what it costs, or are a matter of taste, so a checkout cannot set them.
+// These choose who gets the code and what it costs, or are personal preferences, so a checkout cannot set them.
 const USER_CONFIG_KEYS = new Set([
+  'role',
+  'notices',
+  'capture_events',
+  'review_shell',
   'review_model',
   'second_look_model',
   'witness_models',
-  'spec_verifier',
-  'spec_verifier_model',
   'opinions',
-  'model_profiles',
   'behavioral_profiles',
+  'model_profiles',
 ]);
 
-const RETENTION_ALLOWED_KEYS = new Set(['max_age_days', 'max_records']);
-const REDACTION_ALLOWED_KEYS = new Set(['extra_patterns', 'strip_file_excerpts']);
 const FORBIDDEN_PRIVILEGE_SET = new Set(FORBIDDEN_PRIVILEGE_KEYS);
 
 const SHORTHAND_RULES_ALLOWED_KEYS = new Set([
@@ -118,6 +113,31 @@ function readJsonFile(filePath, root) {
     return {
       ok: false,
       error: `Invalid JSON in ${filePath}: ${err.message}`,
+      code: 'JSON_PARSE_ERROR',
+    };
+  }
+}
+
+function readConfigFile(filePath, root) {
+  let text;
+  try {
+    const target = checkedPath(filePath, root);
+    if (!target) return { ok: false, code: 'ENOENT', error: `File not found: ${filePath}` };
+    if (!statSync(target).isFile()) throw new Error('Expected a regular file');
+    text = readFileSync(target, 'utf8');
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Failed to read ${filePath}: ${err.message}`,
+      code: 'READ_ERROR',
+    };
+  }
+  try {
+    return { ok: true, value: parseConfigText(text) };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Invalid YAML in ${filePath}: ${err.message}`,
       code: 'JSON_PARSE_ERROR',
     };
   }
@@ -213,121 +233,6 @@ export function validateRepoConfig(config) {
     }
   }
 
-  if (Object.hasOwn(config, 'mode') && !RUN_MODE_SET.has(config.mode)) {
-    issues.push({
-      code: CONTRACT_ERROR_CODES.INVALID_ENUM,
-      path: 'config.mode',
-      message: 'config.mode: expected active, silent, or off',
-    });
-  }
-
-  if (Object.hasOwn(config, 'preset') && !['default', 'quiet'].includes(config.preset)) {
-    issues.push({
-      code: CONTRACT_ERROR_CODES.INVALID_ENUM,
-      path: 'config.preset',
-      message: 'config.preset: expected default or quiet',
-    });
-  }
-
-  for (const boolKey of ['local_only', 'use_universal']) {
-    if (Object.hasOwn(config, boolKey) && typeof config[boolKey] !== 'boolean') {
-      issues.push({
-        code: CONTRACT_ERROR_CODES.INVALID_TYPE,
-        path: `config.${boolKey}`,
-        message: `config.${boolKey}: expected boolean`,
-      });
-    }
-  }
-
-  if (Object.hasOwn(config, 'retention')) {
-    const r = config.retention;
-    if (!isPlainObject(r)) {
-      issues.push({
-        code: CONTRACT_ERROR_CODES.INVALID_TYPE,
-        path: 'config.retention',
-        message: 'config.retention: expected plain object',
-      });
-    } else {
-      for (const k of Object.keys(r)) {
-        if (!RETENTION_ALLOWED_KEYS.has(k)) {
-          issues.push({
-            code: CONTRACT_ERROR_CODES.UNKNOWN_KEY,
-            path: `config.retention.${k}`,
-            message: `config.retention.${k}: unknown property "${k}"`,
-          });
-        }
-      }
-      if (Object.hasOwn(r, 'max_age_days')) {
-        if (typeof r.max_age_days !== 'number' || !Number.isSafeInteger(r.max_age_days) || r.max_age_days < 1 || r.max_age_days > 3650) {
-          issues.push({
-            code: CONTRACT_ERROR_CODES.INVALID_RANGE,
-            path: 'config.retention.max_age_days',
-            message: 'config.retention.max_age_days: expected integer in [1, 3650]',
-          });
-        }
-      }
-      if (Object.hasOwn(r, 'max_records')) {
-        if (typeof r.max_records !== 'number' || !Number.isSafeInteger(r.max_records) || r.max_records < 1 || r.max_records > 1000000) {
-          issues.push({
-            code: CONTRACT_ERROR_CODES.INVALID_RANGE,
-            path: 'config.retention.max_records',
-            message: 'config.retention.max_records: expected integer in [1, 1000000]',
-          });
-        }
-      }
-    }
-  }
-
-  if (Object.hasOwn(config, 'redaction')) {
-    const red = config.redaction;
-    if (!isPlainObject(red)) {
-      issues.push({
-        code: CONTRACT_ERROR_CODES.INVALID_TYPE,
-        path: 'config.redaction',
-        message: 'config.redaction: expected plain object',
-      });
-    } else {
-      for (const k of Object.keys(red)) {
-        if (!REDACTION_ALLOWED_KEYS.has(k)) {
-          issues.push({
-            code: CONTRACT_ERROR_CODES.UNKNOWN_KEY,
-            path: `config.redaction.${k}`,
-            message: `config.redaction.${k}: unknown property "${k}"`,
-          });
-        }
-      }
-      if (Object.hasOwn(red, 'strip_file_excerpts') && typeof red.strip_file_excerpts !== 'boolean') {
-        issues.push({
-          code: CONTRACT_ERROR_CODES.INVALID_TYPE,
-          path: 'config.redaction.strip_file_excerpts',
-          message: 'config.redaction.strip_file_excerpts: expected boolean',
-        });
-      }
-      if (Object.hasOwn(red, 'extra_patterns')) {
-        if (
-          !Array.isArray(red.extra_patterns) ||
-          red.extra_patterns.length > 64 ||
-          !red.extra_patterns.every((p) => typeof p === 'string' && p.length > 0 && p.length <= 256)
-        ) {
-          issues.push({
-            code: CONTRACT_ERROR_CODES.INVALID_TYPE,
-            path: 'config.redaction.extra_patterns',
-            message: 'config.redaction.extra_patterns: expected array of <= 64 non-empty pattern strings',
-          });
-        } else {
-          red.extra_patterns.forEach((pattern, i) => {
-            try {
-              new RegExp(pattern, 'g');
-            } catch {
-              const path = `config.redaction.extra_patterns[${i}]`;
-              issues.push({ code: CONTRACT_ERROR_CODES.INVALID_FORMAT, path, message: `${path}: invalid regular expression` });
-            }
-          });
-        }
-      }
-    }
-  }
-
   if (Object.hasOwn(config, 'budgets')) {
     const b = config.budgets;
     if (!isPlainObject(b)) {
@@ -339,11 +244,11 @@ export function validateRepoConfig(config) {
     } else {
       const budgetSections = budgetDefinitions.budgets.properties;
       for (const [sec, secVal] of Object.entries(b)) {
-        if (!Object.hasOwn(budgetSections, sec)) {
+        if (!REPO_BUDGET_SECTIONS.has(sec)) {
           issues.push({
             code: CONTRACT_ERROR_CODES.UNKNOWN_KEY,
             path: `config.budgets.${sec}`,
-            message: `config.budgets.${sec}: unknown budget section "${sec}"`,
+            message: `config.budgets.${sec}: unknown or unsupported repository budget section "${sec}" (allowed: retries, parent_task_limits)`,
           });
           continue;
         }
@@ -387,13 +292,16 @@ export function validateRepoConfig(config) {
 }
 
 /**
- * Load and validate `<repo>/.modulator/config.json` if present.
+ * Load and validate `<repo>/.modulator/config.yaml` (or `.yml` / `.json`) if present.
  */
 export function loadRepoConfig(repoPath) {
   const canonicalRepo = canonicalizeRepoPath(repoPath);
-  const configPath = join(canonicalRepo, MODULATOR_DIR_NAME, MODULATOR_CONFIG_FILE);
-  const parsed = readJsonFile(configPath, canonicalRepo);
-  if (parsed.code === 'ENOENT') {
+  const modDir = join(canonicalRepo, MODULATOR_DIR_NAME);
+  const found = REPO_CONFIG_CANDIDATES
+    .map((name) => join(modDir, name))
+    .filter((candidate) => Boolean(lstatSync(candidate, { throwIfNoEntry: false })));
+  const configPath = found[0] ?? join(modDir, MODULATOR_CONFIG_FILE);
+  if (found.length === 0) {
     return {
       ok: true,
       exists: false,
@@ -404,7 +312,21 @@ export function loadRepoConfig(repoPath) {
       issues: [],
     };
   }
+  if (found.length > 1) {
+    const message = `Multiple repository config files found in ${modDir} (${found.map(f => basename(f)).join(', ')}); keep only ${MODULATOR_CONFIG_FILE}`;
+    return {
+      ok: false,
+      exists: true,
+      source_path: configPath,
+      repo_path: canonicalRepo,
+      config: null,
+      ambiguous: true,
+      errors: [message],
+      issues: [{ code: CONTRACT_ERROR_CODES.UNKNOWN_KEY, path: configPath, message }],
+    };
+  }
 
+  const parsed = readConfigFile(configPath, canonicalRepo);
   if (!parsed.ok) {
     return {
       ok: false,
@@ -782,7 +704,7 @@ export function discoverPacks({
   const effectiveIncludeUniversal =
     includeUniversal !== undefined
       ? includeUniversal
-      : (repoResult?.config?.use_universal ?? true);
+      : true;
 
   const mergedStacks = [
     ...new Set([

@@ -6,7 +6,7 @@ import { dirname, join, win32 } from 'node:path';
 import test from 'node:test';
 import { listOpinions, loadUserConfig, parseWitnessModels, resolveNotices, resolveWitnessModel, userConfigPath } from '../src/config/user-config.mjs';
 import { defaultStateDir, loadRepoConfig } from '../src/packs/index.mjs';
-import { checkStoreFile, isInsideCanonical, renameWithRetry } from '../src/packs/local-files.mjs';
+import { checkStoreFile, isInsideCanonical, renameWithRetry, stringifyYaml } from '../src/packs/local-files.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/user-config.test.mjs
 function workspace(t) {
@@ -16,20 +16,22 @@ function workspace(t) {
   mkdirSync(checkout);
   const write = (path, data) => {
     mkdirSync(dirname(join(outer, path)), { recursive: true });
-    writeFileSync(join(outer, path), typeof data === 'string' ? data : JSON.stringify(data));
+    writeFileSync(join(outer, path), typeof data === 'string' ? data : stringifyYaml(data));
     return join(outer, path);
   };
   return { outer, checkout, write, load: env => loadUserConfig({ checkout, env }) };
 }
 const MODELS = { second_look_model: 'acme/extra:high', review_model: 'acme/review' };
 
-test('the variable comes before XDG_CONFIG_HOME, which comes before HOME', t => {
+test('the variable comes before XDG_CONFIG_HOME, which comes before HOME, and YAML comes before legacy JSON', t => {
   const ws = workspace(t);
   const HOME = join(ws.outer, 'home');
   const XDG_CONFIG_HOME = join(ws.outer, 'xdg');
-  ws.write('home/.config/modulator/config.json', { review_model: 'from/home' });
-  ws.write('xdg/modulator/config.json', { review_model: 'from/xdg' });
-  const MODULATOR_USER_CONFIG = ws.write('own.json', { review_model: 'from/variable' });
+  ws.write('home/.config/modulator/config.json', JSON.stringify({ review_model: 'from/home-json' }));
+  assert.equal(ws.load({ HOME }).config.review_model, 'from/home-json');
+  ws.write('home/.config/modulator/config.yaml', { review_model: 'from/home' });
+  ws.write('xdg/modulator/config.yaml', { review_model: 'from/xdg' });
+  const MODULATOR_USER_CONFIG = ws.write('own.yaml', { review_model: 'from/variable' });
   const model = env => ws.load(env).config.review_model;
   assert.equal(model({ HOME, XDG_CONFIG_HOME, MODULATOR_USER_CONFIG }), 'from/variable');
   assert.equal(model({ HOME, XDG_CONFIG_HOME }), 'from/xdg');
@@ -128,33 +130,49 @@ test('self resolves to the model of the build, and its own thinking level comes 
 
 test('the project config cannot name a model or an opinion', t => {
   const ws = workspace(t);
-  ws.write('repo/.modulator/config.json', {
-    schema_version: 'pathguided-modulator-config/v2', ...MODELS, witness_models: ['a/one'], opinions: ['test-first'],
-    spec_verifier: 'intake', spec_verifier_model: 'self', behavioral_profiles: '/private/traits.json',
+  ws.write('repo/.modulator/config.yaml', {
+    ...MODELS,
+    role: 'build',
+    notices: false,
+    capture_events: true,
+    review_shell: true,
+    witness_models: ['a/one'],
+    opinions: ['test-first'],
+    behavioral_profiles: '/private/traits.yaml',
     model_profiles: { file: '/private/models.json', context: 'exact' },
   });
   assert.deepEqual(ws.load({ HOME: ws.outer }).config, {});
   const { config, errors } = loadRepoConfig(ws.checkout);
   assert.equal(config, null);
-  for (const key of ['review_model', 'second_look_model', 'witness_models', 'opinions', 'spec_verifier', 'spec_verifier_model', 'behavioral_profiles', 'model_profiles']) {
+  for (const key of ['role', 'notices', 'capture_events', 'review_shell', 'review_model', 'second_look_model', 'witness_models', 'opinions', 'behavioral_profiles', 'model_profiles']) {
     assert.ok(errors.some(error => error.includes(`cannot set "${key}"`)), key);
   }
-  ws.write('repo/.modulator/config.json', { schema_version: 'pathguided-modulator-config/v2', preset: 'quiet' });
-  assert.deepEqual(loadRepoConfig(ws.checkout).config.preset, 'quiet');
+  ws.write('repo/.modulator/config.yaml', { stacks: ['go'] });
+  assert.deepEqual(loadRepoConfig(ws.checkout).config, { stacks: ['go'] });
 });
 
-test('opinions, rules and the mode are read, and what cannot be used is left out with a reason', t => {
+test('opinions, rules and settings are read from YAML, and what cannot be used is left out with a reason', t => {
   const ws = workspace(t);
-  const load = data => ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', data) });
+  const load = data => ws.load({ MODULATOR_USER_CONFIG: ws.write('own.yaml', data) });
   const all = {
-    schema_version: 'pathguided-modulator-user-config/v2', mode: 'silent', role: 'build', preset: 'quiet', notices: 'off',
-    opinions: ['functional-js', 'minimal-changes'], disabled_rules: ['batch-calls', 'fisheye-read'],
-    spec_verifier: 'intake', spec_verifier_model: 'self:low', behavioral_profiles: '/private/traits.json',
+    schema_version: 'pathguided-modulator-user-config/v2',
+    role: 'build',
+    notices: false,
+    capture_events: true,
+    review_shell: true,
+    opinions: ['functional-js', 'minimal-changes'],
+    disabled_rules: ['batch-calls', 'fisheye-read'],
+    behavioral_profiles: '/private/traits.yaml',
   };
   const { schema_version, ...settings } = all;
   assert.deepEqual([load(all).config, load(all).warnings], [settings, []]);
+  assert.deepEqual(load({ notices: 'off', capture_events: 'on', review_shell: 'off' }).config, {
+    notices: false, capture_events: true, review_shell: false,
+  });
   assert.deepEqual(load({ opinions: 'functional-js, test-first' }).config, { opinions: ['functional-js', 'test-first'] });
-  assert.deepEqual(load({ behavioral_profiles: { file: '/private/traits.json' } }).config, { behavioral_profiles: '/private/traits.json' });
+  assert.deepEqual(load({ behavioral_profiles: { file: '/private/traits.yaml' } }).config, { behavioral_profiles: '/private/traits.yaml' });
+  const inlineProfiles = [{ id: 'custom-model', pattern: 'custom-*', traits: { buildTempo: 'marathoner' } }];
+  assert.deepEqual(load({ behavioral_profiles: inlineProfiles }).config, { behavioral_profiles: inlineProfiles });
 
   const secret = 'sk-ant-do-not-print-0123456789';
   const typo = load({ opinions: ['functonal-js', 'test-first', secret] });
@@ -165,8 +183,9 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
   const rules = load({ disabled_rules: ['spend-ceiling', 'batch-calls'] });
   assert.deepEqual([rules.config, rules.warnings.length], [{ disabled_rules: ['batch-calls'] }, 1]);
   for (const data of [
-    { mode: 'loud' }, { role: 'review' }, { preset: 'loud' }, { notices: 'quiet' },
-    { spec_verifier: 'bogus' }, { spec_verifier_model: 'not-a-model' }, { behavioral_profiles: 'relative.json' },
+    { mode: 'silent' }, { preset: 'quiet' }, { spec_verifier: 'intake' }, { spec_verifier_model: 'self:low' },
+    { role: 'review' }, { notices: 'quiet' }, { capture_events: '1' }, { review_shell: 'loud' },
+    { behavioral_profiles: 'relative.yaml' }, { behavioral_profiles: [{ id: 'bad', pattern: 'x*', traits: { buildTempo: 'warp' } }] },
     { opinions: 7 }, { disabled_rules: { a: 1 } },
   ]) {
     assert.deepEqual([load(data).config, load(data).warnings.length], [{}, 1], JSON.stringify(data));
@@ -177,35 +196,37 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
 test('the lines about what Modulator does are on unless the user config turns them off', t => {
   const ws = workspace(t);
   const choice = notices => {
-    const path = ws.write('own.json', notices ? { notices } : {});
+    const path = ws.write('own.yaml', notices !== undefined ? { notices } : {});
     return resolveNotices(ws.load({ MODULATOR_USER_CONFIG: path })).value;
   };
-  assert.deepEqual([choice(), choice('on'), choice('off')], ['on', 'on', 'off']);
+  assert.deepEqual([choice(), choice(true), choice(false), choice('on'), choice('off')], ['on', 'on', 'off', 'on', 'off']);
 });
 
 test('a byte order mark and Windows line endings do not matter', t => {
   const ws = workspace(t);
-  const text = '\uFEFF{\r\n  "review_model": "acme/review"\r\n}\r\n';
-  const { config, warnings } = ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', text) });
+  const text = '\uFEFF# user config\r\nreview_model: acme/review\r\n';
+  const { config, warnings } = ws.load({ MODULATOR_USER_CONFIG: ws.write('own.yaml', text) });
   assert.deepEqual([config, warnings], [{ review_model: 'acme/review' }, []]);
-  ws.write('repo/.modulator/config.json', '\uFEFF{\r\n  "mode": "silent"\r\n}\r\n');
-  assert.deepEqual(loadRepoConfig(ws.checkout).config, { mode: 'silent' });
+  ws.write('repo/.modulator/config.yaml', '\uFEFFstacks:\r\n  - go\r\n');
+  assert.deepEqual(loadRepoConfig(ws.checkout).config, { stacks: ['go'] });
 });
 
 test('Windows uses APPDATA, and an existing file in .config while APPDATA has none', () => {
   const env = { APPDATA: 'C:\\Users\\dev\\AppData\\Roaming', USERPROFILE: 'C:\\Users\\dev' };
-  const native = `${env.APPDATA}\\modulator\\config.json`;
-  const dotfile = 'C:\\Users\\dev\\.config\\modulator\\config.json';
+  const native = `${env.APPDATA}\\modulator\\config.yaml`;
+  const dotfile = 'C:\\Users\\dev\\.config\\modulator\\config.yaml';
+  const legacyJson = `${env.APPDATA}\\modulator\\config.json`;
   const path = (extra, ...files) => userConfigPath({ ...env, ...extra }, { platform: 'win32', exists: file => files.includes(file) });
   assert.equal(path({}), native);
+  assert.equal(path({}, legacyJson), legacyJson);
   assert.equal(path({}, dotfile), dotfile);
   assert.equal(path({}, dotfile, native), native);
   assert.equal(path({ APPDATA: 'relative' }), native);
-  assert.equal(path({ XDG_CONFIG_HOME: 'D:\\xdg' }, dotfile), 'D:\\xdg\\modulator\\config.json');
-  assert.equal(path({ MODULATOR_USER_CONFIG: 'D:/own.json' }, dotfile), 'D:\\own.json');
+  assert.equal(path({ XDG_CONFIG_HOME: 'D:\\xdg' }, dotfile), 'D:\\xdg\\modulator\\config.yaml');
+  assert.equal(path({ MODULATOR_USER_CONFIG: 'D:/own.yaml' }, dotfile), 'D:\\own.yaml');
   assert.equal(path({ MODULATOR_USER_CONFIG: '' }, dotfile), null);
   for (const platform of ['darwin', 'linux']) {
-    assert.equal(userConfigPath({ HOME: '/home/dev', APPDATA: '/roaming' }, { platform }), '/home/dev/.config/modulator/config.json');
+    assert.equal(userConfigPath({ HOME: '/home/dev', APPDATA: '/roaming' }, { platform }), '/home/dev/.config/modulator/config.yaml');
   }
 });
 

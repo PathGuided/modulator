@@ -185,9 +185,9 @@ describe('agy hook process', { concurrency: 4 }, () => {
     delete env.MODULATOR_MODE;
     env.MODULATOR_MODE = 'silent';
     assert.deepEqual(await session.notes(), []);
-    delete env.MODULATOR_MODE;
+    // A project file cannot change the invocation's mode or consume pending notes.
     mkdirSync(join(session.repo, '.modulator'), { recursive: true });
-    writeFileSync(join(session.repo, '.modulator/config.json'), JSON.stringify({ mode: 'silent' }));
+    writeFileSync(join(session.repo, '.modulator/config.yaml'), 'stacks: []\n');
     assert.deepEqual(await session.notes(), []);
     env.MODULATOR_MODE = 'active';
     assert.equal((await session.notes()).length, 1);

@@ -1,13 +1,14 @@
-// Preferences of the person who runs Modulator, from `~/.config/modulator/config.json`, or from
-// `%APPDATA%\modulator\config.json` on Windows.
+// Preferences of the person who runs Modulator, from `~/.config/modulator/config.yaml`, or from
+// `%APPDATA%\modulator\config.yaml` on Windows.
 // They can choose which paid model receives the code, so they are never read from a checkout:
-// `.modulator/config.json` has no settings for models or opinions, and a path inside the project is refused.
+// `.modulator/config.yaml` has no settings for models or opinions, and a path inside the project is refused.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import nodePath, { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RUN_MODE_SET } from '../contracts/index.mjs';
-import { isPathInsideDir, parseJsonText } from '../packs/local-files.mjs';
+import { SCHEMA_VERSIONS } from '../contracts/constants.mjs';
+import { validateBehavioralProfileBundle } from '../contracts/model-id.mjs';
+import { isPathInsideDir, parseConfigText } from '../packs/local-files.mjs';
 import { isProtectedRuleId } from '../packs/resolver.mjs';
 
 /** `provider/model[:thinking]`, without characters that a shell would expand. */
@@ -19,17 +20,20 @@ const RE_THINKING_SUFFIX = /:(?:off|minimal|low|medium|high|xhigh|max)$/;
 const WITNESS_KEY = 'witness_models';
 const MAX_WITNESS_MODELS = 2;
 const MAX_DISABLED_RULES = 200;
-export const PRESET_VALUES = Object.freeze(['default', 'quiet']);
-export const SPEC_VERIFIER_MODES = Object.freeze(['finish', 'intake', 'generic-recheck']);
 export const MAX_USER_CONFIG_BYTES = 64 * 1024;
 export const USER_CONFIG_SCHEMA_VERSION = 'pathguided-modulator-user-config/v2';
 export const USER_SETTINGS = Object.freeze([
-  'mode', 'role', 'preset', 'notices', 'opinions',
-  ...USER_MODEL_KEYS, WITNESS_KEY,
-  'spec_verifier', 'spec_verifier_model',
-  'review_shell', 'disabled_rules', 'capture_events',
-  'model_profiles', 'behavioral_profiles',
+  'role',
+  'notices',
+  'opinions',
+  ...USER_MODEL_KEYS,
+  WITNESS_KEY,
+  'review_shell',
+  'disabled_rules',
+  'capture_events',
+  'behavioral_profiles',
 ]);
+const USER_CONFIG_FILENAMES = Object.freeze(['config.yaml', 'config.yml', 'config.json']);
 const RE_SLUG = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const OPINIONS_DIR = fileURLToPath(new URL('../../packs/opinion/', import.meta.url));
 
@@ -74,8 +78,8 @@ export function resolveWitnessModel(reference, buildModel, thinking = null) {
 
 /**
  * Where the preferences are, for reading and for writing. An empty `MODULATOR_USER_CONFIG` turns them off,
- * which gives null. On Windows an existing `~\.config\modulator\config.json` stays in use while there is none
- * in `%APPDATA%`, so dotfiles that are shared between systems work and a change never starts a second file.
+ * which gives null. Prefers `config.yaml`, falling back to an existing `config.yml` or `config.json`.
+ * On Windows an existing `~\.config\modulator\config.*` stays in use while there is none in `%APPDATA%`.
  */
 export function userConfigPath(env = process.env, { platform = process.platform, exists = existsSync } = {}) {
   const path = platform === 'win32' ? nodePath.win32 : nodePath.posix;
@@ -83,14 +87,20 @@ export function userConfigPath(env = process.env, { platform = process.platform,
     const own = env.MODULATOR_USER_CONFIG.trim();
     return own ? path.resolve(own) : null;
   }
-  const inFolder = (base) => path.join(base, 'modulator', 'config.json');
+  const existingIn = (base) =>
+    USER_CONFIG_FILENAMES.map((name) => path.join(base, 'modulator', name)).find((file) => exists(file)) ?? null;
+  const defaultIn = (base) => existingIn(base) ?? path.join(base, 'modulator', 'config.yaml');
+
   // The XDG specification says to ignore a relative path. It would lead into the project.
-  if (env.XDG_CONFIG_HOME && path.isAbsolute(env.XDG_CONFIG_HOME)) return inFolder(env.XDG_CONFIG_HOME);
-  const dotfile = inFolder(path.join(env.HOME || (platform === 'win32' && env.USERPROFILE) || homedir(), '.config'));
-  if (platform !== 'win32') return dotfile;
+  if (env.XDG_CONFIG_HOME && path.isAbsolute(env.XDG_CONFIG_HOME)) return defaultIn(env.XDG_CONFIG_HOME);
+  const dotBase = path.join(env.HOME || (platform === 'win32' && env.USERPROFILE) || homedir(), '.config');
+  if (platform !== 'win32') return defaultIn(dotBase);
   const appData = env.APPDATA && path.isAbsolute(env.APPDATA)
     ? env.APPDATA : path.join(env.USERPROFILE || homedir(), 'AppData', 'Roaming');
-  return !exists(inFolder(appData)) && exists(dotfile) ? dotfile : inFolder(appData);
+  const existingAppData = existingIn(appData);
+  if (existingAppData) return existingAppData;
+  const existingDot = existingIn(dotBase);
+  return existingDot ?? path.join(appData, 'modulator', 'config.yaml');
 }
 
 /** Also true when a link on the way leads out of the checkout: the checkout would then choose the file. */
@@ -112,6 +122,13 @@ function readNames(raw, accepts, expected) {
   return { ...(usable.length ? { value: usable } : {}), problem: `contains invalid entries, and ${expected}` };
 }
 
+function readBooleanToggle(raw) {
+  if (typeof raw === 'boolean') return { value: raw };
+  if (raw === 'on' || raw === 'true') return { value: true };
+  if (raw === 'off' || raw === 'false') return { value: false };
+  return { problem: 'is not true or false' };
+}
+
 /**
  * Check one setting of the user config. `value` is what a session can use, and undefined if nothing is usable.
  * `problem` completes the sentence "it ..." and tells what was left out.
@@ -125,24 +142,25 @@ export function readUserSetting(key, raw) {
     const value = parseWitnessModels(raw);
     return value ? { value } : { problem: 'is not one or two provider/model[:thinking] or self names' };
   }
-  if (key === 'mode') return RUN_MODE_SET.has(raw) ? { value: raw } : { problem: 'is not active, silent or off' };
   // A saved `review` would turn every session into a review, so only the command or a variable starts one.
   if (key === 'role') return ['chat', 'build'].includes(raw) ? { value: raw } : { problem: 'is not chat or build' };
-  if (key === 'preset') return PRESET_VALUES.includes(raw) ? { value: raw } : { problem: 'is not default or quiet' };
-  if (key === 'spec_verifier') return SPEC_VERIFIER_MODES.includes(raw) ? { value: raw } : { problem: 'is not finish, intake or generic-recheck' };
-  if (key === 'spec_verifier_model') {
-    const value = typeof raw === 'string' ? raw.trim() : '';
-    return isWitnessReference(value) ? { value } : { problem: 'is not a provider/model[:thinking] or self name' };
-  }
-  if (key === 'notices' || key === 'capture_events' || key === 'review_shell') return ['on', 'off'].includes(raw) ? { value: raw } : { problem: 'is not on or off' };
-  if (key === 'model_profiles') {
-    const { file, context } = raw ?? {};
-    return typeof file === 'string' && nodePath.isAbsolute(file) && typeof context === 'string' && context
-      ? { value: { file, context } } : { problem: 'is not {"file": "/absolute/path", "context": "name"}' };
+  if (key === 'notices' || key === 'capture_events' || key === 'review_shell') {
+    return readBooleanToggle(raw);
   }
   if (key === 'behavioral_profiles') {
+    if (Array.isArray(raw)) {
+      const check = validateBehavioralProfileBundle({
+        schema_version: SCHEMA_VERSIONS.BEHAVIORAL_PROFILE,
+        profiles: raw,
+      });
+      return check.ok && check.profiles.length > 0
+        ? { value: check.profiles }
+        : { problem: 'is not a valid list of behavioral profiles' };
+    }
     const file = typeof raw === 'string' ? raw.trim() : typeof raw?.file === 'string' ? raw.file.trim() : '';
-    return file && nodePath.isAbsolute(file) ? { value: file } : { problem: 'is not an absolute file path' };
+    return file && nodePath.isAbsolute(file)
+      ? { value: file }
+      : { problem: 'is not an absolute file path or list of behavioral profiles' };
   }
   if (key === 'opinions') {
     const known = listOpinions();
@@ -180,11 +198,11 @@ export function loadUserConfig({ checkout, env = process.env }) {
     if (!stat.isFile() || stat.size > MAX_USER_CONFIG_BYTES) throw new Error('it is not a small regular file');
     const text = readFileSync(path, 'utf8');
     try {
-      data = parseJsonText(text);
+      data = parseConfigText(text);
     } catch {
-      throw new Error('it is not valid JSON'); // The parser's own message quotes the file.
+      throw new Error('it is not valid YAML'); // The parser's own message can quote the file.
     }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('it is not a JSON object');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('it is not a YAML mapping');
   } catch (error) {
     warnings.push(`${path} is ignored: ${error.message}`);
     return result;
@@ -199,12 +217,16 @@ export function loadUserConfig({ checkout, env = process.env }) {
   if (Object.hasOwn(data, 'schema_version') && data.schema_version !== USER_CONFIG_SCHEMA_VERSION) {
     warnings.push(`${path} has another schema_version than "${USER_CONFIG_SCHEMA_VERSION}", so some settings may not work`);
   }
-  const unknown = Object.keys(data).filter(key => key !== 'schema_version' && !USER_SETTINGS.includes(key));
+  const unknown = Object.keys(data).filter(
+    key => key !== 'schema_version' && key !== 'model_profiles' && !USER_SETTINGS.includes(key),
+  );
   if (unknown.length) warnings.push(`unknown settings in ${path} are ignored: ${unknown.map(key => JSON.stringify(key.slice(0, 64))).join(', ')}`);
   return result;
 }
 
 /** Whether the user wants the lines about what Modulator does, as `{ value, source }`. `user` comes from `loadUserConfig`. */
 export function resolveNotices(user) {
-  return user.config.notices ? { value: user.config.notices, source: user.path } : { value: 'on', source: 'default' };
+  return user.config.notices !== undefined
+    ? { value: user.config.notices ? 'on' : 'off', source: user.path }
+    : { value: 'on', source: 'default' };
 }

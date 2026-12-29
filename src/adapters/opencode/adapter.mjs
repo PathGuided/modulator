@@ -1685,7 +1685,6 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     createAdapterRecordStore({
       stateDir: config.stateDir,
       repoPath,
-      localOnly: discovery.config?.local_only !== false,
     });
 
   const resolution = resolvePacks(optionalShippedStacks(discovery.packs, config.packsDir), {

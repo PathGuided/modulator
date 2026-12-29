@@ -146,7 +146,7 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
   if (!['build', 'chat'].includes(config.role)) throw new SettingError('Set the role of the plugin, or MODULATOR_ROLE, to chat or build.');
   const role = build ? 'build' : config.role;
   for (const warning of warnings) warn(`${warning}.`);
-  loadBehavioralProfileOverrides(repoPath, env, warn, { filePath: config.behavioralProfiles });
+  loadBehavioralProfileOverrides(repoPath, env, warn, { setting: config.behavioralProfiles });
   const discovery = discoverPacks({
     repoPath, registry, stacks, detectStacks: stacks === null, includeFailedTeamPacks: true, opinions,
   });
@@ -162,7 +162,7 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
     disabledRules, disabledRulesSource, model, repoBudgets: discovery.config?.budgets ?? null, sessionId: session_id,
   });
   const recordSink = createAdapterRecordStore({
-    stateDir, repoPath, mode, localOnly: Boolean(discovery.config?.local_only),
+    stateDir, repoPath, mode,
   });
   for (const record of resolution.auditRecords) recordSink.write({ ...record, mode, role });
   if (!discovery.ok || !resolution.ok) {

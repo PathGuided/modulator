@@ -13,7 +13,7 @@ import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { splitThinking } from '../adapters/pi/spawn-review.mjs';
 import { resolveWorkloadThinking } from '../config/family-policy.mjs';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
-import { isSelfReference, isWitnessReference, parseWitnessModels, PRESET_VALUES, SPEC_VERIFIER_MODES } from '../config/user-config.mjs';
+import { isSelfReference, parseWitnessModels } from '../config/user-config.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { capThinkingLevel, openPiFileTools, openPiModel } from '../harness/pi-model.mjs';
 import { readSession } from '../harness/saved-session.mjs';
@@ -37,8 +37,6 @@ Options:
   --spec <file>                        Requirements to review the change against (review only)
   --stack <name>                       Add a stack pack, such as typescript-node (repeatable)
   --mode <active|silent|off>           Modulator mode (default: MODULATOR_MODE or active)
-  --preset <default|quiet>             Build rule preset: default or quiet (reactive safety only, no self-review)
-  --state-dir <dir>                    Directory outside the checkout for local state and run transcripts
   --protocol                           Require current check evidence and a plan for hard tasks (build or continue)
   --pi-tools                           Give the model Pi's read, edit and write tools as well as bash
   --second-look <provider/model[:thinking]>
@@ -49,14 +47,10 @@ Options:
                                        remaining defects with probes that run on this computer. Replaces the
                                        self-review unless --review-model is set (build or continue).
                                        "self" is the build model
-  --spec-verifier <finish|intake|generic-recheck|off>
-                                       Run opt-in executable specification probes derived from the task
-                                       (build or continue; default: off)
-  --spec-verifier-model <provider/model[:thinking]|self[:thinking]>
-                                       Model for --spec-verifier (default: self)
-  --behavioral-profiles <file>         Absolute path outside the checkout to a behavioral profile JSON bundle
-  --use-user-config                    Also use the models, opinions, disabled rules, mode, preset,
-                                       spec verifier, behavioral profiles and model profiles from your user config.
+  --config <file>                      Load personal Modulator settings from this YAML config file outside
+                                       the checkout
+  --use-user-config                    Also use the models, opinions, disabled rules and behavioral
+                                       profiles from your default user config (~/.config/modulator/config.yaml).
                                        Options come first. Off by default, so that runs do not depend on the computer
 
 "build" needs a clean checkout and leaves its changes there, uncommitted.
@@ -189,16 +183,13 @@ async function run(argv, openModel, cancel) {
     args: argv, allowPositionals: true,
     options: {
       model: { type: 'string' }, 'review-model': { type: 'string' }, spec: { type: 'string' }, budget: { type: 'string', default: '5' }, minutes: { type: 'string', default: '60' }, turns: { type: 'string' },
-      stack: { type: 'string', multiple: true, default: [] }, mode: { type: 'string' }, preset: { type: 'string' },
-      'state-dir': { type: 'string' },
+      stack: { type: 'string', multiple: true, default: [] }, mode: { type: 'string' },
+      config: { type: 'string' },
       'use-user-config': { type: 'boolean', default: false },
       protocol: { type: 'boolean', default: false },
       'pi-tools': { type: 'boolean', default: false },
       'second-look': { type: 'string' },
       witness: { type: 'string' },
-      'spec-verifier': { type: 'string' },
-      'spec-verifier-model': { type: 'string' },
-      'behavioral-profiles': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -215,44 +206,25 @@ async function run(argv, openModel, cancel) {
     return (await execute('git', ['rev-parse', '--show-toplevel'], { signal: cancel.signal })).trimEnd();
   };
   const root = await findRoot();
-  const settings = resolveSessionConfig({
-    adapterId: 'harness',
-    cwd: root,
-    useUserConfig: values['use-user-config'],
-    cliFlags: {
-      mode: values.mode,
-      preset: values.preset,
-      specVerifier: values['spec-verifier'],
-      specVerifierModel: values['spec-verifier-model'],
-      behavioralProfiles: values['behavioral-profiles'],
-    },
-  });
-  for (const warning of settings.warnings ?? []) warn(`${warning}.`);
-  if (values['use-user-config'] && role === 'build') {
+  const useConfig = Boolean(values['use-user-config'] || values.config !== undefined);
+  const configEnv = values.config !== undefined
+    ? { ...process.env, MODULATOR_USER_CONFIG: values.config }
+    : process.env;
+  const settings = useConfig
+    ? resolveSessionConfig({ adapterId: 'harness', cwd: root, env: configEnv, cliFlags: { mode: values.mode } })
+    : null;
+  for (const warning of settings?.warnings ?? []) warn(`${warning}.`);
+  if (settings && role === 'build') {
     values['review-model'] ??= settings.models.review ?? undefined;
     values['second-look'] ??= settings.models.secondLook ?? undefined;
     values.witness ??= settings.models.witness ?? undefined;
   }
-  values.mode ??= settings.mode ?? (process.env.MODULATOR_MODE || 'active');
+  values.mode ??= settings?.mode ?? (process.env.MODULATOR_MODE || 'active');
   if (!['active', 'silent', 'off'].includes(values.mode)) throw new Error('--mode must be active, silent or off.');
-  const preset = settings.preset ?? 'default';
-  if (!PRESET_VALUES.includes(preset)) throw new Error('--preset must be default or quiet.');
   if (role === 'review' && values.protocol) throw new Error('--protocol applies to build and continue.');
   if (role === 'review' && values['second-look'] !== undefined) throw new Error('--second-look applies to build and continue.');
   if (values['second-look'] !== undefined && !values['second-look'].trim()) throw new Error('--second-look needs a model, such as openai/gpt-5.5-mini.');
   if (role === 'review' && values.witness !== undefined) throw new Error('--witness applies to build and continue.');
-  if (role === 'review' && (values['spec-verifier'] !== undefined || values['spec-verifier-model'] !== undefined)) {
-    throw new Error('--spec-verifier applies to build and continue.');
-  }
-  if (values['spec-verifier'] !== undefined) {
-    const v = values['spec-verifier'].trim().toLowerCase();
-    if (v && v !== 'off' && v !== 'none' && !SPEC_VERIFIER_MODES.includes(v)) {
-      throw new Error('--spec-verifier must be finish, intake, generic-recheck or off.');
-    }
-  }
-  if (values['spec-verifier-model'] !== undefined && values['spec-verifier-model'].trim() && !isWitnessReference(values['spec-verifier-model'].trim())) {
-    throw new Error('--spec-verifier-model needs a provider/model[:thinking] or self[:thinking] name.');
-  }
   const witnessSetting = role === 'build' ? values.witness ?? null : null;
   const witnessNames = witnessSetting === null ? [] : parseWitnessModels(witnessSetting);
   if (!witnessNames) {
@@ -268,9 +240,9 @@ async function run(argv, openModel, cancel) {
 
   const timeoutMs = Math.ceil(minutes * 60_000);
   if (timeoutMs > 2 ** 31 - 1) throw new Error('--minutes exceeds the supported timer range.');
-  const stateDir = resolve(values['state-dir']?.trim() || process.env.MODULATOR_STATE_DIR || defaultStateDir());
+  const stateDir = resolve(process.env.MODULATOR_STATE_DIR || defaultStateDir());
   const runDir = join(stateDir, 'runs', `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`);
-  if (!isPathOutsideCheckout(runDir, root)) throw new Error('MODULATOR_STATE_DIR and --state-dir must be outside the checkout.');
+  if (!isPathOutsideCheckout(runDir, root)) throw new Error('MODULATOR_STATE_DIR must be outside the checkout.');
   const workspace = join(runDir, 'workspace');
   let cwd = root;
   let task;
@@ -351,10 +323,9 @@ async function run(argv, openModel, cancel) {
         role, task, cwd, repoPath: root, complete: model.complete, retry: model.retry, model: model.label, contextWindow: model.contextWindow,
         repairComplete: repairModel.complete,
         reviewer: { complete: reviewModel.complete, retry: reviewModel.retry, model: reviewModel.label, contextWindow: reviewModel.contextWindow },
-        mode: values.mode, preset, stacks: values.stack, opinions: settings.opinions, disabledRules: settings.disabledRules,
-        specVerifier: settings.specVerifier ? { mode: settings.specVerifier, model: settings.specVerifierModel } : null,
-        behavioralProfiles: settings.behavioralProfiles,
-        useUserConfig: values['use-user-config'], stateDir, runDir, spend, minutes, onWarning: warn,
+        mode: values.mode, stacks: values.stack, opinions: settings?.opinions, disabledRules: settings?.disabledRules,
+        behavioralProfiles: settings?.behavioralProfiles,
+        useUserConfig: useConfig, configEnv, stateDir, runDir, spend, minutes, onWarning: warn,
         createFileTools, saved, maxTurns, signal, startedAt, protocol: values.protocol,
         secondLook: secondLookModel && {
           complete: secondLookModel.complete, retry: secondLookModel.retry, model: secondLookModel.label, thinking: secondLookModel.thinking,

@@ -157,12 +157,13 @@ test('OpenCode uses the saved opinions, rules and mode', async (t) => {
   assert.deepEqual([hasOpinion(resolution), isActive(resolution, 'batch-calls'), mode], [true, false, 'active']);
 });
 
-test('OpenCode and dsh honor saved off before activation checks', async (t) => {
-  const { cwd, env } = saved(t, { mode: 'off' }, { '.modulator/config.json': '{' });
-  const runtime = await createOpenCodePluginRuntime({ directory: cwd }, {}, env);
+test('OpenCode and dsh honor explicit off before activation checks', async (t) => {
+  const { cwd, env } = saved(t, {}, { '.modulator/config.yaml': '{' });
+  const offEnv = { ...env, MODULATOR_MODE: 'off' };
+  const runtime = await createOpenCodePluginRuntime({ directory: cwd }, {}, offEnv);
   assert.equal(runtime.mode, 'off');
   assert.deepEqual(runtime.hooks, {});
-  const dsh = attachDshModulator({}, { cwd, stateDir: join(cwd, 'state'), env, bin: '/opt/dsh' });
+  const dsh = attachDshModulator({}, { cwd, stateDir: join(cwd, 'state'), env: offEnv, bin: '/opt/dsh' });
   assert.equal(dsh.mode, 'off');
   assert.equal(dsh.active, false);
 });
@@ -179,9 +180,9 @@ test('dsh uses the saved settings, and a stand-in for dsh does not', (t) => {
   assert.deepEqual(attach({ disabledRules: [' batch-calls '] }), [false, false, null]);
 });
 
-test('Hermes stays off when the user saved mode off', async (t) => {
-  const { cwd, env, stateDir } = saved(t, { mode: 'off' });
-  const reply = await createHermesHandler(env)({ session_id: 'one', model: 'offline', cwd, event: 'start' });
+test('Hermes stays off when MODULATOR_MODE is off', async (t) => {
+  const { cwd, env, stateDir } = saved(t, {});
+  const reply = await createHermesHandler({ ...env, MODULATOR_MODE: 'off' })({ session_id: 'one', model: 'offline', cwd, event: 'start' });
   assert.deepEqual([reply, existsSync(stateDir)], [{}, false]);
 });
 

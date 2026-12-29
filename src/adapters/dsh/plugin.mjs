@@ -386,7 +386,6 @@ export function attachDshModulator(ctx, options = {}) {
       stateDir: cfg.stateDir,
       recordsDir: cfg.recordsDir,
       repoPath: repoRoot,
-      localOnly: Boolean(discovered.config?.local_only),
       mode: effectiveMode,
     });
 
@@ -459,7 +458,7 @@ export function attachDshModulator(ctx, options = {}) {
     .map((p) => p.digest);
 
   const engine = createEngine({
-    modelProfiles: settings.modelProfiles ? loadModelProfiles('dsh', repoRoot, registry, env) : [],
+    modelProfiles: settings.userConfigPath ? loadModelProfiles('dsh', repoRoot, registry, env) : [],
     packs: [...basePackOpts.packs, ...extraLoadedPacks],
     approvedTeamDigests: [...new Set([...basePackOpts.approvedTeamDigests, ...extraApprovedDigests])],
     disabledRules: [...disabledRules, ...resolution.builtInRules],

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { resolveSessionConfig } from '../src/config/resolve-config.mjs';
 import { discoverPacks } from '../src/packs/index.mjs';
+import { stringifyYaml } from '../src/packs/local-files.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/resolve-config.test.mjs
 function workspace(t, { repo, user } = {}) {
@@ -13,9 +14,9 @@ function workspace(t, { repo, user } = {}) {
   t.after(() => rmSync(outer, { recursive: true, force: true }));
   const cwd = join(outer, 'repo');
   mkdirSync(join(cwd, '.modulator'), { recursive: true });
-  if (repo) writeFileSync(join(cwd, '.modulator', 'config.json'), JSON.stringify(repo));
-  const path = join(outer, 'user.json');
-  if (user) writeFileSync(path, JSON.stringify(user));
+  if (repo) writeFileSync(join(cwd, '.modulator', 'config.yaml'), stringifyYaml(repo));
+  const path = join(outer, 'user.yaml');
+  if (user) writeFileSync(path, stringifyYaml(user));
   const resolve = ({ env, ...options } = {}) => resolveSessionConfig({
     adapterId: 'pi', cwd, env: { MODULATOR_USER_CONFIG: user ? path : '', ...env }, ...options,
   });
@@ -23,10 +24,11 @@ function workspace(t, { repo, user } = {}) {
 }
 
 test('a flag comes before the files, and an empty flag turns saved opinions and models off', t => {
-  const { path, resolve } = workspace(t, { user: { opinions: ['test-first'], review_model: 'user/one', witness_models: ['a/one', 'b/two'], mode: 'silent' } });
+  const { path, resolve } = workspace(t, { user: { opinions: ['test-first'], review_model: 'user/one', witness_models: ['a/one', 'b/two'] } });
   const saved = resolve();
-  assert.deepEqual([saved.opinions, saved.models.review, saved.models.witness, saved.mode], [['test-first'], 'user/one', 'a/one,b/two', 'silent']);
-  for (const from of [saved.sources.opinions, saved.sources.models.review, saved.sources.mode]) assert.equal(from, path);
+  assert.deepEqual([saved.opinions, saved.models.review, saved.models.witness, saved.mode], [['test-first'], 'user/one', 'a/one,b/two', 'active']);
+  for (const from of [saved.sources.opinions, saved.sources.models.review]) assert.equal(from, path);
+  assert.equal(saved.sources.mode, 'default');
   const flags = resolve({ cliFlags: { opinions: 'minimal-changes', review: 'flag/one', mode: 'shadow' } });
   assert.deepEqual([flags.opinions, flags.models.review, flags.mode, flags.sources.mode], [['minimal-changes'], 'flag/one', 'silent', 'command line']);
   const off = resolve({ cliFlags: { opinions: '', witness: '' } });
@@ -35,50 +37,31 @@ test('a flag comes before the files, and an empty flag turns saved opinions and 
   assert.deepEqual(resolve({ useUserConfig: false }).opinions, []);
 });
 
-test('event capture, model profiles, behavioral profiles, preset and spec verifier resolve cleanly', t => {
-  const profiles = { file: '/private/profiles.json', context: 'exact' };
+test('event capture, review shell and behavioral profiles resolve cleanly from YAML', t => {
+  const inlineProfiles = [{ id: 'custom-coder', pattern: 'custom-*', traits: { buildTempo: 'marathoner' } }];
   const { resolve, path } = workspace(t, {
     user: {
-      capture_events: 'on',
-      model_profiles: profiles,
-      behavioral_profiles: '/private/traits.json',
-      preset: 'quiet',
-      spec_verifier: 'intake',
-      spec_verifier_model: 'other/verifier:low',
+      capture_events: true,
+      review_shell: true,
+      behavioral_profiles: '/private/traits.yaml',
     },
   });
   const config = resolve();
   assert.deepEqual(
-    [config.captureEvents, config.modelProfiles, config.behavioralProfiles, config.preset, config.specVerifier, config.specVerifierModel, config.sources.captureEvents],
-    [true, profiles, '/private/traits.json', 'quiet', 'intake', 'other/verifier:low', path],
+    [config.captureEvents, config.reviewShell, config.behavioralProfiles, config.sources.captureEvents, config.sources.reviewShell, config.sources.behavioralProfiles],
+    [true, true, '/private/traits.yaml', path, path, path],
   );
-  const overridden = resolve({
-    cliFlags: { preset: 'default', specVerifier: 'off', behavioralProfiles: '' },
-  });
-  assert.deepEqual([overridden.preset, overridden.specVerifier, overridden.behavioralProfiles], ['default', null, null]);
-  assert.throws(() => resolve({ cliFlags: { preset: 'loud' } }), /Invalid preset/);
-  assert.throws(() => resolve({ cliFlags: { specVerifier: 'bogus' } }), /Invalid spec verifier/);
-  assert.throws(() => resolve({ cliFlags: { specVerifierModel: 'bad' } }), /Invalid spec verifier model/);
-  assert.throws(() => resolve({ cliFlags: { behavioralProfiles: 'relative.json' } }), /Invalid behavioral profiles path/);
+  const inline = workspace(t, { user: { behavioral_profiles: inlineProfiles } }).resolve();
+  assert.deepEqual(inline.behavioralProfiles, inlineProfiles);
   const none = workspace(t).resolve();
-  assert.deepEqual([none.captureEvents, none.modelProfiles, none.behavioralProfiles, none.preset, none.specVerifier, none.specVerifierModel], [false, null, null, 'default', null, null]);
+  assert.deepEqual([none.captureEvents, none.reviewShell, none.behavioralProfiles], [false, false, null]);
 });
 
-test('the user preset overrides the project unless the command chooses a preset', t => {
-  const { path, resolve } = workspace(t, { repo: { preset: 'default' }, user: { preset: 'quiet' } });
-  const saved = resolve();
-  assert.deepEqual([saved.preset, saved.sources.preset], ['quiet', path]);
-  const explicit = resolve({ cliFlags: { preset: 'default' } });
-  assert.deepEqual([explicit.preset, explicit.sources.preset], ['default', 'command line']);
-  const project = resolve({ adapterId: 'harness', useUserConfig: false });
-  assert.deepEqual([project.preset, project.sources.preset], ['default', '.modulator/config.json']);
-});
-
-test('the mode of the project comes before the one of the user, and a mode that does not exist is an error', t => {
+test('mode comes from a flag or MODULATOR_MODE, never from project or user config', t => {
   const { resolve } = workspace(t, { repo: { mode: 'silent' }, user: { mode: 'off' } });
-  assert.deepEqual([resolve().mode, resolve().sources.mode], ['silent', '.modulator/config.json']);
-  assert.equal(resolve({ env: { MODULATOR_MODE: 'active' } }).mode, 'active');
-  assert.equal(resolve({ env: { MODULATOR_MODE: '' } }).mode, 'silent');
+  assert.deepEqual([resolve().mode, resolve().sources.mode], ['active', 'default']);
+  assert.equal(resolve({ env: { MODULATOR_MODE: 'silent' } }).mode, 'silent');
+  assert.equal(resolve({ env: { MODULATOR_MODE: '' } }).mode, 'active');
   assert.throws(() => resolve({ env: { MODULATOR_MODE: 'loud' } }), /"loud" from MODULATOR_MODE/);
 });
 
@@ -105,7 +88,7 @@ test('disabled rules of every source add up, and each names the first source tha
   const config = resolve({ cliFlags: { disabledRules: ['a-rule', 'flag-rule'] } });
   assert.deepEqual(config.disabledRules, ['a-rule', 'constructor', 'b-rule', 'flag-rule']);
   assert.deepEqual(config.disabledRules.map(config.disabledRulesSource),
-    ['.modulator/config.json', '.modulator/config.json', path, 'command line']);
+    ['.modulator/config.yaml', '.modulator/config.yaml', path, 'command line']);
 });
 
 test('a host without a model check leaves the model out and says so', t => {
@@ -133,9 +116,9 @@ test('extra_stacks adds a pack and leaves detection on, while stacks replaces it
   assert.deepEqual(packs({ stacks: [] }), []);
 });
 
-test('the project can only name stacks, a mode, rules and budgets', t => {
+test('the project can only name stacks, rules and execution budgets', t => {
   const { resolve } = workspace(t, { repo: { stacks: ['go'], budgets: { retries: { max_review_depth: 1 } } } });
   const { stacks, sources, budgets } = resolve();
-  assert.deepEqual([stacks, sources.stacks, budgets], [null, '.modulator/config.json', { retries: { max_review_depth: 1 } }]);
+  assert.deepEqual([stacks, sources.stacks, budgets], [null, '.modulator/config.yaml', { retries: { max_review_depth: 1 } }]);
   assert.deepEqual(resolve({ cliFlags: { stacks: 'none' } }).stacks, []);
 });

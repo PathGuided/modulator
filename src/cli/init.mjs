@@ -1,17 +1,17 @@
-// `modulator init`: print the commands for each installed harness, and write `.modulator/config.json` when asked.
+// `modulator init`: print the commands for each installed harness, and write `.modulator/config.yaml` when asked.
 // Models and opinions never go in that file. `--write-user-config` saves them in the user's own config instead.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkoutRoot } from '../adapters/dsh/index.mjs';
-import { RE_MODEL_REFERENCE, isSelfReference, loadUserConfig, parseWitnessModels, userConfigPath } from '../config/user-config.mjs';
+import { RE_MODEL_REFERENCE, isSelfReference, parseWitnessModels, userConfigPath } from '../config/user-config.mjs';
 import { detectStacks } from '../packs/detect-stacks.mjs';
 import {
   MODULATOR_CONFIG_FILE, MODULATOR_DIR_NAME, loadBundledPacks, loadRepoConfig, validateRepoConfig,
 } from '../packs/index.mjs';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { parseStackChoice } from '../adapters/env.mjs';
-import { parseUserSetting, planUserConfig, saveUserConfig } from './config.mjs';
+import { parseUserSetting, planUserConfig, saveUserConfig, serializeConfigForPath } from './config.mjs';
 import { SHELLS, detectShell, findCommand } from './shell.mjs';
 import { chooseWitness, listPiProviders } from './witness-auto.mjs';
 
@@ -63,8 +63,10 @@ function userSettings(flags) {
   };
 }
 
-function piReviewArgs({ reviewModel, secondLook, witness }, sh) {
+function piArgs({ reviewModel, secondLook, witness, mode, config }, sh) {
   return [
+    mode && `--modulator-mode ${mode}`,
+    config && `--modulator-config ${sh.quote(config)}`,
     reviewModel && `--modulator-review-model ${sh.quote(reviewModel)}`,
     secondLook && `--modulator-second-look ${sh.quote(secondLook)}`,
     witness && `--modulator-witness ${sh.quote(witness.join(','))}`,
@@ -88,8 +90,8 @@ const adapterUrl = (path) => pathToFileURL(sourcePath(`../adapters/${path}`)).hr
  * How to start one harness. `reviewModel`, `secondLook` and `witness` are the models that a build uses. Those in the
  * user config need no option, so `inline` has only the ones that the commands must still name or save.
  */
-function nextSteps(id, { config, reviewModel, secondLook, witness, inline, savesModels, env, sh, shell, cli }) {
-  const active = config.mode === 'active';
+function nextSteps(id, { mode, reviewModel, secondLook, witness, inline, savesModels, env, sh, shell, cli }) {
+  const active = mode === 'active';
   const plugin = (host) => sh.home(`${PLUGINS}/${host}`);
   // A harness without options for the models reads them from the user config.
   const save = (withWitness) => [
@@ -100,7 +102,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
     ? ' "config set" saves in your user config, so every build of every agent that has the check uses these models.' : '';
   if (id === 'pi') {
     return {
-      commands: ['pi install git:github.com/PathGuided/modulator', ['pi', piReviewArgs(inline, sh)].filter(Boolean).join(' ')],
+      commands: ['pi install git:github.com/PathGuided/modulator', ['pi', piArgs(inline, sh)].filter(Boolean).join(' ')],
       note: `${workflow('/skill:modulator-')}${active ? ` A build may start ${describeChecks({ reviewModel, secondLook, witness }, true)}, billed by your provider.` : ''}`,
     };
   }
@@ -163,7 +165,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
         + (claude ? '' : ' Codex asks you to trust the hooks at the next start. Trust them before you use codex exec, which skips untrusted hooks without a message.')
         + (!hasChecks ? ` Reviews are off. Add ${claude ? '--review-model, --second-look or --witness' : '--review-model or --second-look'} to let a model check each build.`
           : active ? ' Each check by a model is billed by its provider, which receives your changes and messages.'
-            : ` Checks by a model do not run in ${config.mode} mode.`)
+            : ` Checks by a model do not run in ${mode} mode.`)
         + savedForAll(saves)
         + (throughPi.length && !findCommand('pi', env) ? ` ${throughPi.join(' and ')} would run through Pi, which is not on PATH, so install Pi first.` : ''),
     };
@@ -213,97 +215,124 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
     };
   }
   const harness = findCommand('modulator-harness', env) ? 'modulator-harness' : `node ${sh.quote(sourcePath('./harness.mjs'))}`;
-  const mode = config.mode === 'active' ? '' : ` --mode ${config.mode}`; // The harness does not read the mode in the config.
+  const modeArg = inline.mode ? ` --mode ${inline.mode}` : '';
+  const configArg = inline.config ? ` --config ${sh.quote(inline.config)}` : '';
   return {
     commands: [
-      `${harness} build ../spec.md${mode}${savesModels ? ' --use-user-config' : ''}${inline.reviewModel ? ` --review-model ${sh.quote(reviewModel)}` : ''}${inline.secondLook ? ` --second-look ${sh.quote(secondLook)}` : ''}${inline.witness ? ` --witness ${sh.quote(witness.join(','))}` : ''}`,
-      `${harness} review main..HEAD${mode}`,
+      `${harness} build ../spec.md${modeArg}${configArg || (savesModels ? ' --use-user-config' : '')}${inline.reviewModel ? ` --review-model ${sh.quote(reviewModel)}` : ''}${inline.secondLook ? ` --second-look ${sh.quote(secondLook)}` : ''}${inline.witness ? ` --witness ${sh.quote(witness.join(','))}` : ''}`,
+      `${harness} review main..HEAD${modeArg}${configArg}`,
     ],
     note: 'Unattended, experimental, and uses your Pi models. A build needs a clean checkout, so commit your changes first.',
   };
 }
 
+// Hosts without configuration flags take the same choices through the environment.
+function withSessionSettings(harness, steps, { mode, config }, shell) {
+  if ((!mode && !config) || ['pi', 'modulator-harness'].includes(harness.id)) return steps;
+  const variables = [['MODULATOR_MODE', mode], ['MODULATOR_USER_CONFIG', config]].filter(([, value]) => value);
+  // Hermes setup always runs in a POSIX shell. Cursor is started separately by the user.
+  const syntax = harness.id === 'hermes' ? 'posix' : shell;
+  const commands = [...steps.commands];
+  if (syntax === 'posix' && harness.id !== 'cursor') {
+    const prefix = variables.map(([name, value]) => `${name}=${SHELLS.posix.quote(value)}`);
+    commands[commands.length - 1] = [...prefix, commands.at(-1)].join(' ');
+    return { ...steps, commands };
+  }
+  const assignments = variables.map(([name, value]) => {
+    if (syntax === 'cmd') return `set "${name}=${value}"`;
+    if (syntax === 'powershell') return `$env:${name} = '${value.replaceAll("'", "''")}'`;
+    return `export ${name}=${SHELLS.posix.quote(value)}`;
+  });
+  const note = `These settings apply to this shell. Start ${harness.name} from it. ${steps.note}`;
+  return { commands: [...assignments, ...commands], note };
+}
+
 export async function cmdInit(flags, io, env = process.env) {
+  const effectiveEnv = flags.config !== undefined ? { ...env, MODULATOR_USER_CONFIG: flags.config } : env;
   const root = resolve(flags.cwd ?? flags.repo ?? process.cwd());
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`Project directory does not exist: ${root}`);
   const configPath = join(root, MODULATOR_DIR_NAME, MODULATOR_CONFIG_FILE);
   if (!isPathInsideDir(configPath, root)) throw new Error(`Refused to write outside the project: ${configPath}`);
 
-  const shell = flags.shell ?? detectShell(env);
+  const shell = flags.shell ?? detectShell(effectiveEnv);
   const sh = SHELLS[shell];
+  const selectedPath = flags.config === undefined ? null : userConfigPath(effectiveEnv);
+  if (selectedPath && (/[\r\n]/.test(selectedPath) || (shell === 'cmd' && /["%!]/.test(selectedPath)))) {
+    throw new Error('Cannot safely print this --config path for the selected shell.');
+  }
   const stacks = detectStacks(root);
   const listed = parseStacks(flags);
   const generated = {
-    schema_version: 'pathguided-modulator-config/v2',
     // A list turns automatic detection off, so it is written only on request.
     ...(listed && { stacks: listed }),
-    ...(flags.mode && { mode: flags.mode }),
   };
   // Every setting has a default, so a project needs this file only to change one.
-  const writesProject = Boolean(listed || flags.mode || flags['write-repo-config'] || flags.force);
+  const writesProject = Boolean(listed || flags['write-repo-config'] || flags.force);
   const check = validateRepoConfig(generated);
   if (!check.ok) throw new Error(`Generated config is invalid: ${check.errors.join('; ')}`);
-  const text = `${JSON.stringify(generated, null, 2)}\n`;
-
-  const exists = Boolean(checkStoreFile(configPath));
-  const unchanged = exists && readFileSync(configPath, 'utf8') === text;
+  const own = loadRepoConfig(root);
+  if (own.ambiguous) throw new Error(own.errors.join('; '));
+  const targetConfigPath = own.exists ? own.source_path : configPath;
+  const text = serializeConfigForPath(targetConfigPath, generated);
+  const exists = Boolean(checkStoreFile(targetConfigPath));
+  const unchanged = exists && readFileSync(targetConfigPath, 'utf8') === text;
   const dryRun = Boolean(flags['dry-run']);
   const found = Object.keys(HARNESSES).map((id) => ({
-    id, name: HARNESSES[id], path: findCommand(id, env) ?? (id === 'cursor' ? findCommand('cursor-agent', env) : null), // The app or its CLI.
+    id, name: HARNESSES[id], path: findCommand(id, effectiveEnv) ?? (id === 'cursor' ? findCommand('cursor-agent', effectiveEnv) : null), // The app or its CLI.
   })).filter(({ path }) => path);
-  const auto = flags.witness === 'auto' ? await chooseWitness({ env, harnesses: found.map(({ id }) => id) }) : null;
+  const auto = flags.witness === 'auto' ? await chooseWitness({ env: effectiveEnv, harnesses: found.map(({ id }) => id) }) : null;
   const settings = userSettings(auto ? { ...flags, witness: auto.model } : flags);
   const witness = settings.witness_models;
-  const own = loadRepoConfig(root);
-  if (!writesProject && !own.ok) throw new Error(`${configPath} is invalid: ${own.errors.join('; ')}`);
+  if (!writesProject && !own.ok) throw new Error(`${targetConfigPath} is invalid: ${own.errors.join('; ')}`);
   const project = writesProject ? generated : own.config ?? {};
   const checkout = checkoutRoot(root);
   const atCheckout = canonicalizeRepoPath(checkout) === canonicalizeRepoPath(root);
-  const checkoutProject = atCheckout ? project : loadRepoConfig(checkout).config ?? {};
-  // Without a mode in the project, the user's own applies.
-  const userMode = loadUserConfig({ checkout, env }).config.mode ?? 'active';
-  const config = { ...project, mode: project.mode ?? userMode };
-  const checkoutConfig = { ...checkoutProject, mode: checkoutProject.mode ?? userMode };
+  const explicitMode = flags.mode ?? 'active';
+  const config = { ...project };
   if (writesProject && exists && !unchanged && !flags.force && !dryRun) {
-    const error = `Refusing to overwrite ${configPath}. Use --dry-run to see the new config or --force to replace it.`;
-    if (flags.json) io.stdout(`${JSON.stringify({ ok: false, status: 'refused', config_path: configPath, error }, null, 2)}\n`);
+    const error = `Refusing to overwrite ${targetConfigPath}. Use --dry-run to see the new config or --force to replace it.`;
+    if (flags.json) io.stdout(`${JSON.stringify({ ok: false, status: 'refused', config_path: targetConfigPath, error }, null, 2)}\n`);
     else io.stderr(`${error}\n`);
     return 1;
   }
   // Before the first write, so that a user config that cannot be changed leaves the project as it was.
-  const userConfig = flags['write-user-config'] ? planUserConfig({ set: settings, root, env }) : null;
+  const userConfig = flags['write-user-config'] ? planUserConfig({ set: settings, root, env: effectiveEnv }) : null;
   const dropped = unchanged || !writesProject ? [] : Object.keys(own.config ?? {}).filter((key) => !Object.hasOwn(generated, key));
   const status = !writesProject ? exists ? 'kept' : 'not_needed' : unchanged ? 'unchanged' : dryRun ? 'preview' : exists ? 'replaced' : 'created';
-  if (status === 'created' || status === 'replaced') writeFileAtomic(configPath, text);
+  if (status === 'created' || status === 'replaced') writeFileAtomic(targetConfigPath, text);
   if (userConfig && !dryRun) saveUserConfig(userConfig);
 
   const reviewModel = flags['review-model'];
   const secondLook = flags['second-look'];
   // What the user config has saved applies without an option.
-  const inline = userConfig ? {} : { reviewModel, secondLook, witness };
+  const inline = {
+    mode: flags.mode, config: selectedPath,
+    ...(!userConfig && { reviewModel, secondLook, witness }),
+  };
   const hasPi = found.some(({ id }) => id === 'pi');
   const reviewsWithoutPi = found.some(({ id }) => ['dsh', 'claude', 'codex'].includes(id));
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
-  const cli = findCommand('modulator', env) ? 'modulator' : `node ${sh.quote(sourcePath('./modulator.mjs'))}`;
-  const harnesses = found.map((harness) => ({
-    ...harness,
-    ...nextSteps(harness.id, {
-      config: ['pi', 'modulator-harness'].includes(harness.id) ? config : checkoutConfig,
-      reviewModel, secondLook, witness, inline, savesModels: Boolean(userConfig), env, sh, shell, cli,
-    }),
-  }));
+  const cli = findCommand('modulator', effectiveEnv) ? 'modulator' : `node ${sh.quote(sourcePath('./modulator.mjs'))}`;
+  const configCli = selectedPath ? `${cli} --config ${sh.quote(selectedPath)}` : cli;
+  const harnesses = found.map((harness) => {
+    const steps = nextSteps(harness.id, {
+      mode: explicitMode,
+      reviewModel, secondLook, witness, inline, savesModels: Boolean(userConfig), env: effectiveEnv, sh, shell, cli: configCli,
+    });
+    return { ...harness, ...withSessionSettings(harness, steps, inline, shell) };
+  });
   const pluginUsers = found.filter(({ id }) => USE_PLUGINS.includes(id)).map(({ name }) => name);
   const plugins = pluginUsers.length ? {
     command: `node ${sh.quote(sourcePath('../../scripts/build-plugin.mjs'))} ${sh.home(PLUGINS)}`, harnesses: pluginUsers,
   } : null;
-  const providers = hasPi ? listPiProviders(env) : [];
+  const providers = hasPi ? listPiProviders(effectiveEnv) : [];
 
   const notes = [];
   if (dropped.length) notes.push(`${dryRun ? 'Replacing the config would remove' : 'Removed'} these settings: ${dropped.join(', ')}.`);
   const missed = stacks.map(({ stack }) => stack)
     .filter((stack) => project.stacks && !project.stacks.includes(stack) && !project.extra_stacks?.includes(stack));
-  if (missed.length) {
-    notes.push(`The project config lists its stacks, which turns automatic detection off, and leaves out ${missed.join(', ')}. Remove "stacks" from ${configPath} to detect them.`);
+    if (missed.length) {
+    notes.push(`The project config lists its stacks, which turns automatic detection off, and leaves out ${missed.join(', ')}. Remove "stacks" from ${targetConfigPath} to detect them.`);
   }
   if (!atCheckout) {
     notes.push(`dsh, Hermes, OpenCode, Kilo Code, Claude Code, Codex, the Antigravity CLI, omp, Cursor, Cline and Strix read the config at the checkout root, ${checkout}.`);
@@ -313,9 +342,9 @@ export async function cmdInit(flags, io, env = process.env) {
     for (const { id, name } of found) {
       if (['opencode', 'kilo', 'codex', 'agy', 'omp', 'cursor', 'cline', 'strix'].includes(id)) notes.push(`${name} has no witness check, so its command leaves the models out.`);
     }
-    if (hasPi) notes.push('modulator-harness reads the user config only with --use-user-config.');
-    notes.push('Witness models saved in the user config also run, and are billed, in dsh and Claude Code builds. "modulator config unset witness_models" removes them.');
-    if (config.mode !== 'active') notes.push(`The witness check does not run in ${config.mode} mode.`);
+    if (hasPi) notes.push('modulator-harness reads the user config with --use-user-config or --config.');
+    notes.push(`Witness models saved in the user config also run, and are billed, in dsh and Claude Code builds. Run ${configCli} config unset witness_models to remove them.`);
+    if (explicitMode !== 'active') notes.push(`The witness check does not run in ${explicitMode} mode.`);
     notes.push('Each witness provider bills its requests and receives the task, your messages, your changes and the files its model reads. The model can run shell commands in a copy of the project, which is not a sandbox.');
   }
   const howToSave = userConfig ? '' : ' The project config cannot store a model. To save it for every build, add --write-user-config.';
@@ -339,13 +368,13 @@ export async function cmdInit(flags, io, env = process.env) {
 
   // Loads the extension from this checkout, so it also works before `pi install`.
   const witnessCommand = witness
-    && `pi -e ${sh.quote(sourcePath('../../extensions/modulator.ts'))} --modulator-role build ${piReviewArgs(inline, sh)}`.trimEnd();
-  const userPath = userConfig?.path ?? userConfigPath(env);
+    && `pi -e ${sh.quote(sourcePath('../../extensions/modulator.ts'))} --modulator-role build ${piArgs(inline, sh)}`.trimEnd();
+  const userPath = userConfig?.path ?? userConfigPath(effectiveEnv);
   const userStatus = userConfig && (dryRun && userConfig.text ? 'preview' : userConfig.status);
 
   if (flags.json) {
     io.stdout(`${JSON.stringify({
-      ok: true, status, dry_run: dryRun, repo_path: root, config_path: configPath, config,
+      ok: true, status, dry_run: dryRun, repo_path: root, config_path: targetConfigPath, config, mode: explicitMode,
       detected_stacks: stacks, shell, plugins, harnesses, pi_providers: providers, review_model: reviewModel ?? null, second_look: secondLook ?? null,
       witness: witness ? { models: witness, command: witnessCommand } : null,
       witness_auto: auto,
@@ -357,14 +386,14 @@ export async function cmdInit(flags, io, env = process.env) {
     return 0;
   }
   const title = {
-    created: `Created ${configPath}`,
-    replaced: `Replaced ${configPath}`,
-    unchanged: `${configPath} is up to date`,
-    kept: `Kept ${configPath} as it is`,
-    not_needed: 'This project needs no config file. To share a mode or a list of stacks with your team, use --mode or --stack.',
-    preview: `Dry run. ${exists ? 'With --force, init would replace' : 'Init would create'} ${configPath}:\n${text.trimEnd()}`,
+    created: `Created ${targetConfigPath}`,
+    replaced: `Replaced ${targetConfigPath}`,
+    unchanged: `${targetConfigPath} is up to date`,
+    kept: `Kept ${targetConfigPath} as it is`,
+    not_needed: 'This project needs no config file. To share a list of stacks with your team, use --stack.',
+    preview: `Dry run. ${exists ? 'With --force, init would replace' : 'Init would create'} ${targetConfigPath}:\n${text.trimEnd()}`,
   }[status];
-  const snippet = JSON.stringify(settings);
+  const snippet = serializeConfigForPath(userPath ?? MODULATOR_CONFIG_FILE, settings).trimEnd();
   const saved = userConfig ? {
     created: [`Created ${userPath} with ${snippet}`],
     updated: [`Updated ${userPath} with ${snippet}`, `  # The previous version is in ${userConfig.backupPath}.`],
@@ -385,12 +414,12 @@ export async function cmdInit(flags, io, env = process.env) {
     title,
     project.stacks ? `Stacks (from the project config): ${project.stacks.join(', ') || 'none'}`
       : `Detected stacks (automatic): ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none yet, so the general rules apply'} — updates as languages are added`,
-    `Mode:   ${config.mode}`,
+    `Mode:   ${explicitMode}`,
     ...(plugins ? ['', `First, build the plugins for ${plugins.harnesses.join(', ')}`, `  ${plugins.command}`,
       '  # Build into a new or empty folder, and keep it: Claude Code and dsh run the plugin from there. The guide of each agent says how to update.'] : []),
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
     ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, kilo, claude, codex, agy, omp, cursor, cline, strix, hermes). Install one, then run init again.']),
-    ...(harnesses.length && config.mode === 'active' ? ['', `Install once. The build command turns the finish checks on for its session. To turn them on in every session, run: ${cli} config set role build`] : []),
+    ...(harnesses.length && explicitMode === 'active' ? ['', `Install once. The build command turns the finish checks on for its session. To turn them on in every session, run: ${configCli} config set role build`] : []),
     ...setup,
     ...(saved.length ? ['', ...saved] : []),
     ...(notes.length ? ['', ...notes.map((note) => `Note: ${note}`)] : []),

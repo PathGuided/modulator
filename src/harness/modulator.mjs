@@ -64,12 +64,12 @@ export async function startModulator({
   role, mode, preset = 'default', cwd, repoPath, stacks, stateDir, scratchDir, workbenchDir = null, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
   fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
   specVerifier: specVerifierOption = null, specVerifierModel = null, behavioralProfiles = undefined,
-  useUserConfig = false, task = '', verifierLimits = null, verifierSearch = undefined,
+  useUserConfig = false, configEnv = process.env, task = '', verifierLimits = null, verifierSearch = undefined,
 }) {
   const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
   if (reviewDepth === 0) {
-    loadBehavioralProfileOverrides(repoPath, process.env, onWarning, {
-      filePath: behavioralProfiles !== undefined ? behavioralProfiles : (useUserConfig ? undefined : null),
+    loadBehavioralProfileOverrides(repoPath, configEnv, onWarning, {
+      setting: behavioralProfiles !== undefined ? behavioralProfiles : (useUserConfig ? undefined : null),
     });
   }
   const registry = createDefaultRegistry();
@@ -111,7 +111,7 @@ export async function startModulator({
     initialAccounting: { reviewPasses: saved?.events.filter(event => event.review_result).length ?? 0 },
   });
   const engine = createEngine({
-    modelProfiles: useUserConfig && !quietBuild ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],
+    modelProfiles: useUserConfig && !quietBuild ? loadModelProfiles('harness', repoPath, registry, configEnv, onWarning) : [],
     ...enginePackOptions(discovered, resolution),
     disabledRules,
     registry,

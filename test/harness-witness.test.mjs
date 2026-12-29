@@ -500,6 +500,21 @@ test('the option comes before the user config, and --review-model keeps the revi
   assert.equal(result.review_model, 'mock/reviewer');
 });
 
+test('harness --config selects both the witness and the internal profile bundle', { skip }, async t => {
+  const repo = setup(t);
+  useWitnessConfig(t, repo, 'env/model');
+  await installModels(t, repo, [{}]);
+  const path = join(repo.outer, 'session.yaml');
+  const missing = join(repo.outer, 'missing.json');
+  writeFileSync(path, `witness_models: [flag/model]\nmodel_profiles:\n  file: ${JSON.stringify(missing)}\n  context: example\n`);
+  const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--config', path], {
+    builder: scripted([write(FIXED_ALL), text('Done.')]),
+  });
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(result.witness.models, ['flag/model']);
+  assert.match(stderr, /invalid or inaccessible model_profiles/);
+});
+
 test('the user config turns the check on with --use-user-config', { skip }, async t => {
   const repo = setup(t);
   await installModels(t, repo, [{}]);

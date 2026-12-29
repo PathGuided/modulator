@@ -94,7 +94,7 @@ export async function runSession({
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
   repairReview = false, saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
   specVerifier = null, behavioralProfiles = undefined,
-  opinions = [], disabledRules = [], useUserConfig = false, verifierSearch = undefined, workbenchDir = null,
+  opinions = [], disabledRules = [], useUserConfig = false, configEnv = process.env, verifierSearch = undefined, workbenchDir = null,
 }) {
   if (saved) ({ task } = saved);
   if (!isPathOutsideCheckout(runDir, cwd)) throw new Error(`Run directory must be outside the checkout: ${runDir}`);
@@ -128,7 +128,7 @@ export async function runSession({
       ? Math.min(maxElapsedMs, parentRemainingMs)
       : parentRemainingMs;
     const result = await runSession({
-      role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, stateDir, spend,
+      role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, configEnv, stateDir, spend,
       startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
       task: [
@@ -147,7 +147,7 @@ export async function runSession({
   const reminderCalls = { ...saved?.reminderCalls };
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview, disabledRules: activeDisabledRules } = await startModulator({
-    role, mode, preset, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig,
+    role, mode, preset, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, configEnv,
     specVerifier, behavioralProfiles,
     stateDir, scratchDir: join(runDir, 'scratch'), workbenchDir, model, sessionId, reviewDepth, reviewRunner, onWarning,
     fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook), task,

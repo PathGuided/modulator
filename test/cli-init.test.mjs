@@ -15,6 +15,7 @@ import { SHELLS, detectShell, findCommand } from '../src/cli/shell.mjs';
 import { chooseWitness, modelFamily } from '../src/cli/witness-auto.mjs';
 import { loadUserConfig } from '../src/config/user-config.mjs';
 import { createRecordStore, loadRepoConfig } from '../src/packs/index.mjs';
+import { parseConfigText, stringifyYaml } from '../src/packs/local-files.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/cli-init.test.mjs
 const CLI = fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url));
@@ -25,9 +26,9 @@ function workspace(t, files = {}) {
   t.after(() => rmSync(outer, { recursive: true, force: true }));
   const ws = { outer, repo: join(outer, 'repo'), home: join(outer, 'home'), bin: join(outer, 'bin'), state: join(outer, 'state') };
   for (const dir of [ws.repo, ws.home, ws.bin]) mkdirSync(dir);
-  ws.config = join(ws.repo, '.modulator', 'config.json');
+  ws.config = join(ws.repo, '.modulator', 'config.yaml');
   const userConfigDir = process.platform === 'win32' ? join(ws.home, 'AppData', 'Roaming') : join(ws.home, '.config');
-  ws.userConfig = join(userConfigDir, 'modulator', 'config.json');
+  ws.userConfig = join(userConfigDir, 'modulator', 'config.yaml');
   ws.write = (path, text) => {
     mkdirSync(dirname(join(outer, path)), { recursive: true });
     writeFileSync(join(outer, path), text);
@@ -58,7 +59,7 @@ function workspace(t, files = {}) {
 
 /** Run the `config set` commands of one harness as a shell would, and return the user config that they wrote. */
 function savedBy(ws, commands) {
-  const file = join(mkdtempSync(join(ws.outer, 'saved-')), 'config.json');
+  const file = join(mkdtempSync(join(ws.outer, 'saved-')), 'config.yaml');
   const env = { HOME: ws.home, PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, MODULATOR_USER_CONFIG: file };
   for (const command of commands.filter(line => line.includes(' config set '))) execFileSync('/bin/sh', ['-c', command], { cwd: ws.repo, env, stdio: 'pipe' });
   return { file, config: loadUserConfig({ checkout: ws.repo, env }).config };
@@ -79,7 +80,7 @@ for (const [name, files, stacks] of [
     assert.equal(ws.run(['init', '--stack', stacks.join(',')]).code, 0);
     const loaded = loadRepoConfig(ws.repo);
     assert.deepEqual(loaded.errors, []);
-    assert.deepEqual(loaded.config, { schema_version: 'pathguided-modulator-config/v2', stacks });
+    assert.deepEqual(loaded.config, { stacks });
     assert.equal(ws.run(['explain', '--json']).json().ok, true);
   });
 }
@@ -92,31 +93,31 @@ test('init --stack none turns detection off', t => {
 
 test('after init, detection still finds a language that is added later', t => {
   const ws = workspace(t, { 'go.mod': 'module example.com/x\n' });
-  assert.equal(ws.run(['init', '--mode', 'active']).code, 0);
+  assert.equal(ws.run(['init', '--write-repo-config']).code, 0);
   ws.write('repo/services/worker/Cargo.toml', '[package]\nname = "worker"\n');
   const { explain } = ws.run(['explain', '--json']).json();
   assert.deepEqual(explain.packs.map(({ detected_from: file }) => file).filter(Boolean).sort(), ['go.mod', 'services/worker/Cargo.toml']);
 
   // A list from an earlier version of init turns detection off, so init names what it leaves out.
-  writeFileSync(ws.config, '{"stacks":["go"]}');
+  writeFileSync(ws.config, 'stacks:\n  - go\n');
   assert.match(ws.run(['init', '--json']).json().notes.join(), /leaves out rust\./);
 });
 
 test('init previews without writing, repeats safely, and replaces a different config only with --force', t => {
   const ws = workspace(t, { 'tsconfig.json': '{}' });
-  const args = ['init', '--stack', 'typescript-node', '--mode', 'active'];
+  const args = ['init', '--stack', 'typescript-node'];
   const preview = ws.run([...args, '--dry-run', '--json']).json();
   assert.equal(preview.status, 'preview');
   assert.equal(existsSync(dirname(ws.config)), false);
 
   assert.equal(ws.run([...args, '--json']).json().status, 'created');
-  assert.deepEqual(JSON.parse(readFileSync(ws.config, 'utf8')), preview.config);
+  assert.deepEqual(parseConfigText(readFileSync(ws.config, 'utf8')), preview.config);
   assert.equal(ws.run([...args, '--json']).json().status, 'unchanged');
 
-  const own = JSON.stringify({ mode: 'silent', disabled_rules: ['batch-calls'] });
+  const own = stringifyYaml({ disabled_rules: ['batch-calls'] });
   writeFileSync(ws.config, own);
   const kept = ws.run(['init', '--json']).json();
-  assert.deepEqual([kept.status, kept.config.mode], ['kept', 'silent']);
+  assert.deepEqual([kept.status, kept.config.disabled_rules], ['kept', ['batch-calls']]);
   const refused = ws.run([...args, '--json']);
   assert.deepEqual([refused.code, refused.json().status], [1, 'refused']);
   assert.equal(ws.run([...args, '--dry-run', '--force']).code, 0);
@@ -126,6 +127,27 @@ test('init previews without writing, repeats safely, and replaces a different co
   assert.equal(forced.status, 'replaced');
   assert.ok(forced.notes.some(note => note.includes('disabled_rules')), 'names the setting it removed');
   assert.deepEqual(loadRepoConfig(ws.repo).config, preview.config);
+});
+
+test('init preserves legacy JSON and refuses competing repository files before any write', t => {
+  const ws = workspace(t, { '.modulator/config.json': '{}' });
+  const legacy = join(ws.repo, '.modulator', 'config.json');
+  const change = ['init', '--force', '--stack', 'go'];
+  assert.equal(ws.run(change).code, 0);
+  const previous = readFileSync(legacy, 'utf8');
+  assert.deepEqual(JSON.parse(previous), { stacks: ['go'] });
+  assert.equal(existsSync(ws.config), false);
+
+  writeFileSync(ws.config, 'stacks: [rust]\n');
+  for (const args of [[...change, '--write-user-config', '--witness', 'self'], ['rule', 'init', '--force']]) {
+    const result = ws.run(args);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /Multiple repository config files/);
+    assert.equal(readFileSync(ws.config, 'utf8'), 'stacks: [rust]\n');
+    assert.equal(readFileSync(legacy, 'utf8'), previous);
+    assert.equal(existsSync(join(ws.repo, '.modulator', 'pack.json')), false);
+    assert.equal(existsSync(ws.userConfig), false);
+  }
 });
 
 test('init rejects invalid flags and writes nothing', async t => {
@@ -150,7 +172,7 @@ test('init does not write through a link that leaves the project', { skip: proce
   const ws = workspace(t);
   symlinkSync(ws.home, join(ws.repo, '.modulator'));
   assert.equal(ws.run(['init', '--force']).code, 1);
-  assert.equal(existsSync(join(ws.home, 'config.json')), false);
+  assert.equal(existsSync(join(ws.home, 'config.yaml')), false);
 });
 
 test('init finds harnesses on PATH without running them', t => {
@@ -265,6 +287,31 @@ test('init routes dsh review and second look independently without Pi', { skip: 
   }
 });
 
+test('init launch commands retain mode and the selected file after saving a witness', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('pi', 'claude', 'modulator-harness');
+  const selected = join(ws.home, "user's settings.yaml");
+  const args = ['init', '--config', selected, '--mode', 'off', '--witness', 'acme/check', '--json'];
+  const { harnesses, witness } = ws.run([...args, '--write-user-config']).json();
+  const commands = id => harnesses.find(h => h.id === id).commands;
+  // Capture arguments at the shell boundary without starting any host.
+  const run = command => execFileSync('/bin/sh', ['-c', command], { cwd: ws.repo, env: { PATH: ws.bin }, encoding: 'utf8' });
+  for (const [host, command, prefix] of [
+    ['pi', commands('pi').at(-1), '--modulator-'],
+    ['pi', witness.command, '--modulator-'],
+    ...commands('modulator-harness').map(command => ['modulator-harness', command, '--']),
+  ]) {
+    ws.write(`bin/${host}`, '#!/bin/sh\nprintf "%s\\n" "$@"\n');
+    const argv = run(command).trim().split('\n');
+    assert.equal(argv[argv.indexOf(`${prefix}mode`) + 1], 'off');
+    assert.equal(argv[argv.indexOf(`${prefix}config`) + 1], selected);
+  }
+  ws.write('bin/claude', '#!/bin/sh\nprintf "%s\\n" "$MODULATOR_MODE" "$MODULATOR_USER_CONFIG"\n');
+  assert.equal(run(commands('claude').at(-1)), `off\n${selected}\n`);
+  assert.deepEqual(parseConfigText(readFileSync(selected, 'utf8')), { witness_models: ['acme/check'] });
+  assert.equal(existsSync(ws.userConfig), false);
+});
+
 test('init passes the chosen review model, second look and mode to the commands, never to the config', t => {
   const ws = workspace(t);
   ws.install('pi');
@@ -273,11 +320,12 @@ test('init passes the chosen review model, second look and mode to the commands,
     ['--second-look', 'acme/extra:high'],
     ['--review-model', 'acme/review', '--second-look', 'acme/extra:high'],
   ]) {
-    const { harnesses, config } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', ...args]).json();
+    const { harnesses, config, mode } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', ...args]).json();
     const [pi, harness] = harnesses;
-    assert.equal(pi.commands.at(-1), ['pi', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
+    assert.equal(pi.commands.at(-1), ['pi', '--modulator-mode', 'silent', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
     assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
-    assert.deepEqual(Object.keys(config), ['schema_version', 'mode']);
+    assert.equal(mode, 'silent');
+    assert.deepEqual(config, {});
   }
 });
 
@@ -286,19 +334,20 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
   const ws = workspace(t);
   ws.install('pi', 'dsh', 'claude');
   for (const [value, models] of [['acme/one:high', ['acme/one:high']], ['acme/one, other/two', ['acme/one', 'other/two']]]) {
-    const result = ws.run(['init', '--json', '--mode', 'active', '--witness', value]).json();
+    const result = ws.run(['init', '--json', '--write-repo-config', '--witness', value]).json();
     const flag = `--modulator-witness ${models.join(',')}`;
     assert.equal(result.harnesses[0].commands.at(-1), `pi ${flag}`);
     const [, extension] = /^pi -e '?(.+?)'? --modulator-role/.exec(result.witness.command);
     assert.ok(existsSync(extension) && result.witness.command.endsWith(` --modulator-role build ${flag}`), result.witness.command);
-    assert.deepEqual(Object.keys(JSON.parse(readFileSync(ws.config, 'utf8'))), ['schema_version', 'mode']);
+    assert.deepEqual(parseConfigText(readFileSync(ws.config, 'utf8')), {});
 
     const { path, status, settings } = result.user_config;
     assert.deepEqual([path, status, existsSync(path)], [ws.userConfig, 'not_written', false]);
-    ws.write('pasted.json', JSON.stringify(settings));
-    const loaded = loadUserConfig({ checkout: ws.repo, env: { MODULATOR_USER_CONFIG: join(ws.outer, 'pasted.json') } });
+    const snippet = stringifyYaml(settings).trimEnd();
+    ws.write('pasted.yaml', stringifyYaml(settings));
+    const loaded = loadUserConfig({ checkout: ws.repo, env: { MODULATOR_USER_CONFIG: join(ws.outer, 'pasted.yaml') } });
     assert.deepEqual([loaded.config, loaded.warnings], [{ witness_models: models }, []]);
-    assert.ok(ws.run(['init', '--witness', value]).stdout.includes(JSON.stringify(settings)), 'the text output has the setting to paste');
+    assert.ok(ws.run(['init', '--witness', value]).stdout.includes(snippet), 'the text output has the setting to paste');
   }
 });
 
@@ -344,7 +393,7 @@ test('init --witness self runs in each harness without a second model', t => {
   assert.doesNotMatch(dsh.note, /witness_host/);
   assert.equal(auto, null);
   const saved = init('--write-user-config', '--opinions', 'test-first,minimal-changes');
-  assert.deepEqual(JSON.parse(readFileSync(saved.user_config.path, 'utf8')), { witness_models: ['self:high'], opinions: ['test-first', 'minimal-changes'] });
+  assert.deepEqual(parseConfigText(readFileSync(saved.user_config.path, 'utf8')), { witness_models: ['self:high'], opinions: ['test-first', 'minimal-changes'] });
   assert.doesNotMatch(saved.harnesses.flatMap(({ commands }) => commands).join(), /config set/, 'saved settings need no command');
   assert.match(ws.run(['init', '--witness', 'self']).stdout, /a new session of the build's own model tries to break/);
 });
@@ -456,7 +505,7 @@ test('init --witness auto saves and explains the choice, and never shows a crede
     assert.ok(!`${result.stdout}${result.stderr}`.includes(SECRET));
     return result;
   };
-  const saved = join(ws.home, '.config', 'modulator', 'config.json');
+  const saved = join(ws.home, '.config', 'modulator', 'config.yaml');
   // A credential in the place of a name must not be shown or saved either.
   configurePi(ws, {
     auth: { anthropic: key, deepseek: key, [SECRET]: key }, settings: pi('deepseek', 'deepseek-flash'),
@@ -467,7 +516,7 @@ test('init --witness auto saves and explains the choice, and never shows a crede
   const { model, fallback, family, build_model: build, build_family: buildFamily, reason } = chosen.witness_auto;
   assert.deepEqual([model, fallback, family, build, buildFamily], ['anthropic/claude-sonnet-5-5', false, 'Claude', 'deepseek/deepseek-flash', 'DeepSeek']);
   assert.match(reason, /Claude model, and builds use DeepSeek/);
-  assert.equal(readFileSync(saved, 'utf8'), '{\n  "witness_models": [\n    "anthropic/claude-sonnet-5-5"\n  ]\n}\n');
+  assert.equal(readFileSync(saved, 'utf8'), 'witness_models:\n  - anthropic/claude-sonnet-5-5\n');
   assert.match(init().stdout, /--witness auto chose anthropic\/claude-sonnet-5-5\. It is a Claude model/);
 
   configurePi(ws, { auth: { deepseek: key }, settings: pi('deepseek', 'deepseek-flash') });
@@ -505,14 +554,14 @@ test('init --write-user-config saves the models where Pi reads them and keeps ot
   assert.equal(init('--witness', 'acme/one').status, 'created');
   assert.equal(init('--witness', 'acme/one').status, 'unchanged');
 
-  const before = '\uFEFF{\r\n  "second_look_model": "acme/look", "mode": "silent", "mine": {"a":1}, "witness_models": ["acme/one"]\r\n}\r\n';
+  const before = '\uFEFFsecond_look_model: acme/look\r\nmine:\r\n  a: 1\r\nwitness_models:\r\n  - acme/one\r\n';
   writeFileSync(path, before);
   assert.equal(init('--witness', 'acme/two', '--dry-run').status, 'preview');
   assert.equal(readFileSync(path, 'utf8'), before);
   const updated = init('--witness', 'acme/two,other/three', '--review-model', 'acme/review');
   assert.deepEqual([updated.status, readFileSync(updated.backup_path, 'utf8')], ['updated', before]);
-  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {
-    second_look_model: 'acme/look', mode: 'silent', mine: { a: 1 }, witness_models: ['acme/two', 'other/three'], review_model: 'acme/review',
+  assert.deepEqual(parseConfigText(readFileSync(path, 'utf8')), {
+    second_look_model: 'acme/look', mine: { a: 1 }, witness_models: ['acme/two', 'other/three'], review_model: 'acme/review',
   });
 });
 
@@ -527,30 +576,30 @@ test('init --write-user-config follows MODULATOR_USER_CONFIG and refuses a file 
   };
   execFileSync('git', ['init', '-q', ws.repo]);
   symlinkSync(ws.home, join(ws.repo, 'link'));
-  refuses(join(ws.repo, 'mine.json'), /inside the project/);
-  refuses(join(ws.repo, 'link', 'mine.json'), /inside the project/);
+  refuses(join(ws.repo, 'mine.yaml'), /inside the project/);
+  refuses(join(ws.repo, 'link', 'mine.yaml'), /inside the project/);
   refuses('', /MODULATOR_USER_CONFIG is empty/);
-  ws.write('home/broken.json', `{"key": ${SECRET}`);
-  refuses(join(ws.home, 'broken.json'), /not valid JSON/);
-  assert.ok(!init(join(ws.home, 'broken.json')).stderr.includes(SECRET));
-  ws.write('home/list.json', '[]');
-  refuses(join(ws.home, 'list.json'), /not a JSON object/);
-  symlinkSync(join(ws.home, 'list.json'), join(ws.home, 'linked.json'));
-  refuses(join(ws.home, 'linked.json'), /symlinks/);
+  ws.write('home/broken.yaml', `{"key": ${SECRET}`);
+  refuses(join(ws.home, 'broken.yaml'), /not valid YAML/);
+  assert.ok(!init(join(ws.home, 'broken.yaml')).stderr.includes(SECRET));
+  ws.write('home/list.yaml', '[]');
+  refuses(join(ws.home, 'list.yaml'), /not a YAML mapping/);
+  symlinkSync(join(ws.home, 'list.yaml'), join(ws.home, 'linked.yaml'));
+  refuses(join(ws.home, 'linked.yaml'), /symlinks/);
 
-  const own = join(ws.home, 'own.json');
+  const own = join(ws.home, 'own.yaml');
   assert.equal(init(own).code, 0);
-  assert.deepEqual(JSON.parse(readFileSync(own, 'utf8')), { witness_models: ['acme/one'] });
+  assert.deepEqual(parseConfigText(readFileSync(own, 'utf8')), { witness_models: ['acme/one'] });
   assert.equal(existsSync(join(ws.home, '.config')), false);
 });
 
 test('init --witness keeps the config of a project that is already set up, unless it is told to change it', t => {
-  const own = JSON.stringify({ schema_version: 'pathguided-modulator-config/v2', mode: 'silent', disabled_rules: ['batch-calls'] });
-  const ws = workspace(t, { '.modulator/config.json': own });
+  const own = stringifyYaml({ disabled_rules: ['batch-calls'] });
+  const ws = workspace(t, { '.modulator/config.yaml': own });
   const init = (...args) => ws.run(['init', '--json', '--witness', 'acme/one', ...args]).json();
   const kept = init('--write-user-config');
-  assert.deepEqual([kept.status, kept.config.mode, kept.user_config.status], ['kept', 'silent', 'created']);
-  assert.equal(init('--mode', 'active').status, 'refused');
+  assert.deepEqual([kept.status, kept.config.disabled_rules, kept.user_config.status], ['kept', ['batch-calls'], 'created']);
+  assert.equal(init('--stack', 'go').status, 'refused');
   assert.equal(readFileSync(ws.config, 'utf8'), own);
   assert.equal(init('--force').status, 'replaced');
 });

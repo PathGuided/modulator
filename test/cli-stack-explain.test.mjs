@@ -185,12 +185,13 @@ test('an existing type escape is insufficient evidence of a new edit', async t =
 
 test('explain reports where settings come from and which built-in guards run', async t => {
   const { write, invoke, useConfig } = fixture(t);
-  write('.modulator/config.json', { mode: 'silent', disabled_rules: ['hub-topology'] });
-  useConfig({ mode: 'off', opinions: ['test-first'], disabled_rules: ['fisheye-read'], review_model: 'acme/one' });
+  write('.modulator/config.yaml', 'disabled_rules:\n  - hub-topology\n');
+  useConfig({ role: 'build', opinions: ['test-first'], disabled_rules: ['fisheye-read'], review_model: 'acme/one' });
   const explain = async (...args) => JSON.parse((await invoke('--json', ...args)).stdout);
   const { settings, guards } = await explain();
-  assert.deepEqual([settings.mode, settings.sources.mode, settings.opinions, settings.models.review],
-    ['silent', '.modulator/config.json', ['test-first'], 'acme/one']);
+  assert.deepEqual([settings.role, settings.opinions, settings.models.review],
+    ['build', ['test-first'], 'acme/one']);
+  assert.equal(settings.sources.role, settings.user_config_path);
   assert.equal(settings.sources.opinions, settings.user_config_path);
   const states = (list) => Object.fromEntries(list.map(({ id, enabled }) => [id, enabled]));
   const pi = states(guards);

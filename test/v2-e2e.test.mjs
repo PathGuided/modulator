@@ -991,7 +991,8 @@ test('intake authors probes with the first user prompt before Pi records it', as
   ];
   const run = await runV2PiSession({
     workspace, provider: 'fixture', modelId: 'builder',
-    config: { role: 'build', preset: 'quiet', spec_verifier: 'intake' },
+    config: { role: 'build' },
+    extensionOptions: { preset: 'quiet', specVerifier: 'intake' },
     env: { PI_MODULATOR_AB_STAGE: 'build' },
     prompts: [task],
     responses: Array(3).fill(ctx => {
@@ -1014,7 +1015,7 @@ test('the quiet preset follows Pi role switches without starting a review or sen
   t.after(workspace.cleanup);
   let reviews = 0;
   const run = await runV2PiSession({
-    workspace, config: { preset: 'quiet' },
+    workspace,
     prompts: ['/modulator build', 'Update README', '/modulator chat', '/skill:modulator-build Update README again',
       '/modulator review', 'Review the edits'],
     responses: [...['First', 'Second'].flatMap(content => [
@@ -1022,6 +1023,7 @@ test('the quiet preset follows Pi role switches without starting a review or sen
       callTools(['modulator_complete_build', { summary: 'Updated README' }]),
     ]), () => piAi.fauxAssistantMessage('Reviewed.')],
     extensionOptions: {
+      preset: 'quiet',
       reviewRunner() {
         reviews++;
         return { verdict: 'pass', findings: [] };
@@ -1050,7 +1052,7 @@ test('a quiet study keeps the first build patch across a stack reload without ca
   let reviews = 0;
   const run = await runV2PiSession({
     workspace,
-    config: { role: 'build', preset: 'quiet' },
+    config: { role: 'build' },
     env: { PI_MODULATOR_AB_STAGE: 'build' },
     prompts: ['Update README', '/modulator stack elixir', 'Update README again'],
     responses: ['First', 'Second'].flatMap(content => [
@@ -1058,6 +1060,7 @@ test('a quiet study keeps the first build patch across a stack reload without ca
       callTools(['modulator_complete_build', { summary: 'Updated README' }]),
     ]),
     extensionOptions: {
+      preset: 'quiet',
       reviewRunner() {
         reviews += 1;
         return { verdict: 'pass', findings: [] };
@@ -4361,4 +4364,39 @@ test('Pi before_provider_request strips strict tool mode for Muse Ember in activ
   });
   const dsOut = await deepseek.session.extensionRunner.emitBeforeProviderRequest(samplePayload());
   assert.equal(dsOut.tools[0].function.strict, true);
+});
+
+// node --test --test-name-pattern='Pi --modulator-config loads YAML' test/v2-e2e.test.mjs
+test('Pi --modulator-config loads YAML user settings and inline behavioral_profiles', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const yamlPath = join(workspace.outer, 'custom-config.yaml');
+  writeFileSync(
+    yamlPath,
+    [
+      'role: build',
+      'notices: false',
+      'disabled_rules:',
+      '  - meta-strip-strict-tool-mode',
+      'behavioral_profiles:',
+      '  - id: custom-novel',
+      '    pattern: novel-*',
+      '    traits:',
+      '      buildTempo: marathoner',
+      '',
+    ].join('\n'),
+  );
+  const run = await runV2PiSession({
+    workspace,
+    provider: 'openrouter-meta',
+    modelId: 'meta/muse-ember-1.1',
+    flags: { 'modulator-config': yamlPath },
+    prompts: [],
+  });
+  assert.equal(run.uiNotices.length, 0);
+  const out = await run.session.extensionRunner.emitBeforeProviderRequest({
+    model: 'meta/muse-ember-1.1',
+    tools: [{ type: 'function', function: { name: 'write', parameters: { type: 'object' }, strict: true } }],
+  });
+  assert.equal(out.tools[0].function.strict, true);
 });
