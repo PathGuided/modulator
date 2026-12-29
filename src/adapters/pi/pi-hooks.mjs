@@ -88,6 +88,10 @@ import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './
 import { buildGrayAsyncToctouNote } from './gray-toctou-guard.mjs';
 import { buildReturnShapeConsumerNote } from './return-shape-guard.mjs';
 import { buildZeroHitSearchFallbackNote, extractZeroHitSearchQuery } from './zero-hit-search-fallback.mjs';
+import { buildOchiaiFailingTestNote } from './ochiai-test-triage.mjs';
+import { buildTimeoutLivenessNote } from './timeout-liveness-triage.mjs';
+import { buildCharnovOscillationSnapshot } from './charnov-oscillation-reset.mjs';
+import { buildCrossClauseReuseNote } from './cross-clause-reuse-check.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -655,6 +659,7 @@ export function createPiHookController({
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
   const observedPassingCommandsSinceLastEdit = new Set();
+  const allSessionEditedPaths = new Set();
   let hasEditedFile = false;
   // Failing test commands observed in this build, checked at finish for deleted ephemeral scratch files.
   const observedFailedTestCommands = new Map();
@@ -1753,6 +1758,7 @@ export function createPiHookController({
     if (tail !== null || directEdit) {
       hasEditedFile = true;
       observedPassingCommandsSinceLastEdit.clear();
+      if (directEdit && pathVal) allSessionEditedPaths.add(pathVal);
     }
     if (shellPassed) {
       for (const cmd of new Set([rawCommand, checked.command])) {
@@ -1827,25 +1833,71 @@ export function createPiHookController({
               const regPart = a.regressed.length > 0 ? ` [REGRESSED: ${a.regressed.join(', ')}]` : '';
               return `- Attempt ${a.attempt} (files: ${a.files.join(', ')}): FAIL ${failPart}${regPart}`;
             });
+            const charnovBlock = guardOn('charnov-oscillation-reset')
+              ? buildCharnovOscillationSnapshot(sessionCwd)
+              : '';
             allNotes.push(
               [
                 'Stuck-repair tabu ledger (do not repeat falsified attempts or re-break passing checks):',
                 ...rows,
+                ...(charnovBlock ? [charnovBlock] : []),
                 'Stop patching incrementally around your previous hypothesis. Re-read the relevant specification clauses directly, check what invariant all failing and previously passing tests must satisfy together, and try a genuinely different fix.',
               ].join('\n'),
             );
           }
         }
         if (testRuns.length > 0 || inlineVerifyFailure) editedFilesSinceLastVerify.clear();
-        for (const tr of testRuns) {
-          if (Array.isArray(tr.passed_cases)) {
-            for (const c of tr.passed_cases) {
-              const key = testCaseName(c);
-              if (key && passedCaseHistory.size < 500) passedCaseHistory.add(key);
-            }
+      }
+    }
+
+    if (
+      role === 'build' &&
+      currentMode === 'active' &&
+      toolName === 'bash' &&
+      !cancelled &&
+      !timedOut
+    ) {
+      const testRuns = Array.isArray(observations.test_runs) ? observations.test_runs : [];
+      if (isError && rawText) {
+        addGuardNote(allNotes, 'ochiai-failing-test-triage', () =>
+          buildOchiaiFailingTestNote({
+            cwd: sessionCwd,
+            rawText,
+            passedCaseHistory,
+          }),
+        );
+      } else if (!isError && testRuns.some((tr) => tr.passed === true) && allSessionEditedPaths.size > 0) {
+        addGuardNote(allNotes, 'cross-clause-reuse-check', () =>
+          buildCrossClauseReuseNote({
+            cwd: sessionCwd,
+            editedSources: [...allSessionEditedPaths],
+          }),
+        );
+      }
+      for (const tr of testRuns) {
+        if (Array.isArray(tr.passed_cases)) {
+          for (const c of tr.passed_cases) {
+            const key = testCaseName(c);
+            if (key && passedCaseHistory.size < 500) passedCaseHistory.add(key);
           }
         }
       }
+    }
+
+    if (
+      role === 'build' &&
+      currentMode === 'active' &&
+      SHELL_TOOLS.has(toolName) &&
+      timedOut &&
+      !cancelled
+    ) {
+      addGuardNote(allNotes, 'timeout-liveness-triage', () =>
+        buildTimeoutLivenessNote({
+          cwd: sessionCwd,
+          command: checked.command ?? commandVal ?? '',
+          rawText,
+        }),
+      );
     }
 
     if (

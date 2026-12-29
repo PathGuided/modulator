@@ -18,7 +18,9 @@ import {
   SCHEMA_VERSIONS,
   validateAdapterCapabilities,
 } from '../../contracts/index.mjs';
+import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 import { countLines } from '../../detectors/helpers.mjs';
+import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import {
   formatReviewFindingsForBuilder,
   runIsolatedReview,
@@ -1056,18 +1058,32 @@ export function createPiAdapter(options = {}) {
           sessionState.reviewPasses += 1;
         }
 
+        const faganActive = isGuardEnabled('fagan-grounded-review', {
+          model: event.model ?? null,
+          disabledRules: options.disabledRules ?? [],
+        });
+        const grounded = faganActive
+          ? filterGroundedReviewResult(reviewRes.review_result, { cwd })
+          : { reviewResult: reviewRes.review_result, droppedCount: 0, convertedToPass: false };
+        const effectiveReviewResult = grounded.reviewResult;
+
         const hasBlockingFindings =
-          reviewRes.review_result?.verdict === 'needs-fix' ||
-          (Array.isArray(reviewRes.review_result?.findings) &&
-            reviewRes.review_result.findings.some((f) => f.severity === 'blocking'));
+          effectiveReviewResult?.verdict === 'needs-fix' ||
+          (Array.isArray(effectiveReviewResult?.findings) &&
+            effectiveReviewResult.findings.some((f) => f.severity === 'blocking'));
 
         ctx.reviewOutcome = {
           ...reviewRes,
+          review_result: effectiveReviewResult,
+          ...(grounded.droppedCount > 0 ? { dropped_ungrounded_findings: grounded.droppedCount } : {}),
           needsRepair:
             !reviewRes.ok ||
-            reviewRes.review_result?.verdict !== 'pass' ||
+            effectiveReviewResult?.verdict !== 'pass' ||
             hasBlockingFindings,
-          repairPrompt: formatReviewFindingsForBuilder(reviewRes.review_result, { cwd }),
+          repairPrompt: formatReviewFindingsForBuilder(effectiveReviewResult, {
+            cwd,
+            omitSuggestedCorrection: faganActive,
+          }),
         };
 
         if (reviewRes.delivered) {

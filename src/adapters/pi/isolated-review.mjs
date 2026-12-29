@@ -465,7 +465,7 @@ function clipDiskAnchor(text, room, { relPath, start, end, centerLine, body }) {
 }
 
 /** Every finding with its number, and what the reviewer gave to reproduce and correct it. */
-function describeFindingsInFull(findings, cwd = null) {
+function describeFindingsInFull(findings, cwd = null, { omitSuggestedCorrection = false } = {}) {
   const texts = findings.map(f => {
     const anchor = readDiskAnchor(cwd, f.path, f.line);
     const parts = [
@@ -473,7 +473,7 @@ function describeFindingsInFull(findings, cwd = null) {
       ...[
         ['Evidence', f.evidence],
         ['Harm', f.harm],
-        ['Suggested correction', f.correction],
+        ...(omitSuggestedCorrection ? [] : [['Suggested correction', f.correction]]),
         ['Detail', f.detail],
       ]
         .filter(([, text]) => text)
@@ -640,7 +640,7 @@ export function citesSource(root, evidence, { maxDrift = DEFAULT_CITE_SNAP_DRIFT
  * Build a concise repair prompt from a structured `review_result` for returning
  * findings to the builder session.
  */
-export function formatReviewFindingsForBuilder(reviewResult, { cwd = null } = {}) {
+export function formatReviewFindingsForBuilder(reviewResult, { cwd = null, omitSuggestedCorrection = false } = {}) {
   if (!reviewResult) return '';
   if (reviewResult.verdict === 'pass') return '';
   const lines = [];
@@ -648,7 +648,7 @@ export function formatReviewFindingsForBuilder(reviewResult, { cwd = null } = {}
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
-    lines.push(...describeFindingsInFull(listFindings(reviewResult), cwd));
+    lines.push(...describeFindingsInFull(listFindings(reviewResult), cwd, { omitSuggestedCorrection }));
     if (reviewResult.summary && reviewResult.findings?.length) {
       lines.push(`Summary: ${clipText(oneLine(reviewResult.summary), MAX_SUMMARY_CHARS)}`);
     }

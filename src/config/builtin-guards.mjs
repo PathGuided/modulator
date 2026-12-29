@@ -69,6 +69,32 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('zero-hit-search-fallback', 'Suggest top IDF morphological exported symbols when a grep lookup returns zero hits', HOOK_HOSTS, {
     traits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
   }),
+  // Phase 2 promotion: Ochiai diff-hunk failing-test attribution (advanced on both marathoner families DeepSeek + HY4.1 Flash).
+  guard('ochiai-failing-test-triage', 'Attribute multi-test failures and new regressions to intersecting modified diff hunks', HOOK_HOSTS, {
+    traits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
+  }),
+  // Phase 2 promotion: Timeout in-flight span & modified liveness-hunk triage (advanced 18/30 -> 24/30 on DeepSeek + HY4.1 Flash).
+  guard('timeout-liveness-triage', 'Identify the hung test span and modified loop/promise/timer hunks after a command timeout', HOOK_HOSTS, {
+    traits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
+  }),
+  // Phase 2 promotion: Charnov clean worktree fact projection on stuck oscillation cycles (advanced 35/40 -> 39/40 on local_oscillator HY4.1 Flash).
+  guard('charnov-oscillation-reset', 'Project clean worktree diff facts alongside the tabu ledger to break local repair oscillation', HOOK_HOSTS, {
+    traits: { fixationMode: ['local_oscillator'] },
+  }),
+  // Phase 2 promotion: Cross-clause stateful instance-reuse pre-closeout check for happy_path_prolific + literal_compartmentalizer sprinters.
+  guard('cross-clause-reuse-check', 'Remind prolific happy-path testers to verify reused-instance state reset after errors', HOOK_HOSTS, {
+    traits: {
+      specInterpretation: ['literal_compartmentalizer'],
+      selfTestDiscipline: ['happy_path_prolific'],
+    },
+  }),
+  // Phase 2 promotion: Fagan disk-grounded review filtering & suggestion de-anchoring (advanced on deferential sprinter Mistral; retired on marathoner DeepSeek).
+  guard('fagan-grounded-review', 'Drop contradicted phantom prose review findings and strip untested code prescriptions on deferential sprinters', ['pi', 'harness'], {
+    traits: {
+      feedbackStance: ['deferential'],
+      buildTempo: ['sprinter'],
+    },
+  }),
   familyGuard('hoare-shared-guard', 'hoare_shared_mutable_guard', 'Show edits that change an object shared between calls'),
   familyGuard('gray-async-toctou-guard', 'gray_async_toctou_guard', 'Show a check and a write with an unlocked wait between them'),
   familyGuard('stuck-repair-tabu-ledger', 'stuck_repair_tabu_ledger', 'List the failed attempts of a repair that goes in circles', {
