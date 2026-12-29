@@ -1,0 +1,87 @@
+{
+  "planHash": "99a62750a5350e1279c91106910bf77a2b018e2c8676dbb76f8b5c40e433d749",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "narrow-prior-first-followup",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.047676392000000005,
+      "elapsedMs": 402835
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prior-below-spec-followup",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.04675214999999999,
+      "elapsedMs": 386102
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fresh-blind-final-audit",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.057124527999999994,
+      "elapsedMs": 480711
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "narrow-prior-first-followup": {
+        "passes": 10,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.047676392000000005,
+        "perPass": 0.004767639200000001,
+        "meanElapsedMs": 40283.5
+      },
+      "prior-below-spec-followup": {
+        "passes": 10,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.04675214999999999,
+        "perPass": 0.004675214999999999,
+        "meanElapsedMs": 38610.2
+      },
+      "fresh-blind-final-audit": {
+        "passes": 10,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.057124527999999994,
+        "perPass": 0.005712452799999999,
+        "meanElapsedMs": 48071.1
+      },
+      "contrasts": {
+        "prior-below-spec-followup": {
+          "gains": 0,
+          "losses": 0,
+          "netGains": 0,
+          "extraUsdPerAttempt": -0.00009242420000000126,
+          "extraMeanMs": -1673.300000000003
+        },
+        "fresh-blind-final-audit": {
+          "gains": 0,
+          "losses": 0,
+          "netGains": 0,
+          "extraUsdPerAttempt": 0.0009448135999999989,
+          "extraMeanMs": 7787.5999999999985
+        }
+      },
+      "primaryGains": 0,
+      "primaryLosses": 0,
+      "primaryNetGains": 0,
+      "extraUsdPerAttempt": 0.0009448135999999989,
+      "extraMeanMs": 7787.5999999999985,
+      "decision": "hold",
+      "finding": "Passes: 10/10 [contra 10/10, breadth 10/10] (narrow-prior-first-followup), 10/10 [contra 10/10, breadth 10/10] (prior-below-spec-followup), 10/10 [contra 10/10, breadth 10/10] (fresh-blind-final-audit). Primary (fresh-blind-final-audit vs narrow-prior-first-followup): +0/-0 (net +0), +$0.0009/attempt, +7.8s/attempt.",
+      "next": "Hold or inspect factor-level complementarity across `late-spec-recall`, `independent-followup-review`, and `certification-semantic-audit`."
+    }
+  },
+  "finding": "meta/muse-ember-1.1: Passes: 10/10 [contra 10/10, breadth 10/10] (narrow-prior-first-followup), 10/10 [contra 10/10, breadth 10/10] (prior-below-spec-followup), 10/10 [contra 10/10, breadth 10/10] (fresh-blind-final-audit). Primary (fresh-blind-final-audit vs narrow-prior-first-followup): +0/-0 (net +0), +$0.0009/attempt, +7.8s/attempt.",
+  "next": "Inspect individual factor effects and refine thresholds if needed."
+}

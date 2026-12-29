@@ -1,0 +1,49 @@
+{
+  "id": "deepseek-spec-recall-and-independent-review",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Prospective Memory Retrieval & De-anchored Multi-Pass Verification (Einstein & McDaniel 2005 Prospective Memory Cues; Baddeley 2000 Episodic Buffer Refresh; Tversky & Kahneman 1974 Anchoring; IEEE Std 1012 IV&V)",
+  "mechanism": "2x2 end-to-end Build + Multi-Pass Isolated Review & Repair factorial on official `deepseek/deepseek-flash` crossing Factor A (`late-spec-recall`: tracks external `eval/spec.md` reads across mid-build context compaction, firing a 1-shot post-green `[late-spec-recall]` clause-by-clause diff audit prompt and 1-shot pre-finish hold before Review-1) with Factor B (`independent-followup-review`: Stage-1 `<task>`-before-`priorFindings` derivation + reserved unverified-path breadth + Stage-2 specification-contradicting repair detection on Review-2).",
+  "hypothesis": "Across 17/17 DeepSeek holdout traces in `run-2026-12-29-2`, DeepSeek read `/run/eval/spec.md` on Turn 1-2 and never re-read it later (`0/17`, vs Opus `7/9`). Combining late specification retrieval (`late-spec-recall`) with independent follow-up review reasoning (`independent-followup-review`) across external-spec builds with mid-build context compaction and 2-pass isolated self-review will yield >= +2 net task gains with <= 1 regression over `control-modulator-loop`.",
+  "trigger": "Factor A triggers after mid-build context compaction / staleness on the first passing test run after production edits (plus a 1-shot pre-finish hold before Review-1 if `eval/spec.md` remains unread). Factor B triggers on isolated Review-2 whenever Review-1 emitted `needs-fix` and Repair-1 completed.",
+  "arms": {
+    "control-modulator-loop": "Baseline end-to-end build from clean HEAD + external `eval/spec.md` with mid-build context compaction, Isolated Review-1 (`REVIEW_AUDIT_GUIDE`), Repair-1, Legacy Narrow Prior-First Review-2 (`LEGACY_FOLLOW_UP_AUDIT_GUIDE`, `priorFindings` above `<task>`), and Repair-2.",
+    "late-spec-recall": "Adds runtime `createLateSpecRecallTracker` (`[late-spec-recall]` post-green prompt + 1-shot pre-finish hold before Review-1 when `eval/spec.md` has not been re-read since compaction/early exploration), with Legacy Narrow Prior-First Review-2.",
+    "independent-followup-review": "Baseline build without `late-spec-recall`, paired with Two-Stage Specification-First + Reserved-Breadth Review-2 (`FOLLOW_UP_AUDIT_GUIDE`, `<task>` above `priorFindings`) and Repair-2.",
+    "recall-plus-independent-review": "Full 2x2 combination: `late-spec-recall` during build/pre-finish plus `independent-followup-review` during follow-up review."
+  },
+  "primary": [
+    "control-modulator-loop",
+    "recall-plus-independent-review"
+  ],
+  "tasks": [
+    "route-policy-budget-explainer",
+    "ast-global-scope-analyzer",
+    "checkout-voucher-ledger-audit",
+    "tenant-seat-quota-journal",
+    "rfc6901-pointer-patch-planner",
+    "oid-revision-peel-inspector",
+    "csv-redaction-audit-stream",
+    "graphql-selection-migration-report",
+    "cli-frame-transaction-help",
+    "abortable-tx-pool-telemetry"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122982,
+  "settings": "Pinned direct official DeepSeek API (`https://api.deepseek.com/chat/completions`, wireModel=`deepseek-flash`, pin=`deepseek/official`, provider=`DeepSeek`, `reasoning_effort: \"high\"`, `temperature: 0.2`, `max_tokens: 16384`, `reasoning_content` preserved across tool turns), <=34 build turns + up to 2 isolated review passes (<=14 turns each) and 2 repair rounds (<=18 turns each) over 10-file Node.js v24 ESM git repositories with out-of-checkout `eval/spec.md` and deterministic post-first-edit early-read compaction.",
+  "budgetUsd": 5.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.08,
+    "maxExtraMeanMs": 180000
+  },
+  "source": "Direct empirical test of the three DeepSeek optimization mechanisms identified from `run-2026-12-29-2` traces: late specification retrieval (`0/17` DeepSeek vs `7/9` Opus), independent follow-up review reasoning, and reserved final-review breadth.",
+  "outcome": "100% pass on protected baseline integrity, native `node --test`, happy-path smoke probe, and full 8-clause multi-subsystem specification oracle.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.08, and extraMeanMs <= 180000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "40 paired end-to-end build + 2-pass review episodes (10 tasks x 4 arms) on official `deepseek/deepseek-flash`."
+}

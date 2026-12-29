@@ -103,6 +103,7 @@ import {
   buildWorkbenchFalsificationNote,
   provisionWorkbenchDir,
 } from './workbench-falsifier.mjs';
+import { createLateSpecRecallTracker } from './late-spec-recall.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -571,6 +572,8 @@ export function createPiHookController({
   witness = null,
   // Opt-in spec-first executable finish verifier: { mode, modelReference, prepare(params), evaluate(prepared, params), replay(held, params) }.
   specVerifier = null,
+  getSpecPath = null,
+  lateSpecRecallThresholds = null,
   workbenchDir: explicitWorkbenchDir = null,
   scratchDir: controllerScratchDir = null,
   disabledRules = [], // Also turns off built-in guards, see `config/builtin-guards.mjs`.
@@ -682,6 +685,10 @@ export function createPiHookController({
   const rothermelLastCheckedContent = new Map();
   const rothermelVerifiedTests = new Set();
   let rothermelRefusals = 0;
+  const lateSpecRecall = createLateSpecRecallTracker({
+    getSpecPath,
+    ...(lateSpecRecallThresholds ?? {}),
+  });
 
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
@@ -1126,6 +1133,7 @@ export function createPiHookController({
     rothermelLastCheckedContent.clear();
     rothermelVerifiedTests.clear();
     rothermelRefusals = 0;
+    lateSpecRecall.reset();
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     hasEditedFile = false;
@@ -1268,6 +1276,7 @@ export function createPiHookController({
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
     postCompactionWorkbench = workbenchEnabled() ? { anchored: hasWorkbenchManifest(context) } : null;
+    lateSpecRecall.onCompaction();
   }
 
   /**
@@ -1819,6 +1828,18 @@ export function createPiHookController({
     const inCheckout = Boolean(pathVal && resolveInsideCheckout(sessionCwd, pathVal).ok);
     const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && inCheckout;
     const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
+    if (role === 'build' && currentMode === 'active' && succeeded) {
+      lateSpecRecall.observeToolResult({
+        cwd: sessionCwd,
+        turn,
+        toolName,
+        pathVal,
+        command: shellPassed ? (checked.command ?? rawCommand ?? null) : null,
+        directEdit,
+        shellEdited: tail !== null,
+        workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? null,
+      });
+    }
     if (tail !== null || directEdit) {
       hasEditedFile = true;
       observedPassingCommandsSinceLastEdit.clear();
@@ -1966,6 +1987,10 @@ export function createPiHookController({
           return buildWorkbenchFalsificationNote({
             cwd: sessionCwd, workbenchDir: getWorkbenchDir(), includeManifest: !afterCompaction,
           });
+        });
+        addGuardNote(allNotes, 'late-spec-recall', () => {
+          if (!ranTests(true)) return null;
+          return lateSpecRecall.evaluatePostGreen({ cwd: sessionCwd, turn });
         });
       }
       for (const tr of testRuns) {
@@ -2315,6 +2340,19 @@ export function createPiHookController({
         verifiedTestFiles: rothermelVerifiedTests,
       });
     }
+    let lateSpecRecallReason;
+    if (
+      !rothermelReason &&
+      guardOn('late-spec-recall') &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict'
+    ) {
+      lateSpecRecallReason = lateSpecRecall.evaluateFinishHold({
+        cwd: sessionCwd,
+        turn,
+      });
+    }
 
     const retiredTestChecks =
       role === 'build' && observedFailedTestCommands.size > 0
@@ -2337,7 +2375,7 @@ export function createPiHookController({
       diffReads,
       extraFacts: {
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
-        ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || rothermelReason ? { reviews_disabled: true } : {}),
+        ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || rothermelReason || lateSpecRecallReason ? { reviews_disabled: true } : {}),
         ...(retiredTestChecks.length > 0 ? { retired_test_checks: retiredTestChecks } : {}),
         session_folder: sessionFolder(),
         ...shellFact(),
@@ -2476,6 +2514,11 @@ export function createPiHookController({
     if (rothermelReason) {
       rothermelRefusals += 1;
       return { accepted: false, refused: true, hold: 'verify', reason: rothermelReason, decision, outcomes };
+    }
+
+    if (lateSpecRecallReason) {
+      lateSpecRecall.markFinishHoldDelivered();
+      return { accepted: false, refused: true, hold: 'spec_recall', reason: lateSpecRecallReason, decision, outcomes };
     }
 
     if (answer) {
@@ -3352,6 +3395,7 @@ export function createPiHookController({
           passingCommandsSinceLastEdit: [...observedPassingCommandsSinceLastEdit],
           hasEditedFile,
         },
+        lateSpecRecall: lateSpecRecall.getState(),
       };
     },
     getEmittedEvents() {

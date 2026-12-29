@@ -1,0 +1,63 @@
+{
+  "planHash": "1d3692b8e9e57d2405262ef0d94baab7a2717e687dff146b614847d3204f572b",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "narrow-prior-first-followup",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.210731448,
+      "elapsedMs": 472543
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "blind-first-breadth-followup",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.222613812,
+      "elapsedMs": 511839
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "narrow-prior-first-followup": {
+        "passes": 9,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 9,
+        "breadthFixedCount": 9,
+        "usd": 0.210731448,
+        "perPass": 0.02341460533333333,
+        "meanElapsedMs": 47254.3
+      },
+      "blind-first-breadth-followup": {
+        "passes": 10,
+        "total": 10,
+        "review2FlaggedNeedsFix": 10,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.222613812,
+        "perPass": 0.0222613812,
+        "meanElapsedMs": 51183.9
+      },
+      "contrasts": {
+        "blind-first-breadth-followup": {
+          "gains": 1,
+          "losses": 0,
+          "netGains": 1,
+          "extraUsdPerAttempt": 0.0011882364000000006,
+          "extraMeanMs": 3929.5999999999985
+        }
+      },
+      "primaryGains": 1,
+      "primaryLosses": 0,
+      "primaryNetGains": 1,
+      "extraUsdPerAttempt": 0.0011882364000000006,
+      "extraMeanMs": 3929.5999999999985,
+      "decision": "hold",
+      "finding": "Passes: 9/10 [contra 9/10, breadth 9/10] (narrow-prior-first-followup), 10/10 [contra 10/10, breadth 10/10] (blind-first-breadth-followup). Primary (blind-first-breadth-followup vs narrow-prior-first-followup): +1/-0 (net +1), +$0.0012/attempt, +3.9s/attempt.",
+      "next": "Hold or inspect factor-level complementarity across `late-spec-recall`, `independent-followup-review`, and `certification-semantic-audit`."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 9/10 [contra 9/10, breadth 9/10] (narrow-prior-first-followup), 10/10 [contra 10/10, breadth 10/10] (blind-first-breadth-followup). Primary (blind-first-breadth-followup vs narrow-prior-first-followup): +1/-0 (net +1), +$0.0012/attempt, +3.9s/attempt.",
+  "next": "Inspect individual factor effects and refine thresholds if needed."
+}

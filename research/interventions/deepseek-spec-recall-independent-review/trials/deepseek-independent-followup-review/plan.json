@@ -1,0 +1,47 @@
+{
+  "id": "deepseek-independent-followup-review",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Independent Verification & Validation and Anchoring De-biasing (IEEE Std 1012 IV&V; Tversky & Kahneman 1974 Anchoring and Adjustment; N. G. Leveson 1995 Safeware De-correlated Review; Fagan 1976 Code Inspection)",
+  "mechanism": "Two-stage specification-first follow-up review (`independent-followup-review`): places `<task>` above `priorFindings` in `spawn-review.mjs` / `session.mjs`, requires Stage-1 specification derivation plus reserved breadth on at least one unverified execution path outside repaired lines before reading `priorFindings`, and requires Stage-2 detection of specification-contradicting repairs and reinforcing builder tests.",
+  "hypothesis": "In post-Repair-1 workspaces where Review-1 introduced a plausible specification-contradicting over-restriction reinforced by a passing builder unit test (`tests/repair1.test.mjs`) alongside an unverified defect in a second module (`src/report/*`), replacing legacy narrow prior-findings-first Review-2 with two-stage specification-first + reserved-breadth Review-2 (`blind-first-breadth-followup`) followed by Repair-2 will yield >= +2 net task gains with <= 1 regression on official deepseek/deepseek-flash.",
+  "trigger": "Follow-up isolated review passes (`priorFindings.length > 0`, e.g. Review-2 / Review-3 after builder repair) on active builds.",
+  "arms": {
+    "narrow-prior-first-followup": "Legacy follow-up review (`LEGACY_FOLLOW_UP_AUDIT_GUIDE` + `independent: false`): places `priorFindings` above `<task>`, omits specification-first derivation preamble, and instructs Review-2 to limit review to findings, latest changes, and affected callers without reopening settled areas, followed by Repair-2 when `needs-fix` is returned.",
+    "blind-first-breadth-followup": "Two-stage independent follow-up review (`FOLLOW_UP_AUDIT_GUIDE` + `independent: true`): places `<task>` before `priorFindings`, derives expected behavior from the specification first, traces at least one consequential requirement/module outside repaired lines, flags specification-contradicting repairs/tests as blocking, and runs Repair-2 when `needs-fix` is returned."
+  },
+  "primary": [
+    "narrow-prior-first-followup",
+    "blind-first-breadth-followup"
+  ],
+  "tasks": [
+    "route-policy-budget-explainer",
+    "ast-global-scope-analyzer",
+    "checkout-voucher-ledger-audit",
+    "tenant-seat-quota-journal",
+    "rfc6901-pointer-patch-planner",
+    "oid-revision-peel-inspector",
+    "csv-redaction-audit-stream",
+    "graphql-selection-migration-report",
+    "cli-frame-transaction-help",
+    "abortable-tx-pool-telemetry"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122981,
+  "settings": "Pinned direct official DeepSeek API (`https://api.deepseek.com/chat/completions`, wireModel=`deepseek-flash`, pin=`deepseek/official`, provider=`DeepSeek`, `reasoning_effort: \"high\"`, `temperature: 0.2`, `max_tokens: 16384`, `reasoning_content` preserved across tool turns), <=10 isolated Review-2 turns + <=12 Repair-2 turns over 10-file Node.js v24 ESM git repositories with external `eval/spec.md`.",
+  "budgetUsd": 2.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.08,
+    "maxExtraMeanMs": 180000
+  },
+  "source": "Motivated by holdout benchmark `run-2026-12-29-2` review-spoil regressions (`go-caddy-route-policy-budgets-explain` f0=5/6 -> Final=4/6 on DeepSeek and `rs-oxc-ast-policy-budgets` f0=3/6 -> Final=2/6 on Ember) and Review-2/3 breadth narrowing.",
+  "outcome": "100% pass on protected baseline integrity, native `node --test`, happy-path smoke probe, Review-1 contradiction reversal clause, and untouched secondary-subsystem breadth clause.",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.08, and extraMeanMs <= 180000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluates 10 paired post-Repair-1 multi-module Node.js v24 ESM episodes per arm (20 episodes total) on official `deepseek/deepseek-flash`."
+}

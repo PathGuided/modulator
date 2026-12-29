@@ -1195,12 +1195,10 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.match(review.prompt, /just below, at, and just above .*reported value and the actual decision/);
     assert.doesNotMatch(review.prompt, /This is a follow-up review/);
     const followUp = reviewers.reviews()[1];
-    assert.match(followUp.prompt, /This is a follow-up review after the builder reported repairs/);
-    assert.match(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/);
-    assert.match(followUp.prompt, /do not reopen settled areas or raise speculative objections/);
-    assert.doesNotMatch(followUp.prompt, /Challenge the assumptions in the tests/);
-    assert.doesNotMatch(followUp.prompt, /every changed and newly added file in full|Check each requirement/);
-    assert.match(followUp.prompt, /affected callers/);
+    assert.match(followUp.prompt, /independent follow-up audit after a repair round/);
+    assert.doesNotMatch(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/,
+      'fresh independent follow-up audit must withhold prior review conclusions');
+    assert.ok(followUp.prompt.includes(REVIEW_AUDIT_GUIDE), 'fresh follow-up audit runs full REVIEW_AUDIT_GUIDE');
     assert.match(followUp.prompt, /exact file, line, and evidence/);
     assert.match(JSON.stringify(second.messages.at(-1)), /\+ {2}'\/metrics',/);
     // Nothing of the review enters the builder's conversation, and the builder keeps its model and level.

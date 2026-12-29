@@ -1,0 +1,367 @@
+import './clear-settings.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import {
+  LATE_SPEC_RECALL_MARK,
+  buildPiAdapterCapabilities,
+  createLateSpecRecallTracker,
+  createPiAdapter,
+  createPiHookController,
+  extractSpecPathsFromCommand,
+  formatReviewFindingsForBuilder,
+  isCandidateSpecPath,
+} from '../src/adapters/pi/index.mjs';
+import { isGuardEnabled, resolveQuietBuildDisabledRules } from '../src/config/builtin-guards.mjs';
+import { createEngine } from '../src/core/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
+import {
+  FOLLOW_UP_AUDIT_GUIDE,
+  LEGACY_FOLLOW_UP_AUDIT_GUIDE,
+  REVIEW_AUDIT_GUIDE,
+  formatFollowUpReviewGuidance,
+} from '../src/harness/review.mjs';
+import { runSession } from '../src/harness/session.mjs';
+import { formatCertificationAuditBlock } from '../src/junior-protocol.mjs';
+
+function makeRepo(t, files = {}) {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-spec-recall-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const cwd = join(outer, 'work');
+  const evalDir = join(outer, 'eval');
+  const workbenchDir = join(outer, 'workbench');
+  mkdirSync(cwd, { recursive: true });
+  mkdirSync(evalDir, { recursive: true });
+  mkdirSync(workbenchDir, { recursive: true });
+  execFileSync('git', ['init', '-q'], { cwd });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd });
+  const write = (relPath, text) => {
+    const abs = join(cwd, relPath);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, text);
+  };
+  for (const [relPath, text] of Object.entries(files)) {
+    write(relPath, text);
+  }
+  execFileSync('git', ['add', '-A'], { cwd });
+  execFileSync('git', ['commit', '--allow-empty', '-qm', 'init'], { cwd });
+  return { outer, cwd, evalDir, workbenchDir, write };
+}
+
+test('isCandidateSpecPath and extractSpecPathsFromCommand detect real spec reads and ignore grep/non-spec docs', (t) => {
+  const { cwd, evalDir, workbenchDir } = makeRepo(t);
+  const externalSpec = join(evalDir, 'spec.md');
+  const wbSpec = join(workbenchDir, 'spec.md');
+  writeFileSync(externalSpec, '# Spec\n');
+  writeFileSync(wbSpec, '# Scratch\n');
+
+  assert.equal(isCandidateSpecPath(externalSpec, { cwd, workbenchDir }), true);
+  assert.equal(isCandidateSpecPath('SPEC.md', { cwd, workbenchDir }), true);
+  assert.equal(isCandidateSpecPath('docs/task-spec-v2.md', { cwd, workbenchDir }), true);
+  assert.equal(isCandidateSpecPath('requirements.md', { cwd, workbenchDir }), true);
+  assert.equal(isCandidateSpecPath('requirements.txt', { cwd, workbenchDir }), false);
+  assert.equal(isCandidateSpecPath('requirements-dev.txt', { cwd, workbenchDir }), false);
+
+  assert.equal(isCandidateSpecPath('README.md', { cwd, workbenchDir }), false);
+  assert.equal(isCandidateSpecPath('AGENTS.md', { cwd, workbenchDir }), false);
+  assert.equal(isCandidateSpecPath('research/STATUS.md', { cwd, workbenchDir }), false);
+  assert.equal(isCandidateSpecPath('node_modules/pkg/spec.md', { cwd, workbenchDir }), false);
+  assert.equal(isCandidateSpecPath(wbSpec, { cwd, workbenchDir }), false);
+
+  assert.deepEqual(
+    extractSpecPathsFromCommand(`cat ${externalSpec}`, { cwd, workbenchDir }),
+    [externalSpec],
+  );
+  assert.deepEqual(
+    extractSpecPathsFromCommand(`sed -n '1,120p' docs/spec.md && npm test`, { cwd, workbenchDir }),
+    ['docs/spec.md'],
+  );
+  // Search-only or metadata commands do not count as reading the specification.
+  assert.deepEqual(
+    extractSpecPathsFromCommand(`rg "budget" ${externalSpec}`, { cwd, workbenchDir }),
+    [],
+  );
+  assert.deepEqual(
+    extractSpecPathsFromCommand(`ls -la ${externalSpec}`, { cwd, workbenchDir }),
+    [],
+  );
+});
+
+test('Pi hook controller discovers out-of-checkout /run/eval/spec.md, emits post-green recall note, and clears hold on re-read', async (t) => {
+  const { outer, cwd, evalDir, write } = makeRepo(t, {
+    'package.json': JSON.stringify({ name: 'demo', type: 'module', scripts: { test: 'node --test' } }),
+    'src/calc.mjs': 'export const calc = (x) => x;\n',
+    'test/calc.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { calc } from '../src/calc.mjs';\ntest('calc', () => assert.equal(calc(2), 4));\n",
+  });
+  const externalSpec = join(evalDir, 'spec.md');
+  writeFileSync(externalSpec, '# Evaluation Specification\n1. Multiply input by 2.\n2. Reject NaN with RangeError.\n');
+
+  let reviewCalls = 0;
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({
+    cwd,
+    scratchDir: join(outer, 'scratch'),
+    registry,
+    mode: 'active',
+    allowReviewCalls: true,
+    reviewRunner: async () => {
+      reviewCalls += 1;
+      return { verdict: 'pass', findings: [], summary: 'Looks good.' };
+    },
+  });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const controller = createPiHookController({
+    adapter,
+    engine,
+    cwd,
+    role: 'build',
+    mode: 'active',
+    disabledRules: ['rothermel-verify'],
+  });
+
+  await controller.onSessionStart(
+    { session_id: 'deepseek-recall-e2e', role: 'build', mode: 'active', model: 'deepseek/deepseek-flash' },
+    { cwd },
+  );
+
+  // Turn 1: Read external `/run/eval/spec.md` outside `/work` (`inCheckout === false`).
+  await controller.onTurnStart({ turnIndex: 1 });
+  const readCall1 = { toolCallId: 'c1', toolName: 'read', input: { path: externalSpec } };
+  await controller.onToolCall(readCall1);
+  await controller.onToolResult({
+    ...readCall1,
+    isError: false,
+    content: [{ type: 'text', text: '# Evaluation Specification\n...' }],
+  });
+  assert.equal(controller.getState().lateSpecRecall.specPath, externalSpec);
+  assert.equal(controller.getState().lateSpecRecall.lastSpecReadTurn, 1);
+
+  // Turn 4: Edit production file `src/calc.mjs`.
+  for (let i = 2; i <= 4; i += 1) await controller.onTurnStart({ turnIndex: i });
+  const editCall = {
+    toolCallId: 'c2',
+    toolName: 'edit',
+    input: { path: 'src/calc.mjs', oldText: 'x', newText: 'x * 2' },
+  };
+  await controller.onToolCall(editCall);
+  write('src/calc.mjs', 'export const calc = (x) => x * 2;\n');
+  await controller.onToolResult({
+    ...editCall,
+    isError: false,
+    content: [{ type: 'text', text: 'Edited src/calc.mjs' }],
+  });
+
+  // Turn 13: Passing test run (>= 12 turns and 12 turns since Turn 1 spec read) emits `[late-spec-recall]` note once!
+  for (let i = 5; i <= 13; i += 1) await controller.onTurnStart({ turnIndex: i });
+  const testCall = { toolCallId: 'c3', toolName: 'bash', input: { command: 'node --test test/calc.test.mjs' } };
+  await controller.onToolCall(testCall);
+  const testRes = await controller.onToolResult({
+    ...testCall,
+    isError: false,
+    exitCode: 0,
+    content: [{ type: 'text', text: '✔ calc (1.1ms)\nℹ tests 1\nℹ pass 1\nℹ fail 0\n' }],
+  });
+  const noteText = (testRes?.content ?? []).map((b) => b.text).join('\n');
+  assert.ok(noteText.includes(LATE_SPEC_RECALL_MARK), 'post-green passing test should trigger late-spec-recall note');
+  assert.ok(noteText.includes(externalSpec), 'recall note should name the external spec path');
+
+  // Turn 17: If the builder ignores the note and tries to finish without re-reading `spec.md`,
+  // the 1-shot pre-finish hold intercepts BEFORE burning a review pass.
+  for (let i = 14; i <= 17; i += 1) await controller.onTurnStart({ turnIndex: i });
+  const heldFinish = await controller.onFinishAttempt({ finish_kind: 'completion_tool', review_brief: 'Done' });
+  assert.equal(heldFinish.accepted, false);
+  assert.equal(heldFinish.refused, true);
+  assert.equal(heldFinish.hold, 'spec_recall');
+  assert.ok(heldFinish.reason.includes(LATE_SPEC_RECALL_MARK));
+  assert.equal(reviewCalls, 0, 'pre-finish spec-recall hold must reserve isolated review allowance');
+
+  // Turn 18: Builder re-reads externalSpec and finishes cleanly.
+  await controller.onTurnStart({ turnIndex: 18 });
+  const readCall2 = { toolCallId: 'c4', toolName: 'read', input: { path: externalSpec } };
+  await controller.onToolCall(readCall2);
+  await controller.onToolResult({
+    ...readCall2,
+    isError: false,
+    content: [{ type: 'text', text: '# Evaluation Specification\n...' }],
+  });
+  assert.equal(controller.getState().lateSpecRecall.lastSpecReadTurn, 18);
+
+  const acceptedFinish = await controller.onFinishAttempt({ finish_kind: 'completion_tool', review_brief: 'Done' });
+  assert.equal(acceptedFinish.accepted, true);
+  assert.equal(acceptedFinish.refused, false);
+});
+
+test('late-spec-recall stays silent on sprinter Ember and triggers after compaction on marathoners', (t) => {
+  const { cwd, evalDir } = makeRepo(t, { 'src/index.mjs': 'export const ok = true;\n' });
+  const specFile = join(evalDir, 'spec.md');
+  writeFileSync(specFile, '# Spec\n');
+
+  assert.equal(isGuardEnabled('late-spec-recall', { model: 'openrouter-meta/meta/muse-ember-1.1' }), false);
+  assert.ok(resolveQuietBuildDisabledRules([]).includes('late-spec-recall'));
+
+  const tracker = createLateSpecRecallTracker();
+  tracker.observeToolResult({ cwd, turn: 2, toolName: 'read', pathVal: specFile });
+  tracker.observeToolResult({ cwd, turn: 3, toolName: 'edit', pathVal: 'src/index.mjs', directEdit: true });
+  // Not stale yet at turn 6 without compaction.
+  assert.equal(tracker.evaluatePostGreen({ cwd, turn: 6 }), null);
+
+  // Compaction summarizes away earlier tool results -> immediately eligible for recall at turn 6.
+  tracker.onCompaction();
+  const postCompact = tracker.evaluatePostGreen({ cwd, turn: 6 });
+  assert.ok(postCompact?.text.includes('context compaction'));
+  assert.ok(postCompact?.text.includes(LATE_SPEC_RECALL_MARK));
+
+  // Re-reading after compaction clears staleness AND marks lateRereadSatisfied so even a long
+  // subsequent repair (e.g. 20 turns later without another compaction) does not double-hold finish.
+  tracker.observeToolResult({ cwd, turn: 7, toolName: 'bash', command: `cat "${specFile}"` });
+  assert.equal(tracker.getState().lateRereadSatisfied, true);
+  assert.equal(tracker.evaluateFinishHold({ cwd, turn: 7 }), null);
+  assert.equal(tracker.evaluateFinishHold({ cwd, turn: 28 }), null);
+
+  // A subsequent compaction re-arms the finish backstop if not re-read again.
+  tracker.onCompaction();
+  assert.equal(tracker.getState().lateRereadSatisfied, false);
+  assert.match(tracker.evaluateFinishHold({ cwd, turn: 29 }), /Hold before review/);
+});
+
+test('independent-followup-review withholds prior findings for a fresh audit and can be disabled for ablation', async (t) => {
+  const guidanceDefault = formatFollowUpReviewGuidance({
+    priorFindings: [{ number: 1, path: 'src/policy.mjs', line: 42, summary: 'Reject global chains' }],
+    isFinalReviewPass: true,
+  });
+  assert.match(guidanceDefault, /independent follow-up audit after a repair round/);
+  assert.doesNotMatch(guidanceDefault, /Reject global chains/, 'prior findings must be withheld in independent mode');
+  assert.ok(FOLLOW_UP_AUDIT_GUIDE.includes(REVIEW_AUDIT_GUIDE));
+
+  const guidanceLegacy = formatFollowUpReviewGuidance({
+    priorFindings: [{ number: 1, path: 'src/policy.mjs', line: 42, summary: 'Reject global chains' }],
+    isFinalReviewPass: true,
+    independent: false,
+  });
+  assert.match(guidanceLegacy, /Reject global chains/);
+  assert.match(guidanceLegacy, /do not reopen settled areas or raise speculative objections/);
+  assert.match(LEGACY_FOLLOW_UP_AUDIT_GUIDE, /Limit this review to the findings, latest changes and affected callers/);
+
+  // Verify counter-derivation repair guidance & certification semantic audit block
+  const { outer, cwd } = makeRepo(t, {
+    'add.mjs': 'export const add = (a, b) => a - b;\n',
+    'test/prefix.test.mjs': "import test from 'node:test';\ntest('testPrefix', () => {\n  // only checks single prefix\n  const x = 'a_1';\n});\n",
+  });
+  const certBlock = formatCertificationAuditBlock(
+    {
+      verified_requirements: [
+        {
+          req_id: 'REQ-3',
+          status: 'verified',
+          last_run_passed: true,
+          last_run_command: 'node --test',
+          verified_cases: [
+            {
+              case: 'nested serialization accumulates outer and inner prefixes',
+              test_file: 'test/prefix.test.mjs',
+              test_name: 'testPrefix',
+            },
+          ],
+        },
+      ],
+    },
+    [{ id: 'REQ-3', clause: 'Accumulate outer and inner prefixes on nested objects' }],
+    cwd,
+  );
+  assert.match(certBlock, /REQ-3 \(Accumulate outer and inner prefixes on nested objects\)/);
+  assert.match(certBlock, /test\/prefix\.test\.mjs :: testPrefix/);
+  assert.match(certBlock, /only checks single prefix/);
+
+  const counterPrompt = formatReviewFindingsForBuilder(
+    {
+      reviewer_session_id: 'rev-1',
+      verdict: 'needs-fix',
+      findings: [{ severity: 'blocking', path: 'add.mjs', line: 1, summary: 'Usequeue reservation', correction: 'Keep slot' }],
+    },
+    { cwd, counterDerivation: true },
+  );
+  assert.match(counterPrompt, /independently derive what outcome the specification requires/);
+  assert.match(counterPrompt, /Never weaken or rewrite existing baseline\/regression test expectations/);
+  let step = 0;
+  const contexts = [];
+  const replies = [
+    {
+      role: 'assistant',
+      stopReason: 'toolUse',
+      content: [{ type: 'toolCall', id: 'b1', name: 'bash', arguments: { command: "printf 'export const add = (a, b) => a * b;\\n' > add.mjs" } }],
+      usage: { input: 10, output: 10, cost: { total: 0.001 } },
+    },
+    {
+      role: 'assistant',
+      stopReason: 'stop',
+      content: [{ type: 'text', text: 'Updated add.mjs.' }],
+      usage: { input: 10, output: 10, cost: { total: 0.001 } },
+    },
+    {
+      role: 'assistant',
+      stopReason: 'stop',
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          verdict: 'needs-fix',
+          summary: 'Still wrong.',
+          findings: [{
+            severity: 'blocking',
+            file: 'add.mjs',
+            line: 1,
+            summary: 'Multiplies instead of adding',
+            evidence: 'a * b',
+            harm: 'add(2, 3) returns 6 instead of 5',
+            correction: 'Use a + b',
+          }],
+        }),
+      }],
+      usage: { input: 10, output: 10, cost: { total: 0.001 } },
+    },
+    {
+      role: 'assistant',
+      stopReason: 'toolUse',
+      content: [{ type: 'toolCall', id: 'b2', name: 'bash', arguments: { command: "printf 'export const add = (a, b) => a + b;\\n' > add.mjs" } }],
+      usage: { input: 10, output: 10, cost: { total: 0.001 } },
+    },
+    {
+      role: 'assistant',
+      stopReason: 'stop',
+      content: [{ type: 'text', text: 'Fixed add.mjs to add.' }],
+      usage: { input: 10, output: 10, cost: { total: 0.001 } },
+    },
+    {
+      role: 'assistant',
+      stopReason: 'stop',
+      content: [{ type: 'text', text: JSON.stringify({ verdict: 'pass', summary: 'Passes.', findings: [] }) }],
+      usage: { input: 10, output: 10, cost: { total: 0.001 } },
+    },
+  ];
+  const res = await runSession({
+    role: 'build',
+    task: 'Make add(a, b) return a + b.',
+    cwd,
+    model: 'deepseek/deepseek-flash',
+    disabledRules: ['independent-followup-review', 'rothermel-verify'],
+    stateDir: join(outer, 'state'),
+    runDir: join(outer, 'run'),
+    signal: new AbortController().signal,
+    spend: { usd: 0, limit: 1 },
+    minutes: 5,
+    complete: async (ctx) => {
+      contexts.push(ctx);
+      return replies[step++];
+    },
+  });
+  assert.equal(res.outcome, 'finished', res.reason);
+  const followUpUserMsg = String(contexts[5].messages[0].content);
+  assert.ok(
+    followUpUserMsg.indexOf('[add.mjs:1] Multiplies instead of adding') <
+      followUpUserMsg.indexOf('Make add(a, b) return a + b.'),
+    'disabling independent-followup-review restores legacy priorFindings-before-task ordering',
+  );
+});

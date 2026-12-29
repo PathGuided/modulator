@@ -1,0 +1,47 @@
+{
+  "id": "deepseek-scale22-final-audit-and-cert",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Multi-Subsystem De-Correlated Final Audit, Semantic Certification Verification & Spec Counter-Derivation (Leveson 1995; Fagan 1976; Tversky & Kahneman 1974)",
+  "mechanism": "Paired comparison on official `deepseek/deepseek-flash` across 10 realistic 22-file (5-subsystem) repositories (`scale22-*`) testing `narrow-prior-first-no-cert-audit` (`main` baseline: `LEGACY_FOLLOW_UP_AUDIT_GUIDE` with `priorFindings` above `<task>` and `'do not reopen settled areas'`, syntactic-only `done-certification.json` check with no test excerpts in review, and standard `formatReviewFindingsForBuilder`) vs `fresh-blind-audit-cert-counter` (Experiments #1 + #2 + #3: `independent-followup-review` withholding `priorFindings` completely in a fresh `REVIEW_AUDIT_GUIDE` + `INITIAL_REVIEW_BOUNDARY_GUIDE` audit, `certification-semantic-audit` injecting `formatCertificationAuditBlock` on-disk test excerpts for certified claims, and `review-correction-counter-derivation` requiring independent specification derivation while omitting reviewer `Suggested correction` snippets).",
+  "hypothesis": "In 22-file 5-subsystem repositories where post-Repair-1 `git diff HEAD` modifies 5 files (encoding Review-1's domain-conflation error in `src/sub1/policy.mjs` reinforced by `tests/repair1.test.mjs`) while an untouched `HEAD` module (`src/sub3/nested.mjs`, 0 diff lines) harbors a multi-level/compositional defect masked by a passing single-level test in `done-certification.json`, `fresh-blind-audit-cert-counter` will yield >= +2 net task gains with <= 1 regression over `narrow-prior-first-no-cert-audit` on `deepseek/deepseek-flash`.",
+  "trigger": "Follow-up / final isolated review pass (`Review-2` / `Review-3`) when `done-certification.json` is recorded and builder repair findings are returned.",
+  "arms": {
+    "narrow-prior-first-no-cert-audit": "Current `main` follow-up review and certification handling: `LEGACY_FOLLOW_UP_AUDIT_GUIDE` (`priorFindings` above `<task>`, `'do not reopen settled areas'`), `done-certification.json` checked only syntactically via `checkProtocolArtifact` (not shown to reviewer), and standard `formatReviewFindingsForBuilder`.",
+    "fresh-blind-audit-cert-counter": "Combined Experiments #1 + #2 + #3: `independent-followup-review` (`priorFindings` completely withheld, full `REVIEW_AUDIT_GUIDE` + `INITIAL_REVIEW_BOUNDARY_GUIDE`), `certification-semantic-audit` (`formatCertificationAuditBlock` numbered on-disk test excerpts appended to `<task>`), and `review-correction-counter-derivation` (`counterDerivation: true`, `omitSuggestedCorrection: true`)."
+  },
+  "primary": [
+    "narrow-prior-first-no-cert-audit",
+    "fresh-blind-audit-cert-counter"
+  ],
+  "tasks": [
+    "scale22-k8s-queue-nomination",
+    "scale22-jackson-nested-prefix",
+    "scale22-oxc-scope-chain-policy",
+    "scale22-caddy-hedged-race-guard",
+    "scale22-sqlite-arena-constraint-free",
+    "scale22-mypy-daemon-json-cache",
+    "scale22-mikro-uow-savepoint-identity",
+    "scale22-conan-lockfile-host-target",
+    "scale22-django-correlated-outerref",
+    "scale22-git-tag-peel-pack-index"
+  ],
+  "models": [
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122992,
+  "settings": "Official DeepSeek API (`https://api.deepseek.com/chat/completions`, model=`deepseek-flash`, `reasoning_effort=\"high\"`, `temperature=0.2`, `max_tokens=16384`), <=12 isolated Review-2 turns (+1 verdict-completion turn if needed) and <=24 Repair-2 turns over 22-file (5-subsystem) Node.js v24 ESM git repositories with external `eval/spec.md` and syntactic-passing `done-certification.json`.",
+  "budgetUsd": 2.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.12,
+    "maxExtraMeanMs": 240000
+  },
+  "source": "Cross-family validation of Experiments #1 + #2 + #3 on `deepseek/deepseek-flash` across 22-file multi-subsystem tasks inspired by Kubernetes, Jackson, OXC, Caddy, SQLite, mypy, MikroORM, Conan, Django, and Git holdout failure modes.",
+  "outcome": "100% pass on protected baseline integrity, native `node --test`, happy-path smoke probe, Review-1 domain-conflation reversal clause (`src/sub1/policy.mjs`), and untouched `HEAD` multi-level/compositional certification clause (`src/sub3/nested.mjs`).",
+  "decision": "Per-model pre-registered criteria via `decisions.mjs`: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.12, and extraMeanMs <= 240000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "20 paired 22-file post-Repair-1 episodes (10 tasks x 2 arms) on official `deepseek/deepseek-flash`."
+}

@@ -132,6 +132,23 @@ export const BUILTIN_GUARDS = Object.freeze([
   }),
   guard('second-look-zero-import-seams',
     'Give the second look code that is linked by routes, events or tables only', ['pi', 'harness']),
+  // Prompt marathoner builders with decaying context to re-read external specifications late in the build.
+  guard('late-spec-recall', 'Prompt marathoner builders to re-read the specification late in the build before finishing', HOOK_HOSTS, {
+    traits: {
+      buildTempo: ['marathoner', 'heavy_marathoner'],
+      contextDecayProfile: ['stale_code_cache', 'constraint_dropper'],
+    },
+  }),
+  // Establish expected behavior from the specification fresh without anchoring on prior review findings.
+  guard('independent-followup-review',
+    'Run follow-up reviews as a fresh independent specification audit without exposing earlier review conclusions',
+    ['pi', 'harness']),
+  guard('review-correction-counter-derivation',
+    'Require builders to independently derive expected behavior from the specification before accepting review corrections',
+    ['pi', 'harness']),
+  guard('certification-semantic-audit',
+    'Surface certified requirement-to-test claims and on-disk test excerpts to isolated reviewers for semantic verification',
+    ['pi']),
 ]);
 const BY_ID = new Map(BUILTIN_GUARDS.map((entry) => [entry.id, entry]));
 
@@ -208,6 +225,9 @@ const QUIET_BUILD_RETAINED_GUARDS = new Set([
   'esm-linker-facts',
   'trace-test-flaw-slicer',
   'second-look-zero-import-seams',
+  'independent-followup-review',
+  'review-correction-counter-derivation',
+  'certification-semantic-audit',
 ]);
 
 export const QUIET_BUILD_DISABLED_GUARDS = Object.freeze(

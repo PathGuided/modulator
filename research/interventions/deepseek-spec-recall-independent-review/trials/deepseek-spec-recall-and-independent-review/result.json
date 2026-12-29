@@ -1,0 +1,136 @@
+{
+  "planHash": "d47a0e03e8a92f4769f9850781003993e862cf0875537d58d9cb8b82d9fc5a89",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "control-modulator-loop",
+      "marks": "PPPPPPPFPF",
+      "usd": 0.448639488,
+      "elapsedMs": 960889
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "late-spec-recall",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.524315064,
+      "elapsedMs": 1128579
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "independent-followup-review",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.613910988,
+      "elapsedMs": 1352893
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "recall-plus-independent-review",
+      "marks": "PPPPPPPFPF",
+      "usd": 0.482967528,
+      "elapsedMs": 1033987
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "control-modulator-loop": {
+        "passes": 8,
+        "total": 10,
+        "f0Passes": 8,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "lateSpecRereadEpisodes": 10,
+        "totalLateSpecRereads": 10,
+        "postGreenRecallNotes": 0,
+        "finishRecallHolds": 0,
+        "contradictionFixedCount": 9,
+        "breadthFixedCount": 9,
+        "usd": 0.448639488,
+        "perPass": 0.056079936,
+        "meanElapsedMs": 96088.9
+      },
+      "late-spec-recall": {
+        "passes": 9,
+        "total": 10,
+        "f0Passes": 9,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "lateSpecRereadEpisodes": 10,
+        "totalLateSpecRereads": 22,
+        "postGreenRecallNotes": 9,
+        "finishRecallHolds": 6,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.524315064,
+        "perPass": 0.05825722933333334,
+        "meanElapsedMs": 112857.9
+      },
+      "independent-followup-review": {
+        "passes": 9,
+        "total": 10,
+        "f0Passes": 9,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "lateSpecRereadEpisodes": 10,
+        "totalLateSpecRereads": 10,
+        "postGreenRecallNotes": 0,
+        "finishRecallHolds": 0,
+        "contradictionFixedCount": 10,
+        "breadthFixedCount": 10,
+        "usd": 0.613910988,
+        "perPass": 0.068212332,
+        "meanElapsedMs": 135289.3
+      },
+      "recall-plus-independent-review": {
+        "passes": 8,
+        "total": 10,
+        "f0Passes": 8,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "lateSpecRereadEpisodes": 10,
+        "totalLateSpecRereads": 21,
+        "postGreenRecallNotes": 9,
+        "finishRecallHolds": 5,
+        "contradictionFixedCount": 9,
+        "breadthFixedCount": 9,
+        "usd": 0.482967528,
+        "perPass": 0.060370941,
+        "meanElapsedMs": 103398.7
+      },
+      "contrasts": {
+        "late-spec-recall": {
+          "gains": 1,
+          "losses": 0,
+          "netGains": 1,
+          "extraUsdPerAttempt": 0.007567557600000008,
+          "extraMeanMs": 16769
+        },
+        "independent-followup-review": {
+          "gains": 2,
+          "losses": 1,
+          "netGains": 1,
+          "extraUsdPerAttempt": 0.01652715,
+          "extraMeanMs": 39200.399999999994
+        },
+        "recall-plus-independent-review": {
+          "gains": 0,
+          "losses": 0,
+          "netGains": 0,
+          "extraUsdPerAttempt": 0.0034328040000000002,
+          "extraMeanMs": 7309.800000000003
+        }
+      },
+      "factorialInteraction": -0.2,
+      "primaryGains": 0,
+      "primaryLosses": 0,
+      "primaryNetGains": 0,
+      "extraUsdPerAttempt": 0.0034328040000000002,
+      "extraMeanMs": 7309.800000000003,
+      "decision": "hold",
+      "finding": "Passes: 8/10 [F0 8/10, rereads 10/10] (control-modulator-loop), 9/10 [F0 9/10, rereads 10/10] (late-spec-recall), 9/10 [F0 9/10, rereads 10/10] (independent-followup-review), 8/10 [F0 8/10, rereads 10/10] (recall-plus-independent-review). Primary (recall-plus-independent-review vs control-modulator-loop): +0/-0 (net +0, 2x2 interaction -20.0 pp), +$0.0034/attempt, +7.3s/attempt.",
+      "next": "Hold or inspect factor-level complementarity across `late-spec-recall`, `independent-followup-review`, and `certification-semantic-audit`."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 8/10 [F0 8/10, rereads 10/10] (control-modulator-loop), 9/10 [F0 9/10, rereads 10/10] (late-spec-recall), 9/10 [F0 9/10, rereads 10/10] (independent-followup-review), 8/10 [F0 8/10, rereads 10/10] (recall-plus-independent-review). Primary (recall-plus-independent-review vs control-modulator-loop): +0/-0 (net +0, 2x2 interaction -20.0 pp), +$0.0034/attempt, +7.3s/attempt.",
+  "next": "Inspect individual factor effects and refine thresholds if needed."
+}
