@@ -1119,7 +1119,7 @@ export function createPiAdapter(options = {}) {
           outcomes.push({
             ...id,
             status: 'delivered',
-            injected_bytes: Buffer.byteLength(prompt, 'utf8'),
+            injected_bytes: reviewRes.injected_bytes ?? Buffer.byteLength(prompt, 'utf8'),
           });
         } else {
           outcomes.push({

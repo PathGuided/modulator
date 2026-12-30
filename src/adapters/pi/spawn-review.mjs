@@ -483,6 +483,7 @@ async function reviewOnce(params) {
   const request = prompt === reviewBrief ? null : prompt;
   const hasPriorFindings = Array.isArray(params.priorFindings) && params.priorFindings.length > 0;
   const isFollowUp = Boolean(params.followUp || hasPriorFindings);
+  let injectedBytes = 0;
   const inputForModel = reviewer => {
     const reviewerId = reviewer.provider + '/' + reviewer.id;
     const independentFollowUp = isGuardEnabled('independent-followup-review', {
@@ -501,6 +502,9 @@ async function reviewOnce(params) {
     const hideReport = independentFollowUp && (params.hasRepairs || hasPriorFindings);
     const renderedBrief = hideReport && reviewBrief && request &&
       interpolateFacts('{review_brief}', { review_brief: reviewBrief }).text;
+    const retainedRequest = renderedBrief ? request.replaceAll(renderedBrief, '') : request;
+    // Count only the rule's contribution. A report-only rule has no separate request.
+    injectedBytes = Buffer.byteLength((hideReport ? retainedRequest : prompt) ?? '', 'utf8');
     return [
       (!guidance || independentFollowUp) && task
         ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
@@ -527,7 +531,7 @@ async function reviewOnce(params) {
         `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
       task,
       !hideReport && reviewBrief,
-      renderedBrief ? request.replaceAll(renderedBrief, '') : request,
+      retainedRequest,
     ].filter(Boolean).join('\n\n');
   };
   // The reviewer's settings. The builder shares this process, so process.env stays as it is.
@@ -579,7 +583,7 @@ async function reviewOnce(params) {
   // A JSON reply may still be awaiting reassessment when the next request fails.
   if (error && !usedTool) verdict = null;
   const stalled = typeof error === 'string' && error.startsWith('stalled_no_activity:');
-  const result = verdict ?? {
+  const result = verdict ? { ...verdict, injected_bytes: injectedBytes } : {
     verdict: stalled ? 'timeout' : 'failed', findings: [],
     error: error ? `Pi review ${stalled ? 'stalled' : 'failed'}: ${error}` : 'Missing valid final review verdict',
     ...(failedMessage && { failedMessage }),

@@ -1221,7 +1221,11 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.match(needsFixRun.uiStatus.get('modulator'), /^modulator: build/);
     const own = needsFixRun.records.filter(r => r.session_id === needsFixRun.session.sessionId);
     assert.deepEqual([...new Set(own.map(r => r.role))], ['build']);
-    assert.ok(own.some(r => r.opportunity.rule_id === 'fresh-self-review' && r.delivery.status === 'delivered'));
+    const reviewRecords = own.filter(r => r.opportunity.rule_id === 'fresh-self-review');
+    assert.deepEqual(reviewRecords.map(r => r.delivery.status), ['delivered', 'delivered']);
+    const { delivery, cost } = reviewRecords[1];
+    assert.ok(delivery.proposed_bytes > 0);
+    assert.deepEqual([delivery.injected_bytes, cost.direct.injected_bytes], [0, 0]);
     assert.ok(needsFixRun.records.every(r => r.session_id === needsFixRun.session.sessionId || r.role === 'review'));
 
     // Second completion accepted cleanly after follow-up review passes
@@ -2809,6 +2813,31 @@ test('an isolated reviewer receives custom instructions alongside the build repo
   assert.ok(reviews[0].prompt.includes(instruction));
   const { delivery } = run.records.find(r => r.opportunity.rule_id === 'fresh-self-review');
   assert.equal(delivery.injected_bytes, Buffer.byteLength(instruction));
+});
+
+// node --test --test-name-pattern='repair review counts' test/v2-e2e.test.mjs
+test('an independent repair review counts only the custom instruction left after removing the report', async t => {
+  const instruction = 'Check café routes. ';
+  const pack = makeSignedTeamPack({ rules: [{
+    id: 'fresh-self-review', pack: 'team', when: { event: 'finish', role: 'build', detector: 'diff_not_reviewed' },
+    do: { review: instruction + '{review_brief}' },
+  }] });
+  const { reviews, run } = await buildWithLook(t, {
+    config: {}, files: { '.modulator/pack.json': JSON.stringify(pack) },
+    prompts: ['/modulator trust approve', 'Update the routes.'],
+    reviewers: { reviews: [
+      { verdict: 'needs-fix', findings: [{ severity: 'blocking', summary: 'Route should be private' }] },
+      { verdict: 'pass', findings: [] },
+    ] },
+    responses: [addRoute, complete(), editRoute('/metrics', '/private/metrics'), complete()],
+  });
+  assert.ok(reviews[1].prompt.includes(instruction));
+  assert.doesNotMatch(reviews[1].prompt, /Build summary: Done/);
+  const [first, repair] = run.records.filter(r => r.opportunity.rule_id === 'fresh-self-review');
+  const bytes = Buffer.byteLength(instruction);
+  assert.ok(first.delivery.proposed_bytes > bytes);
+  assert.equal(repair.delivery.proposed_bytes, first.delivery.proposed_bytes);
+  assert.deepEqual([repair.delivery.injected_bytes, repair.cost.direct.injected_bytes], [bytes, bytes]);
 });
 
 // node --test --test-name-pattern='Pi reserves extra|Pi respects an explicit two|Pi stops after four' test/v2-e2e.test.mjs
