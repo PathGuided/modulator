@@ -3,15 +3,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { digest, summarize } from '../../trials/registry.mjs';
+import { scoreSessions } from './scoring.mjs';
+import { summarize } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-lifecycle-gaps');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
-const observations = obsFile.observations;
-const scores = [];
+const { observations, scores } = scoreSessions(plan, obsFile);
 const byModel = {};
 
 for (const model of plan.models) {
@@ -22,10 +22,7 @@ for (const model of plan.models) {
       if (!m) throw new Error(`Missing observation for ${model} | ${arm} | ${tid}`);
       return m;
     });
-    const marks = rows.map((r) => r.mark).join('');
-    const usd = Number(rows.reduce((s, r) => s + r.usd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.elapsedMs, 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
+    const { usd } = scores.find(s => s.model === model && s.arm === arm);
     perArm[arm] = {
       pass: rows.filter((r) => r.mark === 'P').length,
       total: rows.length,
@@ -75,8 +72,8 @@ const prosePass = scores.filter((s) => s.arm === 'prose-lifecycle-reminder').red
 const treatPass = scores.filter((s) => s.arm === 'lifecycle-gap-hold').reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 
 const result = {
-  planHash: digest(plan),
-  date: obsFile.date || new Date().toISOString().slice(0, 10),
+  planHash: obsFile.planHash,
+  date: obsFile.date,
   scores,
   byModel,
   finding: `Blinded language-agnostic Stateful Lifecycle & Repeated-Operation Gap Seeding study (${observations.length} episodes, $${totalUsd.toFixed(5)}): stock-build=${stockPass}/16, prose-lifecycle-reminder=${prosePass}/16, lifecycle-gap-hold=${treatPass}/16.`,

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { applyPatchToDir, materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { groundReviewFindingsAgainstSpec } from './prototype/spec-grounding.mjs';
+import { scoreSessions } from '../lifecycle-stateful-interaction-seeding/scoring.mjs';
 import { ARMS, TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -87,6 +88,9 @@ if (existsSync(planPath)) {
     const res = JSON.parse(readFileSync(resPath, 'utf8'));
     assert.equal(res.planHash, digest(plan));
     summarize(plan, res);
+    const run = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
+    assert.equal(res.date, run.date);
+    assert.deepEqual(res.scores, scoreSessions(plan, run).scores);
   }
 }
 

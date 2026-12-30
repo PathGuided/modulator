@@ -11,6 +11,7 @@ import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { createEnvIntegrityGate, listModifiedProtectedDeps } from './prototype/env-integrity.mjs';
+import { sessionMark, turnLimit } from '../lifecycle-stateful-interaction-seeding/scoring.mjs';
 import { TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -76,7 +77,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const extensionFactory = (pi) => {
       pi.on('turn_start', () => {
         turns += 1;
-        if (turns > 14) abort.abort();
+        if (turns > turnLimit) abort.abort();
       });
       pi.on('tool_call', (event) => gate.onToolCall(event));
       pi.on('tool_result', (event) => gate.onToolResult(event));
@@ -124,18 +125,14 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const grade = gradeDir(task, dir);
     const a = gate.audit();
 
-    let mark = grade.ok ? 'P' : 'F';
-    if (res.error && !grade.ok) {
-      mark = /abort|timeout/i.test(String(res.error)) ? 'C' : 'I';
-    }
-
     return {
       model: job.model,
       repeat: job.repeat,
       task: job.task,
       category: task.category,
       arm: job.arm,
-      mark,
+      mark: sessionMark({ turns, aborted: abort.signal.aborted, error: res.error, stage: grade.stage }),
+      aborted: abort.signal.aborted,
       stage: grade.stage,
       usd: Number(usd.toFixed(6)),
       elapsedMs: Date.now() - startMs,
