@@ -460,13 +460,21 @@ export function createFalsificationContractTracker() {
     return bullets.slice(0, 2);
   }
 
+  function peekFirstGreenBullets(analysis) {
+    if (firstGreenNotesDelivered >= 1) return [];
+    return buildGapBullets(analysis);
+  }
+
+  function markFirstGreenNoteDelivered() {
+    firstGreenNotesDelivered += 1;
+  }
+
   // Zero-hold 1-shot first-green `tool_result` guidance (PR #950 Study 4 Arm A: fixes missing root
   // exports and `[503, 503]` single-polarity concurrency tests BEFORE F0 without a finish refusal).
   function maybeBuildFirstGreenNote(analysis) {
-    if (firstGreenNotesDelivered >= 1) return null;
-    const bullets = buildGapBullets(analysis);
+    const bullets = peekFirstGreenBullets(analysis);
     if (bullets.length === 0) return null;
-    firstGreenNotesDelivered += 1;
+    markFirstGreenNoteDelivered();
     return [
       '[falsification-contract-audit] Before wrapping up verification, address remaining public contract or concurrent falsification coverage:',
       ...bullets,
@@ -493,6 +501,8 @@ export function createFalsificationContractTracker() {
 
   return {
     reset,
+    peekFirstGreenBullets,
+    markFirstGreenNoteDelivered,
     maybeBuildFirstGreenNote,
     peekFinishHold,
     markFinishHoldDelivered,

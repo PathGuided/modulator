@@ -153,3 +153,23 @@ export {
   loadWorkspaceSpecFallback,
   parseSpecificationSections,
 } from './spec-omission-grounding.mjs';
+
+export {
+  analyzeRepresentationConsumerSweep,
+  createRepresentationConsumerTracker,
+  detectMigratedRawAccessors,
+  formatRepresentationConsumerAuditBlock,
+} from './representation-consumer-sweep.mjs';
+
+export {
+  analyzeContextVariationFalsification,
+  analyzeTestContextDiversity,
+  createContextVariationTracker,
+  formatContextVariationAuditBlock,
+} from './context-variation-audit.mjs';
+
+export {
+  createSetupWeakeningTracker,
+  diffFailingToPassingTestBlocks,
+  formatSetupWeakeningAndMaskingAuditBlock,
+} from './setup-weakening-audit.mjs';

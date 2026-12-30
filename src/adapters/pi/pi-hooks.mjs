@@ -102,6 +102,15 @@ import {
   analyzeFalsificationAndPublicContracts,
   createFalsificationContractTracker,
 } from './falsification-contract-audit.mjs';
+import {
+  analyzeRepresentationConsumerSweep,
+  createRepresentationConsumerTracker,
+} from './representation-consumer-sweep.mjs';
+import {
+  analyzeContextVariationFalsification,
+  createContextVariationTracker,
+} from './context-variation-audit.mjs';
+import { createSetupWeakeningTracker } from './setup-weakening-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -400,6 +409,7 @@ export function createPiHookController({
   // Opt-in spec-first executable finish verifier: { mode, modelReference, prepare(params), evaluate(prepared, params), replay(held, params) }.
   specVerifier = null,
   getSpecPath = null,
+  getSpecText = null,
   lateSpecRecallThresholds = null,
   workbenchDir: explicitWorkbenchDir = null,
   scratchDir: controllerScratchDir = null,
@@ -524,6 +534,9 @@ export function createPiHookController({
   const repairReproGate = createRepairReproGate({ maxBlocksPerRound: 1 });
   const discoveredPathRadar = createDiscoveredPathRadar();
   const falsificationContract = createFalsificationContractTracker();
+  const representationConsumers = createRepresentationConsumerTracker();
+  const contextVariation = createContextVariationTracker();
+  const setupWeakening = createSetupWeakeningTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -542,6 +555,29 @@ export function createPiHookController({
 
   const roleDisabledRules = () => role === 'build' ? buildDisabledRules : disabledRules;
   const guardOn = (id) => isGuardEnabled(id, { model, disabledRules: roleDisabledRules() });
+
+  function resolveAttachedSpecText() {
+    if (typeof getSpecText === 'function') {
+      const txt = getSpecText();
+      if (typeof txt === 'string' && txt.length > 0) return txt;
+    }
+    if (typeof adapter.getAttachedSpecText === 'function') {
+      const txt = adapter.getAttachedSpecText();
+      if (typeof txt === 'string' && txt.length > 0) return txt;
+    }
+    if (typeof getSpecPath === 'function') {
+      const rawPath = getSpecPath();
+      if (typeof rawPath === 'string' && rawPath.trim()) {
+        try {
+          const st = lstatSync(rawPath);
+          if (st.isFile() && st.size <= 512 * 1024) return readFileSync(rawPath, 'utf8');
+        } catch {
+          // Ignore unreadable external spec paths.
+        }
+      }
+    }
+    return '';
+  }
 
   // Compaction and test feedback share the current model, mode and project overrides.
   const workbenchEnabled = () => role === 'build' && adapter.getMode() === 'active' && guardOn('workbench-compaction-bridge');
@@ -983,6 +1019,9 @@ export function createPiHookController({
     repairReproGate.reset();
     discoveredPathRadar.reset();
     falsificationContract.reset();
+    representationConsumers.reset();
+    contextVariation.reset();
+    setupWeakening.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -1701,6 +1740,21 @@ export function createPiHookController({
         gitRevision: evidenceRevision(observations.git),
         outputExcerpt: outputSummary.output_excerpt ?? '',
       });
+      if (
+        role === 'build' &&
+        currentMode === 'active' &&
+        (observations.test_runs.some((tr) => tr?.passed === false) ||
+          (SHELL_TOOLS.has(toolName) &&
+            (isError || !shellPassed) &&
+            classifyVerifiedTestsFromCommand(checked.command ?? rawCommand ?? '', sessionCwd).isTestRun))
+      ) {
+        setupWeakening.observeTestRun({
+          cwd: sessionCwd,
+          passed: false,
+          editedPaths: [...allSessionEditedPaths],
+          baseRef: buildStart?.head || 'HEAD',
+        });
+      }
       for (const tr of observations.test_runs) {
         if (typeof tr?.command !== 'string' || tr.passed == null) continue;
         const key = testCheckKey(tr.command);
@@ -2121,20 +2175,88 @@ export function createPiHookController({
         );
         if (radarNote) allNotes.push(radarNote);
       }
-      if (guardOn('falsification-contract-audit') && allSessionEditedPaths.size > 0) {
-        const cls = classifyVerifiedTestsFromCommand(commandVal, sessionCwd);
+      if (
+        shellPassed &&
+        !withholdPass &&
+        allSessionEditedPaths.size > 0 &&
+        (guardOn('falsification-contract-audit') ||
+          guardOn('representation-consumer-sweep') ||
+          guardOn('context-variation-falsification'))
+      ) {
+        const verifiedCmd = tail ?? shellCommand ?? commandVal;
+        const cls = classifyVerifiedTestsFromCommand(verifiedCmd, sessionCwd);
         if (cls.isTestRun && !reportsZeroTests(rawText)) {
-          const fallbackSpec =
-            typeof adapter.getAttachedSpecText === 'function' ? adapter.getAttachedSpecText() : '';
-          const fcNote = falsificationContract.maybeBuildFirstGreenNote(
-            analyzeFalsificationAndPublicContracts({
-              cwd: sessionCwd,
-              specText: fallbackSpec ?? '',
-              matrixRows: lastKnownMatrixRows,
-              editedPaths: [...allSessionEditedPaths],
-            }),
-          );
-          if (fcNote) allNotes.push(fcNote);
+          const baseRef = buildStart?.head || 'HEAD';
+          const firstGreenCandidates = [];
+          if (guardOn('falsification-contract-audit')) {
+            const bullets = falsificationContract.peekFirstGreenBullets(
+              analyzeFalsificationAndPublicContracts({
+                cwd: sessionCwd,
+                specText: resolveAttachedSpecText(),
+                matrixRows: lastKnownMatrixRows,
+                editedPaths: [...allSessionEditedPaths],
+              }),
+            );
+            if (bullets.length > 0) {
+              firstGreenCandidates.push({
+                tag: 'falsification-contract-audit',
+                bullets,
+                commit: () => falsificationContract.markFirstGreenNoteDelivered(),
+              });
+            }
+          }
+          if (guardOn('representation-consumer-sweep')) {
+            const bullets = representationConsumers.peekFirstGreenBullets(
+              analyzeRepresentationConsumerSweep({
+                cwd: sessionCwd,
+                baseRef,
+                ruledOutPaths: siblingSearch.getState().ruledOutPaths,
+              }),
+            );
+            if (bullets.length > 0) {
+              firstGreenCandidates.push({
+                tag: 'representation-consumer-sweep',
+                bullets,
+                commit: () => representationConsumers.markFirstGreenNoteDelivered(),
+              });
+            }
+          }
+          if (guardOn('context-variation-falsification')) {
+            const bullets = contextVariation.peekFirstGreenBullets(
+              analyzeContextVariationFalsification({
+                cwd: sessionCwd,
+                baseRef,
+              }),
+            );
+            if (bullets.length > 0) {
+              firstGreenCandidates.push({
+                tag: 'context-variation-falsification',
+                bullets,
+                commit: () => contextVariation.markFirstGreenNoteDelivered(),
+              });
+            }
+          }
+          if (firstGreenCandidates.length > 0) {
+            const chosenBullets = [];
+            const chosenTags = [];
+            for (const cand of firstGreenCandidates) {
+              if (chosenBullets.length >= 2) break;
+              const take = cand.bullets.slice(0, 2 - chosenBullets.length);
+              if (take.length > 0) {
+                cand.commit();
+                chosenTags.push(cand.tag);
+                chosenBullets.push(...take);
+              }
+            }
+            if (chosenBullets.length > 0) {
+              allNotes.push(
+                [
+                  `[${chosenTags.join(' + ')}] Before wrapping up verification, address remaining behavioral falsification or consumer coverage:`,
+                  ...chosenBullets,
+                ].join('\n'),
+              );
+            }
+          }
         }
       }
     }
@@ -2479,11 +2601,9 @@ export function createPiHookController({
         breadthHoldReason = verificationIntegrity.peekBreadthFinishHold(viSnapshot);
       }
       if (guardOn('falsification-contract-gate')) {
-        const specMarkdown =
-          typeof adapter.getAttachedSpecText === 'function' ? adapter.getAttachedSpecText() : '';
         const fcSnap = analyzeFalsificationAndPublicContracts({
           cwd: sessionCwd,
-          specText: specMarkdown ?? '',
+          specText: resolveAttachedSpecText(),
           matrixRows: lastKnownMatrixRows,
           editedPaths: [...allSessionEditedPaths],
           changedFiles: preFinishGit?.changed_files ?? [],
@@ -3758,15 +3878,33 @@ export function createPiHookController({
       const git = sessionCwd
         ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
         : null;
-      const fallbackSpec =
-        typeof adapter.getAttachedSpecText === 'function' ? adapter.getAttachedSpecText() : '';
       return analyzeFalsificationAndPublicContracts({
         cwd: sessionCwd,
-        specText: specText ?? fallbackSpec ?? '',
+        specText: specText ?? resolveAttachedSpecText(),
         matrixRows: matrixRows ?? lastKnownMatrixRows,
         editedPaths: [...allSessionEditedPaths],
         changedFiles: git?.changed_files ?? [],
         untrackedFiles: git?.untracked_files ?? [],
+      });
+    },
+    evaluateRepresentationConsumers({ ruledOutPaths = [] } = {}) {
+      return analyzeRepresentationConsumerSweep({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+        ruledOutPaths: [...siblingSearch.getState().ruledOutPaths, ...(ruledOutPaths || [])],
+      });
+    },
+    evaluateContextVariation() {
+      return analyzeContextVariationFalsification({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+    },
+    evaluateSetupWeakening() {
+      return setupWeakening.evaluate({
+        cwd: sessionCwd,
+        editedPaths: [...allSessionEditedPaths],
+        baseRef: buildStart?.head || 'HEAD',
       });
     },
     getBuildLifecycleSummary() {
@@ -3823,6 +3961,10 @@ export function createPiHookController({
         interactionCoverage: interactionCoverage.getState(),
         repairReproGate: repairReproGate.getState(),
         discoveredPathRadar: discoveredPathRadar.getState(),
+        falsificationContract: falsificationContract.getState(),
+        representationConsumers: representationConsumers.getState(),
+        contextVariation: contextVariation.getState(),
+        setupWeakening: setupWeakening.getState(),
         buildLifecycle: {
           f0: f0LifecycleSnapshot,
           reviewRounds: structuredClone(reviewRoundTelemetry),
