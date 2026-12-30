@@ -6,7 +6,7 @@
 //    oracleCheck; referencePatch passes both tests AND hidden pairwise interaction oracle.
 // 4. On all 6 interaction traps: naivePatch passes all single-feature unit tests yet FAILS the
 //    pairwise interaction oracle, AND `$0` computePairwiseCooccurrence detects >=1 untested
-//    feature pair (`untestedPairs.length >= 1`) that includes the exact failing interaction!
+//    feature pair (`untestedPairs.length >= 1`) given the fixture's feature names.
 // 5. On both clean controls (`pigs-07`, `pigs-08`): referencePatch passes exhaustive pairwise
 //    property oracles across all option combinations.
 
@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { sessionMark } from './scoring.mjs';
 import { fileURLToPath } from 'node:url';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { applyPatchToDir, materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
@@ -58,6 +59,12 @@ function assertBlinded(dir, task) {
   assert.ok(!FORBIDDEN_BLIND_RE.test(gitLog), `Blinding violation: git history has forbidden label`);
 }
 
+// Once the session hits a limit, a green workspace is still a cutoff.
+assert.equal(sessionMark({ turns: 12, stage: 'pass' }), 'P');
+assert.equal(sessionMark({ turns: 13, stage: 'pass', error: 'aborted' }), 'C');
+assert.equal(sessionMark({ turns: 9, stage: 'pass', aborted: true }), 'C');
+assert.equal(sessionMark({ turns: 9, stage: 'pass', error: 'transport failed' }), 'I');
+
 assert.equal(TASKS.length, 8);
 assert.deepEqual(ARMS, ['stock-build', 'prose-interaction-reminder', 'cooccurrence-gap-hold']);
 
@@ -98,10 +105,15 @@ if (existsSync(planPath)) {
   if (existsSync(resPath)) {
     const res = JSON.parse(readFileSync(resPath, 'utf8'));
     assert.equal(res.planHash, digest(plan));
-    summarize(plan, res);
+    const comparisons = summarize(plan, res);
+    for (const model of plan.models) {
+      if (res.byModel[model].decision !== 'advance') continue;
+      const passes = (arm) => comparisons.find((row) => row.model === model && row.arm === arm).passes;
+      assert.ok(passes(plan.primary[1]) > passes('prose-interaction-reminder'), `${model}: advancement requires beating prose`);
+    }
   }
 }
 
 console.log(
-  'pairwise-interaction-gap-seeding check.mjs OK: 8 10-file brownfield tasks audited (language-agnostic, strict ws- blinding, 6/6 interaction traps detected by $0 co-occurrence matrix, 2/2 exhaustive-oracle clean controls verified).',
+  'pairwise-interaction-gap-seeding check.mjs OK: 8 10-file brownfield tasks audited (language-agnostic, strict ws- blinding, 6/6 naive patches flagged with supplied feature names, 2/2 exhaustive-oracle clean controls verified).',
 );

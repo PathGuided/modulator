@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sessionMark } from './scoring.mjs';
 import { fileURLToPath } from 'node:url';
 import { assessModels } from '../../trials/decisions.mjs';
 import { digest, summarize, sumUsd } from '../../trials/registry.mjs';
@@ -24,8 +25,10 @@ for (const model of plan.models) {
       for (const task of plan.tasks) {
         const r = rows.find((x) => x.model === model && x.arm === arm && x.repeat === repeat && x.task === task);
         if (!r) throw new Error(`Missing ${model}/${arm}/r${repeat}/${task}`);
-        marks += r.mark;
-        cellRows.push(r);
+        // Replay the original stage and termination metadata without rewriting observations.
+        const mark = sessionMark(r);
+        marks += mark;
+        cellRows.push({ ...r, mark });
       }
     }
     const usd = Number(sumUsd(cellRows).toFixed(6));
@@ -62,7 +65,7 @@ for (const model of plan.models) {
   const gT = telemetry.get(`${model}::cooccurrence-gap-hold`);
 
   let decision = 'hold';
-  if (a.status === 'promising' && gT.passes >= pT.passes) decision = 'advance';
+  if (a.status === 'promising' && gT.passes > pT.passes) decision = 'advance';
   else if (a.status === 'harmful' || gT.passes < sT.passes) decision = 'retire';
 
   byModel[model] = {
@@ -96,7 +99,7 @@ const result = {
   scores,
   byModel,
   finding: `Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (${rows.length} episodes, $${totalUsd.toFixed(5)}): stock=${pS.passes}/${pS.total} (untested pairs left ${pS.pairsAfter}), prose-reminder=${pP.passes}/${pP.total} (pairs left ${pP.pairsAfter}), cooccurrence-gap-hold=${pG.passes}/${pG.total} (pairs left ${pG.pairsAfter}).`,
-  next: 'Combine $0 pairwise gap detection with witness seeding for Conan/Django-style multi-feature repos.',
+  next: 'Measure the turn cost of finish holds before testing further interaction reminders.',
 };
 
 summarize(plan, result);

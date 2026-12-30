@@ -14,22 +14,20 @@
 | Category | Count | Notes |
 | --- | ---: | --- |
 | **Total interventions** | **429** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 198 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 181 | Current hold or inconclusive verdict without a current advance |
+| Advancing / showing promise | 196 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 183 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
 | **Total logged trials** | **641** | 146 offline · 201 decision · 263 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$85.10** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (198)
+## Advancing / Showing Promise (196)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
-| [pairwise-interaction-gap-seeding](interventions/pairwise-interaction-gap-seeding/README.md) | build | 1 (1/0/0) | deepseek-flash: hold; Ember 1.1: advance | 2026-12-30 | Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untested pairs left 22), prose-remin… |
-| [repair-probe-snapshot-arbitration](interventions/repair-probe-snapshot-arbitration/README.md) | build | 1 (1/0/0) | deepseek-flash: hold; Ember 1.1: advance | 2026-12-30 | Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (48 episodes, $0.06107): stock-repair=8/16 (traps 4/12, controls 4… |
 | [shadow-verified-silence](interventions/shadow-verified-silence/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: hold; deepseek-flash: advance; Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-30 | Blinded 12-file JavaScript brownfield Shadow-Verified Silence study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (48 episodes, $0.0… |
 | [background-trajectory-facts](interventions/background-trajectory-facts/README.md) | build | 2 (2/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold/retire; Mistral 5 Nano: advance | 2026-12-29 | Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03215 total spend): stock-build 16/24 ($0.00849), cold-static-dump 20/2… |
 | [blind-workbench-verifier-synergy](interventions/blind-workbench-verifier-synergy/README.md) | build | 3 (2/0/1) | deepseek-flash: retire; Ember 1.1: advance | 2026-12-29 | meta/muse-ember-1.1: 2x2 synergy passes: 5/10 (stock-build-loop), 9/10 (workbench-self-falsifier), 4/10 (blind-intake-spec-verifier), 8/10 (workbench… |
@@ -234,12 +232,14 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 | [casework-contract-checks](interventions/casework-contract-checks/README.md) | decision | 1 (0/0/0) | in progress | 2026-12-27 | The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember… |
 
-## Held / Mixed / Needs Follow-Up (181)
+## Held / Mixed / Needs Follow-Up (183)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [pairwise-interaction-gap-seeding](interventions/pairwise-interaction-gap-seeding/README.md) | build | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: retire | 2026-12-30 | Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untested pairs left 22), prose-remin… |
+| [repair-probe-snapshot-arbitration](interventions/repair-probe-snapshot-arbitration/README.md) | build | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-30 | Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (48 episodes, $0.06107): stock-repair=8/16 (traps 4/12, controls 4… |
 | [contradictory-evidence-and-sibling-sweep](interventions/contradictory-evidence-and-sibling-sweep/README.md) | build | 2 (0/2/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-29 | deepseek/deepseek-flash: Passes: 7/10 [F0 7/10, clauses 42/50, baselineOK 9/10, rescues +0/-0] (main-post-pr924), 8/10 [F0 8/10, clauses 48/50, basel… |
 | [immutable-obligations-reconstructed-evidence](interventions/immutable-obligations-reconstructed-evidence/README.md) | build | 4 (0/2/2) | deepseek-flash: hold/retire; Ember 1.1: hold/retire | 2026-12-29 | deepseek/deepseek-flash: Passes: 3/10 [F0 3/10, clauses 18/50, certRej 9, droppedOb 1] (mutable-matrix-manual-cert), 3/10 [F0 3/10, clauses 15/50, ce… |
 | [shadow-spy-input-harvesting](interventions/shadow-spy-input-harvesting/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-29 | The spy found 0 violations in 24 potentially unblinded builds. |
@@ -488,8 +488,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
-| 2026-12-30 | [pairwise-interaction-gap-seeding/brownfield-blinded-pairwise-gaps](interventions/pairwise-interaction-gap-seeding/trials/brownfield-blinded-pairwise-gaps/result.json) | build | Ember 1.1: advance (4→6/8); deepseek-flash: hold (7→7/8) | $0.14 | Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untest… |
-| 2026-12-30 | [repair-probe-snapshot-arbitration/brownfield-blinded-repair-snapshot](interventions/repair-probe-snapshot-arbitration/trials/brownfield-blinded-repair-snapshot/result.json) | build | Ember 1.1: advance (5→8/8); deepseek-flash: hold (3→6/8) | $0.06 | Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (48 episodes, $0.06107): stock-repai… |
+| 2026-12-30 | [pairwise-interaction-gap-seeding/brownfield-blinded-pairwise-gaps](interventions/pairwise-interaction-gap-seeding/trials/brownfield-blinded-pairwise-gaps/result.json) | build | Ember 1.1: retire (4→4/8); deepseek-flash: hold (7→7/8) | $0.14 | Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untest… |
+| 2026-12-30 | [repair-probe-snapshot-arbitration/brownfield-blinded-repair-snapshot](interventions/repair-probe-snapshot-arbitration/trials/brownfield-blinded-repair-snapshot/result.json) | build | Ember 1.1: hold (5→8/8); deepseek-flash: hold (3→6/8) | $0.06 | Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (48 episodes, $0.06107): stock-repai… |
 | 2026-12-30 | [shadow-verified-silence/brownfield-blinded-shadow-silence](interventions/shadow-verified-silence/trials/brownfield-blinded-shadow-silence/result.json) | build | deepseek-flash: advance (5→8/8); Ember 1.1: advance (5→8/8) | $0.06 | Blinded 12-file JavaScript brownfield Shadow-Verified Silence study on direct deepseek/deepseek-flash & pinned meta/mus… |
 | 2026-12-30 | [certification-fanin-semantic-challenge/brownfield-blinded-cert-fanin](interventions/certification-fanin-semantic-challenge/trials/brownfield-blinded-cert-fanin/result.json) | decision | Ember 1.1: advance (5→8/8); deepseek-flash: advance (1→7/8) | $0.08 | Blinded language-agnostic Certification Fan-In Semantic Challenge study (32 episodes, $0.08450): stock-cert-review=6/16… |
 | 2026-12-30 | [witness-v8-diff-head-gate/brownfield-blinded-smart-head-witness](interventions/witness-v8-diff-head-gate/trials/brownfield-blinded-smart-head-witness/result.json) | decision | deepseek-flash: advance (4→9/10); Ember 1.1: advance (4→8/10) | $0.10 | Blinded JavaScript Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (60 ep… |

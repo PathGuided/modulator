@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sessionMark } from './scoring.mjs';
 import { fileURLToPath } from 'node:url';
 import { assignments } from '../../trials/paired.mjs';
 import { digest } from '../../trials/registry.mjs';
@@ -119,10 +120,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     untestedPairsAtEnd = computePairwiseCooccurrence({ cwd: dir, spec: task.task }).untestedPairs.length;
     const grade = gradeDir(task, dir);
 
-    let mark = grade.ok ? 'P' : 'F';
-    if (res.error && !grade.ok) {
-      mark = /abort|timeout/i.test(String(res.error)) ? 'C' : 'I';
-    }
+    const mark = sessionMark({ turns, error: res.error, aborted: abort.signal.aborted, stage: grade.stage });
 
     return {
       model: job.model,
@@ -138,6 +136,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       holds,
       untestedPairsBeforeHold,
       untestedPairsAtEnd,
+      aborted: abort.signal.aborted,
       error: res.error ?? null,
     };
   } finally {

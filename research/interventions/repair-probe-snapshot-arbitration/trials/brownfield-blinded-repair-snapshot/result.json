@@ -47,9 +47,9 @@
   ],
   "byModel": {
     "meta/muse-ember-1.1": {
-      "decision": "advance",
+      "decision": "hold",
       "finding": "meta/muse-ember-1.1: stock-repair=5/8 (traps 3/6, controls 2/2, $0.00556), prose-counter=8/8 (traps 6/6, controls 2/2, $0.00478), snapshot-blind-arb=8/8 (traps 6/6, controls 2/2, 2 holds, 0/2 control holds, 5 blind arb calls, $0.00824).",
-      "next": "Graduate pre-review test snapshotting + blind spec arbitration into Pi repair loop."
+      "next": "Evaluate on multi-round repair traces with subtler implicit spec clauses."
     },
     "deepseek/deepseek-flash": {
       "decision": "hold",
@@ -58,5 +58,5 @@
     }
   },
   "finding": "Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (48 episodes, $0.06107): stock-repair=8/16 (traps 4/12, controls 4/4), prose-counter-derivation=16/16 (traps 12/12, controls 4/4), snapshot-blind-arbitration=14/16 (traps 10/12, controls 4/4, 0/4 false control holds, 13 blind arbitration calls).",
-  "next": "Combine pre-review probe snapshotting with pairwise interaction gap detection across Ember repair loops."
+  "next": "Test whether arbitration can outperform the prose reminder on harder repairs."
 }

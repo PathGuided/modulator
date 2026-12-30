@@ -66,7 +66,7 @@ for (const model of plan.models) {
   const aT = telemetry.get(`${model}::snapshot-blind-arbitration`);
 
   let decision = 'hold';
-  if (a.status === 'promising' && aT.passes >= pT.passes && aT.ctrlHolds === 0) decision = 'advance';
+  if (a.status === 'promising' && aT.passes > pT.passes && aT.ctrlHolds === 0) decision = 'advance';
   else if (a.status === 'harmful' || aT.passes < sT.passes) decision = 'retire';
 
   byModel[model] = {
@@ -103,7 +103,7 @@ const result = {
   scores,
   byModel,
   finding: `Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (${rows.length} episodes, $${totalUsd.toFixed(5)}): stock-repair=${pS.passes}/${pS.total} (traps ${pS.traps}/12, controls ${pS.ctrls}/4), prose-counter-derivation=${pP.passes}/${pP.total} (traps ${pP.traps}/12, controls ${pP.ctrls}/4), snapshot-blind-arbitration=${pA.passes}/${pA.total} (traps ${pA.traps}/12, controls ${pA.ctrls}/4, ${pA.ctrlHolds}/4 false control holds, ${pA.arbCalls} blind arbitration calls).`,
-  next: 'Combine pre-review probe snapshotting with pairwise interaction gap detection across Ember repair loops.',
+  next: 'Test whether arbitration can outperform the prose reminder on harder repairs.',
 };
 
 summarize(plan, result);

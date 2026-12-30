@@ -214,9 +214,8 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const grade = gradeRepairDir(task, dir);
 
     let mark = grade.ok ? 'P' : 'F';
-    if (res.error && !grade.ok) {
-      mark = /abort|timeout/i.test(String(res.error)) ? 'C' : 'I';
-    }
+    if (abort.signal.aborted || /abort|timeout/i.test(res.error ?? '')) mark = 'C';
+    else if (res.error) mark = 'I';
 
     return {
       model: job.model,

@@ -12,7 +12,7 @@
 //        assertion (`oldLine` -> `newLine | null`).
 // 3. ONLY when `$0` diff detects a mutated/deleted assertion (or broken frozen probe),
 //    `buildBlindArbitrationPrompt({ spec, mutations })` asks a blinded arbiter — with ZERO
-//    mention of the prior reviewer's persuasive framing and randomized A/B option order —
+//    mention of the prior reviewer's persuasive framing and alternating A/B option order —
 //    which assertion strictly matches `<spec>`.
 
 import { execFile } from 'node:child_process';
@@ -171,7 +171,7 @@ export async function replayFrozenPreReviewSnapshot(cwd, snapshot, { timeoutMs =
 /**
  * Build a strictly BLIND spec-arbitration prompt for a single mutated/deleted assertion:
  * - Zero mention of "reviewer" or "builder" or who wrote which version!
- * - Deterministic flip bit (`flipOrder`) randomizes Option A vs Option B to eliminate position bias.
+ * - The caller chooses the order with flipOrder.
  */
 export function buildBlindArbitrationPrompt({ spec, mutation, flipOrder = false }) {
   const optOld = mutation.oldAssertion;

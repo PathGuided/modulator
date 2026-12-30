@@ -130,7 +130,12 @@ if (existsSync(planPath)) {
   if (existsSync(resPath)) {
     const res = JSON.parse(readFileSync(resPath, 'utf8'));
     assert.equal(res.planHash, digest(plan));
-    summarize(plan, res);
+    const comparisons = summarize(plan, res);
+    for (const model of plan.models) {
+      if (res.byModel[model].decision !== 'advance') continue;
+      const passes = (arm) => comparisons.find((row) => row.model === model && row.arm === arm).passes;
+      assert.ok(passes(plan.primary[1]) > passes('prose-counter-derivation'), `${model}: advancement requires beating prose`);
+    }
   }
 }
 

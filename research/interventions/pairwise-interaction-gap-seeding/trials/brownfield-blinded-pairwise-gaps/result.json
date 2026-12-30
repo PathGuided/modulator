@@ -12,14 +12,14 @@
     {
       "model": "meta/muse-ember-1.1",
       "arm": "prose-interaction-reminder",
-      "marks": "PCPCCPPP",
+      "marks": "CCCCCCPC",
       "usd": 0.019444,
       "elapsedMs": 165685
     },
     {
       "model": "meta/muse-ember-1.1",
       "arm": "cooccurrence-gap-hold",
-      "marks": "PFPPCPPP",
+      "marks": "PFCCCPPP",
       "usd": 0.014879,
       "elapsedMs": 150500
     },
@@ -47,9 +47,9 @@
   ],
   "byModel": {
     "meta/muse-ember-1.1": {
-      "decision": "advance",
-      "finding": "meta/muse-ember-1.1: stock=4/8 (untested pairs left 16, $0.01095), prose-reminder=5/8 (holds 7, pairs left 4, $0.01944), cooccurrence-gap-hold=6/8 (holds 4, pairs 7->6, $0.01488).",
-      "next": "Graduate $0 pairwise co-occurrence gap seeding into build finish / witness seeding."
+      "decision": "retire",
+      "finding": "meta/muse-ember-1.1: stock=4/8 (untested pairs left 16, $0.01095), prose-reminder=1/8 (holds 7, pairs left 4, $0.01944), cooccurrence-gap-hold=4/8 (holds 4, pairs 7->6, $0.01488).",
+      "next": "Keep pairwise interaction gap hold off for this route."
     },
     "deepseek/deepseek-flash": {
       "decision": "hold",
@@ -57,6 +57,6 @@
       "next": "Test on larger 15-file brownfield multi-feature tickets where stock misses more interactions."
     }
   },
-  "finding": "Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untested pairs left 22), prose-reminder=13/16 (pairs left 4), cooccurrence-gap-hold=13/16 (pairs left 6).",
-  "next": "Combine $0 pairwise gap detection with witness seeding for Conan/Django-style multi-feature repos."
+  "finding": "Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untested pairs left 22), prose-reminder=9/16 (pairs left 4), cooccurrence-gap-hold=11/16 (pairs left 6).",
+  "next": "Measure the turn cost of finish holds before testing further interaction reminders."
 }

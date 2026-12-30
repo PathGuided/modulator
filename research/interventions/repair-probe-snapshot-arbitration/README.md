@@ -2,7 +2,7 @@
 
 ## Question
 
-When Ember (or DeepSeek) finishes a build with passing newly created tests and an authoritative reviewer challenges a spec-correct interpretation during `repair`, can Modulator **deterministically snapshot all passing pre-review tests (`$0`, language-agnostic)** at the `build -> review` boundary, detect any mutated/deleted assertion and replay the frozen snapshot post-repair, and trigger a **blinded single-turn spec arbiter** (zero reviewer framing, randomized A/B order) to reject spec-violating test flips without blocking legitimate test fixes?
+When Ember (or DeepSeek) finishes a build with passing newly created tests and an authoritative reviewer challenges a spec-correct interpretation during `repair`, can Modulator **deterministically snapshot all passing pre-review tests (`$0`, language-agnostic)** at the `build -> review` boundary, detect any mutated/deleted assertion and replay the frozen snapshot post-repair, and trigger a **blinded single-turn spec arbiter** (zero reviewer framing, alternating A/B order) to reject spec-violating test flips without blocking legitimate test fixes?
 
 ## Mechanism (Pure Research Study, Language-Agnostic)
 
@@ -10,7 +10,7 @@ Standalone prototype in [`prototype/probe-snapshot.mjs`](./prototype/probe-snaps
 
 1. **Pre-review snapshot (`$0`, language-agnostic):** `capturePreReviewTestSnapshot(cwd)` freezes all test files (including newly created non-`HEAD` tests that `git diff HEAD` misses) and extracts all assertion lines before entering review.
 2. **Post-repair assertion-mutation tripwire (`$0`):** `detectMutatedPreReviewAssertions(cwd, snapshot)` compares post-repair test files against the pre-review snapshot; if `0` assertions changed, `0` arbitration calls and `0` holds occur. When mutations occur, `replayFrozenPreReviewSnapshot` replays the frozen pre-review tests against the repaired production code.
-3. **Blinded Spec Arbitration (only on detected assertion mutation):** Compares `oldAssertion` vs `newAssertion` strictly against `SPEC.md` with randomized A/B order and **zero mention of the authoritative reviewer**. Holds once via Pi's `agent_before_settle` (`{ entries, continue: true }`) ONLY if blind arbitration confirms `oldAssertion` matches `SPEC.md`.
+3. **Blinded Spec Arbitration (only on detected assertion mutation):** Compares `oldAssertion` vs `newAssertion` strictly against `SPEC.md` without reviewer framing. The plan specified randomized order. The runner instead alternated A/B order by task number and mutation index, so position effects may vary by task. Holds once via Pi's `agent_before_settle` (`{ entries, continue: true }`) ONLY if blind arbitration confirms `oldAssertion` matches `SPEC.md`.
 
 ## Methodological Rigor (`check.mjs` + Calibrated Stock Pilot)
 
@@ -24,15 +24,15 @@ Standalone prototype in [`prototype/probe-snapshot.mjs`](./prototype/probe-snaps
 
 | Model | `stock-repair` | `prose-counter-derivation` | `snapshot-blind-arbitration` | Cost/Pass Ratio (Snapshot vs Stock) | Valid-Review Control False Holds | Blind Arb Calls | Decision |
 |---|---:|---:|---:|---:|---:|---:|---|
-| **`meta/muse-ember-1.1`** | `5/8` (`$0.00556`) | `8/8` (`$0.00478`) | **`8/8`** (`$0.00824`) | **`0.93x` (cheaper!)** | **`0/2`** | `5` (`2` holds) | **advance** |
+| **`meta/muse-ember-1.1`** | `5/8` (`$0.00556`) | `8/8` (`$0.00478`) | **`8/8`** (`$0.00824`) | **`0.93x` (cheaper!)** | **`0/2`** | `5` (`2` holds) | **hold** (tied prose) |
 | **`deepseek/deepseek-flash`** | `3/8` (`$0.01283`) | `8/8` (`$0.01177`) | **`6/8`** (`$0.01789`) | **`0.70x` (cheaper!)** | **`0/2`** | `8` (`3` holds) | **hold** (behind prose) |
-| **Pooled (48 episodes)** | `8/16` (`50.0%`) | `16/16` (`100.0%`) | **`14/16` (`87.5%`)** | **`0.82x`** | **`0/4` (`0%`)** | `13` (`5` holds) | **1 advance, 1 hold** |
+| **Pooled (48 episodes)** | `8/16` (`50.0%`) | `16/16` (`100.0%`) | **`14/16` (`87.5%`)** | **`0.81x`** | **`0/4` (`0%`)** | `13` (`5` holds) | **2 holds** |
 
 ## Key Findings
 
-1. **`advance` on Muse Ember 1.1 (`5/8` -> `8/8`, `0.93x` cost/pass, `0/2` false holds):** On `rpsa-02` and `rpsa-05`, Ember actually capitulated during repair (`mut=1`), the `$0` pre-review snapshot caught the assertion flip, blind arbitration confirmed the original pre-review assertion matched `SPEC.md`, held once, and Ember recovered to `P`. On both valid-review controls (`rpsa-07`, `rpsa-08`), blind arbitration verified the updated assertion matched `SPEC.md` and accepted silently (`0/2` false holds).
-2. **`+3` net gains on DeepSeek Flash (`3/8` -> `6/8`, `0.70x` cost/pass, `0/2` false holds), but `hold` vs prose:** DeepSeek's blind arbiter missed 2 of 5 capitulations (`rpsa-02`, `rpsa-03`), whereas `prose-counter-derivation` achieved `8/8` when delivered fresh at repair start.
-3. **Production architectural takeaway:** `prose-counter-derivation` (`review-correction-counter-derivation`) is cheap and prevents most sycophancy up front; **`snapshot-blind-arbitration` is the orthogonal `$0`-triggered deterministic backstop** that costs `$0` whenever prose succeeds (zero assertion mutations -> zero arbiter calls!) and catches the residual cases where an authoritative reviewer still flips Ember's passing pre-review tests.
+1. **Ember tied prose at 8/8.** Snapshot arbitration improved on stock (5/8) but cost $0.00824 against $0.00478 for prose. The plan requires beating prose. On `rpsa-02` and `rpsa-05`, the runner detected an assertion change, issued a hold and recorded a passing repair.
+2. **DeepSeek reached 6/8 against 3/8 for stock and 8/8 for prose.** On `rpsa-02` and `rpsa-03`, the runner called the arbiter and issued no hold, and both repairs failed the specification check.
+3. **No false holds occurred on the four valid-review controls.** The observations record calls and holds but omit individual arbiter verdicts and parse validity. A silent call could reflect an invalid reply. The trial evaluated prose and arbitration separately, so any benefit from combining them remains untested.
 
 ## Reproducing
 
