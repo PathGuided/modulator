@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
+import { interpolateFacts } from '../../contracts/patterns.mjs';
 import { resolveFamilyPolicy, resolveWorkloadThinking } from '../../config/family-policy.mjs';
 
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
@@ -495,6 +496,11 @@ async function reviewOnce(params) {
     const guidance = hasPriorFindings
       ? formatFollowUpReviewGuidance({ ...params, independent: independentFollowUp })
       : '';
+    // A repair report can repeat earlier conclusions even when the findings are hidden.
+    // Custom review rules can also embed a bounded copy of {review_brief} in their prompt.
+    const hideReport = independentFollowUp && (params.hasRepairs || hasPriorFindings);
+    const renderedBrief = hideReport && reviewBrief && request &&
+      interpolateFacts('{review_brief}', { review_brief: reviewBrief }).text;
     return [
       (!guidance || independentFollowUp) && task
         ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
@@ -520,8 +526,8 @@ async function reviewOnce(params) {
       params.omittedLinks?.length &&
         `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
       task,
-      reviewBrief,
-      request,
+      !hideReport && reviewBrief,
+      renderedBrief ? request.replaceAll(renderedBrief, '') : request,
     ].filter(Boolean).join('\n\n');
   };
   // The reviewer's settings. The builder shares this process, so process.env stays as it is.

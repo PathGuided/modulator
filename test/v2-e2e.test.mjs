@@ -1143,7 +1143,9 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
           ),
         () =>
           piAi.fauxAssistantMessage(
-            [piAi.fauxToolCall('modulator_complete_build', { summary: 'Added /metrics route guard per review', tests_run: [] })],
+            [piAi.fauxToolCall('modulator_complete_build', {
+              summary: 'Added /metrics route guard per review', tests_run: [], notes: 'The reviewer requested an auth check.',
+            })],
             { stopReason: 'toolUse' },
           ),
       ],
@@ -1194,7 +1196,10 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.ok(review.prompt.includes(REVIEW_AUDIT_GUIDE), 'Pi isolated review prompt must include REVIEW_AUDIT_GUIDE');
     assert.match(review.prompt, /just below, at, and just above .*reported value and the actual decision/);
     assert.doesNotMatch(review.prompt, /This is a follow-up review/);
+    assert.match(review.prompt, /Added \/metrics route/);
     const followUp = reviewers.reviews()[1];
+    assert.match(followUp.prompt, /Update routes and finish build/);
+    assert.doesNotMatch(followUp.prompt, /route guard per review|reviewer requested an auth check/);
     assert.match(followUp.prompt, /independent follow-up audit after a repair round/);
     assert.doesNotMatch(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/,
       'fresh independent follow-up audit must withhold prior review conclusions');
@@ -1275,6 +1280,7 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
       assert.ok(passing.reviews()[1].prompt.includes(REVIEW_AUDIT_GUIDE),
         'an unrelated change after a pass still gets a full audit despite the shorter deadline');
       assert.doesNotMatch(passing.reviews()[1].prompt, /builder reported repairs/);
+      assert.match(passing.reviews()[1].prompt, /Updated README/);
       assert.equal(passing.reviews().length, 2,
         'a build session runs up to two automatic reviews, including across a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);
@@ -2238,6 +2244,29 @@ test('an isolated reviewer reads its settings and Git state apart from the build
   // Also without a reviewer session around it.
   assert.doesNotMatch(await reviewDiff(ws.dir), /OTHER-REPOSITORY/);
 });
+
+// node --test --test-name-pattern='custom review instructions' test/v2-e2e.test.mjs
+for (const [scope, repair] of [
+  ['numbered findings', { priorFindings: [{ number: 1, summary: 'Change the return value.' }] }],
+  ['oversized checklist', { hasRepairs: true, priorFindings: [] }],
+]) {
+  test(`an independent repair audit keeps custom review instructions without the embedded report (${scope})`, async t => {
+    const ws = makeTempGitRepo();
+    t.after(ws.cleanup);
+    const reviewers = scriptReviewers({ reviews: [{ verdict: 'pass', findings: [] }] });
+    const reviewBrief = 'I applied the previous recommendation. '.repeat(200);
+    const { interpolateFacts } = await import('../src/contracts/patterns.mjs');
+    const prompt = interpolateFacts('Inspect the public API. {review_brief}', { review_brief: reviewBrief }).text;
+    const result = await runPiSubsessionReview({
+      ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
+      reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
+      piAi, prompt, reviewBrief, ...repair,
+    });
+    assert.equal(result.verdict, 'pass', result.error);
+    assert.match(reviewers.requests[0].prompt, /Inspect the public API/);
+    assert.doesNotMatch(reviewers.requests[0].prompt, /previous recommendation|Change the return value/);
+  });
+}
 
 // node --test --test-name-pattern='review retry' test/v2-e2e.test.mjs
 test('a review retry stops at the remaining spend limit and excludes context overflow', async t => {

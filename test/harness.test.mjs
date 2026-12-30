@@ -254,11 +254,14 @@ test('a finding rejected with the words of the task finishes the build and is re
   assert.match(result.rejected_findings[0].requirement, /Make add\(\) add/);
 });
 
+// Only the legacy review path forwards the numbered findings to the next reviewer.
+const legacyReview = { disabledRules: ['independent-followup-review'] };
+
 // node --test --test-name-pattern='summary-only' test/harness.test.mjs
 test('a summary-only blocker reaches the repair reviewer as one finding', async t => {
   const rejection = { verdict: 'needs-fix', summary: 'Wrong operator.\nUse addition.', findings: [] };
   const { complete, contexts } = scripted([fix('*'), text('Done.'), text(rejection), fix('+'), text('Fixed.'), text(PASS)]);
-  const result = await build(setup(t), complete);
+  const result = await build(setup(t), complete, legacyReview);
   assert.equal(result.outcome, 'finished', result.reason);
   assert.match(contexts[5].messages[0].content, /^1\. Wrong operator\. Use addition\.$/m);
 });
@@ -271,7 +274,7 @@ test('a mixed repair reports the rejection and sends only the numbered fix for r
   ] };
   const followUp = { ...PASS, findings: [{ severity: 'advisory', summary: 'Add an example' }] };
   const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), REJECTION, text(followUp)]);
-  const result = await build(setup(t), complete);
+  const result = await build(setup(t), complete, legacyReview);
   assert.equal(result.outcome, 'finished', result.reason);
   assert.equal(result.reviewed, true);
   assert.equal(result.rejected_findings?.length, 1);
@@ -287,7 +290,7 @@ test('a mixed repair reports the rejection and sends only the numbered fix for r
 test('an advisory-only repair carries the finding the builder had to answer', async t => {
   const review = { ...REJECT, findings: [{ severity: 'advisory', summary: 'Wrong sign' }] };
   const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), text('Fixed.'), text(PASS)]);
-  const result = await build(setup(t), complete);
+  const result = await build(setup(t), complete, legacyReview);
   assert.equal(result.outcome, 'finished', result.reason);
   assert.match(contexts[5].messages[0].content, /^1\. Wrong sign$/m);
 });

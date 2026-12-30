@@ -2465,11 +2465,13 @@ export function createPiHookController({
     const answer = pendingReview
       ? answerOpenReview(pendingReview, event, git, message => { reviewNotice = message; })
       : null;
+    // The full audit omits oversized checklists but still follows a repair.
+    const required = pendingReview ? findingsToAnswer(pendingReview.result) : [];
+    const hasRepairs = answer?.reportedFixes?.some(number => required.includes(number)) ?? false;
     if (role === 'build' && repairReview && reviewRound >= repairReview.after) {
-      const required = pendingReview ? findingsToAnswer(pendingReview.result) : [];
       observations.facts = {
         ...observations.facts,
-        ...(answer?.reportedFixes?.some(number => required.includes(number))
+        ...(hasRepairs
           ? { reserved_review_pack: repairReview.packDigest }
           : { review_limit_reached: true }),
       };
@@ -2502,6 +2504,7 @@ export function createPiHookController({
     const deliveryCtx = adapter.createDeliveryContext({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
+      hasRepairs,
       priorReviewFindings: answer?.reportedFixes?.length ? priorRepairFindings(pendingReview.result, answer.reportedFixes) : [],
       disabledRules: roleDisabledRules(),
     });
