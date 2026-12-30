@@ -1124,7 +1124,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						if (/^Contradictory\b/i.test(blockText)) activeAuditGuards.push("contradictory-evidence-ledger");
 						else if (/^Pre-review\b/i.test(blockText)) activeAuditGuards.push("pre-review-probe-ratchet");
 						else if (/^(?:Workbench|\[workbench-soft-failure)/i.test(blockText)) activeAuditGuards.push("workbench-soft-failure-guard");
-						else if (/^(?:Unread sibling|Sibling)/i.test(blockText)) activeAuditGuards.push("sibling-search-tracker");
+						else if (/^(?:Unedited sibling|Sibling)\b/i.test(blockText)) activeAuditGuards.push("sibling-search-tracker");
 						rawBlocks.push(blockText);
 					},
 					join: (sep: string) => rawBlocks.join(sep),

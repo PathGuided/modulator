@@ -3452,6 +3452,32 @@ test('the study review log attributes a breadth-only audit to the breadth guard'
   assert.deepEqual(verificationGuards, ['repetitive-new-test-breadth']);
 });
 
+// node --test --test-name-pattern='study review log attributes a sibling search audit' test/v2-e2e.test.mjs
+test('the study review log attributes a sibling search audit to its guard', async t => {
+  const testFile = 'test/routes.test.mjs';
+  const ws = makeTempGitRepo({
+    'src/legacy-routes.mjs': "export const routes = ['/legacy'];\n",
+    [testFile]: "import test from 'node:test';\nimport '../src/routes.mjs';\ntest('routes load', () => {});\n",
+  });
+  t.after(ws.cleanup);
+  const command = 'node --test ' + testFile;
+  const finish = callTools(['modulator_complete_build', { summary: 'Added route', tests_run: [command] }]);
+  await runV2PiSession({
+    workspace: ws, reviewers: scriptReviewers(), prompts: ['Add a /metrics route'],
+    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build' },
+    responses: [
+      callTools(['bash', { command: 'grep -n routes src/routes.mjs src/legacy-routes.mjs' }]),
+      addRoute,
+      callTools(['bash', { command }]),
+      finish, finish,
+    ],
+  });
+  const rows = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const review = rows.find(row => row.type === 'review');
+  assert.ok(review, 'expected an isolated review after the sibling-search hold');
+  assert.ok(review.audit_guards.includes('sibling-search-tracker'));
+});
+
 // node --test --test-name-pattern='v2 evidence-linked certification' test/v2-e2e.test.mjs
 test('v2 evidence-linked certification rejects unverified matrix edge cases and stale or unexecuted runs', async t => {
   const ws = makeTempGitRepo({
