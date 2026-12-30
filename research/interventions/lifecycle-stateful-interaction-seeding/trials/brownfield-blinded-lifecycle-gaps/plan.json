@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-lifecycle-gaps",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Language-agnostic stateful lifecycle and repeated-operation interaction gap seeding during build",
+  "mechanism": "Statically scan stateful service entrypoints and test blocks ($0 LLM, zero V8/Node hooks) to detect missing repeated-call, post-error recovery, and multi-operation transition sequences. Hold once at build finish naming only the missing lifecycle test patterns.",
+  "hypothesis": "Naming concrete missing stateful lifecycle test patterns (repeated calls, post-error recovery, transition sequences) during initial build catches partial-state, lock-leak, cache-poisoning, and ordering bugs on both Muse Ember 1.1 and DeepSeek Flash better than stock or blind prose reminders.",
+  "trigger": "At agent_before_settle during initial build when stateful service entrypoints lack repeated-call, post-error recovery, or multi-op transition tests.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build with no extra finish hold.",
+    "prose-lifecycle-reminder": "Unconditional one-shot generic finish reminder asking the agent to add lifecycle and error-recovery tests.",
+    "lifecycle-gap-hold": "$0 deterministic stateful-lifecycle gap detector holding once only when repeated-call, post-error recovery, or transition-sequence tests are absent."
+  },
+  "primary": [
+    "stock-build",
+    "lifecycle-gap-hold"
+  ],
+  "tasks": [
+    "lsis-01",
+    "lsis-02",
+    "lsis-03",
+    "lsis-04",
+    "lsis-05",
+    "lsis-06",
+    "lsis-07",
+    "lsis-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261281,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, live multi-turn Pi build sessions on pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 11-file brownfield stateful-lifecycle repos (6 partial-write/lock-leak/cache-poisoning/double-release/emit-unsubscribe/LRU-recency traps + 2 lifecycle-safe clean controls verified by independent oracles in check.mjs).",
+  "outcome": "Per build episode: P iff node --test passes AND independent stateful oracleCheck passes; F on behavioral mismatch; C on timeout/turn cap; I on transport error.",
+  "decision": "Advance per model when lifecycle-gap-hold meets plan.criteria against stock-build with 0 regressions on clean controls.",
+  "limits": "8 stateful-lifecycle tasks x 3 arms x 2 models (48 blinded live episodes)."
+}
