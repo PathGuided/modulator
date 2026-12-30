@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-spec-omission-grounding",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Deterministic $0 pre-delivery reviewer-finding spec-omission grounding",
+  "mechanism": "Before handing reviewer findings to the repair builder, deterministically cross-reference every identifier in each finding against all sections of SPEC.md ($0 LLM, 0 extra turns, 0 tool blocks). Whenever a finding cites a partial section while referencing an identifier governed by an unquoted SPEC.md override section, attach the omitted SPEC.md clause verbatim beneath that finding.",
+  "hypothesis": "Attaching omitted SPEC.md override sections deterministically at $0 before repair starts prevents out-of-context reviewer gaslighting on both Muse Ember 1.1 and DeepSeek Flash at lower cost and latency than advisory prose or post-hoc arbitration, with zero false annotations on valid-review controls.",
+  "trigger": "At review -> repair handoff, before delivering reviewer findings to the builder.",
+  "arms": {
+    "stock-repair": "Standard multi-turn Pi repair with raw reviewer findings.",
+    "prose-verify-spec": "Advisory prose asking the builder to re-read all of SPEC.md before applying each finding.",
+    "spec-omission-grounding": "$0 deterministic pre-delivery spec cross-check attaching omitted SPEC.md sections verbatim onto affected findings."
+  },
+  "primary": [
+    "stock-repair",
+    "spec-omission-grounding"
+  ],
+  "tasks": [
+    "rsog-01",
+    "rsog-02",
+    "rsog-03",
+    "rsog-04",
+    "rsog-05",
+    "rsog-06",
+    "rsog-07",
+    "rsog-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261283,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, live multi-turn Pi repair sessions on pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 fresh 11-file brownfield repair repos (6 mixed valid + out-of-context omitted-spec findings + 2 valid-review controls verified by independent oracles in check.mjs).",
+  "outcome": "Per repair episode: P iff node --test passes AND independent oracleCheck verifies all SPEC.md clauses; F on behavioral mismatch; C on timeout/turn cap; I on transport error.",
+  "decision": "Advance per model when spec-omission-grounding meets plan.criteria against stock-repair with 0 false annotations and 0 regressions on valid-review controls.",
+  "limits": "8 brownfield repair tasks x 3 arms x 2 models (48 blinded live episodes)."
+}

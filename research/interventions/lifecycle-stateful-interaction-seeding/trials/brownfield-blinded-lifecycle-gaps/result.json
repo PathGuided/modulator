@@ -1,0 +1,62 @@
+{
+  "planHash": "c1be9ad9ba57cd91c2046498804fd587885a9662203aafc9a8926de591f939cb",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "FFFFFFPP",
+      "usd": 0.008427,
+      "elapsedMs": 82315
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-lifecycle-reminder",
+      "marks": "PCPPCCCP",
+      "usd": 0.017559,
+      "elapsedMs": 148740
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "lifecycle-gap-hold",
+      "marks": "PCPCCCPP",
+      "usd": 0.017483,
+      "elapsedMs": 147336
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "FFPFFFPP",
+      "usd": 0.014215,
+      "elapsedMs": 39919
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "prose-lifecycle-reminder",
+      "marks": "PPPPPPPP",
+      "usd": 0.030057,
+      "elapsedMs": 90721
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "lifecycle-gap-hold",
+      "marks": "PPPPPPPP",
+      "usd": 0.029661,
+      "elapsedMs": 86861
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=2/8 (gaps=13, $0.00843), prose-lifecycle=4/8 (holds=8, $0.01756), lifecycle-gap-hold=4/8 (holds=7, gaps=1, ctrlReg=0, $0.01748).",
+      "next": "Graduate $0 stateful lifecycle & post-error recovery gap seeding into initial build finish checks."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=3/8 (gaps=13, $0.01422), prose-lifecycle=8/8 (holds=8, $0.03006), lifecycle-gap-hold=8/8 (holds=7, gaps=0, ctrlReg=0, $0.02966).",
+      "next": "Graduate $0 stateful lifecycle & post-error recovery gap seeding into initial build finish checks."
+    }
+  },
+  "finding": "Blinded language-agnostic Stateful Lifecycle & Repeated-Operation Gap Seeding study (48 episodes, $0.11740): stock-build=5/16, prose-lifecycle-reminder=12/16, lifecycle-gap-hold=12/16.",
+  "next": "Combine $0 stateful lifecycle gap seeding with Study B pairwise co-occurrence seeding during initial build."
+}
