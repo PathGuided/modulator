@@ -921,17 +921,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 		};
 
-		const reviewShellEnabled = (
-			modelLabel = formatModelLabel(lastCtx?.model),
-			disabledRules: string[] = v2Settings?.disabledRules ?? options.disabledRules ?? [],
-		): boolean => {
-			if (v2Settings?.reviewShell) return true;
-			if (v2Settings && v2Settings.sources?.reviewShell !== "default") return false;
-			return isGuardEnabled("sprinter-review-shell", {
-				model: modelLabel,
-				disabledRules,
-			});
-		};
+		const reviewShellEnabled = (): boolean => Boolean(v2Settings?.reviewShell);
 		const getReviewModel = () => v2Settings?.models.review ?? null;
 		const getSecondLookModel = () => v2Settings?.models.secondLook ?? null;
 		const getWitnessSetting = () => v2Settings?.models.witness ?? null;
@@ -1269,12 +1259,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			};
 			const runReview = options.reviewRunner ?? ((params: any) => {
 				const buildThinking = pi.getThinkingLevel();
-				const effectiveReviewerModel = reviewer?.model ?? formatModelLabel(ctx.model);
 				return runPiSubsessionReview({
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
 					...params, disabledRules: effectiveDisabledRules, ...(reviewer ? { model: reviewer.model } : {}),
-					createReviewShell: reviewShellEnabled(effectiveReviewerModel, effectiveDisabledRules) ? createReviewShell : undefined,
+					createReviewShell: reviewShellEnabled() ? createReviewShell : undefined,
 					thinkingForModel: (model: ExtensionContext["model"]) =>
 						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
 							explicitThinking: reviewer?.thinking ?? null,

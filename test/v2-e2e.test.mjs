@@ -2372,6 +2372,24 @@ const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
   path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
 })], { stopReason: 'toolUse' });
 
+// node --test --test-name-pattern='sprinter Pi review requires shell opt-in' test/v2-e2e.test.mjs
+test('sprinter Pi review requires shell opt-in', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const reviewers = scriptReviewers();
+  const run = await runV2PiSession({
+    workspace, reviewers, env: { MODULATOR_ROLE: 'build' },
+    otherModelIds: ['meta/muse-ember-1.1'],
+    flags: { 'modulator-review-model': 'openrouter/meta/muse-ember-1.1' },
+    prompts: ['Add a /metrics route'], responses: [addRoute, complete()],
+  });
+
+  const [review] = reviewers.reviews();
+  assert.equal(review.model, 'openrouter/meta/muse-ember-1.1');
+  assert.ok(!review.tools.includes('bash'));
+  assert.equal(run.toolResults.at(-1).details.reviewResult?.verdict, 'pass');
+});
+
 test('Pi review shell checks the changed behavior in its copy and refuses a suite before launch', async t => {
   const ws = makeTempGitRepo({
     '.gitignore': 'node_modules\n.env\n',

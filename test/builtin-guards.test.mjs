@@ -77,8 +77,6 @@ test('disabled_rules comes before behavioral traits and the model family', () =>
   assert.equal(isGuardEnabled('sprinter-closeout-spec-recall', { model: deepseek }), false);
   assert.equal(isGuardEnabled('sprinter-auto-certification', { model: ember }), true);
   assert.equal(isGuardEnabled('sprinter-auto-certification', { model: deepseek }), false);
-  assert.equal(isGuardEnabled('sprinter-review-shell', { model: ember }), true);
-  assert.equal(isGuardEnabled('sprinter-review-shell', { model: deepseek }), false);
   assert.equal(isGuardEnabled('claim-scope-counterexample-review', { model: ember }), true);
   assert.equal(isGuardEnabled('claim-scope-counterexample-review', { model: deepseek }), false);
   assert.equal(isGuardEnabled('probe-drift-review-audit', { model: ember }), true);

@@ -9,8 +9,8 @@
 // Holds pre-review finish at most once if left unresolved, and provides a privacy-preserving summary
 // for isolated review without exposing raw workbench secrets.
 
-import { existsSync } from 'node:fs';
-import { basename, posix, relative, resolve, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import { basename, posix, resolve } from 'node:path';
 
 const MAX_TRACKED_SOFT_PROBES = 32;
 
@@ -60,7 +60,7 @@ export function extractProbeSoftFailureLines(outputText) {
 
 /**
  * Identify whether a successful shell command ran a workbench probe script or inline scratch probe.
- * Returns `{ key, label, isWorkbenchFile, absPath }` or `null`.
+ * Returns `{ key, label, isWorkbenchFile }` or `null`.
  */
 export function identifyScratchProbeCommand(command, workbenchDir = null) {
   const cmd = String(command ?? '').trim();
@@ -71,6 +71,9 @@ export function identifyScratchProbeCommand(command, workbenchDir = null) {
     return null;
   }
 
+  // Command identity includes argument and setup differences and distinguishes
+  // inline probes and same-named files without retaining raw command text.
+  const key = `probe:${createHash('sha256').update(cmd).digest('hex')}`;
   if (workbenchDir) {
     const wbNorm = resolve(workbenchDir).replaceAll('\\', '/').replace(/\/+$/, '');
     const escaped = wbNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -79,10 +82,9 @@ export function identifyScratchProbeCommand(command, workbenchDir = null) {
       const rel = posix.normalize(wbMatch[1]).replace(/^\/+/, '');
       if (rel && !rel.startsWith('..')) {
         return {
-          key: `workbench/${rel}`,
+          key,
           label: `workbench/${rel}`,
           isWorkbenchFile: true,
-          absPath: resolve(workbenchDir, rel.split('/').join(sep)),
         };
       }
     }
@@ -91,12 +93,10 @@ export function identifyScratchProbeCommand(command, workbenchDir = null) {
   if (RE_STANDARD_TEST_RUNNER_CMD.test(cmd)) return null;
   if (RE_INLINE_SCRATCH_PROBE_CMD.test(cmd) && (/(?:-[a-z]*[ce]\s|<<)/.test(cmd) || /\bprobe[\w.-]*\b/i.test(cmd))) {
     const probeFile = /\b([A-Za-z0-9_./-]*probe[A-Za-z0-9_.-]*\.[A-Za-z0-9]+)\b/i.exec(cmd)?.[1];
-    const key = probeFile ? `probe:${posix.basename(probeFile)}` : 'probe:inline';
     return {
       key,
-      label: probeFile ? posix.normalize(probeFile) : 'inline scratch probe',
+      label: probeFile ? posix.basename(probeFile) : 'inline scratch probe',
       isWorkbenchFile: false,
-      absPath: null,
     };
   }
   return null;
@@ -111,14 +111,6 @@ export function createWorkbenchSoftFailureTracker() {
     holdDelivered = false;
   }
 
-  function pruneDeletedWorkbenchProbes() {
-    for (const [key, item] of unresolved.entries()) {
-      if (item.isWorkbenchFile && item.absPath && !existsSync(item.absPath)) {
-        unresolved.delete(key);
-      }
-    }
-  }
-
   function observeCommandResult({
     command = '',
     exitCode = null,
@@ -127,7 +119,6 @@ export function createWorkbenchSoftFailureTracker() {
     workbenchDir = null,
     turn = 0,
   } = {}) {
-    pruneDeletedWorkbenchProbes();
     const target = identifyScratchProbeCommand(command, workbenchDir);
     if (!target) return null;
 
@@ -150,7 +141,6 @@ export function createWorkbenchSoftFailureTracker() {
       key: target.key,
       label: target.label,
       isWorkbenchFile: target.isWorkbenchFile,
-      absPath: target.absPath,
       turn,
       failureCount: failureLines.length,
       failureLines,
@@ -160,7 +150,6 @@ export function createWorkbenchSoftFailureTracker() {
   }
 
   function evaluate() {
-    pruneDeletedWorkbenchProbes();
     return {
       unresolvedProbes: [...unresolved.values()],
       holdDelivered,

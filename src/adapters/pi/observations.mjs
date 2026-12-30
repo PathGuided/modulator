@@ -37,6 +37,7 @@ import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
 import { applyFlutterResult, flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
 import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
+import { pythonProjectDependencies } from '../python-project.mjs';
 import { gitEnv } from '../env.mjs';
 import { buildHubTopologySummary } from '../hub-topology.mjs';
 import { findNearestExistingAncestor, rankMissingPathCandidates } from '../missing-path-resolver.mjs';
@@ -1451,31 +1452,23 @@ const RE_TOOL_MISSING = /^(?:\S*python[\d.]*(?:\.exe)?: No module named \S+|erro
 const RE_NO_TESTS = /^(?:=+ )?no tests ran in /m; // pytest, with exit code 5
 
 function isMissingThirdPartyPytestCollection(outputText, exitCode, cwd, folder = '.') {
-  if (exitCode !== 2 || typeof outputText !== 'string' || !outputText) return false;
+  if (exitCode !== 2 || !cwd || typeof outputText !== 'string') return false;
   if (/^FAILED\s|\b[1-9]\d*\s+failed\b/m.test(outputText)) return false;
-  if (/\b(?:SyntaxError|IndentationError|TabError|NameError|TypeError|AttributeError)\s*:|\bcannot import name\b/m.test(outputText)) {
-    return false;
-  }
-  const missingMods = [...outputText.matchAll(/\bModuleNotFoundError:\s+No module named ['"]([^'"]+)['"]/g)]
-    .map((m) => m[1]?.trim())
-    .filter(Boolean);
-  if (missingMods.length === 0) return false;
-  const root = cwd ? canonicalPath(checkoutRoot(cwd)) : null;
-  if (!root) return false;
-  const bases = [root, join(root, 'src')];
-  if (folder && folder !== '.') {
-    bases.push(join(root, folder), join(root, folder, 'src'));
-  }
-  for (const mod of missingMods) {
-    const top = mod.replace(/^\.+/, '').split('.')[0];
-    if (!top) return false;
-    for (const base of bases) {
-      if (existsSync(join(base, top)) || existsSync(join(base, `${top}.py`))) {
-        return false;
-      }
-    }
-  }
-  return true;
+
+  // Each reported collection error needs to be accounted for. Only a missing
+  // top-level import named in the project's dependencies is evidence of an
+  // unavailable third-party package.
+  const totalErrors = /\b([1-9]\d*) errors? (?:during collection|in \d+(?:\.\d+)?s)\b/.exec(outputText);
+  const missing = [...outputText.matchAll(/^[ \t]*(?:E[ \t]+)?ModuleNotFoundError: No module named ['"]([A-Za-z_]\w*)['"][ \t]*\r?$/gm)];
+  if (!totalErrors || missing.length !== Number(totalErrors[1])) return false;
+
+  const root = canonicalPath(checkoutRoot(cwd));
+  const manifest = readSmallFileInsideCheckout(root, join(root, folder, 'pyproject.toml'));
+  if (!manifest) return false;
+  const dependencies = pythonProjectDependencies(manifest.text);
+  const localDirs = [root, join(root, 'src'), join(root, folder), join(root, folder, 'src')];
+  return missing.every(([, name]) => dependencies.has(name.toLowerCase()) &&
+    localDirs.every(base => !existsSync(join(base, name)) && !existsSync(join(base, `${name}.py`))));
 }
 
 const RUNS_ANOTHER = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'uv', 'poetry', 'pdm', 'pipenv', 'python', 'python3', 'make', 'run', 'exec']);
@@ -1529,13 +1522,12 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   if (found.some(({ selection }) => selection)) {
-    // A missing launcher, uninstalled third-party optional collection dependency, or empty selection cannot excuse the project's check.
     if (RE_TOOL_MISSING.test(outputText)) return {};
-    if (check.tool === 'pytest' && isMissingThirdPartyPytestCollection(outputText, exitCode, cwd, found[0]?.folder)) {
-      return {};
-    }
-    // Quiet pytest can omit totals. Exit 1 means failed tests, unlike a usage error or empty selection.
-    if ((masked || exitCode !== 1) && !/^FAILED\s|\b[1-9]\d* (?:failed|errors?)\b/m.test(outputText)) return {};
+    if (check.tool === 'pytest' && !masked && found.length === 1 &&
+        isMissingThirdPartyPytestCollection(cleanOutput, exitCode, cwd, found[0].folder)) return {};
+    // Quiet pytest can omit totals even when tests fail or an import breaks.
+    if ((masked || exitCode !== 1) &&
+        !/^FAILED\s|\b[1-9]\d* (?:failed|errors?)\b|^[ \t]*(?:E[ \t]+)?ModuleNotFoundError:/m.test(cleanOutput)) return {};
   }
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
   if (check.tool === 'flutter' && tokens.includes('test') && flutterEmptySuite(outputText)) return {};

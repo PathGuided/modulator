@@ -2,7 +2,7 @@
 // Never treat a quoted example, a comment or a nested table in a dependency
 // array (e.g. { include-group = "pytest" }) as a tool declaration.
 const tools = ['pytest', 'ruff', 'mypy', 'pyright'];
-const requirement = /^\s*(pytest|ruff|mypy|pyright)(?:\[[\w., -]+\])?\s*(?:[<>=~!;@].*)?$/i;
+const requirement = /^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[\w., -]+\])?\s*(?:[<>=~!;@].*)?$/i;
 
 function* statements(source) {
   // Sticky matching stops at an unfinished string. A multiline string can
@@ -47,15 +47,36 @@ function dependencyList(table, key) {
     (/^tool\.hatch\.envs\.[\w-]+$/.test(table) && /^(?:extra-)?dependencies$/.test(key));
 }
 
+function normalizeTableHeader(line) {
+  // Table names allow horizontal whitespace around bare key segments.
+  return line.replace(/[ \t]+/g, (spaces, offset) =>
+    '[.'.includes(line[offset - 1]) || '.]'.includes(line[offset + spaces.length]) ? '' : spaces);
+}
+
+export function pythonProjectDependencies(source) {
+  const declared = new Set();
+  let table = '';
+  for (const { line, dependencies } of statements(source)) {
+    if (line.startsWith('[')) {
+      const header = normalizeTableHeader(line);
+      table = /^\[([\w.-]+)\]$/.exec(header)?.[1] ?? '';
+      continue;
+    }
+    const key = /^([\w-]+)\s*=/.exec(line)?.[1];
+    if (key && dependencies && dependencyList(table, key)) {
+      for (const name of dependencies) declared.add(name);
+    }
+  }
+  return declared;
+}
+
 export function pythonProject(source) {
   if (!/pytest|ruff|mypy|pyright/i.test(source)) return { checks: '', pytest: false, mypy: false };
   const listed = new Set();
   let table = '', mypy = false;
   for (const { line, dependencies } of statements(source)) {
     if (line.startsWith('[')) {
-      // Table names allow horizontal whitespace around bare key segments.
-      const header = line.replace(/[ \t]+/g, (spaces, offset) =>
-        '[.'.includes(line[offset - 1]) || '.]'.includes(line[offset + spaces.length]) ? '' : spaces);
+      const header = normalizeTableHeader(line);
       table = /^\[([\w.-]+)\]$/.exec(header)?.[1] ?? '';
       const tool = /^\[\[?tool\.(pytest|mypy|ruff|pyright)(?:\.[\w-]+)*\]\]?$/.exec(header)?.[1];
       if (tool) listed.add(tool);

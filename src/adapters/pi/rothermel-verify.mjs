@@ -278,41 +278,35 @@ function pytestPath(arg, prefix) {
   return rel === '..' || rel.startsWith('../') ? null : rel;
 }
 
-function resolveUnittestTarget(arg, prefix, cwd) {
-  if (!cwd || !arg || arg.startsWith('-')) return null;
-  // Ignore ClassName or test_method suffixes when dotted target names a module/file; if a method/class
-  // suffix narrows a module (e.g. tests.test_alpha.TestAlpha), we cannot credit the whole file.
-  const clean = arg.replace(/\/+$/, '');
-  if (/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(clean)) {
-    const parts = clean.split('.');
-    if (parts.length >= 2 && parts.at(-1) === '__main__') {
-      const pkgRel = parts.slice(0, -1).join('/');
-      const mainRes = resolveInsideCheckout(cwd, posix.join(prefix, `${pkgRel}/__main__.py`));
-      if (mainRes.ok && lstatSync(mainRes.absPath, { throwIfNoEntry: false })?.isFile()) {
-        const directory = pytestPath(pkgRel, prefix);
-        return directory ? { directory, ignored: [] } : null;
-      }
-    }
-    const relCandidate = parts.join('/');
-    const pyRes = resolveInsideCheckout(cwd, posix.join(prefix, `${relCandidate}.py`));
-    if (pyRes.ok && lstatSync(pyRes.absPath, { throwIfNoEntry: false })?.isFile()) {
-      return pytestPath(`${relCandidate}.py`, prefix);
-    }
-    const dirRes = resolveInsideCheckout(cwd, posix.join(prefix, relCandidate));
-    if (dirRes.ok && lstatSync(dirRes.absPath, { throwIfNoEntry: false })?.isDirectory()) {
-      const directory = pytestPath(relCandidate, prefix);
-      return directory ? { directory, ignored: [] } : null;
-    }
-    return null;
-  }
-  const dirCandidate = pytestPath(clean, prefix);
-  if (dirCandidate) {
-    const dirRes = resolveInsideCheckout(cwd, dirCandidate);
-    if (dirRes.ok && lstatSync(dirRes.absPath, { throwIfNoEntry: false })?.isDirectory()) {
-      return { directory: dirCandidate, ignored: [] };
-    }
+function resolveUnittestModule(arg, prefix, cwd) {
+  if (!/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(arg)) return null;
+  const name = arg.replaceAll('.', '/');
+  // unittest loads the named module or package's own tests. A class or
+  // method suffix and a package's sibling modules do not count as coverage.
+  for (const candidate of [`${name}/__init__.py`, `${name}.py`]) {
+    const file = posix.join(prefix, candidate);
+    const resolved = resolveInsideCheckout(cwd, file);
+    if (resolved.ok && lstatSync(resolved.absPath, { throwIfNoEntry: false })?.isFile()) return file;
   }
   return null;
+}
+
+function unittestDiscoveredFiles(cwd, startDir, prefix) {
+  const directory = pytestPath(startDir, prefix);
+  if (!directory) return [];
+  const root = resolveInsideCheckout(cwd, directory);
+  if (!root.ok || !lstatSync(root.absPath, { throwIfNoEntry: false })?.isDirectory()) return [];
+  const relativeToStart = file => posix.relative(directory, file);
+  return listRepositoryPythonFiles(cwd).filter(file => {
+    const rel = relativeToStart(file);
+    if (rel.startsWith('../') || !/^test\w*\.py$/.test(posix.basename(rel))) return false;
+    // Default discovery descends only into packages below the start directory.
+    for (let parent = posix.dirname(file); parent !== directory && parent !== '.'; parent = posix.dirname(parent)) {
+      const init = resolveInsideCheckout(cwd, posix.join(parent, '__init__.py'));
+      if (!init.ok || !lstatSync(init.absPath, { throwIfNoEntry: false })?.isFile()) return false;
+    }
+    return true;
+  });
 }
 
 // Keep each directory paired with its own exclusions. A later unfiltered
@@ -344,8 +338,7 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
         }
       }
       if (!narrowed && startDir) {
-        const resolved = resolveUnittestTarget(startDir, prefix, cwd);
-        if (resolved) testPaths.add(resolved);
+        for (const file of unittestDiscoveredFiles(cwd, startDir, prefix)) testPaths.add(file);
       }
     }
     return isScoped;
@@ -393,18 +386,12 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
     scoped = true;
     const file = normalizeTestFileArg(arg, prefix);
     if (file?.endsWith('.py')) {
-      if (!pytest && /(?:^|\/)__main__\.py$/.test(file)) {
-        const dir = posix.dirname(file);
-        targets.push({ directory: dir || '.', ignored: [] });
-      } else {
-        targets.push(file);
-      }
-    }
-    else if (pytest) {
+      targets.push(file);
+    } else if (pytest) {
       const directory = pytestPath(arg, prefix);
       if (directory) targets.push({ directory, ignored });
     } else if (cwd) {
-      const resolved = resolveUnittestTarget(arg, prefix, cwd);
+      const resolved = resolveUnittestModule(arg, prefix, cwd);
       if (resolved) targets.push(resolved);
     }
   }

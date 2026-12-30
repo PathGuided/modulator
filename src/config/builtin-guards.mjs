@@ -113,11 +113,6 @@ export const BUILTIN_GUARDS = Object.freeze([
     HOOK_HOSTS, {
       traits: { buildTempo: ['sprinter'] },
     }),
-  guard('sprinter-review-shell',
-    'Enable disposable copy-on-write review shell command execution by default on sprinter isolated reviews for live counterexample probes',
-    ['pi'], {
-      traits: { buildTempo: ['sprinter'] },
-    }),
   guard('claim-scope-counterexample-review',
     'Order specification and diff ahead of builder claims in sprinter reviews, challenge caller/scope/entry-point/observable test gaps with live counterexamples, and require reproduced evidence on the final unreviewed pass',
     ['pi', 'harness'], {

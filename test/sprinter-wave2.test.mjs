@@ -69,7 +69,7 @@ test('workbench-soft-failure-guard catches exit-0 workbench/probe failure output
     3,
   );
   assert.equal(identifyScratchProbeCommand(`cat ${probePath}`, workbenchDir), null);
-  assert.equal(identifyScratchProbeCommand(`.venv/bin/python ${probePath}`, workbenchDir)?.key, 'workbench/probe_falsify.py');
+  assert.equal(identifyScratchProbeCommand(`.venv/bin/python ${probePath}`, workbenchDir)?.label, 'workbench/probe_falsify.py');
 
   const registry = createDefaultRegistry();
   const adapter = createPiAdapter({
@@ -122,6 +122,8 @@ test('workbench-soft-failure-guard catches exit-0 workbench/probe failure output
   });
   const snap = controller.evaluateWorkbenchSoftFailures();
   assert.equal(snap.unresolvedProbes.length, 1);
+  rmSync(probePath);
+  assert.equal(controller.evaluateWorkbenchSoftFailures().unresolvedProbes.length, 1);
   const audit = formatWorkbenchSoftFailureAuditBlock(snap);
   assert.match(audit, /workbench\/probe_falsify\.py/);
   assert.doesNotMatch(audit, /DO_NOT_LEAK/);
@@ -133,7 +135,8 @@ test('workbench-soft-failure-guard catches exit-0 workbench/probe failure output
   assert.deepEqual(fin1.ruleIds, ['workbench-soft-failure-guard']);
   assert.match(fin1.reason, /probe_falsify\.py/);
 
-  // Re-running probe cleanly clears unresolved state
+  // Recreate and run the same probe cleanly to clear its recorded failure.
+  writeFileSync(probePath, 'print("PASS reuse after fail")\n', 'utf8');
   const cRunPass = { toolName: 'bash', toolCallId: 'c-pass', input: { command: `.venv/bin/python ${probePath}` } };
   await controller.onToolCall(cRunPass);
   await controller.onToolResult({
@@ -147,45 +150,66 @@ test('workbench-soft-failure-guard catches exit-0 workbench/probe failure output
   assert.equal(fin2.accepted, true);
 });
 
-test('rothermel-verify credits python -m unittest package/__main__/module/discover runs when cwd is provided', (t) => {
+// node --test --test-name-pattern='only the failing scratch probe' test/sprinter-wave2.test.mjs
+test('only the failing scratch probe can clear its own soft failure', () => {
+  const tracker = createWorkbenchSoftFailureTracker();
+  const commands = [
+    ['python -c "print(1)"', 'python -c "print(2)"'],
+    ['python first/probe.py', 'python second/probe.py'],
+  ];
+  for (const [failed, unrelated] of commands) {
+    tracker.observeCommandResult({ command: failed, exitCode: 0, outputText: 'FAIL first case' });
+    tracker.observeCommandResult({ command: unrelated, exitCode: 0, outputText: 'PASS another case' });
+    assert.equal(tracker.evaluate().unresolvedProbes.length, 1);
+    tracker.observeCommandResult({ command: failed, exitCode: 0, outputText: 'PASS first case' });
+    assert.equal(tracker.evaluate().unresolvedProbes.length, 0);
+  }
+});
+
+// node --test --test-name-pattern='unittest module and discovery coverage' test/sprinter-wave2.test.mjs
+test('rothermel-verify limits unittest module and discovery coverage to selected files', (t) => {
   const { cwd } = makeRepo(t, {
     'lark/grammar_diff.py': 'class GrammarDiff:\n    pass\n',
     'tests/__init__.py': '',
     'tests/__main__.py': 'import unittest\n',
     'tests/test_trees.py': 'import lark.grammar_diff\n',
-    'tests/test_nearley/test_nearley.py': 'import lark.grammar_diff\n',
+    'tests/parser_test.py': 'import lark.grammar_diff\n',
+    'tests/nested/__init__.py': '',
+    'tests/nested/test_parser.py': 'import lark.grammar_diff\n',
+    'tests/no_package/test_parser.py': 'import lark.grammar_diff\n',
   });
 
   const mainRun = classifyVerifiedTestsFromCommand('PYTHONPATH=. .venv/bin/python -m unittest tests.__main__', cwd);
   assert.equal(mainRun.isTestRun, true);
   assert.equal(mainRun.isFullSuite, false);
-  assert.deepEqual(mainRun.testPaths, [{ directory: 'tests', ignored: [] }]);
+  assert.deepEqual(mainRun.testPaths, ['tests/__main__.py']);
 
   const mainFileRun = classifyVerifiedTestsFromCommand('.venv/bin/python -m unittest tests/__main__.py', cwd);
   assert.equal(mainFileRun.isTestRun, true);
   assert.equal(mainFileRun.isFullSuite, false);
-  assert.deepEqual(mainFileRun.testPaths, [{ directory: 'tests', ignored: [] }]);
+  assert.deepEqual(mainFileRun.testPaths, ['tests/__main__.py']);
+  assert.deepEqual(classifyVerifiedTestsFromCommand('python -m unittest tests', cwd).testPaths, ['tests/__init__.py']);
 
   const modRun = classifyVerifiedTestsFromCommand('.venv/bin/python -m unittest tests.test_trees', cwd);
   assert.deepEqual(modRun.testPaths, ['tests/test_trees.py']);
 
   const discRun = classifyVerifiedTestsFromCommand('python3 -m unittest discover -s tests -v', cwd);
   assert.equal(discRun.isFullSuite, false);
-  assert.deepEqual(discRun.testPaths, [{ directory: 'tests', ignored: [] }]);
+  assert.deepEqual(discRun.testPaths, ['tests/nested/test_parser.py', 'tests/test_trees.py']);
+  assert.deepEqual(classifyVerifiedTestsFromCommand('python -m unittest discover -s tests -k parse', cwd).testPaths, []);
 
-  // Verify explainAffectedPythonTestSelection treats tests/* as covered after `unittest tests.__main__`
   const sel = explainAffectedPythonTestSelection({
     cwd,
     uncheckedPy: [],
     allModifiedPy: ['lark/grammar_diff.py'],
     verifiedTestFiles: new Set(mainRun.testPaths),
   });
-  assert.deepEqual(sel.selected, []);
+  assert.ok(sel.selected.includes('tests/test_trees.py'));
 });
 
 test('python-pytest-before-finish ignores uninstalled third-party collection errors on selections while still flagging broken local imports', async (t) => {
   const { cwd, scratchDir, stateDir, write } = makeRepo(t, {
-    'pyproject.toml': '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
+    'pyproject.toml': '[project.optional-dependencies]\ntest = ["js2py>=0.74"]\n[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
     'lark/__init__.py': 'x = 1\n',
     'lark/parser.py': 'def run():\n    return 1\n',
     'tests/test_parser.py': 'from lark.parser import run\ndef test_run():\n    assert run() == 1\n',
@@ -264,7 +288,7 @@ test('python-pytest-before-finish ignores uninstalled third-party collection err
     false,
   );
 
-  // 2) Contrast: broken LOCAL import (`No module named 'lark.missing_mod'`) MUST record a failed selection!
+  // A misspelled local import must record a failed selection even when no matching path exists.
   const e2 = { toolName: 'edit', toolCallId: 'e2', input: { path: 'lark/parser.py', oldText: 'return 2', newText: 'return 3' } };
   await controller.onToolCall(e2);
   write('lark/parser.py', 'def run():\n    return 3\n');
@@ -278,7 +302,7 @@ test('python-pytest-before-finish ignores uninstalled third-party collection err
     exitCode: 2,
     content: [{
       type: 'text',
-      text: "E   ModuleNotFoundError: No module named 'lark.missing_mod'\n=== 1 error in 0.11s ===\n",
+      text: "E   ModuleNotFoundError: No module named 'lkar'\n=== 1 error in 0.11s ===\n",
     }],
   });
 
