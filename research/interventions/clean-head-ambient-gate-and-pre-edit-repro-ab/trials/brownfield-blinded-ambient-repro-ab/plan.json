@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-ambient-repro-ab",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 mixed repair tasks (4 misleading/runtime behavioral review findings + 4 static/structural/export/cleanup findings) plus offline clean-HEAD ambient static error differential across tsc, go vet, mypy, and cargo check",
+  "mechanism": "Strict 1-block-then-unlock pre-edit tool_call repair-repro gate compared against current origin/main retrospective tool_result reminder, paired with a $0 clean-HEAD ambient tooling diagnostic classifier.",
+  "hypothesis": "A strict 1-block-then-unlock tool_call gate increases pre-edit reproduction on runtime review findings without causing deadlocks or added cutoffs on static/structural/export findings; clean-HEAD ambient filtering separates pre-existing untouched-file diagnostics from new regressions.",
+  "trigger": "First un-reproduced production edit (edit/write/bash redirection to src/) during a repair round; clean-HEAD filter runs on static/typecheck gate output.",
+  "settings": "Pi in-process repair session (12-turn cap, 85s timeout), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 2 arms (32 episodes)",
+  "source": "Microbenchmark 002 DeepSeek repair traces (13/13 post-edit repair-repro reminders at pi-hooks.mjs:1711-1731; MikroORM T128-164 missing knex/@ark/attest ambient tsc declarations)",
+  "outcome": "Executable oracle pass rate split by runtime vs static findings, pre-edit reproduction rate, turnsUsed, staticTurns, blocksFired, cutoffs (must verify 0 added cutoffs), and spend",
+  "decision": "Advance per model only if validGains - losses >= 2, improvedTasks >= 2, losses == 0, cutoffs <= baseline, and costPerPassRatio <= 2.0",
+  "limits": "Single-round repair tasks with 12-turn cap; multi-round repair interactions on large repos should be monitored after any runtime hook change.",
+  "primary": [
+    "tool-result-reminder",
+    "tool-call-one-block"
+  ],
+  "arms": {
+    "tool-result-reminder": "Current origin/main retrospective tool_result reminder emitted after an un-reproduced production edit.",
+    "tool-call-one-block": "Strict 1-block-then-unlock pre-edit tool_call block on the first un-reproduced production edit in a repair round."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "chpr-01",
+    "chpr-02",
+    "chpr-03",
+    "chpr-04",
+    "chpr-05",
+    "chpr-06",
+    "chpr-07",
+    "chpr-08"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 0.6,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.0
+  }
+}

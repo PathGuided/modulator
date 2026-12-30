@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **445** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 208 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 187 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **447** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 209 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 188 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **659** | 146 offline · 212 decision · 270 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$93.05** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **661** | 146 offline · 213 decision · 271 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$93.13** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (208)
+## Advancing / Showing Promise (209)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -115,6 +115,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [repair-repro-before-edit-gate](interventions/repair-repro-before-edit-gate/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: advance | 2026-12-30 | Blinded language-agnostic Pre-Edit Reproduction Gate study (48 episodes, $0.07148): stock-repair=5/16, prose-repro-first=16/16, repro-before-edit-gat… |
 | [review-spec-omission-grounding](interventions/review-spec-omission-grounding/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: advance | 2026-12-30 | Blinded language-agnostic Pre-Delivery Reviewer Spec-Omission Grounding study (48 episodes, $0.05452): stock-repair=5/16, prose-verify-spec=16/16, sp… |
 | [rothermel-selector-provenance-and-diversity](interventions/rothermel-selector-provenance-and-diversity/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2026-12-30 | Blinded Python Downstream Selector Provenance & Diversity study (32 episodes, $0.07056): stock-selector=13/16, diverse-batched-selector=16/16. |
+| [test-setup-weakening-and-masking-audit](interventions/test-setup-weakening-and-masking-audit/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2026-12-30 | Blinded Test-Setup Weakening & Masking-Path Audit study (32 episodes, 0 builder turns, $0.04206): stock=12/16, audit=15/16. |
 | [verification-env-integrity-gate](interventions/verification-env-integrity-gate/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2026-12-30 | Blinded language-agnostic Verification Environment Integrity Gate study (48 episodes, $0.08097): stock-build=8/16, prose-clean-env=16/16, env-integri… |
 | [witness-v8-diff-head-gate](interventions/witness-v8-diff-head-gate/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; deepseek-flash: advance; Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-30 | Blinded JavaScript Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (60 episodes, $0.09881): stock=8/19… |
 | [aspvall-plass-tarjan-2sat](interventions/aspvall-plass-tarjan-2sat/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 coupled 2-SAT configuration, dual-slot scheduling, bottleneck min-max threshold, and large k-way atMostOne evaluations, Aspvall-Plass-Tarja… |
@@ -244,12 +245,13 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 | [casework-contract-checks](interventions/casework-contract-checks/README.md) | decision | 1 (0/0/0) | in progress | 2026-12-27 | The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember… |
 
-## Held / Mixed / Needs Follow-Up (187)
+## Held / Mixed / Needs Follow-Up (188)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [clean-head-ambient-gate-and-pre-edit-repro-ab](interventions/clean-head-ambient-gate-and-pre-edit-repro-ab/README.md) | build | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-30 | Blinded Mixed-Finding Pre-Edit Repro A/B & Clean-HEAD Ambient Gate study (32 episodes, $0.04232): reminder=16/16, 1-block=16/16. |
 | [pairwise-interaction-gap-seeding](interventions/pairwise-interaction-gap-seeding/README.md) | build | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: retire | 2026-12-30 | Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untested pairs left 22), prose-remin… |
 | [probe-ratchet-search-and-interactions](interventions/probe-ratchet-search-and-interactions/README.md) | build | 2 (0/1/1) | deepseek-flash: hold; Ember 1.1: retire | 2026-12-30 | deepseek/deepseek-flash: Passes: 7/10 [F0 7/10, clauses 39/50, baselineOK 8/10, rescues +0/-0] (main-post-pr936), 7/10 [F0 7/10, clauses 35/50, basel… |
 | [repair-probe-snapshot-arbitration](interventions/repair-probe-snapshot-arbitration/README.md) | build | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-30 | Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (48 episodes, $0.06107): stock-repair=8/16 (traps 4/12, controls 4… |
@@ -504,6 +506,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2026-12-30 | [clean-head-ambient-gate-and-pre-edit-repro-ab/brownfield-blinded-ambient-repro-ab](interventions/clean-head-ambient-gate-and-pre-edit-repro-ab/trials/brownfield-blinded-ambient-repro-ab/result.json) | build | Ember 1.1: hold (8→8/8); deepseek-flash: hold (8→8/8) | $0.04 | Blinded Mixed-Finding Pre-Edit Repro A/B & Clean-HEAD Ambient Gate study (32 episodes, $0.04232): reminder=16/16, 1-blo… |
 | 2026-12-30 | [context-variation-falsification/brownfield-blinded-context-variation](interventions/context-variation-falsification/trials/brownfield-blinded-context-variation/result.json) | build | Ember 1.1: hold (8→8/8); deepseek-flash: advance (5→8/8) | $0.09 | Blinded Context-Variation Falsification study (32 episodes, 0 holds, $0.09132): stock=13/16, 0-hold-context=16/16. |
 | 2026-12-30 | [f0-selection-retraction-and-falsification/deepseek-f0-selection-retraction-and-falsification](interventions/f0-selection-retraction-and-falsification/trials/deepseek-f0-selection-retraction-and-falsification/result.json) | build | deepseek-flash: advance (4→5/8) | $2.11 | deepseek/deepseek-flash: Passes: 4/8 [F0 4/8 (28/40), final 28/40, cutoffs 2, turns 336, rescues +0/-0] (main-post-pr94… |
 | 2026-12-30 | [f0-selection-retraction-and-falsification/ember-f0-selection-retraction-and-falsification](interventions/f0-selection-retraction-and-falsification/trials/ember-f0-selection-retraction-and-falsification/result.json) | build | Ember 1.1: retire (7→3/8) | $0.40 | meta/muse-ember-1.1: Passes: 7/8 [F0 7/8 (39/40), final 39/40, cutoffs 0, turns 270, rescues +0/-0] (main-post-pr946),… |
@@ -523,4 +526,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-30 | [obligation-constraint-verifier-dispatch/brownfield-blinded-obligation-dispatch](interventions/obligation-constraint-verifier-dispatch/trials/brownfield-blinded-obligation-dispatch/result.json) | decision | Ember 1.1: hold (4→8/8); deepseek-flash: hold (8→7/8) | $0.06 | Blinded Obligation Constraint-to-Verifier Dispatch study (32 episodes, $0.06410): stock=12/16, dispatch=15/16. |
 | 2026-12-30 | [repair-repro-before-edit-gate/brownfield-blinded-repro-before-edit](interventions/repair-repro-before-edit-gate/trials/brownfield-blinded-repro-before-edit/result.json) | decision | Ember 1.1: advance (3→8/8); deepseek-flash: advance (2→8/8) | $0.07 | Blinded language-agnostic Pre-Edit Reproduction Gate study (48 episodes, $0.07148): stock-repair=5/16, prose-repro-firs… |
 | 2026-12-30 | [review-spec-omission-grounding/brownfield-blinded-spec-omission-grounding](interventions/review-spec-omission-grounding/trials/brownfield-blinded-spec-omission-grounding/result.json) | decision | Ember 1.1: advance (2→8/8); deepseek-flash: advance (3→8/8) | $0.05 | Blinded language-agnostic Pre-Delivery Reviewer Spec-Omission Grounding study (48 episodes, $0.05452): stock-repair=5/1… |
-| 2026-12-30 | [rothermel-selector-provenance-and-diversity/brownfield-blinded-python-selector-diversity](interventions/rothermel-selector-provenance-and-diversity/trials/brownfield-blinded-python-selector-diversity/result.json) | decision | Ember 1.1: hold (8→8/8); deepseek-flash: advance (5→8/8) | $0.07 | Blinded Python Downstream Selector Provenance & Diversity study (32 episodes, $0.07056): stock-selector=13/16, diverse-… |
