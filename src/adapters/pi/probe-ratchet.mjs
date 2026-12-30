@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix, relative, resolve, sep } from 'node:path';
+import { rustProbeBodies } from '../lang-decls.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
@@ -83,6 +84,11 @@ function collectWorkbenchFiles(workbenchDir, subDir = workbenchDir, out = []) {
   return out;
 }
 
+function isDedicatedProbeFile(relPath) {
+  // Rust's #[cfg(test)] mod tests; lives in the parent of a tests.rs module.
+  return isBaselineTestFilePath(relPath) || /(?:^|\/)tests\.rs$/.test(relPath);
+}
+
 function collectCheckoutTestFiles(cwd, subDir = cwd, depth = 0, out = []) {
   if (!cwd || !existsSync(subDir) || depth > 4 || out.length >= MAX_REPO_PROBE_FILES) return out;
   let entries = [];
@@ -110,7 +116,7 @@ function collectCheckoutTestFiles(cwd, subDir = cwd, depth = 0, out = []) {
       collectCheckoutTestFiles(cwd, full, depth + 1, out);
     } else if (ent.isFile() && CODE_PROBE_EXTS.has(extname(ent.name).toLowerCase())) {
       const rel = relative(cwd, full).split(sep).join('/');
-      if (rel && !rel.startsWith('..') && isBaselineTestFilePath(rel)) {
+      if (rel && !rel.startsWith('..') && isDedicatedProbeFile(rel)) {
         out.push(rel);
       }
     }
@@ -135,14 +141,10 @@ function multisetSubtract(sourceLines, subtractLines) {
   return diff;
 }
 
-function isRepoTestOrRustInlineCandidate(relPath, content) {
-  const norm = String(relPath ?? '').replaceAll('\\', '/');
-  if (!norm) return false;
-  if (isBaselineTestFilePath(norm)) return true;
-  if (norm.endsWith('.rs') && typeof content === 'string' && /#\[(?:\w+::)*test\b|#\[cfg\(test\)\]/.test(content)) {
-    return true;
-  }
-  return false;
+function repoAssertions(path, text) {
+  if (isDedicatedProbeFile(path)) return extractProbeAssertionLines(text);
+  if (path.endsWith('.rs')) return rustProbeBodies(text).flatMap(extractProbeAssertionLines);
+  return [];
 }
 
 export function createProbeRatchet() {
@@ -190,8 +192,8 @@ export function createProbeRatchet() {
         if (!resolved.ok || !resolved.relPath || resolved.relPath === '.') continue;
         const rel = resolved.relPath.replaceAll('\\', '/');
         const text = readBoundedProbeText(resolved.absPath);
-        if (!text || !isRepoTestOrRustInlineCandidate(rel, text)) continue;
-        const assertions = extractProbeAssertionLines(text);
+        if (!text) continue;
+        const assertions = repoAssertions(rel, text);
         if (assertions.length === 0) continue;
         repoCount += 1;
         // Preserve the earliest assertion baseline unless this file is newly added in a later round,
@@ -285,7 +287,9 @@ export function createProbeRatchet() {
 
       const currentText = absTarget && existsSync(absTarget) ? readBoundedProbeText(absTarget) : null;
       const deleted = currentText === null;
-      const currentAssertions = deleted ? [] : extractProbeAssertionLines(currentText);
+      const currentAssertions = deleted ? [] : item.zone === 'repo'
+        ? repoAssertions(item.path, currentText)
+        : extractProbeAssertionLines(currentText);
       const removedAssertions = multisetSubtract(item.assertions, currentAssertions);
       if (removedAssertions.length === 0) continue;
 
