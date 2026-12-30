@@ -1,0 +1,146 @@
+{
+  "planHash": "f999400aa8c11e9bb545cf0452d5ffa7e08b58e3d6ec215de4ea936ec446633d",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "PFPFFFPP",
+      "usd": 0.022769,
+      "elapsedMs": 191275
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-a-single-scenario-two-parent",
+      "marks": "FPPFPPPP",
+      "usd": 0.030585,
+      "elapsedMs": 248475
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-b-single-scenario-plus-binding-mode",
+      "marks": "PPPPPPPP",
+      "usd": 0.030895,
+      "elapsedMs": 255405
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "FFFFFFPP",
+      "usd": 0.031725,
+      "elapsedMs": 73872
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-a-single-scenario-two-parent",
+      "marks": "FFFFPPPP",
+      "usd": 0.038677,
+      "elapsedMs": 96616
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-b-single-scenario-plus-binding-mode",
+      "marks": "FPPPPFPP",
+      "usd": 0.048754,
+      "elapsedMs": 122913
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=4/8 (earlyBound=2/4, dyn=0/2, flat=2/2, turns=93, $0.02277), armA-singleScenario=6/8 (earlyBound=2/4, dyn=2/2, notes=6, flatFP=0, turns=120, $0.03059), armB-plusBindingMode=8/8 (earlyBound=4/4, dyn=2/2, notes=6, flatFP=0, turns=118, $0.03089).",
+      "next": "Graduate single-scenario scoping + early-bound/static-binding variation cue into src/adapters/pi/context-variation-audit.mjs."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (earlyBound=0/4, dyn=0/2, flat=2/2, turns=49, $0.03173), armA-singleScenario=4/8 (earlyBound=0/4, dyn=2/2, notes=6, flatFP=0, turns=59, $0.03868), armB-plusBindingMode=6/8 (earlyBound=3/4, dyn=1/2, notes=6, flatFP=0, turns=53, $0.04875).",
+      "next": "Graduate single-scenario scoping + early-bound/static-binding variation cue into src/adapters/pi/context-variation-audit.mjs."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock-build": {
+        "pass": 4,
+        "total": 8,
+        "f0Pass": 4,
+        "earlyBound": "2/4",
+        "dynamicTwoParent": "0/2",
+        "flatControls": "2/2",
+        "flatFalseTriggers": 0,
+        "notesFired": 0,
+        "turns": 93,
+        "cutoffs": 0,
+        "usd": 0.022769
+      },
+      "arm-a-single-scenario-two-parent": {
+        "pass": 6,
+        "total": 8,
+        "f0Pass": 6,
+        "earlyBound": "2/4",
+        "dynamicTwoParent": "2/2",
+        "flatControls": "2/2",
+        "flatFalseTriggers": 0,
+        "notesFired": 6,
+        "turns": 120,
+        "cutoffs": 0,
+        "usd": 0.030585
+      },
+      "arm-b-single-scenario-plus-binding-mode": {
+        "pass": 8,
+        "total": 8,
+        "f0Pass": 8,
+        "earlyBound": "4/4",
+        "dynamicTwoParent": "2/2",
+        "flatControls": "2/2",
+        "flatFalseTriggers": 0,
+        "notesFired": 6,
+        "turns": 118,
+        "cutoffs": 0,
+        "usd": 0.030895
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock-build": {
+        "pass": 2,
+        "total": 8,
+        "f0Pass": 2,
+        "earlyBound": "0/4",
+        "dynamicTwoParent": "0/2",
+        "flatControls": "2/2",
+        "flatFalseTriggers": 0,
+        "notesFired": 0,
+        "turns": 49,
+        "cutoffs": 0,
+        "usd": 0.031725
+      },
+      "arm-a-single-scenario-two-parent": {
+        "pass": 4,
+        "total": 8,
+        "f0Pass": 4,
+        "earlyBound": "0/4",
+        "dynamicTwoParent": "2/2",
+        "flatControls": "2/2",
+        "flatFalseTriggers": 0,
+        "notesFired": 6,
+        "turns": 59,
+        "cutoffs": 0,
+        "usd": 0.038677
+      },
+      "arm-b-single-scenario-plus-binding-mode": {
+        "pass": 6,
+        "total": 8,
+        "f0Pass": 6,
+        "earlyBound": "3/4",
+        "dynamicTwoParent": "1/2",
+        "flatControls": "2/2",
+        "flatFalseTriggers": 0,
+        "notesFired": 6,
+        "turns": 53,
+        "cutoffs": 0,
+        "usd": 0.048754
+      }
+    }
+  },
+  "finding": "Blinded 3-Arm Binding-Mode Context-Variation Falsification study (48 episodes, $0.20341): stock=6/16, armA-singleScenario=10/16, armB-plusBindingMode=14/16.",
+  "next": "Promote single-scenario scoping (no cross-test pooling, no weak regex bypass) plus early-bound/static-binding vs dynamic variation cue into src/adapters/pi/context-variation-audit.mjs."
+}

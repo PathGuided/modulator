@@ -1,0 +1,62 @@
+{
+  "planHash": "1d41f419e45131cb1ab27acaea5c48196f8a4f75646a0bac278e6b22fc8631e1",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "FFFFFFPP",
+      "usd": 0.02739,
+      "elapsedMs": 225738
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-a-zero-hold-public-equivalence",
+      "marks": "PPPFFCPP",
+      "usd": 0.030604,
+      "elapsedMs": 253534
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-b-reviewer-only-audit",
+      "marks": "CPCCPCPP",
+      "usd": 0.030467,
+      "elapsedMs": 256460
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "PPPFFFPP",
+      "usd": 0.035938,
+      "elapsedMs": 92668
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-a-zero-hold-public-equivalence",
+      "marks": "PPPPPPPP",
+      "usd": 0.035922,
+      "elapsedMs": 96070
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-b-reviewer-only-audit",
+      "marks": "PPPFPPPP",
+      "usd": 0.039218,
+      "elapsedMs": 103456
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=2/8 (f0=2/8, preF0Turns=97, fallback 2/8 confirmed, 0 broken, 6 unknown, rawCtrl=2/2, $0.02739), armA-0hold=5/8 (f0=6/8, preF0Turns=112, fallback 6/8 confirmed, 0 broken, 2 unknown, rawCtrl=2/2, cutoffs=1, $0.03060), armB-postF0Audit=4/8 (f0=2/8, preF0Turns=92, totTurns=123, fallback 7/8 confirmed, 0 broken, 1 unknown, rawCtrl=2/2, cutoffs=4, $0.03047).",
+      "next": "Graduate 3-shape non-destructive hunk migration detector (direct + conditional fallback + post-read wrap) into src/adapters/pi/representation-consumer-sweep.mjs."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=5/8 (f0=5/8, preF0Turns=43, fallback 5/8 confirmed, 0 broken, 3 unknown, rawCtrl=2/2, $0.03594), armA-0hold=8/8 (f0=8/8, preF0Turns=47, fallback 8/8 confirmed, 0 broken, 0 unknown, rawCtrl=2/2, cutoffs=0, $0.03592), armB-postF0Audit=7/8 (f0=4/8, preF0Turns=46, totTurns=54, fallback 7/8 confirmed, 0 broken, 1 unknown, rawCtrl=2/2, cutoffs=0, $0.03922).",
+      "next": "Graduate 3-shape non-destructive hunk migration detector (direct + conditional fallback + post-read wrap) into src/adapters/pi/representation-consumer-sweep.mjs."
+    }
+  },
+  "finding": "Blinded 3-Arm Non-Destructive Representation-Consumer Sweep study (48 episodes, Go+JS, $0.19954): stock=7/16, armA-0hold=13/16, armB-postF0Audit=11/16. Fallback 35/48 confirmed, 0 broken, 13 unknown.",
+  "next": "Promote 3-shape non-destructive migration detector (with 0/12 hard-negative FP filter) into src/adapters/pi/representation-consumer-sweep.mjs."
+}
