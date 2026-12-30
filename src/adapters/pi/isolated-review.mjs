@@ -1033,6 +1033,8 @@ export async function runIsolatedReview({
     return {
       ok: succeeded,
       delivered: succeeded,
+      ...(succeeded && Number.isSafeInteger(rawResult.injected_bytes) && rawResult.injected_bytes >= 0
+        ? { injected_bytes: rawResult.injected_bytes } : {}),
       failure_reason: succeeded
         ? null
         : (reviewResult.error ?? `Review ended with verdict "${reviewResult.verdict}"`).slice(0, 1000),
