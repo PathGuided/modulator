@@ -17,7 +17,7 @@ import { reviewerArgs } from '../src/adapters/claude-code/spawn-review.mjs';
 import { CODEX_HOST } from '../src/adapters/codex/index.mjs';
 import { BUILTIN_GUARDS, isGuardEnabled } from '../src/config/builtin-guards.mjs';
 import { loadBehavioralProfileOverrides } from '../src/config/behavioral-profiles.mjs';
-import { resolveBehavioralProfile, setCustomBehavioralOverrides, validateBehavioralProfileBundle } from '../src/config/family-policy.mjs';
+import { resolveBehavioralProfile, resolveWorkloadThinking, setCustomBehavioralOverrides, validateBehavioralProfileBundle } from '../src/config/family-policy.mjs';
 import { resolveSessionConfig } from '../src/config/resolve-config.mjs';
 import { BEHAVIORAL_TRAIT_KEYS, matchesModelCondition, SCHEMA_VERSIONS, validateRulePack } from '../src/contracts/index.mjs';
 import { buildReturnShapeConsumerNote } from '../src/adapters/pi/return-shape-guard.mjs';
@@ -42,6 +42,16 @@ function project(t, files = {}) {
   execFileSync('git', ['add', '-A'], { cwd });
   return { outer, cwd, write };
 }
+
+test('Fireworks HY4.1 Flash uses the HY4.1 profile and workload reasoning policy', () => {
+  const model = 'fireworks/accounts/fireworks/models/hy4p1-flash';
+
+  assert.deepEqual(resolveBehavioralProfile(model).matched_overrides, ['override:hy4.1-flash']);
+  assert.equal(resolveWorkloadThinking(model, 'build', 'low').thinking, 'high');
+  for (const workload of ['review', 'second_look', 'witness']) {
+    assert.equal(resolveWorkloadThinking(model, workload, 'high').thinking, 'low', workload);
+  }
+});
 
 test('disabled_rules comes before behavioral traits and the model family', () => {
   assert.equal(isGuardEnabled('fisheye-read'), false);
