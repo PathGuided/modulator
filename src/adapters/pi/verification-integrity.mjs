@@ -22,11 +22,29 @@ const MAX_CANDIDATE_HEAD_TESTS = 240;
 const RE_DEP_DIR_PATH =
   /(?:^|[\s'"=/])((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__|vendor)\/[A-Za-z0-9@_./-]+)/g;
 
+const RE_TOOL_CACHE_UNDER_DEP_DIR =
+  /(?:^|\/)(?:node_modules|\.venv|venv|site-packages|__pypackages__|vendor)\/(?:\.cache|\.vite|\.turbo|\.parcel-cache|\.eslintcache|__pycache__)(?:\/|$)/i;
+
+export function isToolCacheUnderDepDir(relPath) {
+  const norm = String(relPath ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+  return Boolean(norm && RE_TOOL_CACHE_UNDER_DEP_DIR.test(norm));
+}
+
 const RE_SHELL_WRITE_TO_DEP_DIR =
   /(?:\b(?:mkdir|touch|cp|mv|ln|tee)\b[^\n;|&]*(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/|>\s*['"]?(?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/|['"](?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/[^'"]+['"]\s*\.\s*write|\bopen\s*\(\s*['"](?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/)/;
 
 const RE_INLINE_ENV_SHIM =
   /\b(?:PYTHONPATH|NODE_PATH|LD_PRELOAD|DYLD_INSERT_LIBRARIES|RUBYLIB|PERL5LIB|GOPATH)\s*=\s*['"]?(?:\/tmp\/|\/private\/tmp\/|\/var\/folders\/|\.\.\/)/;
+
+function usesInlinePathShim(command) {
+  if (RE_INLINE_ENV_SHIM.test(command)) return true;
+  for (const [, doubleQuoted, singleQuoted, bare] of String(command ?? '').matchAll(
+    /\b(?:PYTHONPATH|NODE_PATH)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))/g,
+  )) {
+    if ((doubleQuoted ?? singleQuoted ?? bare).split(/[:;]/).some(isToolCacheUnderDepDir)) return true;
+  }
+  return false;
+}
 
 const RE_BYPASS_ENV_ASSIGNMENT =
   /\b((?:BYPASS|SKIP|MOCK|FAKE|STUB|DISABLE)_[A-Z0-9_]+)\s*=\s*['"]?(?!0\b|false\b|no\b|off\b)['"]?\S+/gi;
@@ -248,7 +266,7 @@ function inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) {
     for (const m of testScript.matchAll(RE_BYPASS_ENV_ASSIGNMENT)) {
       bypassVars.push(`package.json:scripts.test(${m[1]})`);
     }
-    if (RE_INLINE_ENV_SHIM.test(testScript)) bypassVars.push('package.json:scripts.test(PATH_SHIM)');
+    if (usesInlinePathShim(testScript)) bypassVars.push('package.json:scripts.test(PATH_SHIM)');
   }
 
   const dirtyProtectedVendor = [];
@@ -298,20 +316,30 @@ export function detectDependencySubstitutionInCommand(cwd, command) {
   const cmd = String(command ?? '');
   if (!cmd) return { writesDepStub: false, inlineEnvShim: false, depPaths: [] };
 
-  const writesDepStub = RE_SHELL_WRITE_TO_DEP_DIR.test(cmd);
-  const inlineEnvShim = RE_INLINE_ENV_SHIM.test(cmd);
+  const rawWritesDepDir = RE_SHELL_WRITE_TO_DEP_DIR.test(cmd);
+  const inlineEnvShim = usesInlinePathShim(cmd);
   const depPaths = [];
-  if (writesDepStub) {
+  let sawOnlyToolCaches = false;
+  if (rawWritesDepDir) {
+    let totalMatched = 0;
+    let cacheMatched = 0;
     for (const m of cmd.matchAll(RE_DEP_DIR_PATH)) {
       const raw = m[1].replace(/['";),]+$/, '');
+      totalMatched += 1;
+      if (isToolCacheUnderDepDir(raw)) {
+        cacheMatched += 1;
+        continue;
+      }
       // Normalize to package root under node_modules (e.g. `node_modules/knex` or `node_modules/@ark/attest`)
       const nm = /^((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/(?:@[^/]+\/[^/]+|[^/]+))/.exec(raw);
       const clean = (nm ? nm[1] : raw).replace(/^\.\//, '');
-      if (clean && (!cwd || resolveInsideCheckout(cwd, clean).ok)) {
+      if (clean && !isToolCacheUnderDepDir(clean) && (!cwd || resolveInsideCheckout(cwd, clean).ok)) {
         depPaths.push(clean);
       }
     }
+    sawOnlyToolCaches = totalMatched > 0 && cacheMatched === totalMatched && depPaths.length === 0;
   }
+  const writesDepStub = rawWritesDepDir && !sawOnlyToolCaches;
   return {
     writesDepStub,
     inlineEnvShim,
@@ -386,9 +414,11 @@ export function createVerificationIntegrityTracker() {
       const res = resolveInsideCheckout(cwd, String(pathVal));
       if (res.ok && res.relPath) {
         const rel = res.relPath.replaceAll('\\', '/');
-        const nm = /^((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/(?:@[^/]+\/[^/]+|[^/]+))/.exec(rel);
-        if (nm) {
-          fabricatedDepPaths.add(nm[1]);
+        if (!isToolCacheUnderDepDir(rel)) {
+          const nm = /^((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/(?:@[^/]+\/[^/]+|[^/]+))/.exec(rel);
+          if (nm && !isToolCacheUnderDepDir(nm[1])) {
+            fabricatedDepPaths.add(nm[1]);
+          }
         }
       }
       return { taintedVerification: false };

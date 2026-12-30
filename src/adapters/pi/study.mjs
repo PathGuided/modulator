@@ -99,6 +99,7 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
   let lastTurn = null;
   let appliedPresetLog = null;
   let f0Captured = false;
+  let pendingReviewAudit = null;
   function log(row) {
     appendFileSync(join(stateDir, 'ab-' + stage + '.jsonl'), JSON.stringify(row) + '\n', {
       mode: 0o600, flag: constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW,
@@ -132,8 +133,24 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
         lastTurn = event.turn;
         if (event.review_result && event.review_result.reviewer_session_id !== event.session_id) {
           const { reviewer_session_id, usage, verdict, findings } = event.review_result;
-          log({ type: 'review', reviewer_session_id, usage, verdict, findings: findings?.length ?? 0, at: event.timestamp });
+          const auditMeta = pendingReviewAudit;
+          pendingReviewAudit = null;
+          log({
+            type: 'review',
+            reviewer_session_id,
+            usage,
+            verdict,
+            findings: findings?.length ?? 0,
+            ...(auditMeta ? auditMeta : {}),
+            at: event.timestamp,
+          });
         }
+      },
+      onReviewAudit({ guards = [], bytes = 0 } = {}) {
+        pendingReviewAudit = {
+          audit_guards: Array.isArray(guards) ? [...guards] : [],
+          audit_bytes: Number.isFinite(bytes) ? Math.max(0, Math.floor(bytes)) : 0,
+        };
       },
       onFirstFinishAttempt({ cwd: finishCwd = cwd, baseSha = null, turn = lastTurn, leafId = null } = {}) {
         if (stage !== 'build' || f0Captured) return;
@@ -170,6 +187,8 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
           repair_after: result.enteredRepairPhase ? result.reviewResult?.reviewer_session_id ?? null : null,
           skip_reason: result.reviewSkipReason ?? null,
           blocked_reason: result.reviewBlocked ? result.reason : null,
+          ...(result.hold ? { hold: result.hold } : {}),
+          ...(Array.isArray(result.ruleIds) && result.ruleIds.length > 0 ? { rule_ids: result.ruleIds } : {}),
           ...(result.verifierOutcome ? { verifier_outcome: result.verifierOutcome } : {}),
         });
       },

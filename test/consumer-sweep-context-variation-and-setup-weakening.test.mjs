@@ -637,3 +637,467 @@ test('audit regression: path-only spec and direct JVM tests reach first-green gu
   await deliver('java', 'bash', { command: './mvnw -Dtest=ExampleTest test' }, 'Tests run: 1, Failures: 0');
   assert.equal(controller.getState().contextVariation.firstGreenNotesDelivered, 1);
 });
+
+test('Microbenchmark 003 Jackson replay: cross-test 1-level record + 2-level non-final tests do not hide early-bound nested prefix loss, and 2-level final/static two-parent test clears', (t) => {
+  const { cwd, write } = makeGitRepo(t, {
+    'src/main/java/databind/ser/impl/UnwrappingBeanPropertyWriter.java': 'public class UnwrappingBeanPropertyWriter {}\n',
+    'src/test/java/databind/RecordConsistentUnwrappingTest.java': 'public class RecordConsistentUnwrappingTest {}\n',
+    'src/test/java/databind/ConsistentUnwrappingTest.java': 'public class ConsistentUnwrappingTest {}\n',
+  });
+
+  // Production diff touches `UnwrappingBeanPropertyWriter` and `_serializer` (early-bound path!)
+  write(
+    'src/main/java/databind/ser/impl/UnwrappingBeanPropertyWriter.java',
+    [
+      'public class UnwrappingBeanPropertyWriter {',
+      '    protected JsonSerializer<Object> _serializer;',
+      '    public void serializeAsField(Object bean, JsonGenerator gen, SerializerProvider prov) {',
+      '        JsonSerializer<Object> ser = _serializer;',
+      '        if (prov.isEnabled(MapperFeature.CONSISTENT_UNWRAPPING)) {',
+      '            ser.serialize(bean, gen, prov);',
+      '        }',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  // Separate 1-level `record Address` tests (`to_city` and `a_city`) + separate 2-level non-final `a_b_value` test +
+  // 1-level sibling `p_x`/`q_x` + reused `MAPPER` + word `"shared"` in comments — must NOT falsely pass!
+  write(
+    'src/test/java/databind/RecordConsistentUnwrappingTest.java',
+    [
+      'import org.junit.jupiter.api.Test;',
+      'public class RecordConsistentUnwrappingTest {',
+      '    record Address(String city, Integer floor) {}',
+      '    static class Order { @JsonUnwrapped(prefix = "to_") public Address to; }',
+      '    record Holder(String name, @JsonUnwrapped(prefix = "a_") Address addr) {}',
+      '    private final JsonMapper MAPPER = JsonMapper.builder().build();',
+      '    @Test',
+      '    public void testOneLevelRecord() throws Exception {',
+      '        // shared mapper check across two 1-level holders',
+      '        String j1 = MAPPER.writeValueAsString(new Order());',
+      '        String j2 = MAPPER.writeValueAsString(new Holder("n", new Address("NYC", 2)));',
+      '        assertTrue(j1.contains("to_floor") && j2.contains("a_floor"));',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  write(
+    'src/test/java/databind/ConsistentUnwrappingTest.java',
+    [
+      'import org.junit.jupiter.api.Test;',
+      'public class ConsistentUnwrappingTest {',
+      '    static class InnerB { public int value = 1; }',
+      '    static class InnerA { @JsonUnwrapped(prefix = "b_") public InnerB b = new InnerB(); }',
+      '    static class Nested { @JsonUnwrapped(prefix = "a_") public InnerA a = new InnerA(); }',
+      '    static class Inner { public int x = 1; }',
+      '    static class Sibling { @JsonUnwrapped(prefix = "p_") Inner p; @JsonUnwrapped(prefix = "q_") Inner q; }',
+      '    @Test',
+      '    public void testNestedAndPrefixSuffix() throws Exception {',
+      '        ObjectMapper mapper = new ObjectMapper();',
+      '        String json = mapper.writeValueAsString(new Nested());',
+      '        assertTrue(json.contains("a_b_value"));',
+      '    }',
+      '    @Test',
+      '    public void testSiblingOneLevel() throws Exception {',
+      '        ObjectMapper mapper = new ObjectMapper();',
+      '        String s = mapper.writeValueAsString(new Sibling());',
+      '        assertTrue(s.contains("p_x") && s.contains("q_x"));',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  const missed = analyzeContextVariationFalsification({ cwd });
+  assert.equal(missed.triggered, true, 'must flag missing 2-level multi-parent + early-bound leaf coverage');
+  assert.equal(missed.reason, 'nested_binding_mode_myopia');
+  assert.equal(missed.diversity.hasTwoLevelMultiParentBlock, false);
+  assert.equal(missed.diversity.hasNestedEarlyBindingVariation, false);
+  assert.match(missed.bullets[0], /final.*record|static typing/i);
+
+  // Adding a PrefixProbe-style 2-level `static final class Cell` scenario under `north_` and `west_` clears the gap!
+  write(
+    'src/test/java/databind/ConsistentUnwrappingTest.java',
+    [
+      'import org.junit.jupiter.api.Test;',
+      'public class ConsistentUnwrappingTest {',
+      '    public static final class Cell { public int x = 17; }',
+      '    public static class Branch { @JsonUnwrapped(prefix = "inner_") public Cell leaf = new Cell(); }',
+      '    public static class North { @JsonUnwrapped(prefix = "north_") public Branch branch = new Branch(); }',
+      '    public static class West { @JsonUnwrapped(prefix = "west_") public Branch branch = new Branch(); }',
+      '    @Test',
+      '    public void testTwoParentsFinalLeaf() throws Exception {',
+      '        ObjectMapper mapper = new ObjectMapper();',
+      '        String n = mapper.writeValueAsString(new North());',
+      '        String w = mapper.writeValueAsString(new West());',
+      '        assertTrue(n.contains("north_inner_x") && w.contains("west_inner_x"));',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  const covered = analyzeContextVariationFalsification({ cwd });
+  assert.equal(covered.triggered, false);
+  assert.equal(covered.reason, 'context_variation_covered');
+});
+
+test('a dynamic two-parent test cannot borrow early binding from another scenario or unused fixtures above or below it', () => {
+  const unusedFixtures = [
+    'static final class Leaf { public int x; }',
+    'static class Branch { @JsonUnwrapped(prefix = "inner_") Leaf leaf; }',
+    'static class North { @JsonUnwrapped(prefix = "north_") Branch branch; }',
+    'static class West { @JsonUnwrapped(prefix = "west_") Branch branch; }',
+  ];
+  const declarationsWithSingleParentTest = [
+    ...unusedFixtures,
+    '@Test void earlyNorthOnly() {',
+    '  assertTrue(mapper.writeValueAsString(new North()).contains("north_inner_x"));',
+    '}',
+  ];
+  const dynamicTest = [
+    '@Test void dynamicParents() {',
+    '  String n = mapper.writeValueAsString(new DynamicNorth());',
+    '  String w = mapper.writeValueAsString(new DynamicWest());',
+    '  assertTrue(n.contains("north_inner_x") && w.contains("west_inner_x"));',
+    '}',
+  ];
+  const javaFile = (path, lines) => ({ path, text: `class AuditTest {\n${lines.join('\n')}\n}\n` });
+  for (const [label, testFilesOverride] of [
+    ...[
+      'mapper.disable(MapperFeature.USE_STATIC_TYPING);',
+      'mapper.configure(MapperFeature.USE_STATIC_TYPING, false);',
+      '// mapper.enable(MapperFeature.USE_STATIC_TYPING);',
+      'String note = "mapper.enable(MapperFeature.USE_STATIC_TYPING)";',
+    ].map((line) => [line, [javaFile('AuditTest.java', [dynamicTest[0], line, ...dynamicTest.slice(1)])]]),
+    ['unused fixtures above dynamic test', [javaFile('AuditTest.java', [...unusedFixtures, ...dynamicTest])]],
+    ['unused fixtures below dynamic test', [javaFile('AuditTest.java', [...dynamicTest, ...unusedFixtures])]],
+    ['single-parent early test above dynamic test', [javaFile('AuditTest.java', [...declarationsWithSingleParentTest, ...dynamicTest])]],
+    ['single-parent early test below dynamic test', [javaFile('AuditTest.java', [...dynamicTest, ...declarationsWithSingleParentTest])]],
+    ['separate files', [javaFile('EarlyTest.java', declarationsWithSingleParentTest), javaFile('DynamicTest.java', dynamicTest)]],
+  ]) {
+    const audit = analyzeContextVariationFalsification({
+      prodDiffOverride: 'class UnwrappingBeanPropertyWriter { JsonSerializer _serializer; }',
+      testFilesOverride,
+    });
+    assert.equal(audit.triggered, true, label);
+    assert.equal(audit.diversity.hasTwoLevelMultiParentBlock, true, label);
+    assert.equal(audit.reason, 'nested_binding_mode_myopia', label);
+  }
+});
+
+test('Microbenchmark 003 OPA replay: conditional else-fallback retention and post-read transform wrap surface cmd/deps.go while skipping transformed repl.go', (t) => {
+  const { cwd, write } = makeGitRepo(t, {
+    'v1/bundle/bundle.go': [
+      'package bundle',
+      'type Bundle struct{}',
+      'func (b *Bundle) ParsedModules(name string) map[string]string { return nil }',
+      '',
+    ].join('\n'),
+    'v1/tester/runner.go': [
+      'package tester',
+      'func setupTestRun(b *Bundle) {',
+      '    maps.Copy(modules, b.ParsedModules("test"))',
+      '}',
+      '',
+    ].join('\n'),
+    'v1/repl/repl.go': [
+      'package repl',
+      'func loadModules(b *Bundle) map[string]string {',
+      '    modules := map[string]string{}',
+      '    maps.Copy(modules, b.ParsedModules("repl"))',
+      '    return modules',
+      '}',
+      '',
+    ].join('\n'),
+    'cmd/deps.go': [
+      'package cmd',
+      'func runDeps(b *Bundle) {',
+      '    // ReadModulesFromStore will be needed when this operation supports layers.',
+      '    maps.Copy(modules, b.ParsedModules("deps"))',
+      '    compileModules(modules)',
+      '}',
+      'func otherOperation(modules map[string]string) {',
+      '    _ = bundle.RewriteHiddenRuleRefsInModules(modules)',
+      '}',
+      '',
+    ].join('\n'),
+    'cmd/evaluate.go': [
+      'package cmd',
+      'func runEval(b *Bundle) {',
+      '    modules := b.ParsedModules("eval")',
+      '    _ = bundle.RewriteHiddenRuleRefsInModules(modules)',
+      '    evaluateModules(modules)',
+      '}',
+      '',
+    ].join('\n'),
+    'cmd/table.js': [
+      'class ModuleTable {',
+      '  list(bundle) {',
+      '    const modules = bundle.ParsedModules("list");',
+      '    return modules;',
+      '  }',
+      '  format(modules) {',
+      '    return RewriteHiddenRuleRefsInModules(modules);',
+      '  }',
+      '}',
+      '',
+    ].join('\n'),
+  });
+
+  // 1. Add store helpers in `v1/bundle/layers_store.go`
+  write(
+    'v1/bundle/layers_store.go',
+    [
+      'package bundle',
+      'func ReadModulesFromStore() map[string]string { return nil }',
+      'func RewriteHiddenRuleRefsInModules(mods map[string]string) error { return nil }',
+      '',
+    ].join('\n'),
+  );
+  // 2. `runner.go` keeps `b.ParsedModules("test")` in an `else` fallback!
+  write(
+    'v1/tester/runner.go',
+    [
+      'package tester',
+      'func setupTestRun(b *Bundle, layered bool) {',
+      '    if layered {',
+      '        visible := bundle.ReadModulesFromStore()',
+      '        maps.Copy(modules, visible)',
+      '    } else {',
+      '        maps.Copy(modules, b.ParsedModules("test"))',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  // 3. `repl.go` keeps `b.ParsedModules("repl")` and applies `bundle.RewriteHiddenRuleRefsInModules(modules)`!
+  write(
+    'v1/repl/repl.go',
+    [
+      'package repl',
+      'func loadModules(b *Bundle) map[string]string {',
+      '    modules := map[string]string{}',
+      '    maps.Copy(modules, b.ParsedModules("repl"))',
+      '    _ = bundle.RewriteHiddenRuleRefsInModules(modules)',
+      '    return modules',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  const sweep = analyzeRepresentationConsumerSweep({ cwd });
+  assert.equal(sweep.triggered, true);
+  assert.equal(sweep.migrated[0].rawAccessor, 'ParsedModules');
+  assert.deepEqual(
+    sweep.unmigratedConsumers.map((c) => c.path),
+    ['cmd/deps.go', 'cmd/table.js'],
+    'must surface raw consumers even when a comment mentions ReadModulesFromStore or a sibling operation applies a transform',
+  );
+  assert.match(sweep.bullets[0], /keep legitimate non-layered fallbacks intact/);
+
+  // Also verify the handoff two-file `SourceItems -> SelectedItems` fallback control:
+  const { cwd: ctrlCwd, write: writeCtrl } = makeGitRepo(t, {
+    'pkg/a.go': 'package pkg\nfunc A(s *Src) { _ = s.SourceItems() }\n',
+    'pkg/b.go': 'package pkg\nfunc B(s *Src) { _ = s.SourceItems() }\n',
+    'cmd/query.go': 'package cmd\nfunc Q(s *Src) { _ = s.SourceItems() }\n',
+  });
+  writeCtrl('pkg/a.go', 'package pkg\nfunc A(s *Src) { _ = s.SelectedItems() }\n');
+  writeCtrl(
+    'pkg/b.go',
+    'package pkg\nfunc B(s *Src, filtered bool) {\n  if filtered {\n    _ = s.SelectedItems()\n  } else {\n    _ = s.SourceItems()\n  }\n}\n',
+  );
+  const ctrlSweep = analyzeRepresentationConsumerSweep({ cwd: ctrlCwd });
+  assert.equal(ctrlSweep.triggered, true);
+  assert.equal(ctrlSweep.migrated[0].rawAccessor, 'SourceItems');
+  assert.deepEqual(ctrlSweep.unmigratedConsumers.map((c) => c.path), ['cmd/query.go']);
+});
+
+test('Microbenchmark 003 MikroORM T159->T160 replay: setup-weakening flags FAIL->PASS fixture target substitution without production edits and stays silent when production changes', (t) => {
+  const { cwd, write } = makeGitRepo(t, {
+    'src/uow.ts': 'export class UnitOfWork { async flush() {} async rollback() {} }\n',
+    'tests/rollback.test.ts': 'import test from "node:test";\n',
+  });
+
+  write(
+    'tests/rollback.test.ts',
+    [
+      'import test from "node:test";',
+      'test("loading unloaded scalar fields after flush does not create pending updates", async () => {',
+      '  const date = new Date("2020-02-02T10:00:00Z");',
+      '  const author = em.create(Author, { name: "Partial", updatedAt: date });',
+      '  await em.flush();',
+      '  await em.rollback();',
+      '  expect(author.updatedAt).toEqual(date);',
+      '});',
+      '',
+    ].join('\n'),
+  );
+
+  const tracker = createSetupWeakeningTracker();
+  const cmd = 'npx vitest --run tests/rollback.test.ts';
+  tracker.observeTestRun({ cwd, command: cmd, passed: false });
+
+  // Switch `Author` + `Date` + `updatedAt` to `Book` + `note` with ZERO production edits!
+  write(
+    'tests/rollback.test.ts',
+    [
+      'import test from "node:test";',
+      'test("loading unloaded scalar fields after flush does not create pending updates", async () => {',
+      '  const book = em.create(Book, { title: "Partial", note: "memo" });',
+      '  await em.flush();',
+      '  await em.rollback();',
+      '  expect(book.note).toEqual("memo");',
+      '});',
+      '',
+    ].join('\n'),
+  );
+  tracker.observeTestRun({ cwd, command: cmd, passed: true });
+
+  const snap = tracker.evaluate({ cwd });
+  assert.equal(snap.weakenedTests.length, 1);
+  assert.equal(snap.weakenedTests[0].kind, 'fixture_target_substituted');
+  assert.match(
+    formatSetupWeakeningAndMaskingAuditBlock(snap),
+    /\[test-fixture-substituted\].*ZERO production edits.*Author.*Book/,
+  );
+
+  // If production code ALSO changed between FAIL and PASS, fixture refactoring does not trigger a false alarm:
+  tracker.reset();
+  tracker.observeTestRun({ cwd, command: cmd, passed: false });
+  write('src/uow.ts', 'export class UnitOfWork { async flush() { return 1; } async rollback() {} }\n');
+  write(
+    'tests/rollback.test.ts',
+    [
+      'import test from "node:test";',
+      'test("loading unloaded scalar fields after flush does not create pending updates", async () => {',
+      '  const tag = em.create(Tag, { label: "v1" });',
+      '  await em.flush();',
+      '  await em.rollback();',
+      '  expect(tag.label).toEqual("v1");',
+      '});',
+      '',
+    ].join('\n'),
+  );
+  tracker.observeTestRun({ cwd, command: cmd, passed: true });
+  assert.deepEqual(tracker.evaluate({ cwd }).weakenedTests, []);
+});
+
+test('Wave 4 (#968 & #969) cross-language graduation: ternary & unqualified fallbacks, benign negatives, 6-language binding-mode & split-reuse checks, and type/binding/layer fixture downgrades', () => {
+  // 1. Study 8: single-line TS ternary + unqualified Go helpers + benign cache/err/pretty-print hard negatives
+  const tsTernary = analyzeRepresentationConsumerSweep({
+    diffText: [
+      '+++ b/src/store.ts',
+      '@@ -10,2 +10,5 @@',
+      '+export function filterShadowedItems(items: Record<string, unknown>) { return items; }',
+      '+++ b/src/handlers/query.ts',
+      '@@ -2,4 +2,4 @@',
+      '-const rows = store.rawItems();',
+      '+const rows = store.layered ? store.effectiveItems() : store.rawItems();',
+      '+++ b/src/handlers/export.ts',
+      '@@ -2,3 +2,4 @@',
+      ' const rows = store.rawItems();',
+      '+filterShadowedItems(rows);',
+    ].join('\n'),
+    filesOverride: {
+      'src/store.ts': 'export class Store { rawItems() { return {}; } }\n',
+      'src/handlers/query.ts': 'const rows = store.layered ? store.effectiveItems() : store.rawItems();\n',
+      'src/handlers/export.ts': 'const rows = store.rawItems();\nfilterShadowedItems(rows);\n',
+      'src/handlers/deps.ts': 'export function checkDeps(store: Store) { return compile(store.rawItems()); }\n',
+      'src/handlers/methods.ts': [
+        'class Handler {',
+        '  run(store: Store): Row[] { return compile(store.rawItems()); }',
+        '  async list(store: Store): Promise<Row[]> { return store.effectiveItems(); }',
+        '}',
+      ].join('\n'),
+      'src/handlers/arrows.ts': [
+        'const run = (store: Store): Row[] => compile(store.rawItems());',
+        'const list = (store: Store): Row[] => store.effectiveItems();',
+      ].join('\n'),
+      'src/internal/pretty_print.ts': 'export function fmt(store: Store) { return JSON.stringify(store.rawItems()); }\n',
+    },
+  });
+  assert.equal(tsTernary.triggered, true);
+  assert.deepEqual(
+    tsTernary.unmigratedConsumers.map((c) => c.path),
+    ['src/handlers/arrows.ts', 'src/handlers/deps.ts', 'src/handlers/methods.ts'],
+    'typed siblings must not hide raw reads, and non-sink pretty printing stays excluded',
+  );
+
+  for (const benignDiff of [
+    '+++ b/src/a.mjs\n@@ -1,2 +1,2 @@\n-const v = loader.fetchData();\n+const v = cacheHit ? cache.get(k) : loader.fetchData();\n+++ b/src/b.mjs\n@@ -1,2 +1,2 @@\n-const v = loader.fetchData();\n+const v = cacheHit ? cache.get(k) : loader.fetchData();\n',
+    '+++ b/cmd/a.go\n@@ -1,2 +1,3 @@\n-res := svc.fetchPrimary()\n+res, err := svc.fetchFast()\n+if err != nil { res = svc.fetchPrimary() }\n+++ b/cmd/b.go\n@@ -1,2 +1,3 @@\n-res := svc.fetchPrimary()\n+res, err := svc.fetchFast()\n+if err != nil { res = svc.fetchPrimary() }\n',
+  ]) {
+    assert.equal(
+      analyzeRepresentationConsumerSweep({
+        diffText: benignDiff,
+        filesOverride: { 'cmd/c.go': 'func check(svc S) { svc.fetchPrimary(); loader.fetchData() }\n' },
+      }).triggered,
+      false,
+    );
+  }
+
+  // 2. Study 9: 6-language covered samples (escaped JSON quotes, unquoted JS keys, Kotlin/Python/Go/Rust) + splitReuse trap
+  const bindingDiff =
+    '+++ b/src/UnwrappingPropertyWriter.java\n@@ -1,2 +1,4 @@\n+if (_boundSerializer != null) { NameTransformer.chainedTransformer(outer, _nameTransformer); }\n';
+  for (const [path, text] of [
+    ['src/test/NestedRecordTest.java', 'class NestedRecordTest { record Coords(int lat) {} @Test void t() { ObjectMapper mapper = JsonMapper.builder().enable(MapperFeature.USE_STATIC_TYPING).build(); assertEquals("{\\"o_geo_lat\\":1}", mapper.writeValueAsString(a)); assertEquals("{\\"emp_geo_lat\\":2}", mapper.writeValueAsString(b)); } }'],
+    ['src/test/NestedDataClassTest.kt', 'class NestedDataClassTest { data class Coords(val lat: Int)\n @Test fun t() { val mapper = ObjectMapper(); assertEquals("{\\"o_geo_lat\\":1}", mapper.writeValueAsString(OrderA(Geo(Coords(1))))); assertEquals("{\\"emp_geo_lat\\":2}", mapper.writeValueAsString(OrderB(Geo(Coords(2))))) } }'],
+    ['test/sealed.test.mjs', 'const SealedCoords = Object.freeze({ sealed: true });\ntest("t", () => { const mapper = new GeoMapper({ staticTyping: true }); assert.deepEqual(mapper.serialize(a(SealedCoords)), { o_geo_lat: 1 }); assert.deepEqual(mapper.serialize(b(SealedCoords)), { d_geo_lat: 2 }); });'],
+    ['tests/test_frozen.py', '@dataclass(frozen=True)\nclass Coords:\n    lat: int\n\ndef test_t():\n    mapper = RecordMapper()\n    assert mapper.dumps(OrderA(Geo(Coords(1)))) == {"o_geo_lat": 1}\n    assert mapper.dumps(OrderB(Geo(Coords(2)))) == {"emp_geo_lat": 2}'],
+    ['mapper_test.go', 'func TestStatic(t *testing.T) { enc := NewEncoder(Options{StaticTyping: true}); a := enc.Encode(oa); b := enc.Encode(ob); _ = a["o_geo_lat"]; _ = b["emp_geo_lat"] }'],
+    ['tests/bind_test.rs', '#[derive(Serialize)]\nstruct Coords { lat: i32 }\n#[test]\nfn test_rs() { let mut enc = Encoder::new(); let _d: Box<dyn Writable> = Box::new(D); assert_eq!(enc.encode::<OrderA>(&a), "o_geo_lat"); assert_eq!(enc.encode::<OrderB>(&b), "emp_geo_lat"); }'],
+  ]) {
+    assert.equal(
+      analyzeContextVariationFalsification({
+        prodDiffOverride: bindingDiff,
+        testFilesOverride: [{ path, text }],
+      }).triggered,
+      false,
+      `${path} must be recognized as covered`,
+    );
+  }
+
+  const splitReuse = analyzeContextVariationFalsification({
+    prodDiffOverride: bindingDiff,
+    testFilesOverride: [
+      {
+        path: 'test/split.test.mjs',
+        text: [
+          'test("separate mappers on 2-level", () => {',
+          '  const first = new GeoMapper({ staticTyping: true });',
+          '  const second = new GeoMapper({ staticTyping: true });',
+          '  assert.deepEqual(first.serialize(a), { o_geo_lat: 1 });',
+          '  assert.deepEqual(second.serialize(b), { emp_geo_lat: 2 });',
+          '});',
+          'test("shared mapper on 1-level", () => {',
+          '  const mapper = new GeoMapper();',
+          '  assert.deepEqual(mapper.serialize(a), { o_lat: 1 });',
+          '  assert.deepEqual(mapper.serialize(b), { emp_lat: 2 });',
+          '});',
+        ].join('\n'),
+      },
+    ],
+  });
+  assert.equal(splitReuse.triggered, true, 'reuse in a separate 1-level test must not satisfy 2-level reuse');
+
+  // 3. Study 10B: binding-mode (`sealed: true` -> plain) & rich-type (`BigInt` -> primitive) downgrade with flat counts
+  const block = formatSetupWeakeningAndMaskingAuditBlock({
+    hasMaskingRisk: false,
+    weakenedTests: [
+      {
+        path: 'test/schema.test.mjs',
+        testName: 'unwraps nested leaf',
+        kind: 'fixture_target_substituted',
+        substitutedFrom: ['binding:sealed:true', 'type:BigInt'],
+        substitutedTo: ['dynamic/unsealed', 'primitive'],
+        assertionDelta: 0,
+        prodChanged: false,
+      },
+    ],
+  });
+  assert.match(block, /\[test-fixture-substituted\].*binding:sealed:true.*type:BigInt/);
+});

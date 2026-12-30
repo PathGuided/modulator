@@ -672,6 +672,7 @@ export function formatReviewFindingsForBuilder(
     omitSuggestedCorrection = false,
     counterDerivation = false,
     siblingAssumptionSweep = false,
+    reproduceBeforeEdit = false,
     specText = null,
     specOmissionGrounding = false,
   } = {},
@@ -694,6 +695,11 @@ export function formatReviewFindingsForBuilder(
     if (siblingAssumptionSweep) {
       lines.push(
         'For every confirmed defect, identify the underlying faulty assumption (for example: scope or ancestor traversal crossing a declaration boundary, uncloned caller reference, partial cache invalidation across representations, or shared allow/deny option validation) and search all modified and sibling modules in the workspace for parallel occurrences of that same pattern before re-verifying, rather than patching only the cited file and line.',
+      );
+    }
+    if (reproduceBeforeEdit) {
+      lines.push(
+        'For any confirmed behavioral finding, run a failing test or probe reproducing the reported scenario BEFORE editing production source files (for purely static, export, or type-declaration fixes, apply and verify directly).',
       );
     }
     lines.push(

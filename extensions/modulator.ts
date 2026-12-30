@@ -1112,7 +1112,24 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
 			const currentReviewAuditBlock = (reviewParams?: any) => {
 				const currentModelLabel = formatModelLabel(ctx.model);
-				const blocks: string[] = [];
+				const rawBlocks: string[] = [];
+				const activeAuditGuards: string[] = [];
+				const pushAudit = (guardId: string, blockText: string) => {
+					if (!blockText) return;
+					activeAuditGuards.push(guardId);
+					rawBlocks.push(blockText);
+				};
+				const blocks = {
+					push(blockText: string) {
+						if (!blockText) return;
+						if (/^Contradictory\b/i.test(blockText)) activeAuditGuards.push("contradictory-evidence-ledger");
+						else if (/^Pre-review\b/i.test(blockText)) activeAuditGuards.push("pre-review-probe-ratchet");
+						else if (/^(?:Workbench|\[workbench-soft-failure)/i.test(blockText)) activeAuditGuards.push("workbench-soft-failure-guard");
+						else if (/^(?:Unedited sibling|Sibling)\b/i.test(blockText)) activeAuditGuards.push("sibling-search-tracker");
+						rawBlocks.push(blockText);
+					},
+					join: (sep: string) => rawBlocks.join(sep),
+				};
 				const retractionAuditOn = isGuardEnabled("certification-retraction-audit", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
@@ -1145,7 +1162,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						rejectedDrafts: retractionAuditOn ? v2RejectedCertificationDrafts : [],
 						specText: retractionAuditOn ? (activeSpec?.markdown ?? null) : null,
 					});
-					if (obBlock) blocks.push(obBlock);
+					pushAudit("immutable-obligation-ledger", obBlock);
 				} else if (isGuardEnabled("certification-semantic-audit", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
@@ -1158,7 +1175,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						rejectedDrafts: retractionAuditOn ? v2RejectedCertificationDrafts : [],
 						specText: retractionAuditOn ? (activeSpec?.markdown ?? null) : null,
 					});
-					if (certBlock) blocks.push(certBlock);
+					pushAudit("certification-semantic-audit", certBlock);
 				}
 				if (isGuardEnabled("contradictory-evidence-ledger", {
 					model: currentModelLabel,
@@ -1205,17 +1222,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				const integrity = isGuardEnabled("verification-integrity", guardOptions);
 				const breadth = isGuardEnabled("repetitive-new-test-breadth", guardOptions);
 				if (integrity || breadth) {
-					const viBlock = formatVerificationIntegrityAuditBlock(
-						v2Controller?.evaluateVerificationIntegrity?.(), { integrity, breadth },
-					);
-					if (viBlock) blocks.push(viBlock);
+					const snapshot = v2Controller?.evaluateVerificationIntegrity?.();
+					if (integrity) {
+						pushAudit("verification-integrity", formatVerificationIntegrityAuditBlock(snapshot, { breadth: false }));
+					}
+					if (breadth) {
+						pushAudit("repetitive-new-test-breadth", formatVerificationIntegrityAuditBlock(snapshot, { integrity: false }));
+					}
 				}
 				if (isGuardEnabled("discovered-path-radar", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
 				})) {
 					const dpBlock = formatDiscoveredPathAuditBlock(v2Controller?.evaluateDiscoveredPathRadar?.());
-					if (dpBlock) blocks.push(dpBlock);
+					pushAudit("discovered-path-radar", dpBlock);
 				}
 				if (isGuardEnabled("falsification-contract-audit", guardOptions)) {
 					const activeRows = v2MatrixRows.length > 0 ? v2MatrixRows : v2InitialMatrixRows;
@@ -1225,25 +1245,25 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							matrixRows: activeRows,
 						}),
 					);
-					if (fcBlock) blocks.push(fcBlock);
+					pushAudit("falsification-contract-audit", fcBlock);
 				}
 				if (isGuardEnabled("representation-consumer-sweep", guardOptions)) {
 					const rcBlock = formatRepresentationConsumerAuditBlock(
 						v2Controller?.evaluateRepresentationConsumers?.(),
 					);
-					if (rcBlock) blocks.push(rcBlock);
+					pushAudit("representation-consumer-sweep", rcBlock);
 				}
 				if (isGuardEnabled("context-variation-falsification", guardOptions)) {
 					const cvBlock = formatContextVariationAuditBlock(
 						v2Controller?.evaluateContextVariation?.(),
 					);
-					if (cvBlock) blocks.push(cvBlock);
+					pushAudit("context-variation-falsification", cvBlock);
 				}
 				if (isGuardEnabled("test-setup-weakening-audit", guardOptions)) {
 					const swBlock = formatSetupWeakeningAndMaskingAuditBlock(
 						v2Controller?.evaluateSetupWeakening?.(),
 					);
-					if (swBlock) blocks.push(swBlock);
+					pushAudit("test-setup-weakening-audit", swBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
@@ -1253,9 +1273,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const icBlock = formatInteractionCoverageAuditBlock(
 						v2Controller?.evaluateInteractionCoverage?.({ matrixRows: activeRows }),
 					);
-					if (icBlock) blocks.push(icBlock);
+					pushAudit("requirement-interaction-gate", icBlock);
 				}
-				return blocks.join("\n\n");
+				const joined = blocks.join("\n\n");
+				study?.hooks.onReviewAudit?.({
+					guards: activeAuditGuards,
+					bytes: Buffer.byteLength(joined, "utf8"),
+				});
+				return joined;
 			};
 			const runReview = options.reviewRunner ?? ((params: any) => {
 				const buildThinking = pi.getThinkingLevel();

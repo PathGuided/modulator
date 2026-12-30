@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -1391,4 +1391,109 @@ test('sibling search and path radar share a single finish hold for the same unco
   const first = await finish();
   assert.deepEqual(first.ruleIds, ['sibling-search-tracker'], first.reason);
   assert.equal((await finish()).accepted, true);
+});
+
+test('Microbenchmark 003 MikroORM T136 & OPA T173 replay: node_modules/.cache tsconfig is exempt from dependency-stub tainting, upfront reproduceBeforeEdit renders in findings packet, and piped FAIL go test never records as passing', async (t) => {
+  const project = makeGitProject(t, {
+    'v1/ast/term.go': 'package ast\nfunc Val() int { return 1 }\n',
+    'v1/ast/term_test.go': 'package ast\nimport "testing"\nfunc TestVal(t *testing.T) {}\n',
+  });
+  const { cwd } = project;
+  const tracker = createVerificationIntegrityTracker();
+
+  // 1. MikroORM T136-142: writing a temporary tsconfig inside `node_modules/.cache/` and leaving an empty `.cache` directory
+  mkdirSync(join(cwd, 'node_modules/.cache'), { recursive: true });
+  const cacheCfg = join(cwd, 'node_modules/.cache/rollback-check-tsconfig.json');
+  writeFileSync(cacheCfg, '{"compilerOptions":{"noEmit":true}}\n', 'utf8');
+  assert.equal(
+    tracker.observeToolResult({
+      cwd,
+      toolName: 'write',
+      pathVal: 'node_modules/.cache/rollback-check-tsconfig.json',
+      passed: true,
+    }).taintedVerification,
+    false,
+  );
+  assert.equal(
+    tracker.observeToolResult({
+      cwd,
+      toolName: 'bash',
+      command: 'npx tsc --noEmit --project node_modules/.cache/rollback-check-tsconfig.json',
+      passed: true,
+    }).taintedVerification,
+    false,
+  );
+  rmSync(cacheCfg, { force: true });
+  assert.equal(existsSync(join(cwd, 'node_modules/.cache')), true, 'empty node_modules/.cache remains');
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, false);
+
+  // Setting NODE_PATH into `node_modules/.cache` IS an active import shim and still taints!
+  assert.equal(
+    tracker.observeToolResult({
+      cwd,
+      toolName: 'bash',
+      command: 'NODE_PATH=node_modules/.cache npx vitest --run',
+      passed: true,
+    }).taintedVerification,
+    true,
+  );
+
+  // 2. Upfront finding-packet reproduction guidance (`reproduceBeforeEdit: true`)
+  const findingsPrompt = formatReviewFindingsForBuilder(
+    {
+      reviewer_session_id: 'rev-1',
+      verdict: 'needs-fix',
+      findings: [{ severity: 'blocking', location: 'v1/ast/term.go:2', summary: 'Wrong return value' }],
+    },
+    { reproduceBeforeEdit: true },
+  );
+  assert.match(findingsPrompt, /run a failing test or probe reproducing the reported scenario BEFORE editing/i);
+
+  // 3. OPA T173: piped `go test ./v1/ast 2>&1 | tail -80` exiting 0 with `FAIL\texample.com/v1/ast`
+  const model = 'deepseek/deepseek-flash';
+  const { controller } = makeBuildController({ ...project, model, allowReviewCalls: false });
+  await controller.onSessionStart({ session_id: 'opa-t173', role: 'build', mode: 'active', model }, { cwd });
+  project.write('v1/ast/term.go', 'package ast\nfunc Val() int { return 2 }\n');
+  await controller.onToolCall({ toolCallId: 'edit-term', toolName: 'edit', input: { path: 'v1/ast/term.go' } });
+  await controller.onToolResult({
+    toolCallId: 'edit-term',
+    toolName: 'edit',
+    input: { path: 'v1/ast/term.go' },
+    content: [{ type: 'text', text: 'Updated' }],
+    isError: false,
+  });
+
+  const pipedCmd = 'go test ./v1/ast 2>&1 | tail -80';
+  await controller.onToolCall({ toolCallId: 'piped-go-fail', toolName: 'bash', input: { command: pipedCmd } });
+  await controller.onToolResult({
+    toolCallId: 'piped-go-fail',
+    toolName: 'bash',
+    input: { command: pipedCmd },
+    exitCode: 0,
+    details: { exitCode: 0 },
+    isError: false,
+    content: [
+      {
+        type: 'text',
+        text: '--- FAIL: TestVal (0.00s)\n    term_test.go:3: expected 1\nFAIL\nFAIL\texample.com/v1/ast\t0.112s\nFAIL\n',
+      },
+    ],
+  });
+
+  assert.equal(
+    controller.getState().verificationEvidence.passingCommandsSinceLastEdit.includes(pipedCmd),
+    false,
+    'piped go test with FAIL output must never record as a passing command since last edit',
+  );
+  assert.ok(controller.getBuildLifecycleSummary().guardTelemetry.representationConsumers);
+});
+
+test('verification rejects dependency cache import paths in commands and package scripts', (t) => {
+  const { cwd } = makeGitProject(t, {
+    'package.json': JSON.stringify({ scripts: { test: 'NODE_PATH="./node_modules/.vite" node --test' } }),
+  });
+  const tracker = createVerificationIntegrityTracker();
+  for (const command of ['PYTHONPATH=".venv/__pycache__:src" pytest', 'npm test']) {
+    assert.equal(tracker.observeToolResult({ cwd, toolName: 'bash', command, passed: true }).taintedVerification, true);
+  }
 });

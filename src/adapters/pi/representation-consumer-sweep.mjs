@@ -1,10 +1,18 @@
 // Language-agnostic $0-LLM Raw-vs-Filtered Representation Consumer Sweep (`representation-consumer-sweep`).
 //
-// Targets OPA Microbenchmark 002 (`cmd/deps.go:145`): when >= 2 production files migrate off a
-// raw representation field/method (e.g. `.ParsedModules(`, `.RawModules(`, `.rawEntries`) toward
-// a filtered/effective accessor, scans sibling production files (prioritizing `cmd/`, `cli/`,
-// `handlers/`, `routes/`, `tools/` entrypoints) for remaining unmigrated consumers lacking a
-// shadowed/distinguishing-input test.
+// Targets OPA Microbenchmark 002 & 003 (`cmd/deps.go:140-145`) and validated across Go, TypeScript,
+// Python, and Java in Wave 4A Study 8 (`PR #968`, 5/5 recall, 0/12 hard-negative FP, 100% fallback preservation):
+// Detects raw representation fields/methods migrated via:
+//   1. Direct replacement (`- x.Raw()` -> `+ x.Filtered()`),
+//   2. Conditional fallback retention — multi-line `if / else` OR single-line ternary
+//      (`store.layered ? store.effectiveItems() : store.rawItems()`), including qualified or
+//      unqualified same-package domain helpers (`ReadPoliciesFromStoreExcluding(store)`), while
+//      filtering out benign cache/error/env/logging fallbacks (`BENIGN_FALLBACK_CONDITION_RE`),
+//   3. Lexical operation-scoped post-read transformation wrap (`consumerScopes` + `rawAccessorsFeedingTransform`:
+//      `modules` populated from `b.ParsedModules(...)` and passed to a newly added `RewriteHidden*` /
+//      `Effective*Rewrite` / `filterShadowed*` / `prune_shadowed*` helper in the SAME operation).
+// Scans sibling production files per lexical operation (so a comment or a transform in a sibling
+// function/method never hides an unaddressed raw read in another operation).
 //
 // QuickJS / embedded-engine safe: uses only basic `node:fs` helpers and `execFileSync`.
 
@@ -20,10 +28,28 @@ const SKIP_DIRS = new Set([
   'deps', 'vendor', 'third_party', '__pycache__', '.venv', 'venv', 'coverage',
 ]);
 const CODE_EXT_RE = /\.(?:go|[cm]?[jt]sx?|py|rs|java|rb|ex|exs|cs|kt|php)$/i;
-const ENTRYPOINT_DIR_RE = /(?:^|\/)(?:cmd|cli|handlers?|routes?|tools?|endpoints?|commands?)\//i;
+const ENTRYPOINT_DIR_RE = /(?:^|\/)(?:cmd|cli|handlers?|routes?|tools?|endpoints?|commands?|api|controllers?)\//i;
 const GENERIC_CONSUMER_STEMS = new Set(['index', 'main', 'mod', 'lib', 'app', 'init', '__init__', 'handler', 'router']);
 const SHADOW_WORD_RE =
   /^(?:shadow(?:ed|ing)?|overrid(?:e|es|den|ing)|layer(?:s|ed)?|masked|hidden|precedence|filtered|supersed(?:e|ed)|tombstone)$/i;
+
+const DOMAIN_REPLACEMENT_CALL_RE =
+  /^(?:Read|Load|Effective|Visible|Active|Filtered|Layered|Resolved|Merged|Compiled|Selected|Scoped|Shadow|Overlay|Rewrite|Filter|Prune|Mask|Exclude|Excluding)[A-Z_]|^(?:read|load|effective|visible|active|filtered|layered|resolved|merged|compiled|selected|scoped|overlay|rewrite|filter|prune|mask|exclude)[A-Z_]|(?:FromStore|Excluding|HiddenRule|Shadowed)/;
+
+const POST_READ_TRANSFORM_CALL_RE =
+  /^(?:Rewrite|Filter|Prune|Mask|Shadow|Overlay|ApplyLayer|StripHidden|Sanitize|Redact|Dedupe|ResolveEffective|FilterVisible|Effective\w*Rewrite)[A-Z_]|^(?:rewrite|filter|prune|mask|shadow|overlay|applyLayer|stripHidden|sanitize|redact|dedupe)[A-Z_]|(?:Rewrite|Shadowed|HiddenRule)/;
+
+const BENIGN_FALLBACK_CONDITION_RE =
+  /\b(?:err\s*!=\s*nil|err\s*==\s*nil|cacheHit|cached|fromCache|inCache|hasCache|cfg\.|config\.|fallbackUrl|process\.env|os\.Getenv|LookupEnv|console\.(?:log|debug|info)|fmt\.Print|log\.(?:Print|Info|Debug)|logger\.(?:info|debug)|logging\.(?:info|debug)|System\.out\.print)\b/;
+
+const CONSEQUENTIAL_SINK_RE =
+  /\b(?:[Cc]ompile\w*|[Ee]val\w*|[Qq]uery\w*|[Bb]uild\w*|[Cc]heck\w*|[Rr]esolve\w*|[Ee]xecute\w*|[Vv]alidate\w*|[Rr]ender\w*|[Dd]eps\w*|[Aa]udit\w*|[Aa]nalyze\w*|[Dd]igest\w*|[Ll]int\w*)\b/;
+
+const PURE_DEBUG_PRETTY_PRINT_PATH_RE =
+  /(?:^|\/|[_-])(?:pretty[_-]?print|debug[_-]?dump|log[_-]?dump|format[_-]?debug)\b/i;
+
+const PURE_DEBUG_LOG_LINE_RE =
+  /\b(?:console\.(?:log|debug|info)|fmt\.Print|log\.(?:Print|Info|Debug)|logger\.(?:info|debug)|logging\.(?:info|debug)|System\.out\.print)\b/;
 
 function tokenizeIdentifierWords(text) {
   return String(text ?? '')
@@ -44,6 +70,13 @@ const IGNORE_ACCESSORS = new Set([
   'Append', 'Copy', 'Clone', 'Equal', 'DeepEqual', 'Sort', 'Slice', 'Write', 'Read', 'Close',
   'append', 'extend', 'items', 'update', 'format', 'encode', 'decode', 'strip', 'lower', 'upper',
   'iter', 'into_iter', 'collect', 'unwrap', 'expect', 'is_some', 'is_none', 'is_ok', 'is_err', 'as_ref',
+  'IsNotFound', 'TrimSpace', 'TrimPrefix', 'TrimSuffix', 'HasPrefix', 'HasSuffix', 'Contains',
+  'Lock', 'Unlock', 'RLock', 'RUnlock', 'Done', 'Wait', 'Background', 'Context', 'Bytes', 'Reset',
+  'error', 'Since', 'WriteHeader', 'GetEnv', 'Getenv', 'LookupEnv', 'stringify', 'parse',
+]);
+
+const CALL_KEYWORDS = new Set([
+  'if', 'else', 'for', 'while', 'switch', 'case', 'return', 'func', 'function', 'def', 'fn', 'catch', 'new', 'typeof', 'len', 'make', 'append', 'copy',
 ]);
 
 const MAX_REPO_FILES = 1800;
@@ -126,16 +159,73 @@ function stripCodeCommentsAndStrings(line) {
     .replace(/(?:^|\s)#.*$/, '');
 }
 
-/**
- * Parse `git diff -U0 <baseRef>` per production file to detect raw accessors/methods removed and
- * replaced by another accessor across `>= 2` distinct production files.
- */
+// Keep the source scan lexical. A named function or method starts a new scope so a
+// transform in a sibling operation cannot account for this operation's raw read.
+function consumerScopes(source) {
+  const namedFunction = /^\s*(?:(?:export|pub|async)\s+)*(?:func\s+(?:\([^)]+\)\s*)?|function\s+|def\s+|fn\s+)[A-Za-z_$]\w*\s*\(/;
+  const arrowFunction = /^\s*(?:export\s+)?(?:const|let|var)\s+[A-Za-z_$]\w*\s*=\s*(?:async\s+)?\([^)]*\)\s*(?::[^;{}]+)?=>/;
+  const method = /^\s*(?!(?:if|else|for|while|switch|catch|with|return)\b)(?:[\w<>[\],?]+\s+)*[A-Za-z_$]\w*\s*\([^)]*\)\s*(?::[^;{}]+)?\{/;
+  const lines = String(source ?? '')
+    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
+    .split(/\r?\n/)
+    .map(stripCodeCommentsAndStrings);
+  const scopes = [];
+  let start = 0;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (!namedFunction.test(lines[i]) && !arrowFunction.test(lines[i]) && !method.test(lines[i])) continue;
+    scopes.push({ start, lines: lines.slice(start, i) });
+    start = i;
+  }
+  scopes.push({ start, lines: lines.slice(start) });
+  return scopes;
+}
+
+function transformCalls(source, extraKnownHelpers = null) {
+  const calls = [];
+  for (const match of String(source ?? '').matchAll(/(?:(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(([^)]*)\)/g)) {
+    const [, fn, args] = match;
+    if (CALL_KEYWORDS.has(fn) || IGNORE_ACCESSORS.has(fn)) continue;
+    if (!POST_READ_TRANSFORM_CALL_RE.test(fn) && !extraKnownHelpers?.has(fn)) continue;
+    const argVars = [...args.matchAll(/\b([a-z_][A-Za-z0-9_]*)\b/g)]
+      .map((m) => m[1])
+      .filter((v) => !CALL_KEYWORDS.has(v));
+    calls.push({ fn, argVars, offset: match.index });
+  }
+  return calls;
+}
+
+function rawAccessorsFeedingTransform(source, argVars) {
+  const accessors = new Set();
+  for (const variable of argVars) {
+    const name = escapeRegExp(variable);
+    const input = new RegExp(
+      `(?:\\b${name}\\s*:?=\\s*[^;\\n]*?(?:\\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\\s*\\(` +
+        `|\\b(?:Copy|assign|extend|update)\\s*\\(\\s*${name}\\s*,\\s*[^)\\n]*?(?:\\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\\s*\\()`,
+      'g',
+    );
+    for (const [, assigned, copied] of String(source ?? '').matchAll(input)) {
+      accessors.add(assigned || copied);
+    }
+  }
+  return accessors;
+}
+
+function extractDomainOrMethodCalls(expr, definedSet) {
+  const calls = [];
+  for (const m of String(expr ?? '').matchAll(/(?:(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+    const fn = m[1];
+    if (CALL_KEYWORDS.has(fn) || IGNORE_ACCESSORS.has(fn) || definedSet.has(fn)) continue;
+    calls.push(fn);
+  }
+  return calls;
+}
+
 export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = null } = {}) {
   let diff = diffText;
   if (typeof diff !== 'string') {
     if (!cwd) return [];
     try {
-      diff = execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '-U0', baseRef || 'HEAD', '--'], {
+      diff = execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '-U8', baseRef || 'HEAD', '--'], {
         cwd,
         encoding: 'utf8',
         timeout: 1500,
@@ -150,61 +240,290 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
   if (!diff.trim()) return [];
 
   const perFile = new Map();
+  const newlyDefinedFuncs = new Map();
   let curFile = null;
+  let curHunk = null;
+
+  const flushHunk = () => {
+    if (curFile && curHunk && perFile.has(curFile)) {
+      perFile.get(curFile).hunks.push(curHunk);
+    }
+    curHunk = null;
+  };
+
   for (const line of diff.split(/\r?\n/)) {
     const fm = /^\+\+\+\s+b\/(.+)$/.exec(line);
     if (fm) {
+      flushHunk();
       const rel = toPosix(fm[1].trim());
       if (rel && !isBaselineTestFilePath(rel) && CODE_EXT_RE.test(rel)) {
         curFile = rel;
-        if (!perFile.has(curFile)) perFile.set(curFile, { removed: new Set(), added: new Set() });
+        if (!perFile.has(curFile)) {
+          perFile.set(curFile, {
+            removed: new Set(),
+            added: new Set(),
+            addedMethodCalls: new Set(),
+            addedUnqualifiedDomainCalls: new Set(),
+            addedTransformCalls: [],
+            defined: new Set(),
+            hunks: [],
+          });
+        }
       } else {
         curFile = null;
       }
       continue;
     }
     if (!curFile || !perFile.has(curFile)) continue;
-    if (line.startsWith('-') && !line.startsWith('---')) {
-      const body = stripCodeCommentsAndStrings(line.slice(1));
-      if (!body.trim() || body.trim().startsWith('*') || body.trim().startsWith('/*')) continue;
-      for (const m of body.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\b/g)) {
-        if (!IGNORE_ACCESSORS.has(m[1])) perFile.get(curFile).removed.add(m[1]);
-      }
-    } else if (line.startsWith('+') && !line.startsWith('+++')) {
-      const body = stripCodeCommentsAndStrings(line.slice(1));
-      if (!body.trim() || body.trim().startsWith('*') || body.trim().startsWith('/*')) continue;
-      for (const m of body.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\b/g)) {
-        if (!IGNORE_ACCESSORS.has(m[1])) perFile.get(curFile).added.add(m[1]);
+    if (line.startsWith('@@ ')) {
+      flushHunk();
+      const hdrMatch = /^@@[^@]*@@\s*(.*)$/.exec(line);
+      curHunk = { header: hdrMatch?.[1] ?? '', lines: [] };
+      continue;
+    }
+    const tag = line[0];
+    if ((tag !== '+' && tag !== '-' && tag !== ' ') || line.startsWith('---') || line.startsWith('+++')) {
+      continue;
+    }
+    const body = stripCodeCommentsAndStrings(line.slice(1));
+    if (curHunk) curHunk.lines.push({ tag, body });
+    if (!body.trim() || body.trim().startsWith('*') || body.trim().startsWith('/*')) continue;
+
+    const info = perFile.get(curFile);
+    if (tag === '+' || tag === ' ') {
+      const defPatterns = [
+        /\b(?:func\s+(?:\([^)]+\)\s*)?|(?:export\s+)?(?:async\s+)?function\s+|def\s+|(?:pub\s+)?(?:async\s+)?fn\s+)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g,
+        /\b(?:public|private|protected)\s+(?:static\s+|final\s+)*[A-Za-z0-9_<>,[\]\s?]+\s+([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g,
+      ];
+      for (const re of defPatterns) {
+        for (const dm of body.matchAll(re)) {
+          info.defined.add(dm[1]);
+          if (tag === '+') {
+            if (!newlyDefinedFuncs.has(dm[1])) newlyDefinedFuncs.set(dm[1], new Set());
+            newlyDefinedFuncs.get(dm[1]).add(curFile);
+          }
+        }
       }
     }
+    for (const m of body.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\b/g)) {
+      if (IGNORE_ACCESSORS.has(m[1])) continue;
+      if (tag === '-') info.removed.add(m[1]);
+      else if (tag === '+') info.added.add(m[1]);
+    }
+    if (tag === '+') {
+      if (PURE_DEBUG_LOG_LINE_RE.test(body)) continue;
+      for (const cm of body.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+        if (!IGNORE_ACCESSORS.has(cm[1])) info.addedMethodCalls.add(cm[1]);
+      }
+      for (const um of body.matchAll(/(?<![.\w])([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+        const fn = um[1];
+        if (!CALL_KEYWORDS.has(fn) && !IGNORE_ACCESSORS.has(fn) && !info.defined.has(fn) && DOMAIN_REPLACEMENT_CALL_RE.test(fn)) {
+          info.addedUnqualifiedDomainCalls.add(fn);
+        }
+      }
+      info.addedTransformCalls.push(...transformCalls(body, newlyDefinedFuncs).filter((c) => !info.defined.has(c.fn)));
+    }
   }
+  flushHunk();
 
-  const removedFilesByAccessor = new Map();
+  const sitesByAccessor = new Map();
   const replacementByAccessor = new Map();
-  for (const [file, { removed, added }] of perFile.entries()) {
-    // In s.Bundle.ParsedModules() -> s.Bundle.EffectiveModules(), Bundle is unchanged.
-    const replacements = [...added].filter(name => !removed.has(name));
-    if (!replacements.length) continue;
-    for (const acc of removed) {
-      if (added.has(acc)) continue;
-      if (!removedFilesByAccessor.has(acc)) removedFilesByAccessor.set(acc, new Set());
-      removedFilesByAccessor.get(acc).add(file);
-      if (!replacementByAccessor.has(acc)) replacementByAccessor.set(acc, new Map());
-      for (const rep of replacements) {
-        replacementByAccessor.get(acc).set(rep, (replacementByAccessor.get(acc).get(rep) || 0) + 1);
+  const transformsByAccessor = new Map();
+  const hasStrictElseBranchFallback = new Set();
+
+  const recordMigrationSite = (acc, file, replacements, { strictElseFallback = false, transformFn = null } = {}) => {
+    if (!acc || IGNORE_ACCESSORS.has(acc)) return;
+    if (!sitesByAccessor.has(acc)) sitesByAccessor.set(acc, new Set());
+    sitesByAccessor.get(acc).add(file);
+    if (strictElseFallback) hasStrictElseBranchFallback.add(acc);
+    if (transformFn) {
+      if (!transformsByAccessor.has(acc)) transformsByAccessor.set(acc, new Set());
+      transformsByAccessor.get(acc).add(transformFn);
+    }
+    if (!replacementByAccessor.has(acc)) replacementByAccessor.set(acc, new Map());
+    for (const rep of replacements) {
+      const weight = DOMAIN_REPLACEMENT_CALL_RE.test(rep) ? 3 : 1;
+      replacementByAccessor.get(acc).set(rep, (replacementByAccessor.get(acc).get(rep) || 0) + weight);
+    }
+  };
+
+  for (const [file, info] of perFile.entries()) {
+    const replacements = [...info.added].filter((name) => !info.removed.has(name));
+    const methodReplacements = [
+      ...[...info.addedMethodCalls].filter((name) => !info.removed.has(name)),
+      ...[...info.addedUnqualifiedDomainCalls].filter((name) => !info.removed.has(name)),
+    ];
+    const preferredReplacements = methodReplacements.length > 0 ? methodReplacements : replacements;
+
+    // Shape 1: Direct replacement
+    if (preferredReplacements.length > 0) {
+      for (const acc of info.removed) {
+        if (info.added.has(acc) || info.defined.has(acc)) continue;
+        recordMigrationSite(acc, file, preferredReplacements);
+      }
+    }
+
+    // Shape 2: Conditional fallback retention (multi-line `if / else` OR single-line ternary)
+    const domainReps = methodReplacements.filter(
+      (name) => DOMAIN_REPLACEMENT_CALL_RE.test(name) || newlyDefinedFuncs.has(name),
+    );
+    if (domainReps.length > 0) {
+      for (const h of info.hunks) {
+        const addedTextBlob = h.lines.filter((l) => l.tag === '+').map((l) => l.body).join('\n');
+        if (BENIGN_FALLBACK_CONDITION_RE.test(addedTextBlob) && !DOMAIN_REPLACEMENT_CALL_RE.test(addedTextBlob)) {
+          continue;
+        }
+
+        const hunkDomainReps = [];
+        const removedMethodCalls = new Set();
+        const addedIfBranchCalls = new Set();
+        const addedFallbackBranchCalls = new Set();
+        const contextCallsInsideModifiedGuard = new Set();
+
+        let inElseOrFallbackIf = false;
+        let inBenignIf = false;
+        let sawRemovedIfHeader = false;
+        let openModifiedGuardDepth = 0;
+
+        for (const l of h.lines) {
+          const t = l.body.trim();
+          if (!t) continue;
+          if (l.tag === '-') {
+            if (/^if\b.*\{\s*$/.test(t)) sawRemovedIfHeader = true;
+            for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+              if (!IGNORE_ACCESSORS.has(m[1]) && !info.defined.has(m[1])) removedMethodCalls.add(m[1]);
+            }
+          } else if (l.tag === '+') {
+            if (PURE_DEBUG_LOG_LINE_RE.test(t)) continue;
+
+            const ternaryMatch = /^([^?]+)\?([^:]+):(.+)$/.exec(t);
+            if (ternaryMatch) {
+              const [, condExpr, thenExpr, elseExpr] = ternaryMatch;
+              if (!BENIGN_FALLBACK_CONDITION_RE.test(condExpr)) {
+                const inverted = /!\s*[A-Za-z_]/.test(condExpr);
+                const primaryExpr = inverted ? elseExpr : thenExpr;
+                const fallbackExpr = inverted ? thenExpr : elseExpr;
+                for (const fn of extractDomainOrMethodCalls(primaryExpr, info.defined)) {
+                  addedIfBranchCalls.add(fn);
+                  if ((DOMAIN_REPLACEMENT_CALL_RE.test(fn) || newlyDefinedFuncs.has(fn)) && !info.removed.has(fn)) {
+                    hunkDomainReps.push(fn);
+                  }
+                }
+                for (const fn of extractDomainOrMethodCalls(fallbackExpr, info.defined)) {
+                  addedFallbackBranchCalls.add(fn);
+                }
+                continue;
+              }
+            }
+
+            if (/^if\b/.test(t) && BENIGN_FALLBACK_CONDITION_RE.test(t)) {
+              inBenignIf = true;
+            }
+            if (inBenignIf) {
+              if (/^\}/.test(t)) inBenignIf = false;
+              continue;
+            }
+
+            for (const fn of extractDomainOrMethodCalls(t, info.defined)) {
+              if ((DOMAIN_REPLACEMENT_CALL_RE.test(fn) || newlyDefinedFuncs.has(fn)) && !info.removed.has(fn)) {
+                hunkDomainReps.push(fn);
+              }
+            }
+            if (
+              /^(?:\}\s*)?else\b|\belse\s*\{/.test(t) ||
+              /^if\b.*(?:\blen\(\w+\)\s*==\s*0|!\s*layered|!\s*has[A-Z]|==\s*0\b|==\s*nil\b|===\s*0\b)/.test(t)
+            ) {
+              inElseOrFallbackIf = true;
+            }
+            if (sawRemovedIfHeader && /^if\b.*\{\s*$/.test(t)) {
+              openModifiedGuardDepth = 1;
+              sawRemovedIfHeader = false;
+            } else if (openModifiedGuardDepth > 0) {
+              for (const ch of t) {
+                if (ch === '{') openModifiedGuardDepth += 1;
+                else if (ch === '}') openModifiedGuardDepth = Math.max(0, openModifiedGuardDepth - 1);
+              }
+            }
+            for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+              if (IGNORE_ACCESSORS.has(m[1]) || info.defined.has(m[1])) continue;
+              if (inElseOrFallbackIf) addedFallbackBranchCalls.add(m[1]);
+              else addedIfBranchCalls.add(m[1]);
+            }
+          } else if (l.tag === ' ') {
+            inElseOrFallbackIf = false;
+            inBenignIf = false;
+            if (openModifiedGuardDepth > 0) {
+              for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+                if (!IGNORE_ACCESSORS.has(m[1]) && !info.defined.has(m[1])) {
+                  contextCallsInsideModifiedGuard.add(m[1]);
+                }
+              }
+              for (const ch of t) {
+                if (ch === '{') openModifiedGuardDepth += 1;
+                else if (ch === '}') openModifiedGuardDepth = Math.max(0, openModifiedGuardDepth - 1);
+              }
+            }
+          }
+        }
+
+        const repsToUse = hunkDomainReps.length > 0 ? hunkDomainReps : domainReps;
+        for (const acc of removedMethodCalls) {
+          if (addedFallbackBranchCalls.has(acc) && !addedIfBranchCalls.has(acc) && !repsToUse.includes(acc)) {
+            recordMigrationSite(acc, file, repsToUse, { strictElseFallback: true });
+          }
+        }
+        for (const acc of contextCallsInsideModifiedGuard) {
+          if (!repsToUse.includes(acc)) {
+            recordMigrationSite(acc, file, repsToUse, { strictElseFallback: false });
+          }
+        }
+      }
+    }
+
+    // Shape 3: Lexical operation-scoped post-read transformation wrap
+    if (info.addedTransformCalls.length > 0) {
+      const sourceWindow =
+        (cwd ? readAuditSource(cwd, file) : null) ??
+        info.hunks.map((h) => h.lines.filter((l) => l.tag !== '-').map((l) => l.body).join('\n')).join('\n');
+      if (sourceWindow) {
+        for (const { lines } of consumerScopes(sourceWindow)) {
+          const source = lines.join('\n');
+          for (const { fn, argVars, offset } of transformCalls(source, newlyDefinedFuncs)) {
+            if (
+              !info.addedTransformCalls.some(
+                (call) => call.fn === fn && argVars.some((variable) => call.argVars.includes(variable)),
+              )
+            ) {
+              continue;
+            }
+            for (const acc of rawAccessorsFeedingTransform(source.slice(0, offset), argVars)) {
+              if (!IGNORE_ACCESSORS.has(acc) && !info.defined.has(acc) && acc !== fn) {
+                recordMigrationSite(acc, file, domainReps.length > 0 ? domainReps : [fn], { transformFn: fn });
+              }
+            }
+          }
+        }
       }
     }
   }
 
   const migrated = [];
-  for (const [rawAccessor, files] of removedFilesByAccessor.entries()) {
-    if (files.size < 2) continue;
+  for (const [rawAccessor, files] of sitesByAccessor.entries()) {
     const reps = [...(replacementByAccessor.get(rawAccessor)?.entries() || [])].sort(
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
     );
+    const helperDefinedElsewhere =
+      hasStrictElseBranchFallback.has(rawAccessor) &&
+      reps.some(([rep]) => {
+        const defFiles = newlyDefinedFuncs.get(rep);
+        return defFiles && [...defFiles].some((df) => !files.has(df));
+      });
+    if (files.size < 2 && !(files.size === 1 && helperDefinedElsewhere)) continue;
+
     migrated.push({
       rawAccessor,
       replacementAccessor: reps[0]?.[0] ?? null,
+      transformAccessors: [...(transformsByAccessor.get(rawAccessor) || [])].sort(),
       migratedFiles: [...files].sort(),
     });
   }
@@ -251,35 +570,43 @@ export function analyzeRepresentationConsumerSweep({
   baseRef = 'HEAD',
   ruledOutPaths = [],
   diffText = null,
+  filesOverride = null,
 } = {}) {
   const empty = {
     triggered: false,
+    reason: 'no_cwd',
     migrated: [],
     unmigratedConsumers: [],
     bullets: [],
   };
-  if (!cwd) return empty;
+  if (!cwd && !filesOverride) return empty;
 
   const migrated = detectMigratedRawAccessors({ cwd, baseRef, diffText });
-  if (migrated.length === 0) return empty;
+  if (migrated.length === 0) {
+    return { ...empty, reason: 'no_migrated_accessors' };
+  }
 
   const ruledOut = new Set();
   for (const raw of Array.isArray(ruledOutPaths) ? ruledOutPaths : []) {
     if (typeof raw !== 'string' || !raw.trim()) continue;
-    const res = resolveInsideCheckout(cwd, raw.trim());
+    const res = cwd ? resolveInsideCheckout(cwd, raw.trim()) : { ok: false };
     if (res.ok && res.relPath) ruledOut.add(toPosix(res.relPath));
     else ruledOut.add(toPosix(raw.trim()));
   }
 
-  const allFiles = listRepositoryCodeFiles(cwd);
+  const allFiles = filesOverride ? Object.keys(filesOverride).map(toPosix).sort() : listRepositoryCodeFiles(cwd);
+  const readSource = filesOverride
+    ? (rel) => (Object.hasOwn(filesOverride, rel) ? String(filesOverride[rel] ?? '') : null)
+    : (rel) => readAuditSource(cwd, rel);
+
   const prodFiles = [];
   const testEntries = [];
   for (const rel of allFiles) {
     if (isBaselineTestFilePath(rel)) {
-      const text = readAuditSource(cwd, rel);
+      const text = readSource(rel);
       if (!text) continue;
       const words = tokenizeIdentifierWords(posix.basename(rel) + ' ' + text);
-      if (words.some(w => SHADOW_WORD_RE.test(w))) testEntries.push({ path: rel, words });
+      if (words.some((w) => SHADOW_WORD_RE.test(w))) testEntries.push({ path: rel, words });
     } else {
       prodFiles.push(rel);
     }
@@ -290,28 +617,49 @@ export function analyzeRepresentationConsumerSweep({
 
   for (const m of migrated.slice(0, 4)) {
     const accRe = new RegExp(`(?:\\.|->)${escapeRegExp(m.rawAccessor)}\\b`);
-    const repRe = m.replacementAccessor
-      ? new RegExp(`(?:\\.|->)${escapeRegExp(m.replacementAccessor)}\\b`)
-      : null;
+    const replacement = m.replacementAccessor;
+    const transforms = new Set(m.transformAccessors);
+    const repRe =
+      replacement && !transforms.has(replacement)
+        ? new RegExp(`(?:\\.|->)${escapeRegExp(replacement)}\\b|\\b${escapeRegExp(replacement)}\\s*\\(`)
+        : null;
 
     for (const rel of prodFiles) {
       if (m.migratedFiles.includes(rel) || ruledOut.has(rel)) continue;
-      const body = readAuditSource(cwd, rel);
+      const body = readSource(rel);
       if (!body || !accRe.test(body)) continue;
       if (declaresAccessorMethod(body, m.rawAccessor)) continue;
-      if (repRe && repRe.test(body)) continue;
 
-      const lines = body.split(/\r?\n/);
       let hitLine = 0;
-      for (let i = 0; i < lines.length; i += 1) {
-        const clean = stripCodeCommentsAndStrings(lines[i]);
-        if (!clean.trim() || clean.trim().startsWith('*') || clean.trim().startsWith('/*')) continue;
-        if (accRe.test(clean)) {
-          hitLine = i + 1;
-          break;
+      for (const { start, lines } of consumerScopes(body)) {
+        const rawLine = lines.findIndex((line) => accRe.test(line));
+        if (rawLine < 0) continue;
+        const source = lines.join('\n');
+        if (
+          repRe?.test(source) ||
+          transformCalls(source, transforms).some(
+            ({ fn, argVars, offset }) =>
+              transforms.has(fn) && rawAccessorsFeedingTransform(source.slice(0, offset), argVars).has(m.rawAccessor),
+          )
+        ) {
+          continue;
         }
+        hitLine = start + rawLine + 1;
+        break;
       }
       if (hitLine === 0) continue;
+
+      const lines = body.split(/\r?\n/);
+      const isEntrypoint = ENTRYPOINT_DIR_RE.test(rel);
+      const windowText = lines.slice(Math.max(0, hitLine - 6), Math.min(lines.length, hitLine + 24)).join('\n');
+      const feedsConsequentialSink = CONSEQUENTIAL_SINK_RE.test(windowText);
+      if (
+        !isEntrypoint &&
+        !feedsConsequentialSink &&
+        (PURE_DEBUG_PRETTY_PRINT_PATH_RE.test(rel) || PURE_DEBUG_LOG_LINE_RE.test(windowText))
+      ) {
+        continue;
+      }
 
       if (hasDistinguishingTestForConsumer(rel, testEntries).covered) continue;
 
@@ -324,29 +672,32 @@ export function analyzeRepresentationConsumerSweep({
         line: hitLine,
         rawAccessor: m.rawAccessor,
         replacementAccessor: m.replacementAccessor,
-        isEntrypoint: ENTRYPOINT_DIR_RE.test(rel),
+        isEntrypoint,
+        feedsConsequentialSink,
         migratedCount: m.migratedFiles.length,
       });
     }
   }
 
   if (unmigratedConsumers.length === 0) {
-    return { ...empty, migrated };
+    return { ...empty, reason: 'all_consumers_addressed_or_tested', migrated };
   }
 
   unmigratedConsumers.sort((a, b) => {
     if (a.isEntrypoint !== b.isEntrypoint) return b.isEntrypoint ? 1 : -1;
+    if (a.feedsConsequentialSink !== b.feedsConsequentialSink) return b.feedsConsequentialSink ? 1 : -1;
     if (a.migratedCount !== b.migratedCount) return b.migratedCount - a.migratedCount;
     return a.path.localeCompare(b.path);
   });
 
   const bullets = unmigratedConsumers.slice(0, 2).map((c) => {
-    const rep = c.replacementAccessor ? ` (siblings migrated to \`.${c.replacementAccessor}\`)` : '';
-    return `- Unmigrated raw-representation consumer \`${c.path}:${c.line}\` still reads \`.${c.rawAccessor}\`${rep} with no shadowed/distinguishing-input test. Check <spec>: either migrate it to the filtered representation and exercise it with a shadowed input, or leave it untouched if <spec> explicitly requires raw unfiltered data there.`;
+    const rep = c.replacementAccessor ? ` (siblings use \`${c.replacementAccessor}\` on filtered/layered paths)` : '';
+    return `- Direct raw-representation consumer \`${c.path}:${c.line}\` still reads \`.${c.rawAccessor}\`${rep} with no distinguishing shadowed/layered test. Check <spec> whether this operation and migrated siblings must observe the same effective input on a shadowed/overridden case (keep legitimate non-layered fallbacks intact where <spec> requires them).`;
   });
 
   return {
     triggered: true,
+    reason: 'unmigrated_direct_consumers',
     migrated,
     unmigratedConsumers,
     bullets,
@@ -355,12 +706,22 @@ export function analyzeRepresentationConsumerSweep({
 
 export function createRepresentationConsumerTracker() {
   let firstGreenNotesDelivered = 0;
+  let lastDecision = null;
 
   function reset() {
     firstGreenNotesDelivered = 0;
+    lastDecision = null;
   }
 
   function peekFirstGreenBullets(analysis) {
+    if (analysis) {
+      lastDecision = {
+        triggered: Boolean(analysis.triggered),
+        reason: analysis.reason ?? null,
+        migratedAccessors: (analysis.migrated || []).slice(0, 4).map((m) => m.rawAccessor),
+        candidateConsumers: (analysis.unmigratedConsumers || []).slice(0, 4).map((c) => `${c.path}:${c.line}`),
+      };
+    }
     if (firstGreenNotesDelivered >= 1 || !analysis?.triggered) return [];
     return analysis.bullets.slice(0, 2);
   }
@@ -380,7 +741,7 @@ export function createRepresentationConsumerTracker() {
   }
 
   function getState() {
-    return { firstGreenNotesDelivered };
+    return { firstGreenNotesDelivered, lastDecision };
   }
 
   return {
@@ -397,7 +758,7 @@ export function formatRepresentationConsumerAuditBlock(analysis) {
     return '';
   }
   const lines = [
-    'Unmigrated raw-representation consumers detected across the repository (a passing package test run alone does not prove filtered data reaches these entrypoints — verify against <spec> whether each consumer must use the filtered view or is an explicit raw-data exception):',
+    'Unmigrated direct raw-representation consumers detected across the repository (a passing package test run alone does not prove sibling public operations observe the same effective input on shadowed/overridden data — verify against <spec> without demanding removal of legitimate non-layered fallbacks):',
   ];
   for (const c of analysis.unmigratedConsumers.slice(0, 4)) {
     const rep = c.replacementAccessor ? ` while ${c.migratedCount} sibling file(s) migrated to .${c.replacementAccessor}` : '';
