@@ -71,10 +71,10 @@ test('Phase 2 guards activate strictly for their matching 10-dimension behaviora
   assert.equal(isGuardEnabled('cross-clause-reuse-check', { model: hy }), false);
   assert.equal(isGuardEnabled('cross-clause-reuse-check', { model: mistral }), false);
 
-  // Fagan grounded review: deferential sprinters (Mistral advanced; marathoner DeepSeek retired)
+  // Fagan grounded review: all sprinters (Ember + Mistral; marathoners DeepSeek + HY4.1 excluded)
   assert.equal(isGuardEnabled('fagan-grounded-review', { model: mistral }), true);
+  assert.equal(isGuardEnabled('fagan-grounded-review', { model: ember }), true);
   assert.equal(isGuardEnabled('fagan-grounded-review', { model: deepseek }), false);
-  assert.equal(isGuardEnabled('fagan-grounded-review', { model: ember }), false);
   assert.equal(isGuardEnabled('fagan-grounded-review', { model: hy }), false);
 });
 

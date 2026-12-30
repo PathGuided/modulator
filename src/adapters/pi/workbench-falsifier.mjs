@@ -300,7 +300,7 @@ export function buildWorkbenchFalsificationNote({ cwd, workbenchDir, phase = 'gr
   );
 
   return {
-    key: `${phase}:${workbenchDir ?? 'none'}:${mirror.slice(0, 80)}`,
+    key: `${phase}:${workbenchDir ?? 'none'}`,
     text: lines.join('\n'),
   };
 }

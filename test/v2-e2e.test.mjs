@@ -4511,3 +4511,29 @@ test('Pi --modulator-config loads YAML user settings and inline behavioral_profi
   });
   assert.equal(out.tools[0].function.strict, true);
 });
+
+// node --test --test-name-pattern='sprinter-direct-spec-build omits modulator_artifact' test/v2-e2e.test.mjs
+test('sprinter-direct-spec-build omits modulator_artifact on sprinter Ember builds while retaining modulator_complete_build', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const run = await runV2PiSession({
+    workspace,
+    provider: 'openrouter-meta',
+    modelId: 'meta/muse-ember-1.1',
+    env: { MODULATOR_ROLE: 'build' },
+    flags: { 'modulator-no-review': true },
+    prompts: ['Implement feature'],
+    responses: [
+      () => piAi.fauxAssistantMessage(
+        [piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+        { stopReason: 'toolUse' },
+      ),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const activeNames = run.session.getActiveToolNames();
+  assert.ok(activeNames.includes('modulator_complete_build'));
+  assert.ok(!activeNames.includes('modulator_artifact'));
+  const promptText = JSON.stringify(run.contexts[0]);
+  assert.doesNotMatch(promptText, /modulator_artifact/);
+});

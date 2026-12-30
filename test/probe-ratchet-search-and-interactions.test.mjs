@@ -277,11 +277,11 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   write('tests/explain.test.mjs', `${origRepoTest}\nassert.equal(explainMount('sub'), '/sub/inner');\n`);
   assert.equal(controller.evaluateProbeRatchet().unreconciledProbes.length, 0);
 
-  // A successful standalone shell rewrite still needs the reproduction reminder.
+  // Standalone shell rewrite on marathoners still needs the reproduction reminder (sprinter Ember excludes mid-repair repro nagging).
   const shellEdit = { toolName: 'bash', toolCallId: 'sed', input: { command: "sed -i 's/inner/nested/' src/mux.mjs" } };
   await controller.onToolCall(shellEdit);
   const note = await controller.onToolResult({ ...shellEdit, exitCode: 0, content: [] });
-  assert.ok(note?.content.some(c => c.text.includes('[repair-repro-before-edit]')));
+  assert.equal(Boolean(note?.content.some(c => c.text.includes('[repair-repro-before-edit]'))), false);
 
   // Now simulate Ember deferring to Review-1 and rewriting BOTH passing pre-review assertions (`"/legacy/*"` -> `"/legacy/x"`)!
   const e2 = { toolName: 'edit', toolCallId: 'c4', input: { path: 'src/mux.mjs', oldText: '"/legacy/*"', newText: '"/legacy/x"' } };
@@ -317,7 +317,7 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   const fin2 = await controller.onFinishAttempt({ finish_kind: 'completion_tool', fixed_findings: [1] }, { cwd });
   assert.equal(fin2.refused, true);
   assert.equal(fin2.hold, 'probe_ratchet');
-  assert.equal(controller.getState().repairReproGate.active, true);
+  assert.equal(controller.getState().repairReproGate.active, false);
   assert.equal(controller.getBuildLifecycleSummary().reviewRounds[0].postRepairRevision, undefined);
   assert.equal(reviewCount, 1);
   const [restore, keep] = fin2.reason.split('\n2. ');
@@ -683,7 +683,7 @@ test('repair-repro-before-edit holds premature production edits and bash shell w
   });
 
   assert.equal(isGuardEnabled('repair-repro-before-edit', { model: 'deepseek/deepseek-flash' }), true);
-  assert.equal(isGuardEnabled('repair-repro-before-edit', { model: 'openrouter/meta/muse-ember-1.1' }), true);
+  assert.equal(isGuardEnabled('repair-repro-before-edit', { model: 'openrouter/meta/muse-ember-1.1' }), false);
 
   assert.deepEqual(
     extractBashWrittenProductionPaths(cwd, 'cat << "EOF" > src/core/router.mjs && tee -a src/core/budget.mjs'),

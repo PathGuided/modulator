@@ -35,7 +35,7 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('diff3-conflict', 'Show the common ancestor of a merge conflict'),
   // Proactive post-edit coupling reminders: effective on sprinters and structured-ledger builders, retired/held on heavy_marathoner.
   guard('unread-coherence', 'Name unread code in the file that uses the edited state', HOOK_HOSTS, {
-    excludeTraits: { buildTempo: ['heavy_marathoner'] },
+    excludeTraits: { buildTempo: ['sprinter', 'heavy_marathoner'] },
   }),
   guard('exception-contract-guard', 'Show callers when an edit changes how code fails', HOOK_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
@@ -96,13 +96,22 @@ export const BUILTIN_GUARDS = Object.freeze([
       selfTestDiscipline: ['happy_path_prolific', 'vacuous_runner'],
     },
   }),
-  // Phase 2 promotion: Fagan disk-grounded review filtering & suggestion de-anchoring (advanced on deferential sprinter Mistral; retired on marathoner DeepSeek).
-  guard('fagan-grounded-review', 'Drop contradicted phantom prose review findings and strip untested code prescriptions on deferential sprinters', ['pi', 'harness'], {
+  // Phase 2 promotion: Fagan disk-grounded review filtering & suggestion de-anchoring (protects sprinters against phantom findings and untested prescriptions; retired on marathoner DeepSeek).
+  guard('fagan-grounded-review', 'Drop contradicted phantom prose review findings and strip untested code prescriptions on sprinters', ['pi', 'harness'], {
     traits: {
-      feedbackStance: ['deferential'],
       buildTempo: ['sprinter'],
     },
   }),
+  guard('sprinter-direct-spec-build',
+    'Omit manual matrix and certification artifact tools on sprinters so builds implement directly against the specification and workbench',
+    ['pi'], {
+      traits: { buildTempo: ['sprinter'] },
+    }),
+  guard('sprinter-closeout-spec-recall',
+    'Hold pre-review finish once on long or compacted sprinter builds when the specification was not re-read since early exploration',
+    HOOK_HOSTS, {
+      traits: { buildTempo: ['sprinter'] },
+    }),
   familyGuard('hoare-shared-guard', 'hoare_shared_mutable_guard', 'Show edits that change an object shared between calls'),
   familyGuard('gray-async-toctou-guard', 'gray_async_toctou_guard', 'Show a check and a write with an unlocked wait between them'),
   familyGuard('stuck-repair-tabu-ledger', 'stuck_repair_tabu_ledger', 'List the failed attempts of a repair that goes in circles', {
@@ -139,10 +148,12 @@ export const BUILTIN_GUARDS = Object.freeze([
       contextDecayProfile: ['stale_code_cache', 'constraint_dropper'],
     },
   }),
-  // Establish expected behavior from the specification fresh without anchoring on prior review findings.
+  // Establish expected behavior from the specification fresh on marathoners; sprinters receive focused follow-up repair checks to prevent unanchored multi-round churn.
   guard('independent-followup-review',
     'Run follow-up reviews as a fresh independent specification audit without exposing earlier review conclusions',
-    ['pi', 'harness']),
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   guard('review-correction-counter-derivation',
     'Require builders to independently derive expected behavior from the specification before accepting review corrections',
     ['pi', 'harness']),
@@ -171,7 +182,9 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness']),
   guard('sibling-search-tracker',
     'Track multi-file production search hits when one matched file is edited and flag uninspected or unaddressed sibling locations',
-    ['pi', 'harness']),
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   guard('verification-integrity',
     'Distinguish checks run under temporary dependency stubs or path shims from clean verification against the project environment',
     HOOK_HOSTS),
@@ -183,10 +196,14 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi']),
   guard('requirement-interaction-gate',
     'Detect diagonal single-requirement test suites and require cross-requirement and multi-step lifecycle interaction tests',
-    ['pi', 'harness']),
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   guard('repair-repro-before-edit',
     'Flag production edits and shell writes during repair when no failing reproduction has run',
-    HOOK_HOSTS),
+    HOOK_HOSTS, {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

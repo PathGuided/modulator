@@ -73,9 +73,13 @@ test('disabled_rules comes before behavioral traits and the model family', () =>
   assert.equal(isGuardEnabled('late-spec-recall', { model: deepseek }), true);
   assert.equal(isGuardEnabled('late-spec-recall', { model: hy }), true);
   assert.equal(isGuardEnabled('late-spec-recall', { model: ember }), false);
+  assert.equal(isGuardEnabled('sprinter-closeout-spec-recall', { model: ember }), true);
+  assert.equal(isGuardEnabled('sprinter-closeout-spec-recall', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('sprinter-direct-spec-build', { model: ember }), true);
+  assert.equal(isGuardEnabled('sprinter-direct-spec-build', { model: deepseek }), false);
   assert.equal(isGuardEnabled('late-spec-recall', { model: 'anthropic/claude-opus-4-6' }), false);
   assert.equal(isGuardEnabled('independent-followup-review', { model: deepseek }), true);
-  assert.equal(isGuardEnabled('independent-followup-review', { model: ember }), true);
+  assert.equal(isGuardEnabled('independent-followup-review', { model: ember }), false);
   assert.equal(isGuardEnabled('independent-followup-review', { model: deepseek, disabledRules: ['independent-followup-review'] }), false);
   assert.equal(isGuardEnabled('stuck-repair-tabu-ledger', { model: hy }), true);
   assert.throws(() => isGuardEnabled('fisheye'), /Unknown built-in guard/);

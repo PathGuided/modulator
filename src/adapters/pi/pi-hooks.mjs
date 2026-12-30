@@ -1180,7 +1180,9 @@ export function createPiHookController({
     compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
-    postCompactionWorkbench = workbenchEnabled() ? { anchored: hasWorkbenchManifest(context) } : null;
+    const anchored = hasWorkbenchManifest(context);
+    postCompactionWorkbench = workbenchEnabled() ? { anchored } : null;
+    if (!anchored) guardKeysSeen.delete('workbench-compaction-bridge');
     lateSpecRecall.onCompaction();
   }
 
@@ -2472,9 +2474,14 @@ export function createPiHookController({
       });
     }
     let lateSpecRecallReason;
+    const closeoutSpecRecallRuleId = guardOn('late-spec-recall')
+      ? 'late-spec-recall'
+      : guardOn('sprinter-closeout-spec-recall') && turn >= 18
+        ? 'sprinter-closeout-spec-recall'
+        : null;
     if (
       !rothermelReason &&
-      guardOn('late-spec-recall') &&
+      closeoutSpecRecallRuleId &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict'
@@ -2860,7 +2867,7 @@ export function createPiHookController({
         refused: true,
         hold: 'spec_recall',
         reason: lateSpecRecallReason,
-        ruleIds: ['late-spec-recall'],
+        ruleIds: [closeoutSpecRecallRuleId ?? 'late-spec-recall'],
         decision,
         outcomes,
       };
@@ -3023,6 +3030,7 @@ export function createPiHookController({
 
         if (rr.verdict === 'needs-fix') {
           heldAnswer = null;
+          rothermelRefusals = 0;
           if (passedRevision === activeRevision) passedRevision = null;
           openReview = unanswered(rr, currentChange(observations.git));
           const allFindings = listFindings(rr);

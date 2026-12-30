@@ -854,14 +854,28 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}
 			}
 
+			const sprinterDirectSpecBuild =
+				engineKind === "v2" &&
+				lastCtx &&
+				isGuardEnabled("sprinter-direct-spec-build", {
+					model: formatModelLabel(lastCtx.model),
+					disabledRules: v2BuildDisabledRules ?? v2Settings?.disabledRules ?? options.disabledRules ?? [],
+				});
+
 			if (effectiveRole === "build") {
-				for (const name of BUILD_CONTRACT_TOOLS) {
+				const buildTools = sprinterDirectSpecBuild
+					? BUILD_CONTRACT_TOOLS.filter((name) => name !== "modulator_artifact")
+					: BUILD_CONTRACT_TOOLS;
+				for (const name of buildTools) {
 					if (allToolNames.size === 0 || allToolNames.has(name)) {
 						current.push(name);
 					}
 				}
 			} else if (effectiveRole === "review") {
-				for (const name of REVIEW_CONTRACT_TOOLS) {
+				const reviewContractTools = sprinterDirectSpecBuild
+					? REVIEW_CONTRACT_TOOLS.filter((name) => name !== "modulator_artifact")
+					: REVIEW_CONTRACT_TOOLS;
+				for (const name of reviewContractTools) {
 					if (allToolNames.size === 0 || allToolNames.has(name)) {
 						current.push(name);
 					}
@@ -2427,6 +2441,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				await v2Controller?.onModelSelect(event, ctx);
 				syncRoleThinking(ctx);
 				refreshV2ExplainForModel(ctx);
+				syncActiveTools();
 				showStatus(ctx);
 				return;
 			}
