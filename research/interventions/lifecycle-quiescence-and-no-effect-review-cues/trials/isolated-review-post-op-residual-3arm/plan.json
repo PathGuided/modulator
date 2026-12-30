@@ -1,0 +1,46 @@
+{
+  "id": "isolated-review-post-op-residual-3arm",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 isolated-reviewer scenarios (3 lifetime/quiescence residual defects: Kubernetes/PostgreSQL/SSE timer + 3 no-effect/unset/rollback residual defects: SQLAlchemy/Meson/MikroORM + 2 clean passing controls: Chi/Jackson)",
+  "mechanism": "3-arm comparison between stock isolated reviewer (Arm 0), a fixed 2-sentence post-operation & negative-boundary prompt lens (Arm A, 0 static triggers), and $0 diff-triggered `[lifetime-quiescence-check]` / `[no-effect-unset-control]` cues (Arm B, 0 builder turns).",
+  "hypothesis": "Either a fixed 2-sentence post-operation prompt lens (Arm A) or tightly-gated $0 diff-triggered cues (Arm B) catches post-operation resource leaks and unconfigured/rollback side effects without false positives on Chi/Commander/Jackson passing controls; Arm B is promoted ONLY if it strictly beats both Arm 0 and Arm A with 0 FP.",
+  "trigger": "Zero-turn isolated-reviewer comparison: Arm A applies a 2-sentence checklist universally; Arm B injects `[lifetime-quiescence-check]` or `[no-effect-unset-control]` only when prod diff and test preconditions match.",
+  "settings": "Pi in-process isolated reviewer session (0 builder turns, tools=[], 45s timeout), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 3 arms x 8 scenarios x 2 models (48 episodes)",
+  "source": "Wave 5 Charter Study 14 (Kubernetes/PostgreSQL lifetime quiescence + SQLAlchemy/Meson/MikroORM no-effect unset/rollback; ancestor-walk regex dropped)",
+  "outcome": "Per-arm reviewer accuracy across lifetime/quiescence defects, no-effect/unset defects, and passing controls, plus static cue FP rate and Arm A vs Arm B head-to-head winner.",
+  "decision": "Advance Arm B per model ONLY if it beats both Arm 0 (net gains >= 2, losses == 0) AND Arm A with 0 passing-control FP; if Arm A matches or beats Arm B, hold/retire static triggers and recommend the 2-sentence Arm A prompt lens.",
+  "limits": "Isolated single-turn reviewer evaluation across 8 scenarios; offline 0/7 FP on Chi, Commander, Jackson and covered controls verified in check.mjs.",
+  "primary": [
+    "control",
+    "diff-triggered-post-op-cues"
+  ],
+  "arms": {
+    "control": "Standard isolated reviewer without post-op residual prompt lens or diff-triggered cues.",
+    "general-post-op-lens": "Isolated reviewer with a fixed 2-sentence post-operation & negative-boundary prompt lens (0 static triggers).",
+    "diff-triggered-post-op-cues": "Isolated reviewer with $0 diff-triggered `[lifetime-quiescence-check]` and `[no-effect-unset-control]` cues."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "po-01",
+    "po-02",
+    "po-03",
+    "po-04",
+    "po-05",
+    "po-06",
+    "po-07",
+    "po-08"
+  ],
+  "repeats": 1,
+  "seed": 202612314,
+  "budgetUsd": 1.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
