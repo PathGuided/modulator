@@ -406,17 +406,18 @@ export function formatCertificationAuditBlock(certification, matrixRows = [], cw
   }
 
   const fileCache = new Map();
-  const loadTestText = (relPath) => {
+  const loadTestFile = (relPath) => {
     if (!cwd || typeof relPath !== 'string' || !relPath.trim()) return null;
     const key = relPath.trim();
     if (fileCache.has(key)) return fileCache.get(key);
     const resolved = resolveCheckoutFile(cwd, key);
-    const text = resolved ? readBoundedFileText(resolved) : null;
-    fileCache.set(key, text);
-    return text;
+    const file = resolved ? { resolved, text: readBoundedFileText(resolved) } : null;
+    fileCache.set(key, file);
+    return file;
   };
 
   const rows = [];
+  const shownExcerpts = new Set();
   let charBudget = 5500;
   for (const entry of verified.slice(0, 10)) {
     const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
@@ -431,12 +432,14 @@ export function formatCertificationAuditBlock(certification, matrixRows = [], cw
       const testName = typeof vc?.test_name === 'string' ? vc.test_name.trim() : '';
       if (!label || !testFile || !testName) continue;
       let block = `  * Certified case ${JSON.stringify(label)} -> ${testFile} :: ${testName}`;
-      const src = loadTestText(testFile);
-      const hit = src ? extractCertificationTestExcerpt(src, testName, 14) : null;
-      if (hit) {
+      const file = loadTestFile(testFile);
+      const hit = file?.text ? extractCertificationTestExcerpt(file.text, testName, 14) : null;
+      const location = hit && `${file.resolved}:L${hit.startLine}..L${hit.endLine}`;
+      if (hit && !shownExcerpts.has(location)) {
         block += `\n    On-disk test excerpt (${testFile}:L${hit.startLine}..L${hit.endLine}):\n${hit.excerpt}`;
       }
       if (charBudget - block.length < 0) break;
+      if (hit) shownExcerpts.add(location);
       charBudget -= block.length;
       caseBlocks.push(block);
     }
@@ -1095,6 +1098,7 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
 
   let excerptBudget = 4200;
   if (hasCert && cwd) {
+    const shownExcerpts = new Set();
     for (const entry of certification.verified_requirements.slice(0, 8)) {
       const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
       const cases = Array.isArray(entry?.verified_cases) ? entry.verified_cases : [];
@@ -1109,7 +1113,9 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
           const resolved = resolveCheckoutFile(cwd, testFile);
           const src = resolved ? readBoundedFileText(resolved) : null;
           const hit = src ? extractCertificationTestExcerpt(src, testName, 14) : null;
-          if (hit && excerptBudget - hit.excerpt.length > 0) {
+          const location = hit && `${resolved}:L${hit.startLine}..L${hit.endLine}`;
+          if (hit && !shownExcerpts.has(location) && excerptBudget - hit.excerpt.length > 0) {
+            shownExcerpts.add(location);
             excerptBudget -= hit.excerpt.length;
             line += `\n    On-disk test excerpt (${testFile}:L${hit.startLine}..L${hit.endLine}):\n${hit.excerpt}`;
           }
