@@ -135,7 +135,8 @@ export async function runSession({
     const reviewWindowMs = typeof maxElapsedMs === 'number' && Number.isFinite(maxElapsedMs) && maxElapsedMs > 0
       ? Math.min(maxElapsedMs, parentRemainingMs)
       : parentRemainingMs;
-    const unverifiedBrief = reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`;
+    const withholdReport = independentFollowUp && hasRepairs;
+    const unverifiedBrief = !withholdReport && reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`;
     const audit = isGuardEnabled('contradictory-evidence-ledger', { model, disabledRules: activeDisabledRules })
       ? formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps }))
       : '';
@@ -144,13 +145,14 @@ export async function runSession({
       startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
       task: (independentFollowUp
-        ? [task, audit, !hasRepairs && unverifiedBrief, guidance]
+        ? [task, audit, unverifiedBrief, guidance]
         : [guidance, task, audit, unverifiedBrief]
       ).filter(Boolean).join('\n\n'),
     });
     const decided = result.outcome === 'pass' || result.outcome === 'needs-fix';
     return {
       verdict: decided ? result.outcome : 'failed', findings: result.findings ?? [], summary: result.report,
+      ...(withholdReport ? { injected_bytes: 0 } : {}),
       ...(decided ? {} : { error: result.reason ?? result.outcome }), usage: result.usage,
     };
   }

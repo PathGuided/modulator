@@ -95,8 +95,10 @@ test('the review prompt carries the audit guide and the builder prompt does not'
 });
 
 test('independent harness follow-up receives the task without prior findings or the repair report', async t => {
-  const script = scripted([fix('*'), text('Initial implementation.'), text(REJECT), fix('+'), text('Fixed multiplication per review.'), text(PASS)]);
-  const result = await build(setup(t), script.complete);
+  const repo = setup(t);
+  const initialReport = 'Initial implementation.';
+  const script = scripted([fix('*'), text(initialReport), text(REJECT), fix('+'), text('Fixed multiplication per review.'), text(PASS)]);
+  const result = await build(repo, script.complete);
   assert.equal(result.outcome, 'finished', result.reason);
   const firstReviewTask = userTexts(script.contexts[2])[0];
   const secondReviewTask = userTexts(script.contexts[5])[0];
@@ -110,6 +112,9 @@ test('independent harness follow-up receives the task without prior findings or 
   assert.match(secondReviewTask, /independent follow-up audit after a repair round/);
   assert.match(secondReviewTask, /final review pass/);
   assert.doesNotMatch(secondReviewTask, /\[add\.mjs:1\] multiplies/, 'fresh follow-up audit must withhold earlier review conclusions');
+  const reviews = events(repo).flatMap(event => event.outcomes ?? [])
+    .filter(outcome => outcome.rule_id === 'fresh-self-review' && outcome.status === 'delivered');
+  assert.deepEqual(reviews.map(review => review.injected_bytes), [Buffer.byteLength(initialReport), 0]);
 });
 
 // node --test --test-name-pattern='oversized repair checklist' test/harness-second-look.test.mjs
