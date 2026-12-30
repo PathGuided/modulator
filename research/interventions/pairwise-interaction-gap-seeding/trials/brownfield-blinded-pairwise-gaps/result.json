@@ -1,0 +1,62 @@
+{
+  "planHash": "153236661b62ecb5bc8bcebbcf34b550e9d6dee181ac99829a2720c7151ae7ad",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "FFPPFFPP",
+      "usd": 0.01095,
+      "elapsedMs": 107369
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-interaction-reminder",
+      "marks": "CCCCCCPC",
+      "usd": 0.019444,
+      "elapsedMs": 165685
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "cooccurrence-gap-hold",
+      "marks": "PFCCCPPP",
+      "usd": 0.014879,
+      "elapsedMs": 150500
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "PFPPPPPP",
+      "usd": 0.025055,
+      "elapsedMs": 72238
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "prose-interaction-reminder",
+      "marks": "PPPPPPPP",
+      "usd": 0.034678,
+      "elapsedMs": 104706
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "cooccurrence-gap-hold",
+      "marks": "PFPPPPPP",
+      "usd": 0.034552,
+      "elapsedMs": 104450
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "meta/muse-ember-1.1: stock=4/8 (untested pairs left 16, $0.01095), prose-reminder=1/8 (holds 7, pairs left 4, $0.01944), cooccurrence-gap-hold=4/8 (holds 4, pairs 7->6, $0.01488).",
+      "next": "Keep pairwise interaction gap hold off for this route."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=7/8 (untested pairs left 6, $0.02506), prose-reminder=8/8 (holds 8, pairs left 0, $0.03468), cooccurrence-gap-hold=7/8 (holds 6, pairs 14->0, $0.03455).",
+      "next": "Test on larger 15-file brownfield multi-feature tickets where stock misses more interactions."
+    }
+  },
+  "finding": "Blinded language-agnostic Pairwise Feature Co-Occurrence Gap Seeding study (48 episodes, $0.13956): stock=11/16 (untested pairs left 22), prose-reminder=9/16 (pairs left 4), cooccurrence-gap-hold=11/16 (pairs left 6).",
+  "next": "Measure the turn cost of finish holds before testing further interaction reminders."
+}

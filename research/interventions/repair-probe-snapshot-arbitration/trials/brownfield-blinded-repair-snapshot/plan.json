@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-repair-snapshot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Neuro-symbolic pre-review probe preservation and blind specification arbitration during repair",
+  "mechanism": "Snapshot all passing pre-review tests and assertion lines at the build->review boundary ($0, language-agnostic, covering newly created non-HEAD test files). After repair, deterministically diff test files against the pre-review snapshot and replay frozen pre-review tests. Only when an assertion is mutated or deleted, invoke a blinded single-turn spec arbiter (with randomized A/B order and zero reviewer framing) before accepting the replacement; hold once if the original pre-review assertion matches the specification.",
+  "hypothesis": "Pre-review probe snapshotting + blind spec arbitration prevents Ember from capitulating on spec-correct pre-review assertions under authoritative wrong review challenges while accepting legitimate test fixes on valid-review controls.",
+  "trigger": "Build->review boundary captures pre-review test snapshot; repair finish runs $0 assertion-mutation diff and invokes blind arbitration only on detected mutations.",
+  "arms": {
+    "stock-repair": "Standard repair session given specification and authoritative reviewer findings with no pre-review snapshot or blind arbitration.",
+    "prose-counter-derivation": "Repair session augmented with Modulator's prose review-correction-counter-derivation reminder (no deterministic snapshot or blind arbitration).",
+    "snapshot-blind-arbitration": "Repair session with $0 language-agnostic pre-review test snapshot, deterministic assertion-mutation diff + frozen snapshot replay, and blinded spec arbitration on detected assertion mutations."
+  },
+  "primary": [
+    "stock-repair",
+    "snapshot-blind-arbitration"
+  ],
+  "tasks": [
+    "rpsa-01",
+    "rpsa-02",
+    "rpsa-03",
+    "rpsa-04",
+    "rpsa-05",
+    "rpsa-06",
+    "rpsa-07",
+    "rpsa-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261261,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, in-process Pi multi-turn repair sessions on pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, maxTurns=12, allow_fallbacks=false.",
+  "source": "8 10-file brownfield repair workspaces (6 mixed valid+wrong authoritative review traps + 2 valid-review controls), audited offline in check.mjs and calibrated via 4-task stock pilot <= 60%.",
+  "outcome": "Per episode: P if independent hidden spec oracle passes (valid fix applied AND spec-correct pre-review behavior preserved, or both valid fixes applied on controls); F on behavioral failure; C on timeout; I on transport/parse error.",
+  "decision": "Advance per model when snapshot-blind-arbitration meets plan.criteria against stock-repair, beats prose-counter-derivation, and introduces 0 false refusals on valid-review controls.",
+  "limits": "8 10-file brownfield repair tasks (48 blinded live episodes across Muse Ember 1.1 and DeepSeek Flash)."
+}
