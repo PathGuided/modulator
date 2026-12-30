@@ -1194,10 +1194,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				const integrity = isGuardEnabled("verification-integrity", guardOptions);
 				const breadth = isGuardEnabled("repetitive-new-test-breadth", guardOptions);
 				if (integrity || breadth) {
-					const viBlock = formatVerificationIntegrityAuditBlock(
-						v2Controller?.evaluateVerificationIntegrity?.(), { integrity, breadth },
-					);
-					pushAudit(integrity ? "verification-integrity" : "repetitive-new-test-breadth", viBlock);
+					const snapshot = v2Controller?.evaluateVerificationIntegrity?.();
+					if (integrity) {
+						pushAudit("verification-integrity", formatVerificationIntegrityAuditBlock(snapshot, { breadth: false }));
+					}
+					if (breadth) {
+						pushAudit("repetitive-new-test-breadth", formatVerificationIntegrityAuditBlock(snapshot, { integrity: false }));
+					}
 				}
 				if (isGuardEnabled("discovered-path-radar", {
 					model: currentModelLabel,

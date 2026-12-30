@@ -7,17 +7,14 @@
 // 1. Tight contextual diff trigger (`0` false triggers on flat utilities): activates ONLY when
 //    modified production hunks touch hierarchical prefix, namespace, scope, unwrapping, or
 //    transform-chaining/plan-caching code.
-// 2. Single-scenario linkage (fixes cross-test pooling & split-reuse evasion): requires a SINGLE
-//    test block (`splitIntoTestBlocks`) to hold a leaf/nested structure fixed across >= 2 distinct
-//    outer parents/prefixes, reuse the serializer/mapper/encoder instance in that block, and assert
-//    both outer-prefixed outputs (recognizing escaped JSON quotes `\"o_geo_lat\"` and unquoted JS/TS
-//    object-literal keys `{ o_geo_lat: 1 }`).
-// 3. Cross-language binding-mode variation (Study 9 Arm B): when modified production code touches
-//    pre-bound/cached property writers or static-vs-dynamic handler lookup (`_serializer`,
-//    `_boundSerializer`, `Unwrapping*Writer`, `PropertyWriter.rename`, `USE_STATIC_TYPING`,
-//    `staticTyping`, `planCache`, `compiledCache`), requires that same 2-level two-parent scenario
-//    to exercise an early/statically-bound leaf (`final class`, `record`, `data class`, `sealed: true`,
-//    `Object.freeze`, `@dataclass(frozen=True)`, `StaticTyping: true`, or Rust concrete-generic + `dyn`).
+// 2. Single-scenario executable-body linkage: trims each test block to its executable method/callback
+//    body (excluding trailing helper class/record declarations placed below a test method) and requires
+//    ONE single test scenario to exercise >= 2 distinct outer prefixes on the same nested tail with
+//    instance reuse inside that same test body.
+// 3. Operation-scoped early/static binding variation: when modified production code touches pre-bound
+//    or cached property writers / static-vs-dynamic handler lookup, requires that same two-parent test
+//    body to exercise early/static binding on the asserted outer prefixes (not borrowed from another
+//    test or from unused fixture declarations above or below the test).
 //
 // QuickJS / embedded-engine safe: uses only basic `node:fs` helpers and `execFileSync`.
 
@@ -40,8 +37,8 @@ const UPDATE_REPLAY_DIFF_RE =
 const EARLY_OR_CACHED_BINDING_DIFF_RE =
   /\b(?:Unwrapping\w*Writer|_serializer\b|_boundSerializer\b|boundSerializer\b|_findAndAddDynamic|findValueSerializer|USE_STATIC_TYPING|staticTyping|StaticTyping|planCache|compiledCache|cachedSerializer|staticSerializer|createContextual)\b|\b(?:Bean)?PropertyWriter\b[\s\S]{0,200}\brename\s*\(/;
 
-const DIRECT_EARLY_BOUND_MARKERS_RE =
-  /\b(?:USE_STATIC_TYPING|Typing\.STATIC|staticTyping\s*:\s*true|static_typing\s*[:=]\s*[Tt]rue|StaticTyping\s*:\s*true|sealed\s*:\s*true|Sealed\s*:\s*true|frozen\s*:\s*true|frozen\s*=\s*True|prebound\s*:\s*true|earlyBind\s*:\s*true|Object\.freeze\s*\(|final\s+(?:static\s+)?class\s+[A-Z]\w*|(?:static\s+)?final\s+class\s+[A-Z]\w*|record\s+[A-Z]\w*\s*\(|data\s+class\s+[A-Z]\w*|sealed\s+(?:class|interface)\s+[A-Z]\w*|@dataclass\s*\([^)]*frozen\s*=\s*True|NamedTuple|typing\.Final|Final\[|compileSchema|precompile)\b|\bas\s+const\b/;
+const STATIC_BINDING_MODE_IN_BODY_RE =
+  /\b(?:USE_STATIC_TYPING|Typing\.STATIC|staticTyping\s*:\s*true|static_typing\s*[:=]\s*[Tt]rue|StaticTyping\s*:\s*true|sealed\s*:\s*true|Sealed\s*:\s*true|frozen\s*:\s*true|frozen\s*=\s*True|prebound\s*:\s*true|earlyBind\s*:\s*true|Object\.freeze\s*\(|compileSchema|precompile)\b|\bas\s+const\b/;
 
 const NON_PREFIX_OUTERS = new Set(['http', 'https', 'node', 'file', 'test']);
 
@@ -154,6 +151,85 @@ function isHierarchicalContextDiff(prodDiff) {
   );
 }
 
+/**
+ * Trim a `splitIntoTestBlocks` slice to ONLY the executable body of the test method or callback,
+ * stopping at its closing `}` so trailing unused helper/fixture class declarations placed below a
+ * Java/Kotlin/C#/Go/Rust test method are never mistaken for executed test code.
+ */
+export function extractExecutableTestBody(rawBlockBody, filePath = '') {
+  const src = String(rawBlockBody ?? '');
+  if (!src.trim() || /\.py$/i.test(filePath) || /^\s*(?:async\s+)?def\s+test_/m.test(src)) {
+    return src;
+  }
+
+  let parenDepth = 0;
+  let braceDepth = 0;
+  let bodyStart = -1;
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    const next = src[i + 1];
+
+    // Skip line comments
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < src.length && src[i] !== '\n') i += 1;
+      continue;
+    }
+    // Skip block comments
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    // Skip string / char / template literals
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const quote = ch;
+      i += 1;
+      while (i < src.length) {
+        if (src[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (src[i] === quote) {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    if (bodyStart === -1) {
+      if (ch === '(') parenDepth += 1;
+      else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+      else if (ch === '{') {
+        // In JS/TS `test('name', () => { ... })`, the callback `{` sits at `parenDepth === 1` after `=>` or `function`.
+        // In Java/Kotlin/C#/Go/Rust `@Test void foo() { ... }`, the method `{` sits at `parenDepth === 0`
+        // (while `@Test(expected = Foo.class)` or annotation array `{...}` sits at `parenDepth >= 1` without `=>`/`function`).
+        const before = src.slice(Math.max(0, i - 48), i);
+        const isJsCallbackOpen = parenDepth >= 1 && /(?:=>|function\s*\([^)]*\))\s*$/.test(before);
+        if (parenDepth === 0 || isJsCallbackOpen) {
+          bodyStart = i + 1;
+          braceDepth = 1;
+        }
+      }
+    } else {
+      if (ch === '{') braceDepth += 1;
+      else if (ch === '}') {
+        braceDepth -= 1;
+        if (braceDepth === 0) {
+          return src.slice(bodyStart, i);
+        }
+      }
+    }
+    i += 1;
+  }
+
+  return bodyStart !== -1 ? src.slice(bodyStart) : src;
+}
+
 const INSTANCE_CTOR_PATTERNS = [
   // JS / TS: `const enc = new RecordEncoder(...)` or `let mapper = createMapper(...)`
   /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+[A-Z]\w*|create[A-Z]\w*)\s*\(/g,
@@ -187,71 +263,78 @@ function blockHasInstanceReuse(body) {
 }
 
 /**
- * Extract early-bound / final / record / sealed / frozen / static-typed symbols declared in a test file,
- * plus any 2+-level Java/Kotlin `@JsonUnwrapped` outer container types (`Outer -> Branch -> EarlyBoundLeaf`)
- * so `new North()` / `new West()` inside a test block inherits its nested `final`/`record` leaf's binding tag.
+ * Index early-bound symbols across languages AND Java/Kotlin `@JsonUnwrapped` outer-parent prefix bindings
+ * (`Parent --(prefix)--> Branch --> Leaf` where `Branch` or `Leaf` is `final` / `record` / `Typing.STATIC`).
  */
-function extractFileEarlyBoundSymbols(fileText) {
-  const symbols = new Set();
-  const patterns = [
-    // Java / Kotlin: `final class Coords`, `static final class Cell`, `record Address(...)`, `data class Coords(...)`, `sealed class Leaf`
-    /\b(?:final\s+(?:static\s+)?class|(?:static\s+)?final\s+class|record|data\s+class|sealed\s+class)\s+([A-Z][A-Za-z0-9_]*)\b/g,
-    /@JsonSerialize\s*\([^)]*Typing\.STATIC[^)]*\)[\s\S]{0,120}?\bclass\s+([A-Z][A-Za-z0-9_]*)\b/g,
-    // JS / TS: `const SealedCoords = Object.freeze({...})` or `const s = defineSchema({ ..., sealed: true })`
+function inspectFileEarlyBoundDeclarations(fileText) {
+  const earlyBoundTypes = new Set();
+  const nonUnwrapEarlySymbols = new Set();
+
+  for (const m of fileText.matchAll(/\b(?:final\s+(?:static\s+)?class|(?:static\s+)?final\s+class|record)\s+([A-Z]\w*)\b/g)) {
+    earlyBoundTypes.add(m[1]);
+  }
+  for (const m of fileText.matchAll(/@JsonSerialize\s*\([^)]*Typing\.STATIC[^)]*\)[\s\S]{0,120}?\bclass\s+([A-Z]\w*)\b/g)) {
+    earlyBoundTypes.add(m[1]);
+  }
+
+  // Non-`@JsonUnwrapped` cross-language immutable/early-bound value declarations (Kotlin `data class`,
+  // JS/TS `Object.freeze` / `sealed: true`, Python `@dataclass(frozen=True)` / `NamedTuple`, Go `Sealed: true`, Rust `#[derive(Serialize)] struct`)
+  const crossLangPatterns = [
+    /\b(?:data\s+class|sealed\s+class)\s+([A-Z][A-Za-z0-9_]*)\b/g,
     /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:Object\.freeze\s*\(|(?:define\w*|create\w*|compile\w*)?\s*\(\s*\{[^;]{0,320}\b(?:sealed|frozen|staticTyping|earlyBind|prebound)\s*:\s*true|\{[^;]{0,320}\b(?:sealed|frozen|staticTyping|earlyBind|prebound)\s*:\s*true)/g,
-    // Python: `@dataclass(frozen=True)\nclass Coords:` or `class Coords(NamedTuple):`
     /@dataclass\s*\([^)]*frozen\s*=\s*True[^)]*\)\s*(?:\r?\n)+\s*class\s+([A-Z][A-Za-z0-9_]*)\b/g,
     /\bclass\s+([A-Z][A-Za-z0-9_]*)\s*\(\s*NamedTuple\s*\)/g,
-    // Go: `var sealedSchema = Schema{..., Sealed: true}`
     /\b(?:var|const)\s+([A-Za-z_][\w]*)\s*=\s*[A-Z]\w*\s*\{[^}]{0,240}\b(?:Sealed|StaticTyping|Frozen)\s*:\s*true/g,
-    // Rust: `#[derive(Serialize)] struct Coords`
     /#\[derive\([^\]]*Serialize[^\]]*\)\]\s*(?:pub\s+)?struct\s+([A-Z][A-Za-z0-9_]*)\b/g,
   ];
-  for (const re of patterns) {
+  for (const re of crossLangPatterns) {
     for (const m of String(fileText ?? '').matchAll(re)) {
-      if (m[1]) symbols.add(m[1]);
+      if (m[1]) nonUnwrapEarlySymbols.add(m[1]);
     }
   }
 
-  // Parse `Parent -> Child` `@JsonUnwrapped` edges so `Outer -> Branch -> EarlyBoundLeaf` (depth >= 2)
-  // marks `Outer` as exercising a 2-level early-bound leaf when instantiated in a test block.
   const unwrapEdges = new Map();
+  let hasAnyJsonUnwrapped = false;
   const typeHeaderRe = /\b(?:class|record)\s+([A-Z]\w*)\b[^{]*\{/g;
-  let hm;
-  while ((hm = typeHeaderRe.exec(fileText)) !== null) {
-    const parentType = hm[1];
-    const startIdx = hm.index + hm[0].length;
+  for (const type of fileText.matchAll(typeHeaderRe)) {
+    const start = type.index + type[0].length;
     let depth = 1;
-    let endIdx = startIdx;
-    while (endIdx < fileText.length && depth > 0) {
-      const ch = fileText[endIdx];
+    let members = '';
+    for (let i = start; i < fileText.length && depth > 0; i += 1) {
+      const ch = fileText[i];
+      if (depth === 1) members += ch;
       if (ch === '{') depth += 1;
       else if (ch === '}') depth -= 1;
-      endIdx += 1;
     }
-    const combined = `${fileText.slice(hm.index, startIdx)}\n${fileText.slice(startIdx, Math.max(startIdx, endIdx - 1))}`;
-    for (const um of combined.matchAll(
-      /@JsonUnwrapped(?:\s*\([^)]*\))?(?:\s*@[A-Za-z_]\w*(?:\s*\([^)]*\))?)*\s+(?:public\s+|private\s+|protected\s+|final\s+)*([A-Z]\w*)\s+[A-Za-z_]\w*/g,
+    const declaration = `${type[0]}\n${members}`;
+    const edges = [];
+    for (const [, options, child] of declaration.matchAll(
+      /@JsonUnwrapped(?:\s*\(([^)]*)\))?(?:\s*@[A-Za-z_]\w*(?:\s*\([^)]*\))?)*\s+(?:public\s+|private\s+|protected\s+|final\s+)*([A-Z]\w*)\s+[A-Za-z_]\w*/g,
     )) {
-      if (!unwrapEdges.has(parentType)) unwrapEdges.set(parentType, new Set());
-      unwrapEdges.get(parentType).add(um[1]);
+      hasAnyJsonUnwrapped = true;
+      const prefix = /\bprefix\s*=\s*"([^"]+)"/.exec(options ?? '')?.[1];
+      edges.push({ child, prefix });
     }
+    unwrapEdges.set(type[1], edges);
   }
 
-  const depth2EarlyContainers = new Set();
-  for (const [outer, branches] of unwrapEdges.entries()) {
-    for (const branch of branches) {
-      const leaves = unwrapEdges.get(branch);
-      if (!leaves) continue;
-      for (const leaf of leaves) {
-        if (symbols.has(leaf) || symbols.has(branch)) {
-          depth2EarlyContainers.add(outer);
-        }
+  const earlyBoundParents = [];
+  for (const [parent, branches] of unwrapEdges) {
+    for (const { child: branch, prefix } of branches) {
+      const leaves = unwrapEdges.get(branch) ?? [];
+      if (prefix && leaves.some(({ child }) => earlyBoundTypes.has(branch) || earlyBoundTypes.has(child))) {
+        earlyBoundParents.push({ parent, prefix: prefix.toLowerCase() });
       }
     }
   }
 
-  return { symbols, depth2EarlyContainers };
+  // Only allow direct `record`/`final class` symbol matching when the file does NOT use `@JsonUnwrapped`
+  // (when `@JsonUnwrapped` is present, `earlyBoundParents` strictly verifies 2-level prefix alignment!).
+  if (!hasAnyJsonUnwrapped) {
+    for (const t of earlyBoundTypes) nonUnwrapEarlySymbols.add(t);
+  }
+
+  return { earlyBoundParents, nonUnwrapEarlySymbols };
 }
 
 export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = {}) {
@@ -266,9 +349,13 @@ export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = 
   let hasReadUpdateWrite = false;
 
   for (const tf of testFiles) {
+    const filePath = tf?.path ?? '';
     const fileText = String(tf?.text ?? '');
-    const blocks = splitIntoTestBlocks(fileText, tf?.path ?? '');
-    const effectiveBlocks = blocks.length > 0 ? blocks : [{ name: '<file>', body: fileText }];
+    const rawBlocks = splitIntoTestBlocks(fileText, filePath);
+    const effectiveBlocks =
+      rawBlocks.length > 0
+        ? rawBlocks.map((b) => ({ name: b.name, body: extractExecutableTestBody(b.body, filePath) }))
+        : [{ name: '<file>', body: fileText }];
     allBlocks.push(...effectiveBlocks);
 
     const filePrefixes = new Set();
@@ -277,7 +364,7 @@ export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = 
       allExplicitPrefixes.add(m[1]);
     }
 
-    const { symbols: earlySymbols, depth2EarlyContainers } = extractFileEarlyBoundSymbols(fileText);
+    const { earlyBoundParents, nonUnwrapEarlySymbols } = inspectFileEarlyBoundDeclarations(fileText);
 
     for (const blk of effectiveBlocks) {
       const body = String(blk?.body ?? '');
@@ -293,23 +380,24 @@ export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = 
         hasReadUpdateWrite = true;
       }
 
-      // 1. Within-block 3+-segment prefixed keys (quoted, backslash-escaped JSON `\"o_geo_lat\"`,
-      //    or unquoted JS/TS object-literal `{ o_geo_lat: 1 }`) sharing a 2+-segment inner tail
-      //    or >=3-char leaf tail across >= 2 distinct outer prefixes inside THIS SINGLE BLOCK.
-      const outerByTail = new Map();
+      const nestedPrefixPairs = [];
       let blockHasTwoParents = false;
-      let blockHasTwoLevelMultiParent = false;
 
+      // 1. Within-body 3+-segment prefixed keys (quoted, backslash-escaped JSON `\"o_geo_lat\"`,
+      //    or unquoted JS/TS object-literal `{ o_geo_lat: 1 }`) sharing a 2+-segment inner tail
+      //    or >=3-char leaf tail across >= 2 distinct outer prefixes inside THIS SINGLE TEST BODY.
+      const outerByTail = new Map();
       const recordThreeSegKey = (outerRaw, sep, tailRaw) => {
-        const outer = outerRaw.toLowerCase();
-        if (NON_PREFIX_OUTERS.has(outer)) return;
+        const outerBase = outerRaw.toLowerCase();
+        if (NON_PREFIX_OUTERS.has(outerBase)) return;
+        const outerWithSep = `${outerBase}${sep}`;
         const tail = tailRaw.toLowerCase();
         const segs = tail.split(sep).filter(Boolean);
         if (segs.length < 2) return;
         const leafTail = segs[segs.length - 1];
         for (const key of [tail, ...(leafTail.length >= 3 ? [`leaf:${leafTail}`] : [])]) {
           if (!outerByTail.has(key)) outerByTail.set(key, new Set());
-          outerByTail.get(key).add(outer);
+          outerByTail.get(key).add(outerWithSep);
         }
       };
 
@@ -323,13 +411,12 @@ export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = 
       for (const outers of outerByTail.values()) {
         if (outers.size >= 2) {
           blockHasTwoParents = true;
-          blockHasTwoLevelMultiParent = true;
-          break;
+          nestedPrefixPairs.push(outers);
         }
       }
 
-      // 2. Within-block explicit declared prefixes attaching to the exact same suffix in ONE test block
-      if (filePrefixes.size >= 2 && (!blockHasTwoParents || !blockHasTwoLevelMultiParent)) {
+      // 2. Within-body explicit declared prefixes attaching to the exact same suffix in ONE test body
+      if (filePrefixes.size >= 2 && (!blockHasTwoParents || nestedPrefixPairs.length === 0)) {
         const suffixesToPrefixes = new Map();
         for (const pfx of filePrefixes) {
           const escPfx = escapeRegExp(pfx);
@@ -353,43 +440,44 @@ export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = 
               [...filePrefixes].some((inner) => !pfxSet.has(inner) && suffix.startsWith(inner) && suffix.length > inner.length) ||
               /^[A-Za-z0-9]+[_.:/-][A-Za-z0-9]+/.test(suffix);
             if (suffixHasInnerPrefix) {
-              blockHasTwoLevelMultiParent = true;
+              nestedPrefixPairs.push(new Set([...pfxSet].map((p) => p.toLowerCase())));
             }
           }
         }
-      }
-
-      // Check whether THIS SAME block exercises an early/statically-bound symbol or mode
-      let blockHasEarlyBound = DIRECT_EARLY_BOUND_MARKERS_RE.test(body);
-      if (!blockHasEarlyBound) {
-        for (const sym of [...earlySymbols, ...depth2EarlyContainers]) {
-          if (new RegExp(`\\b${escapeRegExp(sym)}\\b`).test(body)) {
-            blockHasEarlyBound = true;
-            break;
-          }
-        }
-      }
-      if (
-        !blockHasEarlyBound &&
-        /\bBox\s*<\s*dyn\b|&\s*dyn\b/.test(body) &&
-        /\bstruct\s+[A-Z]\w*|\b(?:serialize|encode|flatten|write|compile|render|map)\s*::<[A-Z]\w*>/i.test(body)
-      ) {
-        blockHasEarlyBound = true;
       }
 
       if (blockHasTwoParents) {
         hasTwoParentsSameLeaf = true;
         if (blockReuse) hasTwoParentsWithReuse = true;
       }
-      if (blockHasTwoLevelMultiParent) {
+
+      if (nestedPrefixPairs.length > 0) {
         hasTwoLevelMultiParentBlock = true;
-        if (blockReuse) {
-          hasTwoLevelMultiParentWithReuse = true;
-          if (blockHasEarlyBound) {
-            hasNestedEarlyBindingVariation = true;
-          }
-        } else if (blockHasEarlyBound && depth2EarlyContainers.size > 0) {
-          // Also credit explicit `Outer -> Branch -> final Leaf` two-parent tests that call `mapper.writeValueAsString` twice
+        if (blockReuse) hasTwoLevelMultiParentWithReuse = true;
+
+        // Early-binding evidence MUST come from THIS executable test body on the asserted outer prefixes!
+        const usedEarlyPrefixes = new Set(
+          earlyBoundParents
+            .filter(({ parent }) => new RegExp(`\\bnew\\s+${escapeRegExp(parent)}\\b|\\b${escapeRegExp(parent)}\\s*[(.]`).test(body))
+            .map(({ prefix }) => prefix),
+        );
+        const matchesEarlyUnwrapPrefixes = nestedPrefixPairs.some(
+          (pair) => [...pair].filter((prefix) => usedEarlyPrefixes.has(prefix)).length >= 2,
+        );
+        const usesCrossLangEarlySymbol = [...nonUnwrapEarlySymbols].some((sym) =>
+          new RegExp(`(?<!\\b(?:class|record|struct)\\s+)\\b${escapeRegExp(sym)}\\b`).test(body),
+        );
+        const usesRustConcretePlusDyn =
+          /\bBox\s*<\s*dyn\b|&\s*dyn\b/.test(body) &&
+          /\b(?:serialize|encode|flatten|write|compile|render|map)\s*::<[A-Z]\w*>/i.test(body);
+
+        const bodyExercisesEarlyBinding =
+          STATIC_BINDING_MODE_IN_BODY_RE.test(body) ||
+          matchesEarlyUnwrapPrefixes ||
+          usesCrossLangEarlySymbol ||
+          usesRustConcretePlusDyn;
+
+        if (blockReuse && bodyExercisesEarlyBinding) {
           hasNestedEarlyBindingVariation = true;
         }
       }
@@ -447,7 +535,6 @@ export function analyzeContextVariationFalsification({
       : collectChangedProdDiffAndTests(cwd, baseRef);
 
   if (!isHierarchicalContextDiff(prodDiff)) return empty;
-  // Wait until the builder has added or edited at least one test file before auditing test diversity.
   if (!Array.isArray(changedTests) || changedTests.length === 0) {
     return { ...empty, reason: 'no_changed_tests_yet' };
   }
@@ -498,13 +585,9 @@ export function analyzeContextVariationFalsification({
   return {
     triggered: true,
     reason:
-      diversity.needsNestedBindingVariation &&
-      diversity.hasTwoLevelMultiParentWithReuse &&
-      !diversity.hasNestedEarlyBindingVariation
+      diversity.needsNestedBindingVariation && !diversity.hasNestedEarlyBindingVariation
         ? 'nested_binding_mode_myopia'
-        : diversity.needsNestedBindingVariation && !diversity.hasNestedEarlyBindingVariation
-          ? 'nested_binding_mode_myopia'
-          : 'single_context_myopia',
+        : 'single_context_myopia',
     diversity,
     bullets: [
       `- Context-variation falsification gap: current nested/prefix tests leave outer-context composition under-verified across execution paths (missing: ${missing.join('; ')}).`,

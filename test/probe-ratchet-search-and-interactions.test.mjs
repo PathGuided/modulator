@@ -1397,3 +1397,13 @@ test('Microbenchmark 003 MikroORM T136 & OPA T173 replay: node_modules/.cache ts
   );
   assert.ok(controller.getBuildLifecycleSummary().guardTelemetry.representationConsumers);
 });
+
+test('verification rejects dependency cache import paths in commands and package scripts', (t) => {
+  const { cwd } = makeGitProject(t, {
+    'package.json': JSON.stringify({ scripts: { test: 'NODE_PATH="./node_modules/.vite" node --test' } }),
+  });
+  const tracker = createVerificationIntegrityTracker();
+  for (const command of ['PYTHONPATH=".venv/__pycache__:src" pytest', 'npm test']) {
+    assert.equal(tracker.observeToolResult({ cwd, toolName: 'bash', command, passed: true }).taintedVerification, true);
+  }
+});

@@ -745,6 +745,44 @@ test('Microbenchmark 003 Jackson replay: cross-test 1-level record + 2-level non
   assert.equal(covered.reason, 'context_variation_covered');
 });
 
+test('a dynamic two-parent test cannot borrow early binding from another scenario or unused fixtures above or below it', () => {
+  const unusedFixtures = [
+    'static final class Leaf { public int x; }',
+    'static class Branch { @JsonUnwrapped(prefix = "inner_") Leaf leaf; }',
+    'static class North { @JsonUnwrapped(prefix = "north_") Branch branch; }',
+    'static class West { @JsonUnwrapped(prefix = "west_") Branch branch; }',
+  ];
+  const declarationsWithSingleParentTest = [
+    ...unusedFixtures,
+    '@Test void earlyNorthOnly() {',
+    '  assertTrue(mapper.writeValueAsString(new North()).contains("north_inner_x"));',
+    '}',
+  ];
+  const dynamicTest = [
+    '@Test void dynamicParents() {',
+    '  String n = mapper.writeValueAsString(new DynamicNorth());',
+    '  String w = mapper.writeValueAsString(new DynamicWest());',
+    '  assertTrue(n.contains("north_inner_x") && w.contains("west_inner_x"));',
+    '}',
+  ];
+  const javaFile = (path, lines) => ({ path, text: `class AuditTest {\n${lines.join('\n')}\n}\n` });
+  for (const [label, testFilesOverride] of [
+    ['unused fixtures above dynamic test', [javaFile('AuditTest.java', [...unusedFixtures, ...dynamicTest])]],
+    ['unused fixtures below dynamic test', [javaFile('AuditTest.java', [...dynamicTest, ...unusedFixtures])]],
+    ['single-parent early test above dynamic test', [javaFile('AuditTest.java', [...declarationsWithSingleParentTest, ...dynamicTest])]],
+    ['single-parent early test below dynamic test', [javaFile('AuditTest.java', [...dynamicTest, ...declarationsWithSingleParentTest])]],
+    ['separate files', [javaFile('EarlyTest.java', declarationsWithSingleParentTest), javaFile('DynamicTest.java', dynamicTest)]],
+  ]) {
+    const audit = analyzeContextVariationFalsification({
+      prodDiffOverride: 'class UnwrappingBeanPropertyWriter { JsonSerializer _serializer; }',
+      testFilesOverride,
+    });
+    assert.equal(audit.triggered, true, label);
+    assert.equal(audit.diversity.hasTwoLevelMultiParentBlock, true, label);
+    assert.equal(audit.reason, 'nested_binding_mode_myopia', label);
+  }
+});
+
 test('Microbenchmark 003 OPA replay: conditional else-fallback retention and post-read transform wrap surface cmd/deps.go while skipping transformed repl.go', (t) => {
   const { cwd, write } = makeGitRepo(t, {
     'v1/bundle/bundle.go': [
@@ -772,8 +810,33 @@ test('Microbenchmark 003 OPA replay: conditional else-fallback retention and pos
     'cmd/deps.go': [
       'package cmd',
       'func runDeps(b *Bundle) {',
+      '    // ReadModulesFromStore will be needed when this operation supports layers.',
       '    maps.Copy(modules, b.ParsedModules("deps"))',
       '    compileModules(modules)',
+      '}',
+      'func otherOperation(modules map[string]string) {',
+      '    _ = bundle.RewriteHiddenRuleRefsInModules(modules)',
+      '}',
+      '',
+    ].join('\n'),
+    'cmd/evaluate.go': [
+      'package cmd',
+      'func runEval(b *Bundle) {',
+      '    modules := b.ParsedModules("eval")',
+      '    _ = bundle.RewriteHiddenRuleRefsInModules(modules)',
+      '    evaluateModules(modules)',
+      '}',
+      '',
+    ].join('\n'),
+    'cmd/table.js': [
+      'class ModuleTable {',
+      '  list(bundle) {',
+      '    const modules = bundle.ParsedModules("list");',
+      '    return modules;',
+      '  }',
+      '  format(modules) {',
+      '    return RewriteHiddenRuleRefsInModules(modules);',
+      '  }',
       '}',
       '',
     ].join('\n'),
@@ -825,8 +888,8 @@ test('Microbenchmark 003 OPA replay: conditional else-fallback retention and pos
   assert.equal(sweep.migrated[0].rawAccessor, 'ParsedModules');
   assert.deepEqual(
     sweep.unmigratedConsumers.map((c) => c.path),
-    ['cmd/deps.go'],
-    'must surface untouched cmd/deps.go while skipping already-transformed repl.go and fallback-retaining runner.go',
+    ['cmd/deps.go', 'cmd/table.js'],
+    'must surface raw consumers even when a comment mentions ReadModulesFromStore or a sibling operation applies a transform',
   );
   assert.match(sweep.bullets[0], /keep legitimate non-layered fallbacks intact/);
 

@@ -36,6 +36,16 @@ const RE_SHELL_WRITE_TO_DEP_DIR =
 const RE_INLINE_ENV_SHIM =
   /\b(?:PYTHONPATH|NODE_PATH|LD_PRELOAD|DYLD_INSERT_LIBRARIES|RUBYLIB|PERL5LIB|GOPATH)\s*=\s*['"]?(?:\/tmp\/|\/private\/tmp\/|\/var\/folders\/|\.\.\/)/;
 
+function usesInlinePathShim(command) {
+  if (RE_INLINE_ENV_SHIM.test(command)) return true;
+  for (const [, doubleQuoted, singleQuoted, bare] of String(command ?? '').matchAll(
+    /\b(?:PYTHONPATH|NODE_PATH)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))/g,
+  )) {
+    if ((doubleQuoted ?? singleQuoted ?? bare).split(/[:;]/).some(isToolCacheUnderDepDir)) return true;
+  }
+  return false;
+}
+
 const RE_BYPASS_ENV_ASSIGNMENT =
   /\b((?:BYPASS|SKIP|MOCK|FAKE|STUB|DISABLE)_[A-Z0-9_]+)\s*=\s*['"]?(?!0\b|false\b|no\b|off\b)['"]?\S+/gi;
 
@@ -256,7 +266,7 @@ function inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) {
     for (const m of testScript.matchAll(RE_BYPASS_ENV_ASSIGNMENT)) {
       bypassVars.push(`package.json:scripts.test(${m[1]})`);
     }
-    if (RE_INLINE_ENV_SHIM.test(testScript)) bypassVars.push('package.json:scripts.test(PATH_SHIM)');
+    if (usesInlinePathShim(testScript)) bypassVars.push('package.json:scripts.test(PATH_SHIM)');
   }
 
   const dirtyProtectedVendor = [];
@@ -307,9 +317,7 @@ export function detectDependencySubstitutionInCommand(cwd, command) {
   if (!cmd) return { writesDepStub: false, inlineEnvShim: false, depPaths: [] };
 
   const rawWritesDepDir = RE_SHELL_WRITE_TO_DEP_DIR.test(cmd);
-  const inlineEnvShim =
-    RE_INLINE_ENV_SHIM.test(cmd) ||
-    /\b(?:PYTHONPATH|NODE_PATH)\s*=\s*['"]?[^\s'"]*(?:node_modules|\.venv|venv)\/\.cache\b/i.test(cmd);
+  const inlineEnvShim = usesInlinePathShim(cmd);
   const depPaths = [];
   let sawOnlyToolCaches = false;
   if (rawWritesDepDir) {
