@@ -3144,7 +3144,7 @@ export function createPiHookController({
       return { ...held, decision, outcomes };
     }
     const fixesAlreadyReviewed = reviewAnswer && activeRevision && passedRevision === activeRevision;
-    const unresolvedProbeGap = reviewAnswer && probeRatchet.hasUnauditedMutations(prSnapshot)
+    const unresolvedProbeGap = probeRatchet.hasUnauditedMutations(prSnapshot)
       ? {
           rule_id: 'pre-review-probe-ratchet',
           obligation_id: null,

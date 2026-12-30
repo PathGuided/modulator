@@ -342,10 +342,11 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
 });
 
 // node --test --test-name-pattern='Pi at the review limit' test/probe-ratchet-search-and-interactions.test.mjs
-for (const [scenario, reviewLimit, editProbeAgain, unresolved] of [
+for (const [scenario, reviewLimit, editProbeAgain, unresolved, followUpFails = false] of [
   ['reports unaudited probe assertion changes', 1, false, true],
   ['accepts previously audited assertion changes', 2, false, false],
   ['reports probe assertions changed after an audit', 2, true, true],
+  ['reports unaudited probe assertion changes after a failed follow-up', 2, false, true, true],
 ]) {
   test(`Pi at the review limit ${scenario}`, async (t) => {
     const source = 'src/limits.mjs';
@@ -358,6 +359,9 @@ for (const [scenario, reviewLimit, editProbeAgain, unresolved] of [
       budgets: { retries: { max_review_passes_per_session: reviewLimit } },
       reviewRunner: async () => {
         reviews += 1;
+        if (reviews === 2 && followUpFails) {
+          return { verdict: 'failed', findings: [], error: 'provider unavailable' };
+        }
         return {
           verdict: 'needs-fix',
           findings: [reviews === 1
@@ -383,7 +387,9 @@ for (const [scenario, reviewLimit, editProbeAgain, unresolved] of [
     write(probe, repairedProbe);
     const finish = () => controller.onFinishAttempt({ fixed_findings: [1] }, { cwd });
     assert.equal((await finish()).hold, 'probe_ratchet');
-    if (reviewLimit === 2) {
+    if (followUpFails) {
+      assert.equal((await finish()).reviewResult?.verdict, 'failed');
+    } else if (reviewLimit === 2) {
       assert.equal((await finish()).reviewResult?.verdict, 'needs-fix');
       write(source, 'export const limit = 10;\nexport const retries = 1;\nexport const delay = 100;\n');
       if (editProbeAgain) write(probe, repairedProbe.replace('limit > 0', 'limit < 20'));
@@ -391,9 +397,11 @@ for (const [scenario, reviewLimit, editProbeAgain, unresolved] of [
     }
     const completed = await finish();
     assert.equal(completed.accepted, true);
-    assert.deepEqual(completed.reportedFixes, [1]);
+    if (!followUpFails) assert.deepEqual(completed.reportedFixes, [1]);
     assert.equal(reviews, reviewLimit);
-    assert.match(completed.reviewSkipReason, /limit on automatic reviews/);
+    assert.match(completed.reviewSkipReason, followUpFails
+      ? /last review attempt did not complete/
+      : /limit on automatic reviews/);
     assert.deepEqual(completed.unresolvedChecks.map(check => check.ruleId), unresolved ? ['pre-review-probe-ratchet'] : []);
     if (unresolved) assert.match(completed.incompleteVerification, /Incomplete verification.*pre-review-probe-ratchet/s);
     else assert.equal(completed.incompleteVerification, undefined);
