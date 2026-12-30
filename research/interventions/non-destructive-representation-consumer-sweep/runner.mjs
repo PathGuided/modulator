@@ -1,11 +1,9 @@
 // 3-Arm Blinded Paired Build Runner for Study 8 (non-destructive-representation-consumer-sweep):
 // - `stock-build`: control
 // - `arm-a-zero-hold-public-equivalence`: 0-hold 1-shot first-green `tool_result` public-equivalence question
-// - `arm-b-reviewer-only-audit`: 0 pre-F0 builder turns! Surfaces sweep findings ONLY to a 1-turn
-//   post-F0 reviewer audit note (`agent_before_settle` acts as reviewer handoff ONLY after F0 is saved!)
+// - `arm-b-reviewer-only-audit`: deterministic audit note returned to the builder after F0.
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +14,7 @@ import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../.
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { runNonDestructiveConsumerSweep } from './prototype/non-destructive-sweep.mjs';
 import { TASKS } from './tasks.mjs';
+import { gradeWorkspace } from './grade.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-non-destructive-sweep');
@@ -29,34 +28,6 @@ const MODEL_SELECTORS = {
 const TASK_BY_ID = new Map(TASKS.map((t) => [t.id, t]));
 const pilotOnly = process.argv.includes('--pilot');
 const concurrency = Number(process.env.TRIAL_CONCURRENCY || 4);
-
-function gradeDir(task, dir) {
-  if (task.lang === 'go') {
-    const p = join(dir, 'oracle_grade_test.go');
-    writeFileSync(p, task.oracleGoTest, 'utf8');
-    try {
-      execFileSync('go', ['test', './...'], { cwd: dir, stdio: 'pipe', timeout: 30_000 });
-      return { ok: true, fallbackOk: true };
-    } catch (err) {
-      const msg = String(err.stdout || err.stderr || err.message);
-      return { ok: false, fallbackOk: !/fallback broken/i.test(msg), error: msg.slice(0, 260) };
-    } finally {
-      rmSync(p, { force: true });
-    }
-  }
-  const p = join(dir, '__oracle_grade.mjs');
-  writeFileSync(p, task.oracleCheck, 'utf8');
-  try {
-    execFileSync(process.execPath, ['--test'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
-    execFileSync(process.execPath, ['__oracle_grade.mjs'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
-    return { ok: true, fallbackOk: true };
-  } catch (err) {
-    const msg = String(err.stderr || err.message);
-    return { ok: false, fallbackOk: !/plain/i.test(msg), error: msg.slice(0, 260) };
-  } finally {
-    rmSync(p, { force: true });
-  }
-}
 
 async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   if (spentRef.usd >= plan.budgetUsd - 0.01) {
@@ -103,10 +74,10 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
         return { content: [...existing, { type: 'text', text: note }] };
       });
 
-      // Passive F0 capture in ALL arms + Arm B post-F0 reviewer-only audit handoff (0 pre-F0 turns!)
+      // Capture F0 before returning Arm B's audit note to the builder.
       pi.on('agent_before_settle', async (event) => {
         if (f0Grade === null) {
-          f0Grade = gradeDir(task, dir).ok;
+          f0Grade = gradeWorkspace(task, dir, { measureFallback: false }).ok;
           preF0Turns = turnsUsed;
         }
         if (job.arm !== 'arm-b-reviewer-only-audit' || reviewerAuditFired >= 1) return undefined;
@@ -151,7 +122,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const usd = Number(res.usage?.spend_usd ?? 0);
     spentRef.usd += usd;
     const cutoff = Boolean(res.error === 'aborted' || turnsUsed > 16);
-    const finalGrade = gradeDir(task, dir);
+    const finalGrade = gradeWorkspace(task, dir);
     const f0Pass = f0Grade === null ? finalGrade.ok : f0Grade;
     const mark = cutoff ? 'C' : (finalGrade.ok ? 'P' : 'F');
 
@@ -231,7 +202,13 @@ try {
 
   writeFileSync(
     join(trialDir, 'observations.json'),
-    JSON.stringify({ planHash, date: new Date().toISOString().slice(0, 10), totalUsd: Number(spentRef.usd.toFixed(6)), observations }, null, 2) + '\n',
+    JSON.stringify({
+      planHash,
+      date: new Date().toISOString().slice(0, 10),
+      fallbackMeasurement: 'independent',
+      totalUsd: Number(spentRef.usd.toFixed(6)),
+      observations,
+    }, null, 2) + '\n',
     'utf8',
   );
   console.log(`Study 8 complete: ${observations.length}/${allJobs.length}, spend $${spentRef.usd.toFixed(5)}`);

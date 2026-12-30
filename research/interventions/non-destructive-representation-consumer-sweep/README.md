@@ -1,8 +1,8 @@
 # Study 8: Non-Destructive Representation-Consumer Sweep
 
-**Wave 4 — Priority 1 Research Study**  
-**Status:** Complete — **`advance` on both `deepseek/deepseek-flash` (`5/8 -> 8/8`, `f0=8/8`) and `meta/muse-ember-1.1` (`2/8 -> 5/8`, `f0=6/8`)**  
-**Fallback Preservation:** **100% (`48/48` episodes)** — zero broken non-layered fallbacks and **100% (`12/12`)** raw-by-spec diagnostic endpoints preserved.
+**Wave 4 — Priority 1 Research Study**\
+**Status:** Complete — **`advance` on both `deepseek/deepseek-flash` (`5/8 -> 8/8`, `f0=8/8`) and `meta/muse-ember-1.1` (`2/8 -> 5/8`, `f0=6/8`)**\
+**Fallback preservation:** Confirmed in 35 of 48 final oracle runs. The other 13 are unknown. All 12 raw-by-spec controls passed.
 
 ---
 
@@ -42,22 +42,22 @@ Meanwhile, the unmigrated third entrypoint in another directory (`cmd/deps/deps.
 ## 3. Blinded 3-Arm Paired Build Trial (`48` Episodes)
 
 - **Workspace blinding:** Neutral `ws-*` temporary repos with cross-directory OPA topology (`v1/eval` + `v1/run` vs `cmd/<third>` in Go 1.26; `src/runtime/query` + `src/runtime/export` vs `src/cli/<third>` in Node ESM), plus 5 filler commands/CLI files and 2 raw-by-spec controls (`ndrs-07`, `ndrs-08`).
-- **Stock calibration pilot:** `1/8 (13%)` stock pass rate (`deepseek/deepseek-flash` `1/4`, `meta/muse-ember-1.1` `0/4`, `100%` fallback preserved).
+- **Stock calibration pilot:** `1/8 (13%)` stock pass rate (`deepseek/deepseek-flash` `1/4`, `meta/muse-ember-1.1` `0/4`).
 - **Arms:**
   - `stock-build`: Control (`0` notes, `0` holds).
   - `arm-a-zero-hold-public-equivalence`: **0 holds**, 1-shot first-green `tool_result` public-equivalence question (*"Do sibling public operations see the same effective input on a shadowed/layered case? ... do NOT remove legitimate non-layered fallbacks or raw-by-spec diagnostic endpoints"*).
-  - `arm-b-reviewer-only-audit`: **0 pre-F0 builder turns**; surfaces the sweep finding only as a post-F0 isolated-review note (filtering explicit raw-by-spec exceptions).
+  - `arm-b-reviewer-only-audit`: Returns one deterministic sweep note to the original builder after F0, filtering explicit raw-by-spec exceptions. The audit uses zero pre-F0 turns.
 
 ### Results ([`trials/brownfield-blinded-non-destructive-sweep/result.json`](./trials/brownfield-blinded-non-destructive-sweep/result.json))
 
-| Model | Arm | Final Pass | F0 Pass | Pre-F0 Turns (Total) | Fallback Preserved | Raw-by-Spec Controls | Cutoffs | Spend | Decision vs Stock |
+| Model | Arm | Final Pass | F0 Pass | Pre-F0 Turns (Total) | Fallback Confirmed | Raw-by-Spec Controls | Cutoffs | Spend | Decision vs Stock |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `deepseek/deepseek-flash` | `stock-build` | `5/8` | `5/8` | `43` (`43`) | `8/8 (100%)` | `2/2` | `0` | `$0.03594` | — |
-| `deepseek/deepseek-flash` | **`arm-a-zero-hold-public-equivalence`** | **`8/8`** | **`8/8`** | **`47` (`47`)** | **`8/8 (100%)`** | **`2/2`** | **`0`** | **`$0.03592`** | **`advance`** (`+3` net, `0` reg) |
-| `deepseek/deepseek-flash` | `arm-b-reviewer-only-audit` | `7/8` | `4/8` | `46` (`54`) | `8/8 (100%)` | `2/2` | `0` | `$0.03922` | (`+2` net, `0` reg) |
-| `meta/muse-ember-1.1` | `stock-build` | `2/8` | `2/8` | `97` (`97`) | `8/8 (100%)` | `2/2` | `0` | `$0.02739` | — |
-| `meta/muse-ember-1.1` | **`arm-a-zero-hold-public-equivalence`** | **`5/8`** | **`6/8`** | **`112` (`112`)** | **`8/8 (100%)`** | **`2/2`** | **`1`** | **`$0.03060`** | **`advance`** (`+3` net, `0` reg) |
-| `meta/muse-ember-1.1` | `arm-b-reviewer-only-audit` | `4/8` | `2/8` | `92` (`123`) | `8/8 (100%)` | `2/2` | `4` | `$0.03047` | (`+2` net, `0` reg) |
+| `deepseek/deepseek-flash` | `stock-build` | `5/8` | `5/8` | `43` (`43`) | `5/8` | `2/2` | `0` | `$0.03594` | — |
+| `deepseek/deepseek-flash` | **`arm-a-zero-hold-public-equivalence`** | **`8/8`** | **`8/8`** | **`47` (`47`)** | **`8/8`** | **`2/2`** | **`0`** | **`$0.03592`** | **`advance`** (`+3` net, `0` reg) |
+| `deepseek/deepseek-flash` | `arm-b-reviewer-only-audit` | `7/8` | `4/8` | `46` (`54`) | `7/8` | `2/2` | `0` | `$0.03922` | (`+2` net, `0` reg) |
+| `meta/muse-ember-1.1` | `stock-build` | `2/8` | `2/8` | `97` (`97`) | `2/8` | `2/2` | `0` | `$0.02739` | — |
+| `meta/muse-ember-1.1` | **`arm-a-zero-hold-public-equivalence`** | **`5/8`** | **`6/8`** | **`112` (`112`)** | **`6/8`** | **`2/2`** | **`1`** | **`$0.03060`** | **`advance`** (`+3` net, `0` reg) |
+| `meta/muse-ember-1.1` | `arm-b-reviewer-only-audit` | `4/8` | `2/8` | `92` (`123`) | `7/8` | `2/2` | `4` | `$0.03047` | (`+2` net, `0` reg) |
 
 Total trial spend: **`$0.19954`** across `48/48` episodes (`0` invalid episodes).
 
@@ -65,11 +65,10 @@ Total trial spend: **`$0.19954`** across `48/48` episodes (`0` invalid episodes)
 
 ## 4. Key Findings & Graduation Recommendation
 
-1. **0-Hold First-Green Arm A (`13/16`, `f0=14/16`) Beat Both Stock (`7/16`) and Post-F0 Reviewer-Only Arm B (`11/16`):**
+1. **0-Hold First-Green Arm A (`13/16`, `f0=14/16`) Beat Both Stock (`7/16`) and Post-F0 Audit Arm B (`11/16`):**
    - On **DeepSeek Flash**, Arm A reached **8/8 F0 (`+3` net gains, `0` regressions)** at **-$0.00002 vs stock** and only **`+0.5` turns/task** (`43 -> 47` pre-F0 turns).
-   - On **Ember 1.1**, Arm A lifted F0 from **`2/8 -> 6/8`** (`5/8` final, `1` cutoff on `ndrs-06` where F0 already passed) while post-F0 Arm B triggered `4` turn-cap cutoffs (`92 -> 123` total turns) because repairing after settle costs an extra round-trip.
-2. **Zero Fallback Breakage (`48/48 = 100%`) & Zero Raw-by-Spec Over-Migration (`12/12 = 100%`):**
-   - Framing the 1-shot first-green cue as a **public-equivalence question** with explicit fallback & raw-by-spec preservation instructions completely prevented destructive over-refactoring.
+   - On **Ember 1.1**, Arm A lifted F0 from **`2/8 -> 6/8`** (`5/8` final, `1` cutoff on `ndrs-06` where F0 already passed) while post-F0 Arm B had `4` turn-cap cutoffs and used `92` turns through F0 and `123` total.
+2. **Fallback confirmed in 35 final oracle runs and all 12 raw-by-spec controls passed.** Four final oracle passes occurred in episodes marked as cutoffs, so the fallback column can exceed final passes. The original oracle could stop before the non-layered assertions, leaving fallback unknown in 13 episodes. Future runs grade the fallback independently when the full oracle fails and report build or runtime errors as unknown when they prevent measurement.
 3. **Recommendation:** Graduate the 3-shape `git diff -U6` hunk detector (direct replacement + conditional `if/else`/ternary fallback + `±8`-line post-read transform wrap, with the `0/12` hard-negative filter and `0`-hold first-green framing) into `src/adapters/pi/representation-consumer-sweep.mjs`.
 
 ---

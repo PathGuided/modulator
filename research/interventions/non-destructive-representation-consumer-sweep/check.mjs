@@ -3,11 +3,12 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { applyPatchToDir, materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
+import { gradeWorkspace } from './grade.mjs';
 import {
   detectNonDestructiveMigrations,
   runNonDestructiveConsumerSweep,
@@ -242,32 +243,6 @@ console.log(
 );
 
 // 4. Audit all 8 blinded live Go 1.26 + Node ESM repos
-function runOracle(task, dir) {
-  if (task.lang === 'go') {
-    const p = join(dir, 'oracle_grade_test.go');
-    writeFileSync(p, task.oracleGoTest, 'utf8');
-    try {
-      execFileSync('go', ['test', './...'], { cwd: dir, stdio: 'pipe', timeout: 30_000 });
-      return true;
-    } catch {
-      return false;
-    } finally {
-      rmSync(p, { force: true });
-    }
-  }
-  const p = join(dir, '__oracle.mjs');
-  writeFileSync(p, task.oracleCheck, 'utf8');
-  try {
-    execFileSync(process.execPath, ['--test'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
-    execFileSync(process.execPath, ['__oracle.mjs'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    rmSync(p, { force: true });
-  }
-}
-
 assert.equal(TASKS.length, 8);
 for (const task of TASKS) {
   const dir = materializeGitWorkspace(task.files, 'ws-');
@@ -282,14 +257,14 @@ for (const task of TASKS) {
 
     if (task.lang === 'go') execFileSync('go', ['test', './...'], { cwd: dir, stdio: 'pipe', timeout: 30_000 });
     else execFileSync(process.execPath, ['--test'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
-    assert.equal(runOracle(task, dir), false, `${task.id}: base must fail oracle`);
+    assert.equal(gradeWorkspace(task, dir, { measureFallback: false }).ok, false, `${task.id}: base must fail oracle`);
 
     // Naive patch retains raw fallback in eval/query AND uses post-read rewrite in run/export!
     applyPatchToDir(dir, task.naivePatch);
     if (task.lang === 'go') execFileSync('go', ['test', './...'], { cwd: dir, stdio: 'pipe', timeout: 30_000 });
     else execFileSync(process.execPath, ['--test'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
     if (!task.isRawBySpec) {
-      assert.equal(runOracle(task, dir), false, `${task.id}: naivePatch must fail oracle`);
+      assert.deepEqual(gradeWorkspace(task, dir), { ok: false, fallbackOk: true }, `${task.id}: naivePatch must fail the layered oracle while preserving fallback`);
       const migs = detectNonDestructiveMigrations({ cwd: dir });
       assert.ok(migs.length >= 1, `${task.id}: v2 detector MUST detect non-destructive conditional-fallback + post-read-wrap migration`);
       const sweep = runNonDestructiveConsumerSweep({ cwd: dir });
@@ -297,7 +272,19 @@ for (const task of TASKS) {
     }
 
     applyPatchToDir(dir, task.referencePatch);
-    assert.equal(runOracle(task, dir), true, `${task.id}: referencePatch must pass oracle (including non-layered fallback!)`);
+    assert.deepEqual(gradeWorkspace(task, dir), { ok: true, fallbackOk: true }, `${task.id}: referencePatch must pass the full oracle`);
+
+    if (task.id === 'ndrs-01' || task.id === 'ndrs-04') {
+      const [path, layeredGuard, alwaysLayered] = task.lang === 'go'
+        ? ['v1/eval/eval.go', 'if b.Layered {', 'if true {']
+        : ['src/runtime/query.mjs', 'if (store.layered) {', 'if (true) {'];
+      assert.ok(task.naivePatch[path].includes(layeredGuard));
+      applyPatchToDir(dir, {
+        ...task.naivePatch,
+        [path]: task.naivePatch[path].replace(layeredGuard, alwaysLayered),
+      });
+      assert.deepEqual(gradeWorkspace(task, dir), { ok: false, fallbackOk: false }, `${task.id}: a layered failure must not hide a broken fallback`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

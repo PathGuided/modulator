@@ -109,6 +109,27 @@ assert.equal(sepArmA.triggered, false, 'Arm A must pass when single-scenario 2-l
 assert.equal(sepArmB.triggered, true, 'Arm B must STILL trigger when 2-level two-parent test lacks early-bound leaf!');
 assert.equal(sepArmB.reason, 'missing_early_bound_nested_variation');
 
+const splitReuseTests = [{
+  path: 'test/split-reuse.test.mjs',
+  text: [
+    'test("two nested parents with separate mappers", () => {',
+    '  const first = new GeoOrderMapper({ staticTyping: true });',
+    '  const second = new GeoOrderMapper({ staticTyping: true });',
+    '  assert.deepEqual(first.serialize(parentA, dataA), { o_geo_lat: 1 });',
+    '  assert.deepEqual(second.serialize(parentB, dataB), { emp_geo_lat: 2 });',
+    '});',
+    'test("shared mapper at one level", () => {',
+    '  const mapper = new GeoOrderMapper();',
+    '  assert.deepEqual(mapper.serialize(parentA, dataA), { o_lat: 1 });',
+    '  assert.deepEqual(mapper.serialize(parentB, dataB), { emp_lat: 2 });',
+    '});',
+  ].join('\n'),
+}];
+for (const mode of ['single_scenario_only', 'single_scenario_plus_binding_mode']) {
+  const res = runBindingModeContextAudit({ mode, prodDiffOverride: JACKSON_DIFF, testFilesOverride: splitReuseTests });
+  assert.equal(res.reason, 'single_scenario_context_gap', `${mode}: reuse in a separate test does not cover the nested parents`);
+}
+
 // 4. Multi-language early-bound single-scenario coverage (Java/Kotlin, JS/TS, Python, Go, Rust) -> 0 false triggers!
 const MULTI_LANG_COVERED = [
   {

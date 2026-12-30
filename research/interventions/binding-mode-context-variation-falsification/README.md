@@ -1,7 +1,7 @@
 # Study 9: Binding-Mode Context-Variation Falsification
 
-**Wave 4 — Priority 2 Research Study**  
-**Status:** Complete — **`advance` on both `meta/muse-ember-1.1` (`4/8 -> 8/8` F0) and `deepseek/deepseek-flash` (`2/8 -> 6/8` F0)**  
+**Wave 4 — Priority 2 Research Study**\
+**Status:** Complete — **`advance` on both `meta/muse-ember-1.1` (`4/8 -> 8/8` F0) and `deepseek/deepseek-flash` (`2/8 -> 6/8` F0)**\
 **Core Scientific Verdict:** Fixing cross-test pooling alone (Arm A) lifted dynamic two-parent tasks from `0/4 -> 4/4`, **but produced `+0` gains on early-bound 2-level tasks (`2/8 -> 2/8`; DeepSeek `0/4 -> 0/4`)**. Adding the early-bound/static-binding variation cue (Arm B) lifted early-bound 2-level tasks from **`2/8 -> 7/8`** (`Ember 4/4`, `DeepSeek 3/4`) at `0` holds, `0` cutoffs, `0` regressions, fewer total turns than Arm A, and `0/8` flat-control false triggers.
 
 ---
@@ -26,6 +26,7 @@ In Microbenchmark 003, Jackson stayed at `3 -> 3` because of **two coupled blind
 
 ### Offline Check Summary (`node research/interventions/binding-mode-context-variation-falsification/check.mjs`)
 - **Jackson 003 split-evidence replay** (`1`-level `record Address` + `2`-level non-final `InnerA/InnerB` with `"shared"`/`"second"` prose): caught by both Arm A and Arm B (`hasSingleScenarioTwoParents: false`, `hasTwoParentsTwoLevelEarlyBound: false`).
+- **Split instance reuse:** Both arms still emit a cue when a two-level, two-parent test uses separate mappers and an unrelated one-level test reuses a mapper.
 - **Arm A vs Arm B separation:** Single-scenario 2-level two-parent test on non-final classes satisfies Arm A (`triggered: false`) while Arm B triggers (`reason: 'missing_early_bound_nested_variation'`).
 - **Cross-language covered single-scenario cases:** `6/6` silent across Java, Kotlin, JS/TS, Python, Go, and Rust.
 - **Flat non-hierarchical diffs:** `0` false triggers on both Arm A and Arm B.
@@ -46,6 +47,8 @@ In Microbenchmark 003, Jackson stayed at `3 -> 3` because of **two coupled blind
   - `arm-b-single-scenario-plus-binding-mode`: Adds early-bound (`sealed` / `Object.freeze` / `staticTyping` / `final` / `record`) vs dynamic binding-mode cue.
 
 ### Results ([`trials/brownfield-blinded-binding-mode-ab/result.json`](./trials/brownfield-blinded-binding-mode-ab/result.json))
+
+The recorded trial used the original prototype, which could combine two-parent coverage and instance reuse from separate test blocks. The offline regression verifies the corrected prototype. Zero regressions refers to the comparison with stock. On DeepSeek, dynamic tasks went from 2/2 in Arm A to 1/2 in Arm B.
 
 | Model | Arm | Pass (`F0`) | Early-Bound 2-Level (`bm-01..04`) | Dynamic 2-Parent (`bm-05..06`) | Flat Controls (`bm-07..08`) | Flat FP | Notes Fired | Total Turns | Cutoffs | Spend | Decision vs Stock |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|

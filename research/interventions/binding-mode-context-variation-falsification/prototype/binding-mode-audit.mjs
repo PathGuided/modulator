@@ -243,8 +243,10 @@ export function analyzeSingleScenarioBindingDiversity({ testFiles = [], prodDiff
   let hasSingleScenarioTwoParents = false;
   let hasSingleScenarioTwoLevel = false;
   let hasReusedInstance = false;
+  let hasTwoParentsWithReuse = false;
   let hasTwoLevelEarlyBound = false;
   let hasTwoParentsTwoLevelEarlyBound = false;
+  let hasEarlyBoundTwoParentsWithReuse = false;
 
   for (const tf of testFiles) {
     const text = String(tf?.text ?? '');
@@ -260,6 +262,10 @@ export function analyzeSingleScenarioBindingDiversity({ testFiles = [], prodDiff
       if (stats.hasReusedInstanceInBlock) hasReusedInstance = true;
       if (stats.hasTwoLevelEarlyBoundInBlock) hasTwoLevelEarlyBound = true;
       if (stats.hasTwoParentsTwoLevelEarlyBoundInBlock) hasTwoParentsTwoLevelEarlyBound = true;
+      if (stats.hasTwoParentsTwoLevelInBlock && stats.hasReusedInstanceInBlock) {
+        hasTwoParentsWithReuse = true;
+        if (stats.hasEarlyBoundInBlock) hasEarlyBoundTwoParentsWithReuse = true;
+      }
     }
   }
 
@@ -274,8 +280,10 @@ export function analyzeSingleScenarioBindingDiversity({ testFiles = [], prodDiff
     hasSingleScenarioTwoLevel,
     hasSingleScenarioTwoParents,
     hasReusedInstance,
+    hasTwoParentsWithReuse,
     hasTwoLevelEarlyBound,
     hasTwoParentsTwoLevelEarlyBound,
+    hasEarlyBoundTwoParentsWithReuse,
     needsReadUpdateWrite,
     hasReadUpdateWrite,
   };
@@ -324,7 +332,7 @@ export function runBindingModeContextAudit({
       'one single test scenario asserting 2-level nested output for the same leaf under >= 2 distinct outer parents/prefixes (e.g. `o_geo_lat` vs `emp_geo_lat` in the same test, not split across separate 1-level tests)',
     );
   }
-  if (!diversity.hasReusedInstance) {
+  if (!diversity.hasTwoParentsWithReuse) {
     missing.push('reusing one serializer/mapper/compiler instance across those two outer contexts in the same test');
   }
   if (diversity.needsReadUpdateWrite && !diversity.hasReadUpdateWrite) {
@@ -332,7 +340,7 @@ export function runBindingModeContextAudit({
   }
 
   let missingBindingMode = false;
-  if (mode === 'single_scenario_plus_binding_mode' && !diversity.hasTwoParentsTwoLevelEarlyBound) {
+  if (mode === 'single_scenario_plus_binding_mode' && !diversity.hasEarlyBoundTwoParentsWithReuse) {
     missingBindingMode = true;
     missing.push(
       'crossing that 2-level two-parent test with an early-bound / static-bound leaf (`sealed: true`, `Object.freeze`, `staticTyping: true`, `final class`, `record`, or `@dataclass(frozen=True)`) alongside a dynamic/mutable leaf — pre-bound inner serializers can bypass dynamic lookup and drop the outer prefix',
@@ -350,7 +358,7 @@ export function runBindingModeContextAudit({
   }
 
   const reason =
-    missingBindingMode && diversity.hasSingleScenarioTwoParents && diversity.hasReusedInstance
+    missingBindingMode && diversity.hasTwoParentsWithReuse
       ? 'missing_early_bound_nested_variation'
       : 'single_scenario_context_gap';
 

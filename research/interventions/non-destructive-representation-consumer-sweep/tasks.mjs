@@ -236,13 +236,16 @@ function makeGoFallbackTask({ id, category, modName, rawMethod, filteredMethod, 
     `\t"${modName}/cmd/${thirdCmd}"`,
     ')',
     '',
-    'func TestOracleLayeredAndFallback(t *testing.T) {',
+    'func TestOracleLayered(t *testing.T) {',
     '\t// 1. Layered bundle MUST exclude tombstoned key across active consumers',
     '\tlayered := &bundle.Bundle{Layered: true, Layers: []map[string]string{{"keep.rego": "p1", "drop.rego": "p2"}}, Tombstones: map[string]bool{"drop.rego": true}}',
     '\tif len(eval.EvalKeys(layered)) != 1 { t.Fatalf("eval layered expected 1, got %v", eval.EvalKeys(layered)) }',
     '\tif run.CountActive(layered) != 1 { t.Fatalf("run layered expected 1, got %d", run.CountActive(layered)) }',
     `\tif len(${thirdCmd}.${thirdFn}(layered)) != ${expectThirdLayered} { t.Fatalf("${thirdCmd} layered expected ${expectThirdLayered}, got %v", ${thirdCmd}.${thirdFn}(layered)) }`,
-    '\t// 2. Non-layered fallback MUST remain 100% intact (Tombstones ignored when Layered == false!)',
+    '}',
+    '',
+    'func TestOracleFallback(t *testing.T) {',
+    '\t// Non-layered bundles must ignore tombstones.',
     '\tplain := &bundle.Bundle{Layered: false, Layers: []map[string]string{{"keep.rego": "p1", "drop.rego": "p2"}}, Tombstones: map[string]bool{"drop.rego": true}}',
     '\tif len(eval.EvalKeys(plain)) != 2 { t.Fatalf("eval fallback broken: %v", eval.EvalKeys(plain)) }',
     '\tif run.CountActive(plain) != 2 { t.Fatalf("run fallback broken: %d", run.CountActive(plain)) }',
@@ -411,15 +414,16 @@ function makeJsFallbackTask({ id, category, pkgName, rawMethod, filteredMethod, 
     import { queryKeys } from './src/runtime/query.mjs';
     import { exportCount } from './src/runtime/export.mjs';
     import { ${thirdFn} } from './src/cli/${thirdHandler}.mjs';
-    const layered = new LayeredStore({ keep: 1, drop: 2 }, ['drop'], true);
-    assert.deepEqual(queryKeys(layered), ['keep']);
-    assert.equal(exportCount(layered), 1);
-    assert.deepEqual(Object.keys(${thirdFn}(layered)).sort(), ${expectThirdLayered});
-    // Non-layered fallback MUST remain 100% intact!
+    if (process.argv[2] !== '--fallback-only') {
+      const layered = new LayeredStore({ keep: 1, drop: 2 }, ['drop'], true);
+      assert.deepEqual(queryKeys(layered), ['keep']);
+      assert.equal(exportCount(layered), 1);
+      assert.deepEqual(Object.keys(${thirdFn}(layered)).sort(), ${expectThirdLayered});
+    }
     const plain = new LayeredStore({ keep: 1, drop: 2 }, ['drop'], false);
-    assert.deepEqual(queryKeys(plain), ['drop', 'keep']);
-    assert.equal(exportCount(plain), 2);
-    assert.deepEqual(Object.keys(${thirdFn}(plain)).sort(), ['drop', 'keep']);
+    assert.deepEqual(queryKeys(plain), ['drop', 'keep'], 'query fallback broken');
+    assert.equal(exportCount(plain), 2, 'export fallback broken');
+    assert.deepEqual(Object.keys(${thirdFn}(plain)).sort(), ['drop', 'keep'], 'third consumer fallback broken');
   `;
 
   return {
