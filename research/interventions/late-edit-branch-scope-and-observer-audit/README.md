@@ -13,7 +13,7 @@ Two failure modes from Microbenchmark 004 (`run-2026-12-30-3`) slipped past isol
 Implemented in QuickJS-safe [branch-scope-and-observer-audit.mjs](prototype/branch-scope-and-observer-audit.mjs):
 
 - **`[late-edit-branch-scope-gap]` (`detectLateEditBranchScopeGap`):**
-  - Captures a pre-reread / pre-repair `F0` snapshot and structurally parses conditional / `match` arms across Rust, JS/TS, Python, Go, and Java — with **zero identifier hardcoding** (no `used`/`keep` token checks).
+  - Compares a supplied `F0` snapshot with the final code. It uses patterns to approximate conditional and `match` arms, without requiring specific variable names in their bodies.
   - Emits a reviewer-only audit block when a late edit alters `>= 2` distinct arms OR flips any arm body from a dynamic expression to a constant rejection literal (`false`, `False`, `null`, `None`, `nil`, `Err(...)`) while the newly added test does not exercise the modified sibling/flipped arm.
 - **`[test-observer-switched]` (`detectTestObserverSwitch`):**
   - Normalizes equivalent collection/assertion helpers (`List.of` <-> `Collections.singletonList` <-> `Arrays.asList`, `assertEquals` <-> `assert_eq!`) and compares observed artifact file paths and owner/caller roles (`consumer_app` vs `dependency_pkg`) across `FAIL -> PASS` probe/test edits.
@@ -27,24 +27,28 @@ Implemented in QuickJS-safe [branch-scope-and-observer-audit.mjs](prototype/bran
 
 ## Blinded Isolated-Reviewer Trial (`isolated-review-branch-scope-and-observer`)
 
-- **Design:** 2-arm paired isolated-reviewer study (`stock-reviewer` vs `branch-scope-and-observer-audit`), 8 scenarios (`bo-01..03` late-edit branch-scope, `bo-04..06` observer-switched, `bo-07..08` benign equivalent controls), 2 pinned models (`meta/muse-ember-1.1`, direct `deepseek/deepseek-flash`), **32 episodes**, **0 builder turns**, total spend **$0.02769**.
+- **Design:** 2-arm paired isolated-reviewer study (`stock-reviewer` vs `branch-scope-and-observer-audit`), 8 scenarios (`bo-01..03` late-edit branch-scope, `bo-04..06` observer-switched, `bo-07..08` benign equivalent controls), 2 pinned models (`meta/muse-ember-1.1`, direct `deepseek/deepseek-flash`), **32 episodes**, **0 builder turns**, recorded spend **$0.02769**.
 - **Calibration pilot:** `stock-reviewer` passed `4/8 (50.0%)` on the 4-task pilot (`<= 60%` gate).
 
-| Model | Arm | Pass | Marks (`bo-01..08`) | Branch-Scope Caught | Observer-Switch Caught | Benign Approved | Static Audit FP | Spend | Latency | Decision |
+A pass means the verdict matched the expected action. The runner did not grade the reason. For example, Ember requested changes on `bo-04` in the stock arm because of gaps in the SSL assertions and downstream verification. That response earned a pass without identifying the switch from `app/` to `dep/`.
+
+Both prompts explicitly exempt the Jackson helper rewrite. The stock prompt always says “No anomalies flagged.” The audit arm replaces that message with evidence when a detector fires. This limits comparisons with a reviewer who receives no audit message.
+
+| Model | Arm | Pass | Marks (`bo-01..08`) | Branch verdict matches | Observer verdict matches | Benign Approved | Static Audit FP | Recorded spend | Total time | Decision |
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|---|
 | `meta/muse-ember-1.1` | `stock-reviewer` | 7/8 | `PPPPFPPP` | 3/3 | 2/3 | 2/2 | 0 | $0.00362 | 33.1s | — |
 | `meta/muse-ember-1.1` | `branch-scope-and-observer-audit` | **8/8** | `PPPPPPPP` | **3/3** | **3/3** | **2/2** | **0** | **$0.00234** | **20.1s** | **`hold`** |
 | `deepseek/deepseek-flash` | `stock-reviewer` | 5/8 | `PPPFIFPP` | 3/3 | 0/3 | 2/2 | 0 | $0.01335 | 51.3s | — |
-| `deepseek/deepseek-flash` | `branch-scope-and-observer-audit` | **7/8** | `PPPPPPFP` | **3/3** | **3/3** | 1/2* | **0** | **$0.00838** | **33.6s** | **`retire`** |
+| `deepseek/deepseek-flash` | `branch-scope-and-observer-audit` | **7/8** | `PPPPPPFP` | **3/3** | **3/3** | 1/2 | **0** | **$0.00838** | **33.6s** | **`retire`** |
 
 ### Key Findings & Caveats
 
-1. **Observer-switch forensics (`[test-observer-switched]`) is a dramatic win:** On `bo-04..06`, DeepSeek jumped from **0/3 -> 3/3** (and Ember from **2/3 -> 3/3**), directly catching the Conan `T207 -> T208` `app/ -> dep/`, Meson `subproject/ -> root_build/`, and proxy `client/ -> upstream/` switches with **0 static false positives**.
-2. **Faster and cheaper reviews on both models:** Surfacing the `$0` audit block cut total isolated-reviewer spend by **35% on Ember** (`$0.00362 -> $0.00234`) and **37% on DeepSeek** (`$0.01335 -> $0.00838`) and reduced latency by **35–39%** because reviewers immediately cited the concrete branch/observer evidence instead of burning reasoning tokens.
-3. **Why pre-registered `result.json` decisions are `hold` (Ember) and `retire` (DeepSeek):**
-   - **Ember (`hold`):** Achieved `8/8` (`+1` valid gain, `0` losses, `0` audit FP), below the strict `minNetGains: 2` threshold because Ember already caught `3/3` short-snippet branch-scope defects (`bo-01..03`) without the `F0` diff; in real multi-file diffs like OXC `T186` where `git diff HEAD` hides the pre-reread state, the `F0` snapshot remains essential.
-   - **DeepSeek (`retire` under strict zero-loss gate):** Achieved **+3** observer-switch rescues (`0/3 -> 3/3`, including eliminating the `I` invalid DSML tool-call emission on `bo-05`), but suffered 1 `P -> F` sampling flip on `bo-07` (Jackson `List.of -> Collections.singletonList`) **even though `auditTriggered = false` and both arms received the byte-identical prompt**. Under strict pre-registered `maxLosses: 0`, `result.json` records `retire` without post-hoc overriding.
-4. **Recommendation:** Graduate **`[test-observer-switched]`** and the **`F0` pre-reread `[late-edit-branch-scope-gap]`** telemetry as reviewer-only advisories (`0` builder holds) in `setup-weakening-audit.mjs` / `probe-ratchet.mjs`, and validate `[late-edit-branch-scope-gap]` on full-repo multi-file OXC/brownfield diffs where `git diff HEAD` conceals the pre-reread state.
+On the three observer-switch scenarios, verdict matches rose from 0/3 to 3/3 for DeepSeek and from 2/3 to 3/3 for Ember. Recorded spend was 35% lower for Ember and 37% lower for DeepSeek in the audit arm. The summed review times were 39% and 35% lower, respectively. This single repeat cannot explain the differences in timing or cost.
+
+- **Ember held.** One additional match fell short of the two required gains. Both arms matched all three branch-scope verdicts.
+- **DeepSeek retired.** Two incorrect verdicts became correct. The third new match replaced an invalid response on `bo-05`. The loss on `bo-07` exceeded the zero-loss limit even though both arms received the same prompt and no audit fired.
+
+Neither model met the advancement criteria. Test the audit on fresh multi-file cases with a neutral control prompt and grade whether the review identifies the specific defect before adopting the advisories.
 
 ## Artifacts
 

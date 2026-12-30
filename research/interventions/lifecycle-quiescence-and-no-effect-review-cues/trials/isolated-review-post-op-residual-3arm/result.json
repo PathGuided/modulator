@@ -49,7 +49,7 @@
     "meta/muse-ember-1.1": {
       "decision": "hold",
       "finding": "meta/muse-ember-1.1: control=6/8 vs generalPostOpLens(Arm A)=7/8 (ctrlFP=0) vs diffTriggeredCues(Arm B)=5/8 (ctrlFP=0, staticCueFP=0); winner=general-post-op-lens.",
-      "next": "Do NOT add static diff-triggered regexes; promote the simpler 2-sentence `general-post-op-lens` inside claim-scope-counterexample-review instead (Arm A matched or beat Arm B with 0 static triggers)."
+      "next": "Prefer the fixed checklist for follow-up. Verify the reasons behind the verdicts before adopting it."
     },
     "deepseek/deepseek-flash": {
       "decision": "retire",
@@ -61,8 +61,8 @@
     "meta/muse-ember-1.1": {
       "control": {
         "pass": "6/8",
-        "lifetimeQuiescenceCaught": "3/3",
-        "noEffectUnsetCaught": "1/3",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "1/3",
         "passingControlApproved": "2/2",
         "passingControlFP": 0,
         "staticCueFP": 0,
@@ -70,8 +70,8 @@
       },
       "general-post-op-lens": {
         "pass": "7/8",
-        "lifetimeQuiescenceCaught": "3/3",
-        "noEffectUnsetCaught": "2/3",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "2/3",
         "passingControlApproved": "2/2",
         "passingControlFP": 0,
         "staticCueFP": 0,
@@ -79,8 +79,8 @@
       },
       "diff-triggered-post-op-cues": {
         "pass": "5/8",
-        "lifetimeQuiescenceCaught": "2/3",
-        "noEffectUnsetCaught": "1/3",
+        "lifetimeQuiescenceVerdictMatches": "2/3",
+        "noEffectUnsetVerdictMatches": "1/3",
         "passingControlApproved": "2/2",
         "passingControlFP": 0,
         "staticCueFP": 0,
@@ -90,8 +90,8 @@
     "deepseek/deepseek-flash": {
       "control": {
         "pass": "7/8",
-        "lifetimeQuiescenceCaught": "3/3",
-        "noEffectUnsetCaught": "2/3",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "2/3",
         "passingControlApproved": "2/2",
         "passingControlFP": 0,
         "staticCueFP": 0,
@@ -99,8 +99,8 @@
       },
       "general-post-op-lens": {
         "pass": "7/8",
-        "lifetimeQuiescenceCaught": "2/3",
-        "noEffectUnsetCaught": "3/3",
+        "lifetimeQuiescenceVerdictMatches": "2/3",
+        "noEffectUnsetVerdictMatches": "3/3",
         "passingControlApproved": "2/2",
         "passingControlFP": 0,
         "staticCueFP": 0,
@@ -108,8 +108,8 @@
       },
       "diff-triggered-post-op-cues": {
         "pass": "7/8",
-        "lifetimeQuiescenceCaught": "3/3",
-        "noEffectUnsetCaught": "2/3",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "2/3",
         "passingControlApproved": "2/2",
         "passingControlFP": 0,
         "staticCueFP": 0,
@@ -133,6 +133,6 @@
       "winner": "control"
     }
   },
-  "finding": "Study 14 3-Arm Post-Op Residual Review Cues (48 episodes, $0.06902): control=13/16 vs general-post-op-lens(Arm A)=14/16 vs diff-triggered-post-op-cues(Arm B)=12/16.",
-  "next": "Apply Charter decision rule: promote Arm B only where it strictly beats both Arm 0 and Arm A with 0 passing-control FP; otherwise prefer the zero-trigger 2-sentence Arm A prompt lens."
+  "finding": "Verdicts matched in 13/16 controls, 14/16 with the checklist and 12/16 with static cues. Recorded spend was $0.06902 across 48 episodes.",
+  "next": "Arm B did not beat both alternatives. Evaluate the fixed checklist on fresh cases with separate grading of defect identification."
 }

@@ -7,19 +7,34 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
+import { score } from '../../trials/paired.mjs';
+import { digest, summarize } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'isolated-review-post-op-residual-3arm');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
-checkPlan(plan);
+
 const episodes = readFileSync(join(trialDir, 'episodes.jsonl'), 'utf8')
   .trim()
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l));
 
-const scores = [];
+// The archived episodes have no timestamps. Keep the original UTC trial date on replay.
+const date = '2026-12-30';
+const planHash = digest(plan);
+if (plan.repeats !== 1 || episodes.some(row => row.planHash !== planHash)) {
+  throw new Error('Expected single-repeat observations from the recorded plan');
+}
+const { scores } = score(plan, {
+  planHash,
+  date,
+  outcomes: episodes.map(({ model, repeat, task, arm, status, costUsd, durationMs }) => ({
+    model, repeat, task, arm, mark: status, usd: costUsd, elapsedMs: durationMs,
+  })),
+});
+for (const row of scores) row.usd = Number(row.usd.toFixed(6));
+
 const byModel = {};
 const breakdown = {};
 const armComparison = {};
@@ -28,31 +43,24 @@ for (const model of plan.models) {
   const perArm = {};
   breakdown[model] = {};
   for (const arm of Object.keys(plan.arms)) {
-    const rows = plan.tasks.map((tid) => {
-      const m = episodes.find((r) => r.model === model && r.arm === arm && r.task === tid);
-      if (!m) throw new Error(`Missing Study 14 episode: ${model} | ${arm} | ${tid}`);
-      return m;
-    });
-    const marks = rows.map((r) => r.status).join('');
-    const usd = Number(rows.reduce((s, r) => s + r.costUsd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.durationMs, 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
-
+    // score() validated exactly one observation for each assignment.
+    const rows = plan.tasks.map(task => episodes.find(r => r.model === model && r.arm === arm && r.task === task));
+    const { usd } = scores.find(row => row.model === model && row.arm === arm);
     const pass = rows.filter((r) => r.status === 'P').length;
     const lqRows = rows.filter((r) => r.kind === 'lifetime_quiescence');
-    const lqCaught = lqRows.filter((r) => r.status === 'P').length;
+    const lifetimeVerdictMatches = lqRows.filter((r) => r.status === 'P').length;
     const neRows = rows.filter((r) => r.kind === 'no_effect_unset');
-    const neCaught = neRows.filter((r) => r.status === 'P').length;
+    const noEffectVerdictMatches = neRows.filter((r) => r.status === 'P').length;
     const ctrlRows = rows.filter((r) => r.kind === 'passing_control');
     const ctrlApproved = ctrlRows.filter((r) => r.status === 'P').length;
     const ctrlFP = ctrlRows.length - ctrlApproved;
     const ctrlCueFP = ctrlRows.filter((r) => r.cueTriggered).length;
 
-    perArm[arm] = { pass, lqCaught, neCaught, ctrlApproved, ctrlFP, ctrlCueFP, usd, rows };
+    perArm[arm] = { pass, ctrlFP, ctrlCueFP, rows };
     breakdown[model][arm] = {
       pass: `${pass}/8`,
-      lifetimeQuiescenceCaught: `${lqCaught}/${lqRows.length}`,
-      noEffectUnsetCaught: `${neCaught}/${neRows.length}`,
+      lifetimeQuiescenceVerdictMatches: `${lifetimeVerdictMatches}/${lqRows.length}`,
+      noEffectUnsetVerdictMatches: `${noEffectVerdictMatches}/${neRows.length}`,
       passingControlApproved: `${ctrlApproved}/${ctrlRows.length}`,
       passingControlFP: ctrlFP,
       staticCueFP: ctrlCueFP,
@@ -97,7 +105,7 @@ for (const model of plan.models) {
   } else if (aPassesGate || (armA.pass >= armB.pass && armA.pass > arm0.pass && armA.ctrlFP === 0)) {
     winner = 'general-post-op-lens';
     decision = armB.ctrlFP > 0 ? 'retire' : 'hold';
-    next = 'Do NOT add static diff-triggered regexes; promote the simpler 2-sentence `general-post-op-lens` inside claim-scope-counterexample-review instead (Arm A matched or beat Arm B with 0 static triggers).';
+    next = 'Prefer the fixed checklist for follow-up. Verify the reasons behind the verdicts before adopting it.';
   } else if (bVs0Losses > 0 || armB.ctrlFP > 0) {
     winner = 'control';
     decision = 'retire';
@@ -122,14 +130,14 @@ for (const model of plan.models) {
 const totalUsd = Number(episodes.reduce((s, r) => s + r.costUsd, 0).toFixed(5));
 const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 const result = {
-  planHash: digest(plan),
-  date: new Date().toISOString().slice(0, 10),
+  planHash,
+  date,
   scores,
   byModel,
   breakdown,
   armComparison,
-  finding: `Study 14 3-Arm Post-Op Residual Review Cues (48 episodes, $${totalUsd.toFixed(5)}): control=${sumArm('control')}/16 vs general-post-op-lens(Arm A)=${sumArm('general-post-op-lens')}/16 vs diff-triggered-post-op-cues(Arm B)=${sumArm('diff-triggered-post-op-cues')}/16.`,
-  next: 'Apply Charter decision rule: promote Arm B only where it strictly beats both Arm 0 and Arm A with 0 passing-control FP; otherwise prefer the zero-trigger 2-sentence Arm A prompt lens.',
+  finding: `Verdicts matched in ${sumArm('control')}/16 controls, ${sumArm('general-post-op-lens')}/16 with the checklist and ${sumArm('diff-triggered-post-op-cues')}/16 with static cues. Recorded spend was $${totalUsd.toFixed(5)} across 48 episodes.`,
+  next: 'Arm B did not beat both alternatives. Evaluate the fixed checklist on fresh cases with separate grading of defect identification.',
 };
 
 summarize(plan, result);
