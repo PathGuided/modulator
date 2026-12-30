@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-binding-mode-ab",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 Node ESM repos (6 brownfield hierarchical serializers with dual dynamic/_boundSerializer paths + 2 flat utility controls)",
+  "mechanism": "$0-LLM single-scenario 2-level two-parent test diversity audit (Arm A) vs adding early-bound/static-binding (`sealed`/`Object.freeze`/`staticTyping`/`final`/`record`) vs dynamic binding-mode variation (Arm B) on first green test run at 0 holds.",
+  "hypothesis": "Fixing cross-test pooling alone (Arm A) rescues dynamic prefix-cache bugs, but adding the early-bound vs dynamic binding-mode variation cue (Arm B) is required to expose pre-bound `_boundSerializer` outer-prefix drops before F0 without triggering on flat utilities.",
+  "trigger": "First green test run (`tool_result`, 0 holds, max 1 note) when `git diff` touches hierarchical prefix/unwrapping/serializer chaining and single-scenario tests lack 2-level two-parent (Arm A) or 2-level early-bound leaf variation (Arm B).",
+  "settings": "Pi in-process build session (24-turn cap, 130s timeout), 0 holds, max 1 note, pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 3 arms (48 episodes)",
+  "source": "Wave 4 Charter Study 9 (Jackson Microbenchmark 003 Branch A `_serializer != null` + cross-test evidence pooling)",
+  "outcome": "F0 pass rate, final pass rate, early-bound vs dual-bug pass breakdown, flat-control 0-trigger precision, turns, cutoffs, and spend.",
+  "decision": "Advance per model if primary contrast (stock-build vs Arm B) clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.5",
+  "limits": "Brownfield Node ESM repositories modeled on Jackson UnwrappingBeanPropertyWriter; multi-language analyzer verified offline in check.mjs across Java, Kotlin, JS/TS, Python, Go, and Rust.",
+  "primary": [
+    "stock-build",
+    "arm-b-single-scenario-plus-binding-mode"
+  ],
+  "arms": {
+    "stock-build": "Baseline build without context-variation or binding-mode guidance.",
+    "arm-a-single-scenario-two-parent": "0-hold 1-shot first-green note fixing cross-test pooling & weak regex only (single-scenario 2-level two-parent).",
+    "arm-b-single-scenario-plus-binding-mode": "0-hold 1-shot first-green note adding early-bound/static-binding vs dynamic variation cue on top of single-scenario two-parent."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "bm-01",
+    "bm-02",
+    "bm-03",
+    "bm-04",
+    "bm-05",
+    "bm-06",
+    "bm-07",
+    "bm-08"
+  ],
+  "repeats": 1,
+  "seed": 202612309,
+  "budgetUsd": 2.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
