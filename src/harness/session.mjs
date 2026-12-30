@@ -3,7 +3,15 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { formatContradictoryEvidenceAuditBlock, isPathOutsideCheckout } from '../adapters/pi/index.mjs';
+import {
+  formatContradictoryEvidenceAuditBlock,
+  formatDiscoveredPathAuditBlock,
+  formatInteractionCoverageAuditBlock,
+  formatProbeRatchetAuditBlock,
+  formatSiblingSearchAuditBlock,
+  formatVerificationIntegrityAuditBlock,
+  isPathOutsideCheckout,
+} from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
 import { captureGitObservation, isGitDiffCommand, resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
@@ -33,14 +41,14 @@ const ROLE_PROMPT = {
   build: `Implement the spec you are given. Leave your changes uncommitted in the working tree; they are compared with the starting commit. When the work is done and checked, reply with a short report: what changed, which checks you ran and their results, and anything incomplete.`,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview, independentFollowUp, siblingSweep }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview, independentFollowUp, siblingSweep, interactionGate }) {
   const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
     `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     protocol?.planning ? `After the plan is accepted, a reply without a tool call ends the task.` : `A reply without a tool call ends the task.`,
-    role === 'review' ? harnessReviewPrompt({ repairReview, independentFollowUp, siblingSweep }) : ROLE_PROMPT[role],
+    role === 'review' ? harnessReviewPrompt({ repairReview, independentFollowUp, siblingSweep, interactionGate }) : ROLE_PROMPT[role],
     protocol?.instructions,
     startText,
   ].filter(Boolean).join('\n\n');
@@ -137,9 +145,22 @@ export async function runSession({
       : parentRemainingMs;
     const withholdReport = independentFollowUp && hasRepairs;
     const unverifiedBrief = !withholdReport && reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`;
-    const audit = isGuardEnabled('contradictory-evidence-ledger', { model, disabledRules: activeDisabledRules })
-      ? formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps }))
-      : '';
+    const integrity = isGuardEnabled('verification-integrity', { model, disabledRules: activeDisabledRules });
+    const breadth = isGuardEnabled('repetitive-new-test-breadth', { model, disabledRules: activeDisabledRules });
+    const audit = [
+      isGuardEnabled('contradictory-evidence-ledger', { model, disabledRules: activeDisabledRules }) &&
+        formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps })),
+      isGuardEnabled('pre-review-probe-ratchet', { model, disabledRules: activeDisabledRules }) &&
+        formatProbeRatchetAuditBlock(controller.evaluateProbeRatchet?.()),
+      isGuardEnabled('sibling-search-tracker', { model, disabledRules: activeDisabledRules }) &&
+        formatSiblingSearchAuditBlock(controller.evaluateSiblingSearch?.()),
+      isGuardEnabled('discovered-path-radar', { model, disabledRules: activeDisabledRules }) &&
+        formatDiscoveredPathAuditBlock(controller.evaluateDiscoveredPathRadar?.()),
+      (integrity || breadth) &&
+        formatVerificationIntegrityAuditBlock(controller.evaluateVerificationIntegrity?.(), { integrity, breadth }),
+      isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
+        formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
+    ].filter(Boolean).join('\n\n');
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, configEnv, stateDir, spend,
       startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
@@ -197,6 +218,7 @@ export async function runSession({
   const system = systemPrompt({
     role, cwd, transcriptPath, startText, fileTools, protocol, repairReview,
     siblingSweep: isGuardEnabled('sibling-assumption-sweep', { model, disabledRules: activeDisabledRules }),
+    interactionGate: isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }),
     independentFollowUp: isGuardEnabled('independent-followup-review', {
       model,
       disabledRules: activeDisabledRules,

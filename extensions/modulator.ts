@@ -35,6 +35,12 @@ import {
 	createPiAdapter,
 	createPiHookController,
 	formatContradictoryEvidenceAuditBlock,
+	formatDiscoveredPathAuditBlock,
+	formatF0MatrixInteractionChecklist,
+	formatInteractionCoverageAuditBlock,
+	formatProbeRatchetAuditBlock,
+	formatSiblingSearchAuditBlock,
+	formatVerificationIntegrityAuditBlock,
 	inspectModifiedHeadTestFiles,
 	isChangedInGit,
 	isPathOutsideCheckout,
@@ -438,6 +444,12 @@ const completeBuildParameters = Type.Object({
 					"After a needs-fix review, give exactly one of requirement or evidence per rejected finding. The user sees each rejection.",
 			},
 		),
+	),
+	ruled_out_siblings: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Optional checkout-relative paths from earlier multi-file searches that you inspected and confirmed do not require edits.",
+		}),
 	),
 });
 
@@ -1112,13 +1124,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const obBlock = formatObligationEvidenceAuditBlock(ledger, {
 						certification: v2LastCertification,
 						cwd: ctx.cwd,
+						fanOutChallenge: isGuardEnabled("certification-fanout-challenge", {
+							model: currentModelLabel,
+							disabledRules: effectiveDisabledRules,
+						}),
 					});
 					if (obBlock) blocks.push(obBlock);
 				} else if (isGuardEnabled("certification-semantic-audit", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
 				})) {
-					const certBlock = formatCertificationAuditBlock(v2LastCertification, v2MatrixRows, ctx.cwd);
+					const certBlock = formatCertificationAuditBlock(v2LastCertification, v2MatrixRows, ctx.cwd, {
+						fanOutChallenge: isGuardEnabled("certification-fanout-challenge", {
+							model: currentModelLabel,
+							disabledRules: effectiveDisabledRules,
+						}),
+					});
 					if (certBlock) blocks.push(certBlock);
 				}
 				if (isGuardEnabled("contradictory-evidence-ledger", {
@@ -1131,6 +1152,46 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					});
 					const ceBlock = formatContradictoryEvidenceAuditBlock(ceSnapshot);
 					if (ceBlock) blocks.push(ceBlock);
+				}
+				if (isGuardEnabled("pre-review-probe-ratchet", {
+					model: currentModelLabel,
+					disabledRules: effectiveDisabledRules,
+				})) {
+					const prBlock = formatProbeRatchetAuditBlock(v2Controller?.evaluateProbeRatchet?.());
+					if (prBlock) blocks.push(prBlock);
+				}
+				if (isGuardEnabled("sibling-search-tracker", {
+					model: currentModelLabel,
+					disabledRules: effectiveDisabledRules,
+				})) {
+					const ssBlock = formatSiblingSearchAuditBlock(v2Controller?.evaluateSiblingSearch?.());
+					if (ssBlock) blocks.push(ssBlock);
+				}
+				const guardOptions = { model: currentModelLabel, disabledRules: effectiveDisabledRules };
+				const integrity = isGuardEnabled("verification-integrity", guardOptions);
+				const breadth = isGuardEnabled("repetitive-new-test-breadth", guardOptions);
+				if (integrity || breadth) {
+					const viBlock = formatVerificationIntegrityAuditBlock(
+						v2Controller?.evaluateVerificationIntegrity?.(), { integrity, breadth },
+					);
+					if (viBlock) blocks.push(viBlock);
+				}
+				if (isGuardEnabled("discovered-path-radar", {
+					model: currentModelLabel,
+					disabledRules: effectiveDisabledRules,
+				})) {
+					const dpBlock = formatDiscoveredPathAuditBlock(v2Controller?.evaluateDiscoveredPathRadar?.());
+					if (dpBlock) blocks.push(dpBlock);
+				}
+				if (isGuardEnabled("requirement-interaction-gate", {
+					model: currentModelLabel,
+					disabledRules: effectiveDisabledRules,
+				})) {
+					const activeRows = v2MatrixRows.length > 0 ? v2MatrixRows : v2InitialMatrixRows;
+					const icBlock = formatInteractionCoverageAuditBlock(
+						v2Controller?.evaluateInteractionCoverage?.({ matrixRows: activeRows }),
+					);
+					if (icBlock) blocks.push(icBlock);
 				}
 				return blocks.join("\n\n");
 			};
@@ -1747,6 +1808,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 									hasEditedFile: Boolean(evidence?.hasEditedFile),
 									enforceImmutableObligations: immutableEnabled,
 									enforceTypedEvidence: immutableEnabled,
+									enforceFanOutChallenge: isGuardEnabled("certification-fanout-challenge", {
+										model: modelLabel,
+										disabledRules,
+									}),
 									modifiedHeadTestFiles: contradictoryEnabled
 										? inspectModifiedHeadTestFiles(lastCtx.cwd, {
 											baseRef: controllerState?.reviewBaseSha ?? "HEAD",
@@ -1797,11 +1862,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2ReconciledObligations = reconciliations;
 					v2ReconciledBaselineTests = baselineTestRecs;
 					v2LastCertification = certification;
+					const f0Checklist =
+						params.kind === "matrix" &&
+						isGuardEnabled("requirement-interaction-gate", {
+							model: modelLabel,
+							disabledRules,
+						})
+							? formatF0MatrixInteractionChecklist(matrixRows)
+							: "";
 					return {
 						content: [
 							{
 								type: "text",
-								text: `Recorded ${params.kind} artifact${rows} at ${outPath}`,
+								text: `Recorded ${params.kind} artifact${rows} at ${outPath}${f0Checklist ? `\n\n${f0Checklist}` : ""}`,
 							},
 						],
 						details: { ok: true, kind: params.kind, path: outPath },
@@ -1917,6 +1990,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								fixed_findings: params.fixed_findings,
 								rejected_findings: params.rejected_findings,
 								reconciled_baseline_tests: v2ReconciledBaselineTests,
+								matrix_rows: v2MatrixRows.length > 0 ? v2MatrixRows : v2InitialMatrixRows,
+								ruled_out_siblings: params.ruled_out_siblings,
 								// Prompt framing and generated labels are not user requirements.
 								requirements: params.rejected_findings?.length
 									? [activeSpec?.markdown, ...(lastCtx ? userMessages(lastCtx, true) : [])]

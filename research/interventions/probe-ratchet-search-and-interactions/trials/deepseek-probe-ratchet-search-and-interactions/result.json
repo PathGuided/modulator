@@ -1,0 +1,95 @@
+{
+  "planHash": "89ffdf12a2a89e996bf6482a49d00b82cf37e9bc488e4d57ea3d1af94eb1b06b",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "main-post-pr936",
+      "marks": "PFPFFPPPPP",
+      "usd": 1.738310592,
+      "elapsedMs": 4051321
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "probe-ratchet-search-and-interactions",
+      "marks": "PPPFFPPPFP",
+      "usd": 1.718624304,
+      "elapsedMs": 4122395
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "main-post-pr936": {
+        "passes": 7,
+        "total": 10,
+        "f0Passes": 7,
+        "baselinePasses": 8,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "43/50",
+        "finalClauseScore": "39/50",
+        "probeRatchetHoldsFired": 0,
+        "mutatedProbesTotal": 0,
+        "fanOutRejectionsTotal": 0,
+        "siblingSearchHoldsFired": 0,
+        "unresolvedSearchClustersTotal": 0,
+        "repetitiveBreadthNotesDelivered": 0,
+        "repetitiveBreadthHoldsFired": 0,
+        "episodesWithHeadTestRuns": null,
+        "interactionHoldsFired": 0,
+        "meanJointTests": 41.3,
+        "rejectedFindingsAcceptedTotal": 0,
+        "meanTurns": 50.9,
+        "usd": 1.738310592,
+        "perPass": 0.24833008457142855,
+        "meanElapsedMs": 405132.1
+      },
+      "probe-ratchet-search-and-interactions": {
+        "passes": 7,
+        "total": 10,
+        "f0Passes": 7,
+        "baselinePasses": 7,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "39/50",
+        "finalClauseScore": "35/50",
+        "probeRatchetHoldsFired": 0,
+        "mutatedProbesTotal": 0,
+        "fanOutRejectionsTotal": 0,
+        "siblingSearchHoldsFired": 0,
+        "unresolvedSearchClustersTotal": 0,
+        "repetitiveBreadthNotesDelivered": 1,
+        "repetitiveBreadthHoldsFired": 0,
+        "episodesWithHeadTestRuns": 10,
+        "interactionHoldsFired": 0,
+        "meanJointTests": 43.6,
+        "rejectedFindingsAcceptedTotal": 0,
+        "meanTurns": 47.6,
+        "usd": 1.718624304,
+        "perPass": 0.24551775771428572,
+        "meanElapsedMs": 412239.5
+      },
+      "contrasts": {
+        "probe-ratchet-search-and-interactions": {
+          "gains": 1,
+          "losses": 1,
+          "netGains": 0,
+          "clauseDelta": -4,
+          "extraUsdPerAttempt": -0.0019686287999999942,
+          "extraMeanMs": 7107.400000000023
+        }
+      },
+      "primaryGains": 1,
+      "primaryLosses": 1,
+      "primaryNetGains": 0,
+      "clauseDelta": -4,
+      "extraUsdPerAttempt": -0.0019686287999999942,
+      "extraMeanMs": 7107.400000000023,
+      "decision": "hold",
+      "finding": "Passes: 7/10 [F0 7/10, clauses 39/50, baselineOK 8/10, rescues +0/-0] (main-post-pr936), 7/10 [F0 7/10, clauses 35/50, baselineOK 7/10, rescues +0/-0] (probe-ratchet-search-and-interactions). Primary (probe-ratchet-search-and-interactions vs main-post-pr936): +1/-1 (net +0, clauses -4), $-0.0020/attempt, +7.1s/attempt.",
+      "next": "Evaluate the guard suite on holdout tasks before attributing changes in pass rate or coverage to individual guards."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 7/10 [F0 7/10, clauses 39/50, baselineOK 8/10, rescues +0/-0] (main-post-pr936), 7/10 [F0 7/10, clauses 35/50, baselineOK 7/10, rescues +0/-0] (probe-ratchet-search-and-interactions). Primary (probe-ratchet-search-and-interactions vs main-post-pr936): +1/-1 (net +0, clauses -4), $-0.0020/attempt, +7.1s/attempt.",
+  "next": "Retain deterministic probe-ratchet, sibling-search, verification-integrity, fan-out audit, and interaction tracking and evaluate across the holdout suite."
+}

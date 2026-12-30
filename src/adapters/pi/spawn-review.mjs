@@ -13,6 +13,7 @@ import {
   FOLLOW_UP_AUDIT_GUIDE,
   formatFollowUpReviewGuidance,
   INITIAL_REVIEW_BOUNDARY_GUIDE,
+  INTERACTION_REVIEW_GUIDE,
   LEGACY_FOLLOW_UP_AUDIT_GUIDE,
   REVIEW_AUDIT_GUIDE,
   SIBLING_ASSUMPTION_REVIEW_GUIDE,
@@ -494,6 +495,10 @@ async function reviewOnce(params) {
       model: reviewerId,
       disabledRules: params.disabledRules ?? [],
     });
+    const interactionGate = isGuardEnabled('requirement-interaction-gate', {
+      model: reviewerId,
+      disabledRules: params.disabledRules ?? [],
+    });
     const guidance = hasPriorFindings
       ? formatFollowUpReviewGuidance({ ...params, independent: independentFollowUp })
       : '';
@@ -513,6 +518,7 @@ async function reviewOnce(params) {
         'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
       guidance && !independentFollowUp ? LEGACY_FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
       (!guidance || independentFollowUp) && siblingSweep && SIBLING_ASSUMPTION_REVIEW_GUIDE,
+      (!guidance || independentFollowUp) && interactionGate && INTERACTION_REVIEW_GUIDE,
       params.shell && [
         isFollowUp
           ? independentFollowUp

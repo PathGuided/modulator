@@ -1,0 +1,401 @@
+// Pre-review probe snapshot & post-review assertion-mutation ratchet (`pre-review-probe-ratchet`).
+//
+// Prevents authoritative-reviewer deference regressions (e.g. `go-chi` F0 6/6 -> Final 5/6 where the
+// builder rewrote its own passing `workbench/probe/main.go` expectation `"opaque-chain-explain"` from
+// `"/legacy/*"` to `"/legacy/x"` to match an off-spec review suggestion).
+//
+// QuickJS / embedded-bundle safe: uses only basic `node:fs` exports (`existsSync`, `lstatSync`,
+// `readdirSync`, `readFileSync`, `statSync`) and `execFileSync` via `contradictory-evidence.mjs`.
+
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { extname, join, posix, relative, resolve, sep } from 'node:path';
+import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
+import { resolveInsideCheckout } from './observations.mjs';
+
+const MAX_PROBE_FILE_BYTES = 128 * 1024;
+const MAX_WORKBENCH_FILES = 40;
+const MAX_REPO_PROBE_FILES = 60;
+
+const CODE_PROBE_EXTS = new Set([
+  '.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx',
+  '.py', '.go', '.rs', '.rb', '.java', '.kt', '.c', '.cc', '.cpp', '.h', '.hpp',
+  '.cs', '.php', '.ex', '.exs', '.dart', '.swift', '.scala', '.lua', '.zig', '.sh',
+]);
+
+const RE_PROBE_ASSERTION_LINE =
+  /\b(?:assert[\w.]*|expect|expect_\w+|should\b|require\.\w+|check\s*\(|verify\w*\s*\(|deepStrictEqual|deepEqual|strictEqual|notEqual|notDeepEqual|throws|rejects|doesNotThrow|assertEqual|assertNotEqual|assertRaises|assertTrue|assertFalse|assertIn|assertIs|pytest\.raises|t\.(?:Fatal|Fatalf|Error|Errorf|FailNow)|assert_eq!|assert_ne!|matches!|refute[\w_]*)\b|(?<![=!<>])(?:===|!==|==|!=)(?!=)/;
+
+const RE_COMMENT_OR_TRIVIAL =
+  /^(?:\/\/|#|\/\*|\*|\*\/|--|<!--|;|\s*$|[{}()[\],;]+$)/;
+
+function stripControlChars(text) {
+  return String(text ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
+}
+
+function readBoundedProbeText(absPath) {
+  try {
+    const st = lstatSync(absPath, { throwIfNoEntry: false });
+    if (!st || !st.isFile() || st.isSymbolicLink() || st.size > MAX_PROBE_FILE_BYTES) return null;
+    const raw = readFileSync(absPath, 'utf8');
+    if (raw.includes('\u0000')) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+export function extractProbeAssertionLines(sourceText) {
+  if (typeof sourceText !== 'string' || !sourceText.trim()) return [];
+  const out = [];
+  for (const rawLine of sourceText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length < 6) continue;
+    if (RE_COMMENT_OR_TRIVIAL.test(trimmed)) continue;
+    if (!RE_PROBE_ASSERTION_LINE.test(trimmed)) continue;
+    out.push(trimmed.slice(0, 240));
+  }
+  return out;
+}
+
+function collectWorkbenchFiles(workbenchDir, subDir = workbenchDir, out = []) {
+  if (!workbenchDir || !existsSync(subDir) || out.length >= MAX_WORKBENCH_FILES) return out;
+  let entries = [];
+  try {
+    entries = readdirSync(subDir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const ent of entries) {
+    if (out.length >= MAX_WORKBENCH_FILES) break;
+    if (ent.name.startsWith('.') || ent.name === 'node_modules' || ent.name === 'target' || ent.name === '_build') {
+      continue;
+    }
+    const full = join(subDir, ent.name);
+    if (ent.isSymbolicLink()) continue;
+    if (ent.isDirectory()) {
+      collectWorkbenchFiles(workbenchDir, full, out);
+    } else if (ent.isFile() && CODE_PROBE_EXTS.has(extname(ent.name).toLowerCase())) {
+      const rel = relative(workbenchDir, full).split(sep).join('/');
+      if (rel && !rel.startsWith('..')) out.push({ relPath: `workbench/${rel}`, absPath: full });
+    }
+  }
+  return out;
+}
+
+function collectCheckoutTestFiles(cwd, subDir = cwd, depth = 0, out = []) {
+  if (!cwd || !existsSync(subDir) || depth > 4 || out.length >= MAX_REPO_PROBE_FILES) return out;
+  let entries = [];
+  try {
+    entries = readdirSync(subDir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const ent of entries) {
+    if (out.length >= MAX_REPO_PROBE_FILES) break;
+    if (
+      ent.name.startsWith('.') ||
+      ent.name === 'node_modules' ||
+      ent.name === 'vendor' ||
+      ent.name === 'target' ||
+      ent.name === '_build' ||
+      ent.name === 'dist' ||
+      ent.name === 'build'
+    ) {
+      continue;
+    }
+    if (ent.isSymbolicLink()) continue;
+    const full = join(subDir, ent.name);
+    if (ent.isDirectory()) {
+      collectCheckoutTestFiles(cwd, full, depth + 1, out);
+    } else if (ent.isFile() && CODE_PROBE_EXTS.has(extname(ent.name).toLowerCase())) {
+      const rel = relative(cwd, full).split(sep).join('/');
+      if (rel && !rel.startsWith('..') && isBaselineTestFilePath(rel)) {
+        out.push(rel);
+      }
+    }
+  }
+  return out;
+}
+
+function multisetSubtract(sourceLines, subtractLines) {
+  const counts = new Map();
+  for (const ln of subtractLines) {
+    counts.set(ln, (counts.get(ln) ?? 0) + 1);
+  }
+  const diff = [];
+  for (const ln of sourceLines) {
+    const avail = counts.get(ln) ?? 0;
+    if (avail > 0) {
+      counts.set(ln, avail - 1);
+    } else {
+      diff.push(ln);
+    }
+  }
+  return diff;
+}
+
+function isRepoTestOrRustInlineCandidate(relPath, content) {
+  const norm = String(relPath ?? '').replaceAll('\\', '/');
+  if (!norm) return false;
+  if (isBaselineTestFilePath(norm)) return true;
+  if (norm.endsWith('.rs') && typeof content === 'string' && /#\[(?:\w+::)*test\b|#\[cfg\(test\)\]/.test(content)) {
+    return true;
+  }
+  return false;
+}
+
+export function createProbeRatchet() {
+  // Keyed by normalized display path (`tests/foo.test.mjs` or `workbench/probe/main.go`).
+  const snapshottedProbes = new Map();
+  let snapshotRound = 0;
+  let lastHoldRound = 0;
+
+  function reset() {
+    snapshottedProbes.clear();
+    snapshotRound = 0;
+    lastHoldRound = 0;
+  }
+
+  /**
+   * Capture builder-authored repository test files and `workbenchDir` probe scripts
+   * immediately before the builder enters a post-review repair round.
+   */
+  function snapshotBeforeRepair({
+    cwd = null,
+    workbenchDir = null,
+    editedPaths = [],
+    changedFiles = [],
+    untrackedFiles = [],
+    reviewRound = 1,
+  } = {}) {
+    snapshotRound = Math.max(snapshotRound, Number(reviewRound) || 1);
+
+    if (cwd) {
+      const hasGitFileLists =
+        (Array.isArray(changedFiles) && changedFiles.length > 0) ||
+        (Array.isArray(untrackedFiles) && untrackedFiles.length > 0);
+      const candidateRepoPaths = new Set([
+        ...(Array.isArray(editedPaths) ? editedPaths : [...editedPaths]),
+        ...(Array.isArray(changedFiles) ? changedFiles : []),
+        ...(Array.isArray(untrackedFiles) ? untrackedFiles : []),
+        // Only fall back to directory traversal when git status file lists were not supplied (e.g. non-git temp dirs),
+        // keeping 20,000-file monorepos (Kubernetes, Django, Oxc) O(dirty files) fast and immune to alphabetical truncation.
+        ...(hasGitFileLists ? [] : collectCheckoutTestFiles(cwd)),
+      ]);
+      let repoCount = 0;
+      for (const rawPath of candidateRepoPaths) {
+        if (repoCount >= MAX_REPO_PROBE_FILES) break;
+        const resolved = resolveInsideCheckout(cwd, String(rawPath ?? ''));
+        if (!resolved.ok || !resolved.relPath || resolved.relPath === '.') continue;
+        const rel = resolved.relPath.replaceAll('\\', '/');
+        const text = readBoundedProbeText(resolved.absPath);
+        if (!text || !isRepoTestOrRustInlineCandidate(rel, text)) continue;
+        const assertions = extractProbeAssertionLines(text);
+        if (assertions.length === 0) continue;
+        repoCount += 1;
+        // Preserve the earliest assertion baseline unless this file is newly added in a later round,
+        // and union in any newly added assertions from later pre-review snapshots.
+        const prev = snapshottedProbes.get(rel);
+        if (!prev) {
+          snapshottedProbes.set(rel, {
+            path: rel,
+            zone: 'repo',
+            absPath: resolved.absPath,
+            round: snapshotRound,
+            assertions,
+          });
+        } else {
+          const extra = multisetSubtract(assertions, prev.assertions);
+          if (extra.length > 0) {
+            prev.assertions = [...prev.assertions, ...extra];
+          }
+        }
+      }
+    }
+
+    if (workbenchDir && existsSync(workbenchDir)) {
+      const wbRoot = resolve(workbenchDir);
+      for (const wf of collectWorkbenchFiles(wbRoot)) {
+        const text = readBoundedProbeText(wf.absPath);
+        if (!text) continue;
+        const assertions = extractProbeAssertionLines(text);
+        if (assertions.length === 0) continue;
+        const prev = snapshottedProbes.get(wf.relPath);
+        if (!prev) {
+          snapshottedProbes.set(wf.relPath, {
+            path: wf.relPath,
+            zone: 'workbench',
+            absPath: wf.absPath,
+            round: snapshotRound,
+            assertions,
+          });
+        } else {
+          const extra = multisetSubtract(assertions, prev.assertions);
+          if (extra.length > 0) {
+            prev.assertions = [...prev.assertions, ...extra];
+          }
+        }
+      }
+    }
+
+    return snapshottedProbes.size;
+  }
+
+  /**
+   * Compare current on-disk repo test files and workbench probes against the pre-review snapshot.
+   * Pure additions of new assertions or new test cases cancel out cleanly (`removedAssertions = []`).
+   */
+  function evaluate({
+    cwd = null,
+    workbenchDir = null,
+    reconciledProbes = [],
+  } = {}) {
+    if (snapshottedProbes.size === 0) {
+      return {
+        snapshotRound,
+        trackedCount: 0,
+        mutatedProbes: [],
+        unreconciledProbes: [],
+        reconciledProbes: [],
+      };
+    }
+
+    const recMap = new Map();
+    for (const rec of Array.isArray(reconciledProbes) ? reconciledProbes : []) {
+      if (rec && typeof rec.probe_file === 'string' && typeof rec.spec_quote === 'string' && rec.spec_quote.trim()) {
+        const normKey = posix.normalize(rec.probe_file.trim().replaceAll('\\', '/')).replace(/^\.\//, '');
+        recMap.set(normKey, rec);
+      }
+    }
+
+    const mutatedProbes = [];
+    const unreconciled = [];
+    const reconciled = [];
+
+    for (const item of snapshottedProbes.values()) {
+      let absTarget = item.absPath;
+      if (item.zone === 'repo' && cwd) {
+        const res = resolveInsideCheckout(cwd, item.path);
+        absTarget = res.ok ? res.absPath : null;
+      } else if (item.zone === 'workbench' && workbenchDir) {
+        const sub = item.path.replace(/^workbench\//, '');
+        absTarget = resolve(workbenchDir, sub);
+      }
+
+      const currentText = absTarget && existsSync(absTarget) ? readBoundedProbeText(absTarget) : null;
+      const deleted = currentText === null;
+      const currentAssertions = deleted ? [] : extractProbeAssertionLines(currentText);
+      const removedAssertions = multisetSubtract(item.assertions, currentAssertions);
+      if (removedAssertions.length === 0) continue;
+
+      const addedAssertions = deleted ? [] : multisetSubtract(currentAssertions, item.assertions);
+      const digestInput = `${item.path}\n-\n${removedAssertions.join('\n')}\n+\n${addedAssertions.join('\n')}`;
+      const diffDigest = createHash('sha256').update(digestInput).digest('hex');
+
+      const record = {
+        path: item.path,
+        zone: item.zone,
+        round: item.round,
+        deleted,
+        diffDigest,
+        removedCount: removedAssertions.length,
+        removedAssertions: removedAssertions.slice(0, 5),
+        addedAssertions: addedAssertions.slice(0, 5),
+      };
+      mutatedProbes.push(record);
+
+      const rec = recMap.get(item.path);
+      if (rec && (!rec.diffDigest || rec.diffDigest === diffDigest)) {
+        reconciled.push({ ...record, specQuote: rec.spec_quote });
+      } else {
+        unreconciled.push(record);
+      }
+    }
+
+    return {
+      snapshotRound,
+      trackedCount: snapshottedProbes.size,
+      mutatedProbes,
+      unreconciledProbes: unreconciled,
+      reconciledProbes: reconciled,
+    };
+  }
+
+  function peekFinishHold(snapshot) {
+    if (!snapshot || snapshotRound <= 0 || lastHoldRound >= snapshotRound) return null;
+    if (!Array.isArray(snapshot.unreconciledProbes) || snapshot.unreconciledProbes.length === 0) return null;
+
+    const lines = [
+      '[pre-review-probe-ratchet] During repair, pre-review probe/test assertions were modified or removed:',
+    ];
+    for (const p of snapshot.unreconciledProbes.slice(0, 4)) {
+      const beforeStr = p.removedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ');
+      const afterStr = p.deleted
+        ? '(probe file deleted)'
+        : p.addedAssertions.length > 0
+          ? `replaced with ${p.addedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ')}`
+          : '(assertion removed)';
+      lines.push(`- ${p.path}: pre-review assertion ${beforeStr} -> ${afterStr}`);
+    }
+    lines.push(
+      'Do NOT rewrite a passing pre-review assertion merely to conform to a review suggestion. Independently re-read the governing specification clause first:',
+      '1. If the specification supports your original assertion, restore the behavior and assertion. Reject the finding with an exact quote from the specification.',
+      '2. Only if the specification explicitly proves your pre-review assertion was wrong, keep the updated assertion and re-verify against the full specification.',
+    );
+    return lines.join('\n');
+  }
+
+  function markFinishHoldDelivered() {
+    if (snapshotRound > 0) {
+      lastHoldRound = snapshotRound;
+    }
+  }
+
+  function getState() {
+    return {
+      snapshotRound,
+      lastHoldRound,
+      trackedPaths: [...snapshottedProbes.keys()],
+    };
+  }
+
+  return {
+    reset,
+    snapshotBeforeRepair,
+    evaluate,
+    peekFinishHold,
+    markFinishHoldDelivered,
+    getState,
+  };
+}
+
+/**
+ * Format mutated pre-review probe/test assertions for an independent follow-up reviewer.
+ * Repository test lines are already inside the reviewed diff and are shown bounded;
+ * out-of-checkout `workbench/*` probes omit raw lines to preserve workspace privacy boundaries.
+ */
+export function formatProbeRatchetAuditBlock(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.mutatedProbes) || snapshot.mutatedProbes.length === 0) {
+    return '';
+  }
+  const lines = [
+    'Pre-review probe assertions modified during repair (independently compare the pre-repair expectation against <spec> before approving — builders sometimes overwrite passing spec-accurate checks to appease an earlier review suggestion):',
+  ];
+  for (const p of snapshot.mutatedProbes.slice(0, 5)) {
+    if (p.zone === 'repo') {
+      const before = p.removedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ');
+      const after = p.deleted
+        ? 'file deleted'
+        : p.addedAssertions.length > 0
+          ? p.addedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ')
+          : 'assertion deleted';
+      lines.push(`- ${p.path}: pre-repair ${before} -> post-repair ${after}`);
+    } else {
+      lines.push(
+        `- ${p.path}: ${p.removedCount} pre-repair probe assertion(s) ${p.deleted ? 'deleted' : 'modified'} during repair (verify the affected edge case directly against <spec>)`,
+      );
+    }
+  }
+  return lines.join('\n');
+}

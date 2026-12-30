@@ -1,7 +1,7 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
 import { loadBehavioralProfileOverrides } from '../config/behavioral-profiles.mjs';
-import { resolveQuietBuildDisabledRules } from '../config/builtin-guards.mjs';
+import { isGuardEnabled, resolveQuietBuildDisabledRules } from '../config/builtin-guards.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
 import { resolveWitnessModel } from '../config/user-config.mjs';
 import {
@@ -107,6 +107,7 @@ export async function startModulator({
   const budgets = resolution.effectiveBudgets.effective;
   const adapter = createPiAdapter({
     cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: effectiveSelfReview, createReviewWorkspace,
+    attachedSpec: () => (task ? { markdown: task } : null),
     // The controller replays saved reviews into the engine without delivering them again.
     initialAccounting: { reviewPasses: saved?.events.filter(event => event.review_result).length ?? 0 },
   });
@@ -195,7 +196,7 @@ export async function startModulator({
     const mayHaveFinished = saved.messages.some(({ role: from, content }) =>
       from === 'assistant' && !content.some(block => block.type === 'toolCall'));
     const open = new Set(engine.getOpenObligations(sessionId).map(({ rule_id }) => rule_id));
-    return resolution.activeRules.filter(({ rule }) => {
+    const checks = resolution.activeRules.filter(({ rule }) => {
       const { event, detector, role: roles } = rule.when;
       if (event === 'start' || (roles && ![roles].flat().includes(role))) return false;
       // What a pending import fix must match is not part of the events.
@@ -204,6 +205,13 @@ export async function startModulator({
       return Boolean(rule.expect?.command) ||
         [detector, rule.expect?.detector].some(name => name && !DECIDED_BY_MESSAGES.has(name));
     }).map(({ rule }) => rule.id);
+    // Events retain findings but lack the pre-review assertion text and reproduction history.
+    if (role === 'build' && mode === 'active' && lastReview?.verdict === 'needs-fix') {
+      for (const id of ['pre-review-probe-ratchet', 'repair-repro-before-edit']) {
+        if (isGuardEnabled(id, { model, disabledRules })) checks.push(id);
+      }
+    }
+    return checks;
   }
 
   return {

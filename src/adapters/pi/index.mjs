@@ -84,3 +84,56 @@ export {
   inspectModifiedHeadTestFiles,
   isBaselineTestFilePath,
 } from './contradictory-evidence.mjs';
+
+export {
+  createProbeRatchet,
+  extractProbeAssertionLines,
+  formatProbeRatchetAuditBlock,
+} from './probe-ratchet.mjs';
+
+export {
+  createSiblingSearchTracker,
+  formatSiblingSearchAuditBlock,
+  isSearchToolInvocation,
+  parseProductionSearchHits,
+} from './search-ledger.mjs';
+
+export {
+  createVerificationIntegrityTracker,
+  detectDependencySubstitutionInCommand,
+  formatVerificationIntegrityAuditBlock,
+  rankRelevantUnrunHeadTests,
+} from './verification-integrity.mjs';
+
+export {
+  analyzeRequirementInteractions,
+  buildDistinctiveRequirementSignatures,
+  createInteractionCoverageTracker,
+  extractBalancedDestructuredKeys,
+  formatF0MatrixInteractionChecklist,
+  formatInteractionCoverageAuditBlock,
+  splitIntoTestBlocks,
+} from './interaction-coverage.mjs';
+
+export {
+  createRepairReproGate,
+  extractBashWrittenProductionPaths,
+  isProductionCheckoutSourcePath,
+  isTestOrProbeCommand,
+  productionModuleStem,
+} from './repair-repro-gate.mjs';
+
+export {
+  createDiscoveredPathRadar,
+  formatDiscoveredPathAuditBlock,
+  packageOfRepoPath,
+  parseTestCommandScope,
+} from './discovered-path-radar.mjs';
+
+export {
+  buildFindingSpecOmissionAnnotations,
+  extractCitedSectionKeys,
+  extractSpecificationIdentifiers,
+  loadWorkspaceSpecFallback,
+  parseSpecificationSections,
+} from './spec-omission-grounding.mjs';
