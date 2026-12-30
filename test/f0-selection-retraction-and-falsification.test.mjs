@@ -499,8 +499,11 @@ test('the public symbol audit skips a helper that was internal before the change
   }).unexportedPublicSymbols.map(({ symbol }) => symbol);
   assert.deepEqual(audit('Add `Parser.plan` using `PairHelper`. It throws `PlanError`.'), ['PlanError']);
   assert.deepEqual(audit('Publicly export `PairHelper`.'), ['PairHelper']);
+  assert.deepEqual(audit('Re-export `PairHelper` from the package root.'), ['PairHelper']);
   assert.deepEqual(audit('Export `PairHelper` from the package root.'), ['PairHelper']);
   assert.deepEqual(audit('Do not export `PairHelper` from the package root.'), []);
+  assert.deepEqual(audit('Do not publicly export `PairHelper` from the package root.'), []);
+  assert.deepEqual(audit('Do not re-export `PairHelper` from the package root.'), []);
 
   // Ordinary prose using bare `export` ("CSV export path") must not treat a local `const path` as a required package-root export.
   write('lib/parser.js', 'const path = "/tmp/report.csv";\nexport class PairHelper {}\nexport class Parser { plan() { return path; } }');

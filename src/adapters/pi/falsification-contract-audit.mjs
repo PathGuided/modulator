@@ -83,23 +83,22 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
       publicSymbols.add(sym);
     }
   }
-  // 2a. Explicitly phrased public re-exports / Rust `pub use`: `publicly export foo_bar`, `re-export Symbol`, `pub use ... Symbol`
-  // 2b. Bare `export` requires explicit symbol syntax (a declaration keyword `export function fooBar` or backticked ``Export `PairHelper` ``)
-  //     so ordinary prose such as "Add a CSV export path" never treats `path` as a required package-root export.
-  const explicitExportPatterns = [
-    /\b(?:public(?:ly)?\s+(?:re-?export\w*|export\w*|expos\w*)|re-?export\w*|pub\s+use)\s+(?:(?:async\s+)?(?:class|function|interface|type|enum|const|let)\s+)?`?([A-Za-z_][A-Za-z0-9_]{3,48})`?/gi,
-    /\bexport\s+(?:(?:(?:async\s+)?function|class|interface|type|enum|const|let)\s+`?([A-Za-z_][A-Za-z0-9_]{3,48})`?|`([A-Za-z_][A-Za-z0-9_]{3,48})`)/gi,
-  ];
-  for (const re of explicitExportPatterns) {
-    for (const m of combined.matchAll(re)) {
-      const sym = m[1] ?? m[2];
-      if (!sym) continue;
-      if (!BUILTIN_OR_GENERIC_SYMBOLS.has(sym) && !/^(?:from|crate|root|module|package|types|errors)$/i.test(sym)) {
-        const prefix = combined.slice(Math.max(0, m.index - 16), m.index);
-        if (/\b(?:not|never|don't)\s+$/i.test(prefix)) continue;
-        publicSymbols.add(sym);
-        requestedExports.add(sym);
-      }
+  // 2. Match qualified export phrases first so negation applies to the whole phrase.
+  // Bare `export` requires a declaration or a backticked symbol so wording like "CSV export path" is skipped.
+  const qualifiedExport = String.raw`(?:public(?:ly)?\s+(?:re-?export\w*|export\w*|expos\w*)|re-?export\w*|pub\s+use)`;
+  const declaration = String.raw`(?:(?:async\s+)?function|class|interface|type|enum|const|let)\s+`;
+  const symbol = '[A-Za-z_][A-Za-z0-9_]{3,48}';
+  const explicitExport = new RegExp(
+    `\\b(?:${qualifiedExport}\\s+(?:${declaration})?\`?(${symbol})\`?|export\\s+(?:${declaration}\`?(${symbol})\`?|\`(${symbol})\`))`,
+    'gi',
+  );
+  for (const m of combined.matchAll(explicitExport)) {
+    const sym = m[1] ?? m[2] ?? m[3];
+    if (!BUILTIN_OR_GENERIC_SYMBOLS.has(sym) && !/^(?:from|crate|root|module|package|types|errors)$/i.test(sym)) {
+      const prefix = combined.slice(Math.max(0, m.index - 16), m.index);
+      if (/\b(?:not|never|don't)\s+$/i.test(prefix)) continue;
+      publicSymbols.add(sym);
+      requestedExports.add(sym);
     }
   }
 
