@@ -2689,7 +2689,15 @@ export function createPiHookController({
 
     if (lateSpecRecallReason) {
       lateSpecRecall.markFinishHoldDelivered();
-      return { accepted: false, refused: true, hold: 'spec_recall', reason: lateSpecRecallReason, decision, outcomes };
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'spec_recall',
+        reason: lateSpecRecallReason,
+        ruleIds: ['late-spec-recall'],
+        decision,
+        outcomes,
+      };
     }
 
     if (contradictoryEvidenceReason) {
