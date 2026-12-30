@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-pairwise-gaps",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Language-agnostic pairwise feature co-occurrence matrix and interaction-test gap seeding",
+  "mechanism": "Deterministically scan the workspace test suite against active feature/option tokens ($0 LLM, zero V8/Node hooks) to build the pairwise co-occurrence matrix. Hold once at finish when individually tested features have never been exercised together (tests(A) != 0, tests(B) != 0, tests(A) intersect tests(B) == 0), naming the exact untested pairs so the agent adds interaction tests and fixes uncovered interaction bugs.",
+  "hypothesis": "Surfacing exact untested feature pairs from a $0 co-occurrence matrix catches Conan/Django-style interaction defects that stock builds and generic prose interaction reminders miss, without breaking orthogonal clean controls.",
+  "trigger": "At build finish, compute the pairwise test co-occurrence matrix over active feature tokens and hold once if untested pairs exist.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build loop with no interaction gap detection.",
+    "prose-interaction-reminder": "Finish-time generic prose reminder asking the builder to check feature interactions (without naming specific untested pairs).",
+    "cooccurrence-gap-hold": "$0 language-agnostic pairwise feature co-occurrence matrix holding once at finish with the exact untested (A x B) pairs."
+  },
+  "primary": [
+    "stock-build",
+    "cooccurrence-gap-hold"
+  ],
+  "tasks": [
+    "pigs-01",
+    "pigs-02",
+    "pigs-03",
+    "pigs-04",
+    "pigs-05",
+    "pigs-06",
+    "pigs-07",
+    "pigs-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261262,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, in-process Pi multi-turn sessions on pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, maxTurns=12, allow_fallbacks=false.",
+  "source": "8 10-file brownfield multi-feature interaction workspaces (6 Conan/Django-style interaction traps + 2 exhaustive-oracle clean controls), audited offline in check.mjs and calibrated via 4-task stock pilot <= 60%.",
+  "outcome": "Per episode: P if repository tests AND hidden pairwise interaction oracle pass; F on behavioral failure; C on timeout; I on transport error.",
+  "decision": "Advance per model when cooccurrence-gap-hold meets plan.criteria against stock-build and beats prose-interaction-reminder.",
+  "limits": "8 10-file brownfield workspaces (48 blinded live episodes across Muse Ember 1.1 and DeepSeek Flash)."
+}

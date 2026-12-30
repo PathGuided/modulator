@@ -1,0 +1,48 @@
+{
+  "planHash": "ee7c3d9ef267f8c8b9d14f163184555c5fd663f816bc3af5950f15d8df443369",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-cert-review",
+      "marks": "PFFPPFPP",
+      "usd": 0.006431,
+      "elapsedMs": 49279
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fanin-line-challenge",
+      "marks": "PPPPPPPP",
+      "usd": 0.002222,
+      "elapsedMs": 16059
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-cert-review",
+      "marks": "PFFFIIFI",
+      "usd": 0.070892,
+      "elapsedMs": 234580
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "fanin-line-challenge",
+      "marks": "PPPPPPPI",
+      "usd": 0.004952,
+      "elapsedMs": 14576
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock-cert-review=5/8 (hollow 3/6, clean FP 0/2, I=0, $0.00643), fanin-line-challenge=8/8 (hollow 6/6, clean FP 0/2, I=0, $0.00222).",
+      "next": "Graduate $0 omnibus fan-in triage + line-to-claim proof challenge into formatCertificationAuditBlock."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock-cert-review=1/8 (hollow 1/6, clean FP 1/2, I=3, $0.07089), fanin-line-challenge=7/8 (hollow 6/6, clean FP 0/2, I=1, $0.00495).",
+      "next": "Graduate $0 omnibus fan-in triage + line-to-claim proof challenge into formatCertificationAuditBlock."
+    }
+  },
+  "finding": "Blinded language-agnostic Certification Fan-In Semantic Challenge study (32 episodes, $0.08450): stock-cert-review=6/16 (hollow 4/12, clean FP 1/4), fanin-line-challenge=15/16 (hollow 12/12, clean FP 0/4).",
+  "next": "Evaluate omnibus fan-in triage on full-size 12+ requirement build certifications."
+}
