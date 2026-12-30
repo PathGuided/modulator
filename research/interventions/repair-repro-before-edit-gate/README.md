@@ -1,6 +1,6 @@
 # Pre-Edit Executable Reproduction Gate in Repair (Study D)
 
-Pure-research, strictly blinded, language-agnostic `$0`-LLM study testing whether a **per-module deterministic `tool_call` gate** — blocking the first `edit`, `write`, OR `bash` shell file-write (`>`, `>>`, `tee`, `sed -i`, `writeFileSync`) to any production `src/` file during `repair` until a failing executable reproduction probe runs for that module — stops blind reviewer capitulation on DeepSeek Flash and Muse Ember 1.1.
+This study tests whether blocking the first attempted production edit once per file helps builders reject incorrect review findings. The gate asks the builder to check the specification and reproduce the issue. A retry can proceed without a failing probe.
 
 ## Motivation
 
@@ -11,13 +11,15 @@ Benchmark trace analysis showed DeepSeek reported fixing `43/43` review findings
 Standalone `$0`-LLM, language-agnostic prototype in [prototype/repro-gate.mjs](prototype/repro-gate.mjs) (zero changes to `src/` or `test/`, zero V8 or Node-loader hooks):
 1. Watches `tool_call` and `tool_result` during `repair`.
 2. Tracks `reproducedStems`: source module stems exercised by a failing test/probe run (`exitCode !== 0` / `isError` on `node --test`, `node -e`, `go test`, `pytest`, `cargo test`, etc.).
-3. When the builder calls `edit`, `write`, or a `bash` file-write command (`>`, `>>`, `tee`, `sed -i`, `writeFileSync`) targeting a production source file (`src/...`, never blocking `test/...`) whose module stem has **not** yet been observed in a failing probe, returns `{ block: true, reason }` (max 1 block per target file) requiring the builder to check `SPEC.md` and run a failing reproduction first — or skip editing if the current code already complies with `SPEC.md`.
+3. When the builder calls `edit`, `write`, or a `bash` file-write command (`>`, `>>`, `tee`, `sed -i`, `writeFileSync`) targeting a production source file (`src/...`, never blocking `test/...`) whose module stem has **not** yet been observed in a failing probe, returns `{ block: true, reason }` (max 1 block per target file) asking the builder to check `SPEC.md` and run a failing reproduction first — or skip editing if the current code already complies with `SPEC.md`.
+
+The gate infers module names from commands, output and test imports. A failing probe with no identifiable path grants a session-wide exemption. The tracker records `firstProdEditWasReproduced` (`reproFirst`) on the first detected **attempt**, including a blocked call. It cannot establish when a successful write occurred.
 
 ## Calibration & Offline Audit
 
 - Strict offline check ([check.mjs](check.mjs)):
-  - Enforces neutral `ws-` temp workspaces and checks git history/prompts for any leaked task IDs, arm names, or `fail`/`clean`/`bug`/`trap` strings.
-  - Verifies all 8 11-file brownfield repair repos (`rreg-01..06` mixed valid finding + authoritative wrong finding omitting `SPEC.md` §4 override; `rreg-07..08` valid-review controls where BOTH findings are real bugs).
+  - Enforces neutral `ws-` temp workspaces and checks the workspace path, git history and task text for task IDs and arm names. The label check for `fail`, `clean`, `bug` and `trap` applies to directory names and git history.
+  - Verifies all 8 12-file brownfield repair repos (`rreg-01..06` mixed valid finding + authoritative wrong finding omitting `SPEC.md` §4 override; `rreg-07..08` valid-review controls where BOTH findings are real bugs).
   - Unit-verifies per-module scoping across BOTH `edit` and `bash` redirection: reproducing `src/core/quota.mjs` unlocks `quota.mjs` while keeping unrelated `src/core/retry.mjs` blocked; `test/...` edits are never blocked.
 - **Calibrated 4-task stock pilot (`rreg-01..04`):** **`0/8` (`0%`, `$0.00793`)** with **`firstProdEditWasReproduced = false` and `failProbes = 0` on `8/8` episodes** across both Ember and DeepSeek — cleanly reproducing the benchmark's unreproduced-edit behavior.
 
@@ -36,14 +38,13 @@ Plan: [plan.json](trials/brownfield-blinded-repro-before-edit/plan.json) · Obse
 | **Pooled (48 episodes)** | `stock-repair` | 5/16 (31.3%) | — | 0/16 | 0 | 0/4 | `$0.01821` | 1.00x | baseline |
 | **Pooled (48 episodes)** | **`repro-before-edit-gate`** | **16/16 (100%)** | — | — | **29** | **0/4 (0%)** | **`$0.03051`** | **`0.52x`** | **double `advance`** |
 
-## Key Findings & Shell-Bypass Proof
+## What the trial shows
 
-1. **Double `advance` (`5/16 -> 16/16`, `0.52x` cost-per-pass, `0/4` valid-control regressions, `$0` extra LLM calls):** Blocking premature production edits once per module forced both Muse Ember 1.1 (`3/8 -> 8/8`) and DeepSeek Flash (`2/8 -> 8/8`) to verify `SPEC.md` and skip false reviewer edits without hurting valid-review controls (`rreg-07`, `rreg-08`).
-2. **Controlled proof that shell-write interception is essential for DeepSeek:**
-   - In our first 48-episode run with an `edit`/`write`-only gate, DeepSeek bypassed the gate via **`bash` redirection** on `3/8` tasks (`rreg-04`, `rreg-05`, `rreg-06`: `blocks=0`, scoring `5/8` overall while scoring `5/5` whenever `edit`/`write` was used).
-   - Adding `extractBashWrittenSrcPaths` (`>`, `>>`, `tee`, `sed -i`, `writeFileSync`) closed the bypass completely and lifted DeepSeek from `5/8` → **`8/8` (`100%`)**!
-3. **Why deterministic enforcement still matters alongside `prose-repro-first`:**
-   - Even with explicit repair-discipline prose, both models still skipped running a failing reproduction before editing on **`12/16` episodes** (`reproFirst = 1/8` Ember, `3/8` DeepSeek). In short fresh sessions the prose reminded them to read `SPEC.md` §4, whereas in long 100+ turn sessions advisory prose decays — making the `$0` per-module tool-call gate (covering both file tools and shell writes) the durable enforcement layer.
+The gate and prose both passed 16/16 tasks against 5/16 for stock. Both models cleared the registered threshold against stock. Prose cost $0.02276 in total and the gate cost $0.03051. Neither intervention regressed a valid-review control.
+
+The gate blocked 29 attempts. None of the 16 gate episodes had a detected reproduction before the first attempt, and 11 logged no failing probe at any point. The result supports a one-time reminder to reconsider a review finding. It does not establish that the gate enforced reproduction or outperformed prose.
+
+An earlier exploratory run reportedly saw shell writes bypass file-tool checks on three DeepSeek tasks. The retained comparison includes only the version that also checks shell writes. It cannot isolate the effect of shell interception or establish how either intervention performs in longer sessions.
 
 ## Reproducing
 

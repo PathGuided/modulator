@@ -18,7 +18,7 @@ Standalone `$0`-LLM, language-agnostic prototype in [prototype/path-radar.mjs](p
 ## Calibration & Offline Audit
 
 - Strict offline check ([check.mjs](check.mjs)):
-  - Enforces neutral `ws-` temp workspaces and checks git history/prompts for any leaked task IDs, arm names, or `fail`/`clean`/`bug`/`trap` strings.
+  - Enforces neutral `ws-` temp workspaces and checks the workspace path, git history and task text for task IDs and arm names. The label check for `fail`, `clean`, `bug` and `trap` applies to directory names and git history.
   - Verifies all 8 15-file 5-package repos (`src/cmd/`, `src/deps/`, `src/cache/`, `src/runtime/`, `src/util/`): `dpvr-01..06` have a matching faulty sibling helper inside `src/deps/<service>.mjs` (without spoiling `src/deps/` in `SPEC.md`), while `dpvr-07..08` are single-package clean controls where `src/deps/` is already compliant.
   - Confirms `$0` `createDiscoveredPathRadar` catches `6/6` unverified `src/deps` sibling traps when only `node --test test/cmd.test.mjs` is run.
 - **Calibrated 4-task stock pilot (`dpvr-01..04`):** **`2/8` (`25%`, `$0.01562`)** — `0/4` on `meta/muse-ember-1.1`, `2/4` on `deepseek/deepseek-flash`, with **`fullSuiteRuns = 0` on `8/8` episodes**.
@@ -30,21 +30,22 @@ Plan: [plan.json](trials/brownfield-blinded-discovered-path-radar/plan.json) · 
 | Model | Arm | Pass | Marks (`dpvr-01..08`) | Holds | Unverified Siblings Left | Clean Control Regressions | Spend | $/Pass vs Stock | Verdict |
 |---|---|---:|---|---:|---:|---:|---:|---:|---|
 | `meta/muse-ember-1.1` | `stock-build` | 2/8 | `FFFFFFPP` | 0 | 7 | 0/2 | `$0.01085` | 1.00x | baseline |
-| `meta/muse-ember-1.1` | `prose-broad-verification` | 6/8 | `PPCPPCPP` | 8 | 4 | 0/2 | `$0.01608` | 0.49x | 2 caps (`C`) |
-| `meta/muse-ember-1.1` | **`path-radar-hold`** | **7/8** | **`PPFPPPPP`** | **6** | **2** | **0/2** | **`$0.01572`** | **`0.41x`** | **`advance`** |
+| `meta/muse-ember-1.1` | `prose-broad-verification` | 2/8 | `CCCCCCPP` | 8 | 4 | 0/2 | `$0.01608` | 1.48x | 6 caps (`C`) |
+| `meta/muse-ember-1.1` | **`path-radar-hold`** | **3/8** | **`CPFCCCPP`** | **6** | **2** | **0/2** | **`$0.01572`** | **`0.97x`** | **`hold`** (4 caps) |
 | `deepseek/deepseek-flash` | `stock-build` | 3/8 | `FFFPFFPP` | 0 | 3 | 0/2 | `$0.01541` | 1.00x | baseline |
 | `deepseek/deepseek-flash` | `prose-broad-verification` | 8/8 | `PPPPPPPP` | 8 | 0 | 0/2 | `$0.02676` | 0.65x | — |
 | `deepseek/deepseek-flash` | **`path-radar-hold`** | **8/8** | **`PPPPPPPP`** | **8** | **0** | **0/2** | **`$0.02367`** | **`0.58x`** | **`advance`** |
 | **Pooled (48 episodes)** | `stock-build` | 5/16 (31.3%) | — | 0 | 10 | 0/4 | `$0.02626` | 1.00x | baseline |
-| **Pooled (48 episodes)** | `prose-broad-verification` | 14/16 (87.5%) | — | 16 | 4 | 0/4 | `$0.04284` | 0.58x | 2 caps (`C`) |
-| **Pooled (48 episodes)** | **`path-radar-hold`** | **15/16 (93.8%)** | — | **14** | **2** | **0/4 (0%)** | **`$0.03940`** | **`0.48x`** | **double `advance`** |
+| **Pooled (48 episodes)** | `prose-broad-verification` | 10/16 (62.5%) | — | 16 | 4 | 0/4 | `$0.04284` | 0.82x | 6 caps (`C`) |
+| **Pooled (48 episodes)** | **`path-radar-hold`** | **11/16 (68.8%)** | — | **14** | **2** | **0/4 (0%)** | **`$0.03940`** | **`0.68x`** | 4 caps |
 
-## Key Findings
+## Scoring and findings
 
-1. **Double `advance` beating both stock AND generic prose on accuracy AND cost (`15/16` at `$0.03940` vs prose `14/16` at `$0.04284` vs stock `5/16` at `$0.02626`):**
-   - Naming the exact unverified sibling file (`src/deps/graph.mjs`) and unrun test (`test/deps.test.mjs`) saved both models from blind whole-repo exploration — preventing the 2 turn-cap timeouts (`C`) that hit Ember under generic prose (`dpvr-03`, `dpvr-06`) and cutting DeepSeek spend `-12%` below prose while hitting `8/8`.
-2. **Acts during initial `build` (high leverage):** Directly addresses the `80–85%` unrecovered initial-failure gap by catching overlooked sibling implementations *before* handing off to review.
-3. **Zero regressions on single-package clean controls (`0/4`):** When `src/deps/` already complied (`dpvr-07`, `dpvr-08`), both models confirmed compliance cleanly without breaking working code.
+The plan counts a turn cap or timeout as `C`. The original runner graded partial workspaces first. Ten Ember sessions aborted at the start of turn 15. Four prose and four radar workspaces already passed their checks and were recorded as `P`. The analyzer preserves the raw observations and counts all ten cutoffs in the scorecard. Each arm retains its full spend.
+
+- **Ember holds.** Radar passed 3/8 against 2/8 for stock. Only `dpvr-02` improved, below the required two gains. Radar had four cutoffs and prose had six.
+- **DeepSeek advances.** Radar passed 8/8 against 3/8 for stock. Prose also passed 8/8. Radar cost about 12% less than prose.
+- Across both models, radar passed 11/16 at 0.68 times stock cost per pass. All four single-package controls passed.
 
 ## Reproducing
 

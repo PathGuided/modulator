@@ -14,6 +14,7 @@ import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../.
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { createDiscoveredPathRadar } from './prototype/path-radar.mjs';
 import { TASKS } from './tasks.mjs';
+import { sessionMark } from './scoring.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-discovered-path-radar');
@@ -118,18 +119,13 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const grade = gradeDir(task, dir);
     const gaps = radar.computeUnverifiedGaps();
 
-    let mark = grade.ok ? 'P' : 'F';
-    if (res.error && !grade.ok) {
-      mark = /abort|timeout/i.test(String(res.error)) ? 'C' : 'I';
-    }
-
     return {
       model: job.model,
       repeat: job.repeat,
       task: job.task,
       category: task.category,
       arm: job.arm,
-      mark,
+      mark: sessionMark({ turns, error: res.error, aborted: abort.signal.aborted, stage: grade.stage }),
       stage: grade.stage,
       usd: Number(usd.toFixed(6)),
       elapsedMs: Date.now() - startMs,
@@ -137,6 +133,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       holds,
       unverifiedSiblingsAtEnd: gaps.unverifiedSiblings.length,
       fullSuiteRuns: gaps.fullSuiteRuns,
+      aborted: abort.signal.aborted,
       error: res.error ?? null,
     };
   } finally {

@@ -12,14 +12,14 @@
     {
       "model": "meta/muse-ember-1.1",
       "arm": "prose-broad-verification",
-      "marks": "PPCPPCPP",
+      "marks": "CCCCCCPP",
       "usd": 0.016076,
       "elapsedMs": 148611
     },
     {
       "model": "meta/muse-ember-1.1",
       "arm": "path-radar-hold",
-      "marks": "PPFPPPPP",
+      "marks": "CPFCCCPP",
       "usd": 0.015723,
       "elapsedMs": 148631
     },
@@ -47,16 +47,16 @@
   ],
   "byModel": {
     "meta/muse-ember-1.1": {
-      "decision": "advance",
-      "finding": "meta/muse-ember-1.1: stock=2/8 (unvSib=7, $0.01085), prose-broad=6/8 (holds=8, $0.01608), path-radar=7/8 (holds=6, unvSib=2, ctrlReg=0, $0.01572).",
-      "next": "Graduate $0 discovered-path vs verified-scope radar into build-phase verification."
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=2/8 (unvSib=7, $0.01085), prose-broad=2/8 (holds=8, cutoffs=6, $0.01608), path-radar=3/8 (holds=6, cutoffs=4, unvSib=2, ctrlReg=0, $0.01572).",
+      "next": "Inspect turn cutoffs and repeat the comparison within the same budget."
     },
     "deepseek/deepseek-flash": {
       "decision": "advance",
-      "finding": "deepseek/deepseek-flash: stock=3/8 (unvSib=3, $0.01541), prose-broad=8/8 (holds=8, $0.02676), path-radar=8/8 (holds=8, unvSib=0, ctrlReg=0, $0.02367).",
+      "finding": "deepseek/deepseek-flash: stock=3/8 (unvSib=3, $0.01541), prose-broad=8/8 (holds=8, cutoffs=0, $0.02676), path-radar=8/8 (holds=8, cutoffs=0, unvSib=0, ctrlReg=0, $0.02367).",
       "next": "Graduate $0 discovered-path vs verified-scope radar into build-phase verification."
     }
   },
-  "finding": "Blinded language-agnostic Discovered-Path Verification Radar study (48 episodes, $0.10849): stock-build=5/16, prose-broad-verification=14/16, path-radar-hold=15/16.",
+  "finding": "Blinded language-agnostic Discovered-Path Verification Radar study (48 episodes, $0.10849): stock-build=5/16, prose-broad-verification=10/16, path-radar-hold=11/16.",
   "next": "Combine $0 discovered-path verification radar with repetitive narrow-selector steering during build."
 }

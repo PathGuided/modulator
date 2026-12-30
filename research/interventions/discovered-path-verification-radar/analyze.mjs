@@ -4,13 +4,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, summarize } from '../../trials/registry.mjs';
+import { sessionMark } from './scoring.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-discovered-path-radar');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
-const observations = obsFile.observations;
+// Preserve the recorded workspace grades and score session outcomes separately.
+const observations = obsFile.observations.map(row => ({ ...row, mark: sessionMark(row) }));
 const scores = [];
 const byModel = {};
 
@@ -30,6 +32,7 @@ for (const model of plan.models) {
       pass: rows.filter((r) => r.mark === 'P').length,
       total: rows.length,
       usd,
+      cutoffs: rows.filter((r) => r.mark === 'C').length,
       holds: rows.reduce((s, r) => s + (r.holds || 0), 0),
       unverifiedSiblings: rows.reduce((s, r) => s + (r.unverifiedSiblingsAtEnd || 0), 0),
       controlRegressions: rows.filter((r) => r.category === 'single_package_control' && r.mark !== 'P').length,
@@ -46,7 +49,7 @@ for (const model of plan.models) {
   for (let i = 0; i < plan.tasks.length; i += 1) {
     const b = base.rows[i].mark === 'P';
     const t = treat.rows[i].mark === 'P';
-    if (!b && t) gains += 1;
+    if (base.rows[i].mark === 'F' && t) gains += 1;
     if (b && !t) losses += 1;
   }
   const baseCpp = base.pass > 0 ? base.usd / base.pass : Infinity;
@@ -62,10 +65,10 @@ for (const model of plan.models) {
 
   byModel[model] = {
     decision: advance ? 'advance' : 'hold',
-    finding: `${model}: stock=${base.pass}/8 (unvSib=${base.unverifiedSiblings}, $${base.usd.toFixed(5)}), prose-broad=${prose.pass}/8 (holds=${prose.holds}, $${prose.usd.toFixed(5)}), path-radar=${treat.pass}/8 (holds=${treat.holds}, unvSib=${treat.unverifiedSiblings}, ctrlReg=${treat.controlRegressions}, $${treat.usd.toFixed(5)}).`,
+    finding: `${model}: stock=${base.pass}/8 (unvSib=${base.unverifiedSiblings}, $${base.usd.toFixed(5)}), prose-broad=${prose.pass}/8 (holds=${prose.holds}, cutoffs=${prose.cutoffs}, $${prose.usd.toFixed(5)}), path-radar=${treat.pass}/8 (holds=${treat.holds}, cutoffs=${treat.cutoffs}, unvSib=${treat.unverifiedSiblings}, ctrlReg=${treat.controlRegressions}, $${treat.usd.toFixed(5)}).`,
     next: advance
       ? 'Graduate $0 discovered-path vs verified-scope radar into build-phase verification.'
-      : 'Tighten sibling-symbol matching and test on larger Go/Python multi-package repos.',
+      : 'Inspect turn cutoffs and repeat the comparison within the same budget.',
   };
 }
 

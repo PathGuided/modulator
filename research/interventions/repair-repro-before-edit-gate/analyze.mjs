@@ -4,13 +4,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, summarize } from '../../trials/registry.mjs';
+import { sessionMark } from './scoring.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-repro-before-edit');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
-const observations = obsFile.observations;
+// Preserve the recorded workspace grades and score session outcomes separately.
+const observations = obsFile.observations.map(row => ({ ...row, mark: sessionMark(row) }));
 const scores = [];
 const byModel = {};
 
@@ -47,7 +49,7 @@ for (const model of plan.models) {
   for (let i = 0; i < plan.tasks.length; i += 1) {
     const b = base.rows[i].mark === 'P';
     const t = treat.rows[i].mark === 'P';
-    if (!b && t) gains += 1;
+    if (base.rows[i].mark === 'F' && t) gains += 1;
     if (b && !t) losses += 1;
   }
   const baseCpp = base.pass > 0 ? base.usd / base.pass : Infinity;

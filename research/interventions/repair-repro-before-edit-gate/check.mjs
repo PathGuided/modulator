@@ -19,6 +19,7 @@ import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { applyPatchToDir, materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { createReproBeforeEditGate } from './prototype/repro-gate.mjs';
 import { ARMS, TASKS } from './tasks.mjs';
+import { sessionMark } from './scoring.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-repro-before-edit');
@@ -102,6 +103,12 @@ for (const task of TASKS) {
   }
 }
 
+// A passing workspace alone cannot override a turn cap, timeout or transport error.
+assert.equal(sessionMark({ stage: 'pass', turns: 14 }), 'P');
+assert.equal(sessionMark({ stage: 'pass', turns: 15, error: 'aborted' }), 'C');
+assert.equal(sessionMark({ stage: 'pass', turns: 8, aborted: true }), 'C');
+assert.equal(sessionMark({ stage: 'pass', error: 'transport error' }), 'I');
+
 const planPath = join(trialDir, 'plan.json');
 if (existsSync(planPath)) {
   const plan = JSON.parse(readFileSync(planPath, 'utf8'));
@@ -111,9 +118,15 @@ if (existsSync(planPath)) {
     const res = JSON.parse(readFileSync(resPath, 'utf8'));
     assert.equal(res.planHash, digest(plan));
     summarize(plan, res);
+    const { observations } = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
+    for (const { model, arm, marks } of res.scores) {
+      const rows = observations.filter(row => row.model === model && row.arm === arm);
+      const expected = plan.tasks.map(task => sessionMark(rows.find(row => row.task === task))).join('');
+      assert.equal(marks, expected, `${model} / ${arm}: scorecard must count interrupted sessions`);
+    }
   }
 }
 
 console.log(
-  'repair-repro-before-edit-gate check.mjs OK: 8 11-file brownfield repair repos audited (language-agnostic, strict ws- blinding, per-module repro gate unit-verified, 2/2 valid-review controls oracle-verified).',
+  'repair-repro-before-edit-gate check.mjs OK: 8 12-file brownfield repair repos audited (language-agnostic, strict ws- blinding, per-module repro gate unit-verified, 2/2 valid-review controls oracle-verified).',
 );
