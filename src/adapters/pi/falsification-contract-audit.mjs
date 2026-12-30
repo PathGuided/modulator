@@ -164,7 +164,7 @@ export function formatF0FalsificationDesignGuidance({ specText = '', matrixRows 
   return parts.join('\n');
 }
 
-function checkRustCrateRootExport(files, relSourcePath, symbol, obligations = null) {
+function checkRustCrateRootExport(files, relSourcePath, { symbol, isPublic }, obligations = null) {
   // Match `crates/<crate>/src/<subpath>.rs` or `src/<subpath>.rs`
   const norm = relSourcePath.replaceAll('\\', '/');
   let crateSrcDir = null;
@@ -232,9 +232,11 @@ function checkRustCrateRootExport(files, relSourcePath, symbol, obligations = nu
     subStem !== 'mod' &&
     new RegExp(`\\bpub\\s+(?!\\(crate\\)|\\(super\\))mod\\s+${escapedStem}\\s*;`).test(libText);
   if (
+    isPublic &&
     hasPublicSubmoduleDecl &&
+    !requestedAtRoot &&
     !explicitlyAtThisCrateRoot &&
-    (qualifiedUnderSubmodule || (!requestedAtRoot && pubMods.has(subStem.toLowerCase())) || !requestedAtRoot)
+    (qualifiedUnderSubmodule || pubMods.has(subStem.toLowerCase()))
   ) {
     return { exportedAtRoot: true, rootFile: libRel };
   }
@@ -318,9 +320,10 @@ function checkPythonInitExport(files, relSourcePath, symbol) {
   return { exportedAtRoot: false, rootFile: initRel };
 }
 
-function checkRootExport(files, path, { symbol, typeOnly }, obligations = null) {
+function checkRootExport(files, path, definition, obligations = null) {
+  const { symbol, typeOnly } = definition;
   const ext = extname(path).toLowerCase();
-  if (ext === '.rs') return checkRustCrateRootExport(files, path, symbol, obligations);
+  if (ext === '.rs') return checkRustCrateRootExport(files, path, definition, obligations);
   if (ext === '.py') return checkPythonInitExport(files, path, symbol);
   return checkJsTsBarrelExport(files, path, symbol, typeOnly);
 }
@@ -344,15 +347,18 @@ function extractDefinedSymbolsInSource(relPath, sourceText, targetPublicSymbols)
     const esc = sym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     let isDefined = false;
     let typeOnly = false;
+    let isPublic = false;
     if (ext === '.rs') {
-      isDefined = new RegExp(`\\b(?:pub(?:\\([^)]+\\))?\\s+)?(?:struct|enum|type|trait|fn|const)\\s+${esc}\\b`).test(sourceText);
+      const declaration = `\\b(?:struct|enum|type|trait|fn|const)\\s+${esc}\\b`;
+      isDefined = new RegExp(declaration).test(sourceText);
+      isPublic = isDefined && new RegExp(`\\bpub\\s+${declaration}`).test(sourceText);
     } else if (ext === '.py') {
       isDefined = new RegExp(`^[ \\t]*(?:class|(?:async\\s+)?def)\\s+${esc}\\b`, 'm').test(sourceText);
     } else if (/\.[cm]?[jt]sx?$/.test(ext)) {
       isDefined = new RegExp(`\\b(?:class|function|const|let|enum)\\s+${esc}\\b`).test(sourceText);
       typeOnly = !isDefined && new RegExp(`\\b(?:type|interface)\\s+${esc}\\b`).test(sourceText);
     }
-    if (isDefined || typeOnly) found.push({ symbol: sym, typeOnly });
+    if (isDefined || typeOnly) found.push({ symbol: sym, typeOnly, isPublic });
   }
   return found;
 }

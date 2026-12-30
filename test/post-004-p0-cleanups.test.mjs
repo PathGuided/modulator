@@ -445,3 +445,79 @@ test('Ember TypeScript T310-311 & Jackson 004 replay: post-review missing dispos
   assert.equal(lastFinish.stopped, true);
   assert.deepEqual(lastFinish.open_findings, [1, 2, 3]);
 });
+
+// node --test --test-name-pattern='probe evidence|crate root obligations|arrow parameter|self calls' test/post-004-p0-cleanups.test.mjs
+test('probe evidence preserves literal arguments and requires an observed rerun of the failing invocation', () => {
+  const tracker = createWorkbenchSoftFailureTracker();
+  const run = (command, outputText = '') => {
+    tracker.observeCommandResult({ command, outputText, exitCode: 0 });
+    return tracker.evaluate().unresolvedProbes.length;
+  };
+  const strict = 'python probe.py --pattern "a  b"';
+  const other = 'python probe.py --pattern "a b"';
+  assert.equal(run(strict, 'FAIL strict case'), 1);
+  assert.equal(run(other, 'PASS'), 1);
+  assert.equal(run(`true || ${strict}`), 1);
+  assert.equal(run(`${strict} > /dev/null`), 1);
+  assert.equal(run(`${strict} | grep PASS`, 'PASS other'), 1);
+  assert.equal(run(`${strict} 2>&1 | tail -80`, 'PASS'), 0);
+
+  const both = `${strict}; ${other}`;
+  assert.equal(run(both, 'FAIL strict case\nPASS other'), 1);
+  assert.equal(run(other, 'PASS'), 1);
+  assert.equal(run(both, 'PASS both'), 0);
+});
+
+test('crate root obligations and private types remain visible in a public Rust module', t => {
+  const { cwd, write } = makeGitRepo(t, { 'crates/api/src/lib.rs': 'pub mod policy;\n' });
+  const file = 'crates/api/src/policy.rs';
+  write(file, [
+    'pub struct PolicyConfig;',
+    'pub(crate) struct PolicyRule;',
+    'struct PolicyError;',
+    'pub enum PolicyMode { Strict }',
+  ].join('\n'));
+  const audit = () => analyzeFalsificationAndPublicContracts({
+    cwd,
+    specText: [
+      'Add a public `policy` module with `PolicyConfig`, `PolicyRule` and `PolicyError`.',
+      'Define `api::policy::PolicyMode`. Publicly re-export `PolicyMode` from the crate root.',
+    ].join('\n'),
+    editedPaths: [file],
+  }).unexportedPublicSymbols.map(item => item.symbol).sort();
+  assert.deepEqual(audit(), ['PolicyError', 'PolicyMode', 'PolicyRule']);
+  write('crates/api/src/lib.rs', 'pub mod policy;\npub use policy::PolicyMode;\n');
+  assert.deepEqual(audit(), ['PolicyError', 'PolicyRule']);
+});
+
+test('arrow parameter scope covers next-line expressions and ignores punctuation in comments', () => {
+  const source = [
+    'const append = (values) =>',
+    '  values.push(1);',
+    'const copy = (items) => {',
+    "  // don't mutate items",
+    '  return items.slice();',
+    '};',
+    'function help() {',
+    '  const items = [];',
+    '  items.push(1);',
+    '}',
+  ].join('\n');
+  const hazards = detectCallerFrameMutationHazards('src/help.js', source);
+  assert.deepEqual(hazards.map(h => [h.target, h.mutationLine]), [['values', 2]]);
+});
+
+test('post-read transformations ignore self calls and retain external reads', () => {
+  const scan = (reader, transform) => detectMigratedRawAccessors({
+    diffText: ['first', 'second'].map(file => [
+      `+++ b/${file}.py`,
+      '@@ -1,2 +1,3 @@',
+      ' def render(self):',
+      `     items = ${reader}.raw_items()`,
+      `+    items = ${transform}(items)`,
+    ].join('\n')).join('\n'),
+  }).map(m => m.rawAccessor);
+  assert.deepEqual(scan('self', 'filter_shadowed_items'), []);
+  assert.deepEqual(scan('store', 'self.filter_shadowed_items'), []);
+  assert.deepEqual(scan('store', 'filter_shadowed_items'), ['raw_items']);
+});

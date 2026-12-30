@@ -188,8 +188,9 @@ function consumerScopes(source) {
 
 function transformCalls(source, extraKnownHelpers = null) {
   const calls = [];
-  for (const match of String(source ?? '').matchAll(/(?:(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(([^)]*)\)/g)) {
-    const [, fn, args] = match;
+  for (const match of String(source ?? '').matchAll(/(?:([A-Za-z_$][\w$]*)?\s*(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(([^)]*)\)/g)) {
+    const [, receiver, fn, args] = match;
+    if (receiver && SELF_RECEIVER_RE.test(receiver)) continue;
     if (CALL_KEYWORDS.has(fn) || IGNORE_ACCESSORS.has(fn)) continue;
     if (!POST_READ_TRANSFORM_CALL_RE.test(fn) && !extraKnownHelpers?.has(fn)) continue;
     const argVars = [...args.matchAll(/\b([a-z_][A-Za-z0-9_]*)\b/g)]
@@ -209,7 +210,9 @@ function rawAccessorsFeedingTransform(source, argVars) {
         `|\\b(?:Copy|assign|extend|update)\\s*\\(\\s*${name}\\s*,\\s*[^)\\n]*?(?:\\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\\s*\\()`,
       'g',
     );
-    for (const [, assigned, copied] of String(source ?? '').matchAll(input)) {
+    for (const [read, assigned, copied] of String(source ?? '').matchAll(input)) {
+      const receiver = /\b([A-Za-z_$][\w$]*)\s*(?:\.|->)\w+\s*\($/.exec(read)?.[1];
+      if (receiver && SELF_RECEIVER_RE.test(receiver)) continue;
       accessors.add(assigned || copied);
     }
   }

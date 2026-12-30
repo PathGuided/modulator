@@ -11,7 +11,7 @@
 
 import { createHash } from 'node:crypto';
 import { basename, posix, resolve } from 'node:path';
-import { shellCommandTexts } from '../../shell-command.mjs';
+import { shellCommandTexts, splitShellCommand } from '../../shell-command.mjs';
 
 const MAX_TRACKED_SOFT_PROBES = 32;
 
@@ -69,8 +69,8 @@ function normalizeProbeSegmentForKey(segmentText) {
   const trimmed = String(segmentText ?? '').trim();
   const nl = trimmed.indexOf('\n');
   const header = (nl === -1 ? trimmed : trimmed.slice(0, nl))
-    .replace(/\s+(?:[12]>&[12]|[12]?>\s*\/dev\/null)\s*$/g, '')
-    .replace(/[ \t]+/g, ' ')
+    // Keep literal argument whitespace and output-discarding redirects distinct.
+    .replace(/\s+[12]>&[12]\s*$/, '')
     .trim();
   const body = nl === -1 ? '' : trimmed.slice(nl);
   return `${header}${body}`;
@@ -147,9 +147,9 @@ export function identifyScratchProbeCommands(command, workbenchDir = null) {
   }
   if (classified.length === 0) return [];
 
-  const nonPatchers = classified.filter((c) => !c.isPureFilePatcher);
-  const chosen = nonPatchers.length > 0 ? nonPatchers : [];
-  return chosen.map(({ key, label, isWorkbenchFile }) => ({ key, label, isWorkbenchFile }));
+  return classified
+    .filter(c => !c.isPureFilePatcher)
+    .map(({ key, label, isWorkbenchFile }) => ({ key, label, isWorkbenchFile }));
 }
 
 /**
@@ -157,8 +157,17 @@ export function identifyScratchProbeCommands(command, workbenchDir = null) {
  * Returns `{ key, label, isWorkbenchFile }` or `null`.
  */
 export function identifyScratchProbeCommand(command, workbenchDir = null) {
-  const hits = identifyScratchProbeCommands(command, workbenchDir);
-  return hits.length > 0 ? hits.at(-1) : null;
+  const targets = identifyScratchProbeCommands(command, workbenchDir);
+  if (targets.length < 2) return targets[0] ?? null;
+
+  // Combined output cannot identify the failing invocation. Require a clean
+  // rerun of the same sequence before releasing a multi-probe failure.
+  const sequence = targets.map(t => t.key).join('\n');
+  return {
+    key: `compound:${createHash('sha256').update(sequence).digest('hex')}`,
+    label: `${targets.length} scratch probes`,
+    isWorkbenchFile: false,
+  };
 }
 
 export function createWorkbenchSoftFailureTracker() {
@@ -178,8 +187,8 @@ export function createWorkbenchSoftFailureTracker() {
     workbenchDir = null,
     turn = 0,
   } = {}) {
-    const targets = identifyScratchProbeCommands(command, workbenchDir);
-    if (targets.length === 0) return null;
+    const target = identifyScratchProbeCommand(command, workbenchDir);
+    if (!target) return null;
 
     // A non-zero exit is already tracked by normal error/test-failure channels;
     // a clean exit (0) either records soft-failure output or clears an earlier soft-failure on that probe.
@@ -189,11 +198,15 @@ export function createWorkbenchSoftFailureTracker() {
 
     const failureLines = extractProbeSoftFailureLines(outputText);
     if (failureLines.length === 0) {
-      for (const t of targets) unresolved.delete(t.key);
-      return { cleared: true, key: targets.at(-1).key, keys: targets.map((t) => t.key) };
+      // A successful shell can skip an OR branch or leave a background job running.
+      const parts = splitShellCommand(String(command))?.commands;
+      if (!parts || parts.some(({ operator }) => operator === '||' || operator === '&')) return null;
+      // Only the supported tail pipeline shares clean evidence with a plain run.
+      if (parts.some(({ operator }, i) => operator === '|' && !/^tail\b/.test(parts[i + 1]?.text))) return null;
+      unresolved.delete(target.key);
+      return { cleared: true, key: target.key };
     }
 
-    const target = targets.at(-1);
     if (!unresolved.has(target.key) && unresolved.size >= MAX_TRACKED_SOFT_PROBES) {
       unresolved.delete(unresolved.keys().next().value);
     }

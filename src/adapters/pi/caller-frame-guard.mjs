@@ -158,10 +158,16 @@ export function detectCallerFrameMutationHazards(filePath, content) {
     const startLine = raw.slice(0, fm.index).split(/\r?\n/).length - 1;
     const headerEnd = fm.index + fm[0].length;
     let endLine = lines.length - 1;
-    if (fm[0].endsWith('{')) {
+    // Block arrows and ordinary functions share the same comment-aware brace scan.
+    let bodyStart = headerEnd - 1;
+    if (fm[0].endsWith('=>')) {
+      bodyStart = headerEnd;
+      while (bodyStart < raw.length && /\s/.test(raw[bodyStart])) bodyStart += 1;
+    }
+    if (raw[bodyStart] === '{') {
       let depth = 1;
       let quote = null;
-      let pos = headerEnd;
+      let pos = bodyStart + 1;
       while (pos < raw.length && depth > 0) {
         const ch = raw[pos];
         if (quote) {
@@ -185,32 +191,8 @@ export function detectCallerFrameMutationHazards(filePath, content) {
       }
       endLine = raw.slice(0, pos).split(/\r?\n/).length - 1;
     } else {
-      // Arrow function: either `=> { ... }` on same/next line or concise expression body.
-      const rest = raw.slice(headerEnd);
-      const braceLead = /^\s*\{/.exec(rest);
-      if (braceLead) {
-        let depth = 1;
-        let quote = null;
-        let pos = headerEnd + braceLead[0].length;
-        while (pos < raw.length && depth > 0) {
-          const ch = raw[pos];
-          if (quote) {
-            if (ch === '\\') pos += 1;
-            else if (ch === quote) quote = null;
-          } else if (ch === '"' || ch === "'" || ch === '`') {
-            quote = ch;
-          } else if (ch === '{') {
-            depth += 1;
-          } else if (ch === '}') {
-            depth -= 1;
-          }
-          pos += 1;
-        }
-        endLine = raw.slice(0, pos).split(/\r?\n/).length - 1;
-      } else {
-        const nl = rest.indexOf('\n');
-        endLine = nl === -1 ? lines.length - 1 : raw.slice(0, headerEnd + nl).split(/\r?\n/).length - 1;
-      }
+      const nl = raw.indexOf('\n', bodyStart);
+      if (nl !== -1) endLine = raw.slice(0, nl).split(/\r?\n/).length - 1;
     }
     fnScopes.push({ startLine, endLine, paramNames: scopeParams });
   }
