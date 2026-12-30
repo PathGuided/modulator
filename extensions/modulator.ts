@@ -1111,12 +1111,23 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
 			const currentReviewAuditBlock = (reviewParams?: any) => {
 				const currentModelLabel = formatModelLabel(ctx.model);
-				const blocks: string[] = [];
+				const rawBlocks: string[] = [];
 				const activeAuditGuards: string[] = [];
 				const pushAudit = (guardId: string, blockText: string) => {
 					if (!blockText) return;
 					activeAuditGuards.push(guardId);
-					blocks.push(blockText);
+					rawBlocks.push(blockText);
+				};
+				const blocks = {
+					push(blockText: string) {
+						if (!blockText) return;
+						if (/^Contradictory\b/i.test(blockText)) activeAuditGuards.push("contradictory-evidence-ledger");
+						else if (/^Pre-review\b/i.test(blockText)) activeAuditGuards.push("pre-review-probe-ratchet");
+						else if (/^(?:Workbench|\[workbench-soft-failure)/i.test(blockText)) activeAuditGuards.push("workbench-soft-failure-guard");
+						else if (/^(?:Unread sibling|Sibling)/i.test(blockText)) activeAuditGuards.push("sibling-search-tracker");
+						rawBlocks.push(blockText);
+					},
+					join: (sep: string) => rawBlocks.join(sep),
 				};
 				const retractionAuditOn = isGuardEnabled("certification-retraction-audit", {
 					model: currentModelLabel,
@@ -1174,21 +1185,21 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						reconciledTestFiles: v2ReconciledBaselineTests,
 					});
 					const ceBlock = formatContradictoryEvidenceAuditBlock(ceSnapshot);
-					pushAudit("contradictory-evidence-ledger", ceBlock);
+					if (ceBlock) blocks.push(ceBlock);
 				}
 				if (isGuardEnabled("pre-review-probe-ratchet", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
 				})) {
 					const prBlock = formatProbeRatchetAuditBlock(v2Controller?.evaluateProbeRatchet?.());
-					pushAudit("pre-review-probe-ratchet", prBlock);
+					if (prBlock) blocks.push(prBlock);
 				}
 				if (isGuardEnabled("sibling-search-tracker", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
 				})) {
 					const ssBlock = formatSiblingSearchAuditBlock(v2Controller?.evaluateSiblingSearch?.());
-					pushAudit("sibling-search-tracker", ssBlock);
+					if (ssBlock) blocks.push(ssBlock);
 				}
 				const guardOptions = { model: currentModelLabel, disabledRules: effectiveDisabledRules };
 				const integrity = isGuardEnabled("verification-integrity", guardOptions);
