@@ -9,8 +9,9 @@
 // QuickJS / embedded-engine safe: uses only basic `node:fs` helpers and `execFileSync`.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { join, posix, relative } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { readAuditSource } from './audit-source.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
@@ -46,7 +47,6 @@ const IGNORE_ACCESSORS = new Set([
 ]);
 
 const MAX_REPO_FILES = 1800;
-const MAX_FILE_BYTES = 192 * 1024;
 
 function toPosix(p) {
   return String(p ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
@@ -54,17 +54,6 @@ function toPosix(p) {
 
 function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function readBoundedUtf8(absPath, maxBytes = MAX_FILE_BYTES) {
-  try {
-    const st = lstatSync(absPath);
-    if (!st.isFile() || st.isSymbolicLink() || st.size > maxBytes) return null;
-    const text = readFileSync(absPath, 'utf8');
-    return text.includes('\u0000') ? null : text;
-  } catch {
-    return null;
-  }
 }
 
 function listRepositoryCodeFiles(cwd) {
@@ -193,13 +182,15 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
   const removedFilesByAccessor = new Map();
   const replacementByAccessor = new Map();
   for (const [file, { removed, added }] of perFile.entries()) {
-    if (added.size === 0) continue;
+    // In s.Bundle.ParsedModules() -> s.Bundle.EffectiveModules(), Bundle is unchanged.
+    const replacements = [...added].filter(name => !removed.has(name));
+    if (!replacements.length) continue;
     for (const acc of removed) {
       if (added.has(acc)) continue;
       if (!removedFilesByAccessor.has(acc)) removedFilesByAccessor.set(acc, new Set());
       removedFilesByAccessor.get(acc).add(file);
       if (!replacementByAccessor.has(acc)) replacementByAccessor.set(acc, new Map());
-      for (const rep of added) {
+      for (const rep of replacements) {
         replacementByAccessor.get(acc).set(rep, (replacementByAccessor.get(acc).get(rep) || 0) + 1);
       }
     }
@@ -241,13 +232,11 @@ function hasDistinguishingTestForConsumer(consumerPath, testEntries) {
   const dir = posix.dirname(consumerPath);
   const parentSeg = dir !== '.' ? posix.basename(dir) : '';
   const specificStem = base.length >= 3 && !GENERIC_CONSUMER_STEMS.has(base.toLowerCase());
-  const targetToken = (specificStem ? base : parentSeg.length >= 3 ? parentSeg : '').toLowerCase();
+  const target = tokenizeIdentifierWords(specificStem ? base : parentSeg.length >= 3 ? parentSeg : '');
 
   for (const tf of testEntries) {
-    const words = tokenizeIdentifierWords(`${posix.basename(tf.path)} ${tf.text}`);
-    if (!words.some((w) => SHADOW_WORD_RE.test(w))) continue;
-    if (targetToken) {
-      if (words.includes(targetToken)) {
+    if (target.length) {
+      if (tf.words.some((_, i) => target.every((word, j) => tf.words[i + j] === word))) {
         return { covered: true, testFile: tf.path };
       }
     } else if (dir !== '.' && tf.path.startsWith(`${dir}/`)) {
@@ -287,8 +276,10 @@ export function analyzeRepresentationConsumerSweep({
   const testEntries = [];
   for (const rel of allFiles) {
     if (isBaselineTestFilePath(rel)) {
-      const text = readBoundedUtf8(join(cwd, rel));
-      if (text) testEntries.push({ path: rel, text });
+      const text = readAuditSource(cwd, rel);
+      if (!text) continue;
+      const words = tokenizeIdentifierWords(posix.basename(rel) + ' ' + text);
+      if (words.some(w => SHADOW_WORD_RE.test(w))) testEntries.push({ path: rel, words });
     } else {
       prodFiles.push(rel);
     }
@@ -305,8 +296,7 @@ export function analyzeRepresentationConsumerSweep({
 
     for (const rel of prodFiles) {
       if (m.migratedFiles.includes(rel) || ruledOut.has(rel)) continue;
-      if (!existsSync(join(cwd, rel))) continue;
-      const body = readBoundedUtf8(join(cwd, rel));
+      const body = readAuditSource(cwd, rel);
       if (!body || !accRe.test(body)) continue;
       if (declaresAccessorMethod(body, m.rawAccessor)) continue;
       if (repRe && repRe.test(body)) continue;

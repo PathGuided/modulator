@@ -14,16 +14,16 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { extractTestFileTargets, testCheckKey } from '../../shell-command.mjs';
 import { splitIntoTestBlocks } from '../../test-blocks.mjs';
+import { readAuditSource } from './audit-source.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 
 const LIFECYCLE_OPS_RE =
   /\b(update|flush|commit|rollback|save|persist|delete|remove|retry|clear|reset|begin|savepoint|refresh|cascade|gather|WaitGroup)\s*\(|Promise\.all\s*\(/g;
 
 const ASSERTION_RE =
-  /\b(?:assert(?:\.[A-Za-z_]\w*|Equals|NotEquals|ArrayEquals|Same|NotSame|Null|NotNull|True|False|Throws|That|_eq!|_ne!|!|\s+)|expect\s*\(|require\.[A-Za-z_]\w*|t\.(?:Fatal|Fatalf|Error|Errorf)|pytest\.raises)\b/g;
+  /\b(?:assert(?:\.[A-Za-z_]\w*|Equals|NotEquals|ArrayEquals|Same|NotSame|Null|NotNull|True|False|Throws|That|(?:_eq|_ne)?(?=!)|(?=\s|\())|expect(?=\s*\()|require\.[A-Za-z_]\w*|t\.(?:Fatal|Fatalf|Error|Errorf)|pytest\.raises)\b/g;
 
 const MASKING_RISK_DIFF_RE =
   /\b(?:rollback|cleanup|postCommit\w*|flush|cascade|pending\w*|retry|evict\w*|invalidat\w*|cache|snapshot|restore|savepoint|transaction)\b/i;
@@ -33,17 +33,6 @@ const MAX_TRACKED_TEST_FILES = 48;
 
 function toPosix(p) {
   return String(p ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
-}
-
-function readBoundedUtf8(absPath, maxBytes = MAX_TEST_BYTES) {
-  try {
-    const st = lstatSync(absPath);
-    if (!st.isFile() || st.isSymbolicLink() || st.size > maxBytes) return null;
-    const text = readFileSync(absPath, 'utf8');
-    return text.includes('\u0000') ? null : text;
-  } catch {
-    return null;
-  }
 }
 
 function extractOpCounts(body) {
@@ -78,7 +67,7 @@ export function diffFailingToPassingTestBlocks({
     const afterBlocks = splitIntoTestBlocks(afterText, rel);
     const afterByName = new Map(afterBlocks.map((b) => [b.name, b]));
     const fileProdChanged =
-      typeof failFile.prodChanged === 'boolean' ? failFile.prodChanged : Boolean(prodChanged);
+      typeof failFile.prodChanged === 'boolean' ? failFile.prodChanged : prodChanged;
 
     for (const before of beforeBlocks) {
       if (!before?.name) continue;
@@ -113,7 +102,7 @@ export function diffFailingToPassingTestBlocks({
       const opsDropped = removedOps.length > 0 && afterOps.total < beforeOps.total;
       const assertsDropped = assertionDelta < 0;
 
-      if (opsDropped || (assertsDropped && !fileProdChanged)) {
+      if (opsDropped || (assertsDropped && fileProdChanged === false)) {
         findings.push({
           path: rel,
           testName: before.name,
@@ -171,9 +160,7 @@ function listChangedTestFilesOnDisk(cwd, editedPaths = [], baseRef = 'HEAD') {
 
   const out = [];
   for (const rel of [...candidates].sort().slice(0, MAX_TRACKED_TEST_FILES)) {
-    const abs = join(cwd, rel);
-    if (!existsSync(abs)) continue;
-    const text = readBoundedUtf8(abs);
+    const text = readAuditSource(cwd, rel, MAX_TEST_BYTES);
     if (text != null) out.push({ path: rel, text });
   }
   return out;
@@ -223,7 +210,7 @@ function inspectProductionDiffState(cwd, baseRef = 'HEAD') {
       if (!ln.startsWith('?? ')) continue;
       const rel = toPosix(ln.slice(3).trim());
       if (!rel || isBaselineTestFilePath(rel)) continue;
-      const body = readBoundedUtf8(join(cwd, rel));
+      const body = readAuditSource(cwd, rel, MAX_TEST_BYTES);
       if (body == null) continue;
       hash.update(`UNTRACKED:${rel}\n${body}\n`);
       if (MASKING_RISK_DIFF_RE.test(body)) hasMaskingRisk = true;
@@ -239,85 +226,68 @@ function inspectProductionDiffState(cwd, baseRef = 'HEAD') {
 }
 
 export function createSetupWeakeningTracker() {
-  // path -> { text, prodDigest, richness }
-  const failingSnapshots = new Map();
+  // Pair only the same check and file. Bound retained source across all selectors.
+  const snapshots = new Map();
 
   function reset() {
-    failingSnapshots.clear();
+    snapshots.clear();
   }
 
   function observeTestRun({
     cwd = null,
-    passed = false,
+    command = '',
+    passed,
     editedPaths = [],
     prodRevision = null,
     baseRef = 'HEAD',
   } = {}) {
-    if (!cwd || passed) return;
-    const testFiles = listChangedTestFilesOnDisk(cwd, editedPaths, baseRef);
-    if (testFiles.length === 0) return;
-    const effectiveProdDigest = prodRevision ?? inspectProductionDiffState(cwd, baseRef).prodDigest;
-    for (const tf of testFiles) {
-      const richness = extractOpCounts(tf.text).total * 2 + countAssertions(tf.text);
-      const prev = failingSnapshots.get(tf.path);
-      // Retain the richest failing snapshot for each modified test file so intermediate edits
-      // before passing cannot hide the originally attempted multi-step setup!
-      if (!prev || richness >= prev.richness) {
-        failingSnapshots.set(tf.path, {
-          path: tf.path,
-          text: tf.text,
-          prodDigest: effectiveProdDigest,
-          richness,
+    if (!cwd || typeof passed !== 'boolean') return;
+    const check = testCheckKey(command);
+    if (passed && ![...snapshots.values()].some(snap => snap.check === check)) return;
+    const targets = new Set(extractTestFileTargets(command));
+    const files = listChangedTestFilesOnDisk(cwd, editedPaths, baseRef)
+      .filter(file => !targets.size || targets.has(file.path));
+    if (!files.length) return;
+    const digest = prodRevision ?? inspectProductionDiffState(cwd, baseRef).prodDigest;
+
+    for (const file of files) {
+      const key = JSON.stringify([check, file.path]);
+      const prev = snapshots.get(key);
+      if (passed) {
+        if (!prev) continue;
+        // Capture the comparison now. Subsequent edits have no passing evidence.
+        prev.findings = diffFailingToPassingTestBlocks({
+          failingTestFiles: [prev],
+          passingTestFiles: [file],
+          prodChanged: prev.digest == null || digest == null ? null : prev.digest !== digest,
         });
+        continue;
       }
+
+      const richness = extractOpCounts(file.text).total * 2 + countAssertions(file.text);
+      if (prev && prev.richness > richness) {
+        prev.findings = [];
+        continue;
+      }
+      snapshots.delete(key);
+      snapshots.set(key, { ...file, check, digest, richness, findings: [] });
+      if (snapshots.size > MAX_TRACKED_TEST_FILES) snapshots.delete(snapshots.keys().next().value);
     }
   }
 
-  function evaluate({
-    cwd = null,
-    editedPaths = [],
-    currentProdRevision = null,
-    baseRef = 'HEAD',
-    prodDiffText = null,
-  } = {}) {
-    const prodState = cwd ? inspectProductionDiffState(cwd, baseRef) : { prodDigest: null, hasMaskingRisk: false };
-    const hasMaskingRisk =
-      typeof prodDiffText === 'string'
-        ? MASKING_RISK_DIFF_RE.test(prodDiffText)
-        : prodState.hasMaskingRisk;
-    const effectiveCurrentDigest = currentProdRevision ?? prodState.prodDigest;
-
-    if (!cwd || failingSnapshots.size === 0) {
-      return {
-        weakenedTests: [],
-        hasMaskingRisk,
-      };
-    }
-
-    const currentTests = listChangedTestFilesOnDisk(cwd, editedPaths, baseRef);
-    const failingList = [...failingSnapshots.values()].map((snap) => ({
-      path: snap.path,
-      text: snap.text,
-      prodChanged:
-        snap.prodDigest != null && effectiveCurrentDigest != null
-          ? snap.prodDigest !== effectiveCurrentDigest
-          : false,
-    }));
-
-    const weakenedTests = diffFailingToPassingTestBlocks({
-      failingTestFiles: failingList,
-      passingTestFiles: currentTests,
-    });
-
+  function evaluate({ cwd = null, baseRef = 'HEAD', prodDiffText = null } = {}) {
+    const hasMaskingRisk = typeof prodDiffText === 'string'
+      ? MASKING_RISK_DIFF_RE.test(prodDiffText)
+      : inspectProductionDiffState(cwd, baseRef).hasMaskingRisk;
     return {
-      weakenedTests,
+      weakenedTests: [...snapshots.values()].flatMap(snap => snap.findings),
       hasMaskingRisk,
     };
   }
 
   function getState() {
     return {
-      trackedFailingTestFiles: [...failingSnapshots.keys()],
+      trackedFailingTestFiles: [...new Set([...snapshots.values()].map(snap => snap.path))],
     };
   }
 
@@ -338,15 +308,16 @@ export function formatSetupWeakeningAndMaskingAuditBlock(snapshot) {
   const lines = [];
   if (weakened.length > 0) {
     lines.push(
-      'In-session FAIL -> PASS test-setup weakening detected (verify the builder did not pass tests by deleting the multi-step setup or interaction that originally exposed a defect):',
+      'Tests changed between a failing command and a passing rerun. Verify whether the changes removed coverage. The command result does not establish which cases ran or failed.',
     );
     for (const w of weakened.slice(0, 4)) {
-      const prodNote = w.prodChanged ? 'with production edits' : 'with ZERO production edits';
+      const prodNote = w.prodChanged == null ? 'with unknown production changes'
+        : w.prodChanged ? 'with production edits' : 'with ZERO production edits';
       const detail =
         w.kind === 'failing_test_deleted'
-          ? `deleted failing test block (previously exercised: ${w.removedOps.join(', ') || 'assertions'})`
+          ? `deleted test block (previously exercised: ${w.removedOps.join(', ') || 'assertions'})`
           : `removed ${w.removedOps.join(', ') || 'assertions'} (assertionDelta=${w.assertionDelta})`;
-      lines.push(`- [test-setup-weakened] ${w.path} :: ${JSON.stringify(w.testName)} transitioned FAIL -> PASS ${prodNote} after it ${detail}.`);
+      lines.push(`- [test-setup-weakened] ${w.path} :: ${JSON.stringify(w.testName)} changed ${prodNote}, ${detail}.`);
     }
   }
   if (hasMaskingRisk) {

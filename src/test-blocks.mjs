@@ -1,7 +1,7 @@
 const RE_TEST_FN_START =
   /^(?:\s*(?:export\s+)?(?:it|test|describe\.each)\s*\(\s*['"`]([^'"`]{2,120})['"`]|\s*(?:async\s+)?def\s+(test_[A-Za-z0-9_]+)\s*\(|\s*func\s+(Test[A-Za-z0-9_]+)\s*\(|\s*(?:async\s+)?fn\s+([A-Za-z0-9_]+)\s*\(|\s*test\s+"([^"]{2,120})"\s+do\b)/;
-const RE_JAVA_TEST_ATTR = /^\s*@(?:Test|ParameterizedTest|RepeatedTest)\b/;
-const RE_JAVA_TEST_METHOD = /^\s*(?:public\s+|protected\s+|private\s+)?(?:final\s+)?void\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/;
+const RE_JAVA_TEST_ATTR = /^\s*(?:@(?:Test|ParameterizedTest|RepeatedTest)\b(?:\([^)]*\))?|\[(?:Test|TestCase|TestMethod|Fact|Theory)\b[^\]]*\])/;
+const RE_JAVA_TEST_METHOD = /^\s*(?:public\s+|protected\s+|private\s+)?(?:(?:final|async|suspend)\s+)?(?:void|Task|fun)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/;
 
 /**
  * Partition a test source file into individual `{ name, body }` blocks so co-occurrence
@@ -24,12 +24,10 @@ export function splitIntoTestBlocks(sourceText, filePath = '') {
       pendingRustTestAttr = true;
       continue;
     }
-    if (isJavaLike && RE_JAVA_TEST_ATTR.test(ln)) {
-      pendingJavaTestAttr = true;
-      continue;
-    }
+    const attr = isJavaLike && RE_JAVA_TEST_ATTR.exec(ln);
+    if (attr) pendingJavaTestAttr = true;
     const m = RE_TEST_FN_START.exec(ln);
-    const javaMatch = isJavaLike && pendingJavaTestAttr ? RE_JAVA_TEST_METHOD.exec(ln) : null;
+    const javaMatch = isJavaLike && pendingJavaTestAttr ? RE_JAVA_TEST_METHOD.exec(attr ? ln.slice(attr[0].length) : ln) : null;
     const fnName =
       (m && (m[1] || m[2] || m[3] || (isRust && pendingRustTestAttr ? m[4] : null) || m[5])) ||
       (javaMatch ? javaMatch[1] : null);
@@ -43,6 +41,7 @@ export function splitIntoTestBlocks(sourceText, filePath = '') {
     if (isRust && ln.trim() && !ln.trim().startsWith('#[') && !ln.trim().startsWith('//')) {
       pendingRustTestAttr = false;
     }
+    if (attr) continue;
     if (isJavaLike && ln.trim() && !ln.trim().startsWith('@') && !ln.trim().startsWith('//') && !ln.trim().startsWith('*')) {
       pendingJavaTestAttr = false;
     }

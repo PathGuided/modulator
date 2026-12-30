@@ -13,21 +13,26 @@
 // QuickJS / embedded-engine safe: uses only basic `node:fs` helpers and `execFileSync`.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { splitIntoTestBlocks } from '../../test-blocks.mjs';
+import { readAuditSource } from './audit-source.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 
 const CODE_EXT_RE = /\.(?:go|[cm]?[jt]sx?|py|rs|java|rb|ex|exs|cs|kt)$/i;
 const HIERARCHICAL_CONTEXT_TERM_RE =
-  /\b(?:NameTransformer|chainedTransformer|Unwrapping\w*|JsonUnwrapped|parentPrefix|outerPrefix|activePrefix|prefixStack|scopeStack|currentNs|contextStack|planCache|compiledCache|nameTransformer|_nameTransformer|unwrap(?:ping|ped)?)\b/i;
+  /\b(?:NameTransformer|chainedTransformer|Unwrapping\w*|JsonUnwrapped|parentPrefix|outerPrefix|activePrefix|prefixStack|scopeStack|currentNs|contextStack|planCache|compiledCache|nameTransformer|_nameTransformer|unwrapped)\b/i;
 const HIERARCHICAL_PREFIX_PLUS_PROPAGATION_RE =
   /\b(?:prefix|namespace)\b[\s\S]{0,240}\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|parent|child|outer|inner|nested|chained|inherit|recursive|delegate)\b|\b(?:Serializer|Encoder|Mapper|Flattener|Compiler)\b[\s\S]{0,240}\b(?:prefix|namespace|unwrap)\b/i;
 
 const UPDATE_REPLAY_DIFF_RE =
   /\b(?:readerForUpdating|updateValue|readAndUpdate|applyPatch|replayChanges|deserializeAndUpdate|mergeUpdate)\b/i;
 
-const MAX_FILE_BYTES = 192 * 1024;
+function addedSource(diff) {
+  return diff.split(/\r?\n/)
+    .filter(line => line.startsWith('+') && !line.startsWith('+++ '))
+    .map(line => line.slice(1)).join('\n');
+}
 
 function toPosix(p) {
   return String(p ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
@@ -35,17 +40,6 @@ function toPosix(p) {
 
 function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function readBoundedUtf8(absPath, maxBytes = MAX_FILE_BYTES) {
-  try {
-    const st = lstatSync(absPath);
-    if (!st.isFile() || st.isSymbolicLink() || st.size > maxBytes) return null;
-    const text = readFileSync(absPath, 'utf8');
-    return text.includes('\u0000') ? null : text;
-  } catch {
-    return null;
-  }
 }
 
 function collectChangedProdDiffAndTests(cwd, baseRef = 'HEAD') {
@@ -97,7 +91,7 @@ function collectChangedProdDiffAndTests(cwd, baseRef = 'HEAD') {
       const abs = join(cwd, rel);
       if (!existsSync(abs)) continue;
       if (isBaselineTestFilePath(rel)) {
-        const text = readBoundedUtf8(abs);
+        const text = readAuditSource(cwd, rel);
         if (text) changedTests.push({ path: rel, text });
       } else if (CODE_EXT_RE.test(rel)) {
         prodPaths.push(rel);
@@ -108,7 +102,7 @@ function collectChangedProdDiffAndTests(cwd, baseRef = 'HEAD') {
       const trackedPaths = prodPaths.filter((p) => !untrackedSet.has(p));
       const trackedDiff =
         trackedPaths.length > 0
-          ? execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '-U2', baseRef || 'HEAD', '--', ...trackedPaths], {
+          ? execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '-U0', baseRef || 'HEAD', '--', ...trackedPaths], {
               cwd,
               encoding: 'utf8',
               timeout: 1500,
@@ -119,9 +113,9 @@ function collectChangedProdDiffAndTests(cwd, baseRef = 'HEAD') {
           : '';
       const untrackedText = prodPaths
         .filter((p) => untrackedSet.has(p))
-        .map((p) => readBoundedUtf8(join(cwd, p)) ?? '')
+        .map((p) => readAuditSource(cwd, p) ?? '')
         .join('\n');
-      prodDiff = `${trackedDiff}\n${untrackedText}`;
+      prodDiff = [addedSource(trackedDiff), untrackedText].join('\n');
     }
   } catch {
     return { prodDiff: '', changedTests: [] };
@@ -131,14 +125,9 @@ function collectChangedProdDiffAndTests(cwd, baseRef = 'HEAD') {
 
 function isHierarchicalContextDiff(prodDiff) {
   if (!prodDiff || !prodDiff.trim()) return false;
-  // Inspect only changed/added lines (plus untracked source lines) so unchanged context lines don't false-trigger.
-  const addedOrUntracked = prodDiff
-    .split(/\r?\n/)
-    .filter((ln) => !ln.startsWith('---') && !ln.startsWith('+++') && !ln.startsWith('-'))
-    .join('\n');
   return (
-    HIERARCHICAL_CONTEXT_TERM_RE.test(addedOrUntracked) ||
-    HIERARCHICAL_PREFIX_PLUS_PROPAGATION_RE.test(addedOrUntracked)
+    HIERARCHICAL_CONTEXT_TERM_RE.test(prodDiff) ||
+    HIERARCHICAL_PREFIX_PLUS_PROPAGATION_RE.test(prodDiff)
   );
 }
 
@@ -275,7 +264,11 @@ export function analyzeContextVariationFalsification({
   };
   const { prodDiff, changedTests } =
     prodDiffOverride !== null && testFilesOverride !== null
-      ? { prodDiff: prodDiffOverride, changedTests: testFilesOverride }
+      ? {
+          prodDiff: /^(?:diff --git |@@ |[+-])/m.test(prodDiffOverride)
+            ? addedSource(prodDiffOverride) : prodDiffOverride,
+          changedTests: testFilesOverride,
+        }
       : collectChangedProdDiffAndTests(cwd, baseRef);
 
   if (!isHierarchicalContextDiff(prodDiff)) return empty;

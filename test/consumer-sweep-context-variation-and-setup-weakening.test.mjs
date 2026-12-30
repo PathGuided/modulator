@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -15,6 +15,8 @@ import {
   formatRepresentationConsumerAuditBlock,
   formatSetupWeakeningAndMaskingAuditBlock,
 } from '../src/adapters/pi/index.mjs';
+import { readAuditSource } from '../src/adapters/pi/audit-source.mjs';
+import { splitIntoTestBlocks } from '../src/test-blocks.mjs';
 import { isGuardEnabled } from '../src/config/builtin-guards.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -299,7 +301,8 @@ test('Study 6B MikroORM T113-125 replay: setup-weakening tracker catches FAIL->P
   );
 
   const tracker = createSetupWeakeningTracker();
-  tracker.observeTestRun({ cwd, passed: false, editedPaths: ['src/uow.ts', 'tests/retry.test.ts'] });
+  const command = 'npx jest tests/retry.test.ts';
+  tracker.observeTestRun({ cwd, command, passed: false });
 
   // Builder deletes `uow.update(outerEntity)` and the inner `await uow.flush()` + 1 assertion WITHOUT touching `src/uow.ts`,
   // while legitimately fixing `"flushed_typo"` -> `"flushed"` in the control test!
@@ -321,7 +324,11 @@ test('Study 6B MikroORM T113-125 replay: setup-weakening tracker catches FAIL->P
     ].join('\n'),
   );
 
-  const snap = tracker.evaluate({ cwd, editedPaths: ['src/uow.ts', 'tests/retry.test.ts'] });
+  assert.deepEqual(tracker.evaluate({ cwd }).weakenedTests, []);
+  tracker.observeTestRun({ cwd, passed: true, command: 'npx jest tests/other.test.ts' });
+  assert.deepEqual(tracker.evaluate({ cwd }).weakenedTests, []);
+  tracker.observeTestRun({ cwd, command, passed: true });
+  const snap = tracker.evaluate({ cwd });
   assert.equal(snap.hasMaskingRisk, true);
   assert.equal(snap.weakenedTests.length, 1, 'must flag weakened test and stay silent on typo fix control');
   assert.equal(snap.weakenedTests[0].testName, 'failed flush retry preserves outer work');
@@ -333,24 +340,7 @@ test('Study 6B MikroORM T113-125 replay: setup-weakening tracker catches FAIL->P
   assert.match(block, /Masking-path verification check/);
 });
 
-test('pi-hooks unified 2-bullet first-green arbiter withholds note on piped failing test and caps stacked guidance at 2 bullets', async (t) => {
-  const { cwd, write } = makeGitRepo(t, {
-    'package.json': JSON.stringify({ name: 'arbpkg', type: 'module', exports: './src/index.mjs' }, null, 2) + '\n',
-    'src/index.mjs': "export { Store } from './store.mjs';\n",
-    'src/store.mjs': 'export class Store { rawItems() { return []; } effectiveItems() { return []; } }\n',
-    'src/a.mjs': 'export const readA = (s) => s.rawItems();\n',
-    'src/b.mjs': 'export const readB = (s) => s.rawItems();\n',
-    'src/handlers/deps.mjs': 'export const readDeps = (s) => s.rawItems();\n',
-    'src/serializer.mjs': 'export class PrefixSerializer {}\n',
-    'tests/app.test.mjs': "import test from 'node:test';\ntest('smoke', () => {});\n",
-  });
-
-  const specText = [
-    '# Spec',
-    '- Publicly export `LayerConflictError` from `src/index.mjs`.',
-    '- Enforce concurrent request isolation under `Promise.all` (200 vs 503).',
-  ].join('\n');
-
+async function startBuild(t, cwd, options) {
   const outerTmp = mkdtempSync(join(tmpdir(), 'mod-wave3-state-'));
   t.after(() => rmSync(outerTmp, { recursive: true, force: true }));
   const scratchDir = join(outerTmp, 'scratch');
@@ -366,7 +356,6 @@ test('pi-hooks unified 2-bullet first-green arbiter withholds note on piped fail
     registry,
     allowReviewCalls: true,
     reviewRunner: async () => ({ verdict: 'pass', findings: [] }),
-    getAttachedSpecText: () => specText,
   });
   const discovered = discoverPacks({ repoPath: cwd, stacks: [], detectStacks: false, registry });
   const resolved = resolvePacks(discovered.packs, {
@@ -389,7 +378,7 @@ test('pi-hooks unified 2-bullet first-green arbiter withholds note on piped fail
     scratchDir,
     role: 'build',
     mode: 'active',
-    getSpecText: () => specText,
+    ...options,
   });
   await controller.onSessionStart({
     session_id: 'sess-wave3',
@@ -397,6 +386,28 @@ test('pi-hooks unified 2-bullet first-green arbiter withholds note on piped fail
     model: { provider: 'deepseek', id: 'deepseek-flash' },
   });
   await controller.onTurnStart({ turn: 1 });
+  return controller;
+}
+
+test('pi-hooks unified 2-bullet first-green arbiter withholds note on piped failing test and caps stacked guidance at 2 bullets', async (t) => {
+  const { cwd, write } = makeGitRepo(t, {
+    'package.json': JSON.stringify({ name: 'arbpkg', type: 'module', exports: './src/index.mjs' }, null, 2) + '\n',
+    'src/index.mjs': "export { Store } from './store.mjs';\n",
+    'src/store.mjs': 'export class Store { rawItems() { return []; } effectiveItems() { return []; } }\n',
+    'src/a.mjs': 'export const readA = (s) => s.rawItems();\n',
+    'src/b.mjs': 'export const readB = (s) => s.rawItems();\n',
+    'src/handlers/deps.mjs': 'export const readDeps = (s) => s.rawItems();\n',
+    'src/serializer.mjs': 'export class PrefixSerializer {}\n',
+    'tests/app.test.mjs': "import test from 'node:test';\ntest('smoke', () => {});\n",
+  });
+
+  const specText = [
+    '# Spec',
+    '- Publicly export `LayerConflictError` from `src/index.mjs`.',
+    '- Enforce concurrent request isolation under `Promise.all` (200 vs 503).',
+  ].join('\n');
+
+  const controller = await startBuild(t, cwd, { getSpecText: () => specText });
 
   // Edit files so ALL THREE first-green guards have gaps:
   // 1. `falsification-contract-audit` (2 bullets: missing `LayerConflictError` root export + missing concurrent mixed test)
@@ -497,4 +508,106 @@ test('pi-hooks unified 2-bullet first-green arbiter withholds note on piped fail
   assert.equal(controller.evaluateRepresentationConsumers().triggered, true);
   assert.equal(controller.evaluateContextVariation().triggered, true);
   assert.ok(Array.isArray(controller.evaluateSetupWeakening().weakenedTests));
+});
+
+// node --test --test-name-pattern='audit regression' test/consumer-sweep-context-variation-and-setup-weakening.test.mjs
+test('audit regression: chained accessors retain uncovered consumers and recognize multiword test stems', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'a.go': 's.Bundle.ParsedModules()\n',
+    'b.go': 's.Bundle.ParsedModules()\n',
+    'cmd/show_deps.go': 's.Bundle.ParsedModules()\n',
+    'cmd/listDeps.go': 's.Bundle.ParsedModules()\n',
+  });
+  for (const file of ['a.go', 'b.go']) write(file, 's.Bundle.EffectiveModules()\n');
+  write('cmd/example_test.go', 'func TestShowDepsShadowedLayer(t *testing.T) {}\n');
+  const result = analyzeRepresentationConsumerSweep({ cwd });
+  assert.equal(result.migrated[0].replacementAccessor, 'EffectiveModules');
+  assert.deepEqual(result.unmigratedConsumers.map(hit => hit.path), ['cmd/listDeps.go']);
+});
+
+test('audit regression: nearby context terms and flat Rust unwrap calls do not prompt', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'src/lib.rs': 'fn f(parentPrefix: String) {\n    let n = 0;\n}\n',
+  });
+  write('tests/case.rs', '#[test]\nfn flat() {}\n');
+  write('src/lib.rs', 'fn f(parentPrefix: String) {\n    let n = value.parse().unwrap();\n}\n');
+  assert.equal(analyzeContextVariationFalsification({ cwd }).triggered, false);
+  write('src/lib.rs', 'fn f(parentPrefix: String) {\n    let n = parentPrefix.len();\n}\n');
+  assert.equal(analyzeContextVariationFalsification({ cwd }).triggered, true);
+});
+
+test('audit regression: annotated methods keep mapper calls in separate test blocks', () => {
+  for (const [path, signature] of [
+    ['Samples.java', '@Test public void'],
+    ['Samples.kt', '@Test\nfun'],
+    ['Samples.cs', '[Test]\npublic async Task'],
+  ]) {
+    const blocks = splitIntoTestBlocks(['first', 'second'].map(name =>
+      signature + ' ' + name + '() { mapper.serialize(input); }').join('\n'), path);
+    assert.deepEqual(blocks.map(block => block.name), ['first', 'second'], path);
+  }
+});
+
+test('audit regression: a linked directory cannot supply test sources outside the checkout', t => {
+  const { cwd } = makeGitRepo(t, { 'local.test.js': 'local' });
+  const outside = mkdtempSync(join(tmpdir(), 'audit-src-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  writeFileSync(join(outside, 'other.test.js'), 'other');
+  symlinkSync(outside, join(cwd, 'tests'), 'junction');
+  assert.equal(readAuditSource(cwd, 'local.test.js'), 'local');
+  assert.equal(readAuditSource(cwd, 'tests/other.test.js'), null);
+});
+
+test('audit regression: only the enabled guard records a matching successful test rerun', async t => {
+  const { cwd, write } = makeGitRepo(t, { 'tests/app.test.js': '// baseline\n' });
+  for (const enabled of [true, false]) {
+    const controller = await startBuild(t, cwd, {
+      disabledRules: enabled ? [] : ['test-setup-weakening-audit'],
+    });
+    async function run(toolCallId, command, exitCode, text) {
+      const call = { toolCallId, toolName: 'bash', input: { command } };
+      await controller.onToolCall(call);
+      await controller.onToolResult({
+        ...call, content: [{ type: 'text', text }], details: { exitCode }, isError: exitCode > 0,
+      });
+    }
+    const path = 'tests/app.test.js';
+    write(path, 'test("case", () => { expect("x").toBe("y"); });\n');
+    await run('lint', 'npx tsc --noEmit', 1, 'error TS1234: failed');
+    assert.deepEqual(controller.getState().setupWeakening.trackedFailingTestFiles, []);
+    await run('failure', 'node --test', 1, '✖ case\nℹ fail 1');
+    assert.deepEqual(controller.getState().setupWeakening.trackedFailingTestFiles, enabled ? [path] : []);
+    write(path, 'test("case", () => {});\n');
+    await run('contradiction', 'node --test', 0, '✖ case\nℹ fail 1');
+    assert.deepEqual(controller.evaluateSetupWeakening().weakenedTests, []);
+    await run('passing', 'node --test', 0, '✔ case\nℹ tests 1\nℹ pass 1\nℹ fail 0');
+    write(path, 'test("case", () => { expect(true).toBe(true); });\n');
+    const findings = controller.evaluateSetupWeakening().weakenedTests;
+    assert.deepEqual(findings.map(f => f.kind), enabled ? ['assertions_removed'] : []);
+  }
+});
+
+test('audit regression: path-only spec and direct JVM tests reach first-green guidance', async t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'spec.md': 'Publicly export LayerConflictError.',
+    'src/Serializer.java': 'class Serializer {}\n',
+  });
+  const controller = await startBuild(t, cwd, { getSpecPath: () => join(cwd, 'spec.md') });
+  assert.deepEqual(controller.evaluateFalsificationContracts().obligations.publicSymbols, ['LayerConflictError']);
+  write('src/Serializer.java', 'class Serializer { String parentPrefix; }\n');
+  write('src/test/ExampleTest.java', '@Test void flat() {}\n');
+  async function deliver(toolCallId, toolName, input, text) {
+    const call = { toolCallId, toolName, input };
+    await controller.onToolCall(call);
+    await controller.onToolResult({
+      ...call, content: [{ type: 'text', text }], details: { exitCode: 0 }, isError: false,
+    });
+  }
+  await deliver('edit', 'edit', { path: 'src/Serializer.java' }, 'Updated');
+  await deliver('failed', 'bash', { command: 'node --test' }, '✖ case\nℹ fail 1');
+  await deliver('empty', 'bash', { command: 'mvn test' }, 'Tests run: 0, Failures: 0');
+  await deliver('skipped', 'bash', { command: './gradlew test --dry-run' }, 'SKIPPED');
+  assert.equal(controller.getState().contextVariation.firstGreenNotesDelivered, 0);
+  await deliver('java', 'bash', { command: './mvnw -Dtest=ExampleTest test' }, 'Tests run: 1, Failures: 0');
+  assert.equal(controller.getState().contextVariation.firstGreenNotesDelivered, 1);
 });
