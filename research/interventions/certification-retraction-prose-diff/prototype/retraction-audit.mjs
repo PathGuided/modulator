@@ -1,13 +1,13 @@
 // $0-LLM Certification Retraction & Spec-Prose Diff for Isolated Reviewers (Study 3).
 //
 // Strictly ZERO builder holds / ZERO extra builder turns:
-// - Persists rejected certification drafts (`rejectedDrafts[]`).
+// - Reads supplied rejected certification drafts (`rejectedDrafts[]`).
 // - Computes `retractedClaims = union(rejectedDrafts.cases) \ acceptedCert.cases`.
 // - Computes `unenumeratedSpecSignals` by scanning raw spec prose for high-signal clauses
 //   missing from `acceptedCert.cases` (concurrent, ASGI, isolation, thread-safe, ContextVar,
 //   re-export, public API, rollback, savepoint, override, generated, atomic).
-// - Replaces `formatObligationEvidenceAuditBlock`'s linear `.slice(0, 8)` FIFO cap
-//   (`src/junior-protocol.mjs:1101`) with a risk-ranked 8-slot block placing retracted claims,
+// - Models the certification excerpt cap in `formatObligationEvidenceAuditBlock`
+//   (`src/junior-protocol.mjs`) with a risk-ranked 8-slot block placing retracted claims,
 //   unenumerated spec signals, and high-fan-in shared-test claims ahead of 1-to-1 rows.
 //
 // QuickJS-bundle safe: pure JS (zero filesystem/process/V8 runtime hooks).
@@ -154,7 +154,7 @@ export function computeUnenumeratedSpecSignals({ specMarkdown = '', acceptedCert
 }
 
 /**
- * Stock obligation evidence audit block (faithful mirror of `src/junior-protocol.mjs:1101`
+ * Synthetic baseline for certification excerpts only (models the
  * linear `.slice(0, 8)` FIFO cap — NEVER shows rejected drafts or unenumerated spec clauses).
  */
 export function formatStockObligationAuditBlock({ acceptedCert = { cases: [] }, maxItems = 8 }) {

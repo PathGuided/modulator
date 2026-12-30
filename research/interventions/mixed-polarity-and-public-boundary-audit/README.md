@@ -26,27 +26,27 @@ QuickJS-bundle safe, `$0`-LLM dual detector:
 | Model | Arm | Pass Rate | `f0` Pass | Rescued (`f0=F->P`) | Turns | Holds Fired | 0-Hold Notes | Cutoffs (`C`) | Healthy Ctrl Reg | Spend | Registry Decision |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `meta/muse-ember-1.1` | `stock-build` | 5/8 (62.5%) | 6/8 | 0 | 73 | 0 | 0 | 1 | 1 (`C`) | $0.01608 | baseline |
-| `meta/muse-ember-1.1` | **`arm-a-zero-hold-guidance`** | **7/8 (87.5%)** | **7/8** | 0 | **75 (+2)** | **0** | 2 | **0** | **0** | **$0.01679** | *(winner vs Arm B)* |
+| `meta/muse-ember-1.1` | **`arm-a-zero-hold-guidance`** | **7/8 (87.5%)** | **7/8** | 0 | **75 (+2)** | **0** | 2 | **0** | **0** | **$0.01679** | secondary comparison |
 | `meta/muse-ember-1.1` | `arm-b-unified-arbiter-hold` | 6/8 (75.0%) | 7/8 | 0 | 86 (+13) | 2 | 0 | **2** | 0 | $0.01901 | `hold` |
 | `deepseek/deepseek-flash` | `stock-build` | 6/8 (75.0%) | 6/8 | 0 | 40 | 0 | 0 | 0 | 0 | $0.02268 | baseline |
-| `deepseek/deepseek-flash` | **`arm-a-zero-hold-guidance`** | **8/8 (100.0%)** | **8/8** | 0 | 45 (+5) | **0** | 2 | **0** | **0** | $0.02431 | *(matches Arm B at 0 holds)* |
+| `deepseek/deepseek-flash` | **`arm-a-zero-hold-guidance`** | **8/8 (100.0%)** | **8/8** | 0 | 45 (+5) | **0** | 2 | **0** | **0** | $0.02431 | secondary comparison |
 | `deepseek/deepseek-flash` | `arm-b-unified-arbiter-hold` | **8/8 (100.0%)** | 6/8 | **2** | 44 (+4) | 2 | 0 | **0** | **0** | $0.02354 | **`advance` (+2 net)** |
 
-### Combined 3-Arm Delivery Verdict (48 Episodes)
+### Combined results (48 Episodes)
 
 | Arm | Combined Pass | `f0` Pass | Cutoffs (`C`) | Total Turns | Total Spend |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | `stock-build` | 11/16 (68.8%) | 12/16 | 1 | 113 | $0.03877 |
-| **`arm-a-zero-hold-guidance` (`0` holds)** | **15/16 (93.8%)** | **15/16** | **0** | **118 (+4.4%)** | **$0.04111 (+6.0%)** |
-| `arm-b-unified-arbiter-hold` (`1`-shot hold) | 14/16 (87.5%) | 13/16 | 2 | 129 (+14.2%) | $0.04255 (+9.7%) |
+| **`arm-a-zero-hold-guidance` (`0` holds)** | **15/16 (93.8%)** | **15/16** | **0** | **120 (+6.2%)** | **$0.04110 (+6.0%)** |
+| `arm-b-unified-arbiter-hold` (`1`-shot hold) | 14/16 (87.5%) | 13/16 | 2 | 130 (+15.0%) | $0.04255 (+9.8%) |
 
-### Key Takeaways
+### Interpretation
 
-1. **`0`-hold first-green `tool_result` guidance (Arm A) beat the `1`-shot pre-review hold (Arm B) cleanly:**
-   - On **Ember**, Arm B's pre-review hold pushed two runs (`mppb-04`, `mppb-05`) over the turn cap (`2` cutoffs, `86` turns, `6/8`), whereas **Arm A achieved `7/8`, `0` cutoffs, `0` holds, and only `+2` total turns (`73 -> 75`)!**
-   - On **DeepSeek**, Arm A matched Arm B at **`8/8 (100%)`** while fixing both OXC-style public-root export gaps **before F0 (`f0=8/8` vs `6/8`)** with `0` holds!
-2. **Zero spurious guidance on healthy baselines (`0/4` notes, `0/4` holds):** Neither detector fired on `mppb-07` or `mppb-08`.
-3. **Production recommendation:** Promote `detectSinglePolarityConcurrencyGap` and `detectPublicBoundaryExportGap` (JS/TS, Python, Rust) using **Arm A (`0`-hold non-blocking 1-shot `tool_result` guidance on the first green test run)** as the default delivery mechanism to maximize F0 quality without inducing hold cutoffs on Ember.
+The registered comparison was Arm B against stock. DeepSeek gained two passes on `mppb-05` and `mppb-06`. Ember had two cutoffs under Arm B, including one on a previously passing concurrency case. Arm A finished one case ahead of Arm B across models. That difference is exploratory.
+
+Both export oracles require consumers to import the new error from the package root. The tasks and specs ask builders to define and throw the error internally without specifying a root export. All four Arm A notes occurred on those two tasks. Neither model received an Arm A note on a concurrency task. These results cannot establish a delivery default for concurrent work or explicit public API contracts.
+
+The recorded runs used the original detector in [the trial revision](https://github.com/PathGuided/modulator/tree/13333dc3ee930454dc10908d43096dc1d4ee1510/research/interventions/mixed-polarity-and-public-boundary-audit). It pooled assertions across tests and interpreted “non-overlapping” edits in `mppb-05` as concurrency. The revised heuristic checks individual test cases and recognizes mixed boolean pairs. Only offline fixtures have exercised that revision. Replicate with explicit export requirements and concurrent cases that exercise both delivery paths before considering promotion.
 
 ## Reproduction
 

@@ -23,6 +23,24 @@ const FORBIDDEN_BLIND_RE = /\b(?:fail|clean|bug|trap|control|compound)\b/i;
 const protoSrc = readFileSync(join(here, 'prototype', 'polarity-boundary.mjs'), 'utf8');
 assert.ok(!/NODE_V8_COVERAGE|module\.register|\bspawnSync\b/.test(protoSrc), 'prototype must be QuickJS-safe');
 
+// Keep the original success case alongside an appended concurrent rejection test.
+{
+  const task = TASKS.find((t) => t.id === 'mppb-01');
+  const file = 'test/middleware.test.mjs';
+  const check = (text) => detectSinglePolarityConcurrencyGap({
+    specText: task.files['SPEC.md'], testFiles: [{ text }],
+  }).triggered;
+  const appended = task.naivePatch[file].slice(task.naivePatch[file].indexOf('test('));
+  assert.equal(check(task.files[file] + appended), true);
+  const launch = 'const [a, b] = await Promise.all([first(), second()]);';
+  assert.equal(check(launch + 'assert.equal(a.count, 2);'), true);
+  assert.equal(check(launch + 'assert.equal(a.count, 2); assert.equal(b.count, 3);'), false);
+  assert.equal(check(launch + 'assert.deepEqual([a.allowed, b.allowed], [true, false]);'), false);
+  for (const t of TASKS.filter((t) => t.category === 'concurrent_isolation_polarity')) {
+    assert.equal(check(t.oracleCheck), false, t.id);
+  }
+}
+
 // 2. Multi-language Rust (`src/lib.rs`) & Python (`pkg/__init__.py`) offline OXC/Python root-export audit
 {
   const rustDir = materializeGitWorkspace({
@@ -100,6 +118,8 @@ for (const task of TASKS) {
       assert.equal(runOracle(dir, task.oracleCheck), false, `${task.id}: naivePatch must fail oracle`);
       const audit = runPolarityAndBoundaryAudit({ cwd: dir, specText: task.files['SPEC.md'] });
       assert.equal(audit.triggered, true, `${task.id}: deterministic audit must flag naivePatch`);
+      assert.equal(audit.polarity.triggered, task.category === 'concurrent_isolation_polarity', task.id);
+      assert.equal(audit.boundary.triggered, task.category === 'public_root_export', task.id);
       assert.ok(audit.bullets.length >= 1 && audit.bullets.length <= 2);
     }
 

@@ -143,11 +143,14 @@ async function runSingleReview({ piAgent, modelRuntime, job, spentRef }) {
     });
 
     const elapsedMs = Date.now() - startMs;
-    const usd = Number(res.usage?.spend_usd ?? 0);
+    const usd = res.usage?.spend_usd;
+    assert.ok(Number.isFinite(usd) && usd >= 0, 'Unknown session cost. Stop before scheduling more work.');
     spentRef.usd += usd;
     const cutoff = Boolean(res.error === 'aborted' || turnsUsed > 6);
-    const parsed = parseReviewerJson(lastAssistantText);
-    const graded = gradeReview(task, parsed, cutoff && !parsed);
+    const parsed = res.error || cutoff ? null : parseReviewerJson(lastAssistantText);
+    const graded = res.error && !cutoff
+      ? { mark: 'I', detail: 'session_error' }
+      : gradeReview(task, parsed, cutoff);
     return {
       model: job.model,
       repeat: job.repeat,
@@ -172,13 +175,19 @@ async function runSingleReview({ piAgent, modelRuntime, job, spentRef }) {
 async function runPool(items, limit, fn) {
   const results = [];
   let idx = 0;
+  let failure;
   async function worker() {
-    while (idx < items.length) {
+    while (!failure && idx < items.length) {
       const i = idx++;
-      results[i] = await fn(items[i], i);
+      try {
+        results[i] = await fn(items[i], i);
+      } catch (error) {
+        failure ??= error;
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  if (failure) throw failure;
   return results;
 }
 

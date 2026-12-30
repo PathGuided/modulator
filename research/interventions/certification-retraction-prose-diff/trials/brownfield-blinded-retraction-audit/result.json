@@ -40,9 +40,9 @@
     "deepseek/deepseek-flash": {
       "decision": "advance",
       "finding": "deepseek/deepseek-flash: stock=2/8 (defectsCaught=0/6, falseAlarms=0/2, $0.02040), retraction-prose=7/8 (defectsCaught=5/6, falseAlarms=0/2, builderExtraTurns=0, $0.01273).",
-      "next": "Graduate rejected-draft persistence + priority-ranked retraction & unenumerated-spec-signal audit block into formatObligationEvidenceAuditBlock (0 builder turns)."
+      "next": "Validate the excerpt comparison with real rejected drafts and the full production review packet."
     }
   },
   "finding": "Blinded Certification Retraction & Spec-Prose Diff study (32 episodes, 0 builder turns, $0.04611): stock=7/16, retraction-prose=13/16.",
-  "next": "Promote priority-ranked retracted-claim + unenumerated-spec-signal audit block into src/junior-protocol.mjs (strictly 0 builder turns)."
+  "next": "Replicate with the full reviewer packet. The synthetic 16-requirement tasks differ from the plan and omit each target before truncation."
 }

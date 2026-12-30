@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const CONCURRENCY_SPEC_RE = /\b(?:concurrent(?:ly|cy)?|overlapping|ASGI|isolation|isolat(?:ed|e)|per-request|per-tenant)\b/i;
+const CONCURRENCY_SPEC_RE = /\b(?:concurren(?:t(?:ly)?|cy)|overlapping|ASGI|isolation|isolat(?:ed|e)|per-request|per-tenant)\b/i;
 const PUBLIC_API_SPEC_RE = /\b(?:public\s+(?:API|export|surface|package)|re-?export(?:ed|s)?|package\s+root|external\s+consumers?|top-level\s+import)\b/i;
 
 function toPosix(p) {
@@ -50,14 +50,17 @@ function readSafe(cwd, rel) {
  * Inspects edited/added test files when `SPEC.md` requires concurrent/per-request/per-tenant isolation.
  */
 export function detectSinglePolarityConcurrencyGap({ cwd, specText = '', testFiles = null }) {
-  if (!CONCURRENCY_SPEC_RE.test(specText)) {
+  if (!CONCURRENCY_SPEC_RE.test(specText.replace(/\bnon[- ]overlapping\b/gi, ''))) {
     return { triggered: false, reason: 'spec_not_concurrent' };
   }
   const files = testFiles ?? listChangedFiles(cwd).filter((f) => /(?:^|\/)(?:test|tests)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$/i.test(f));
-  const combined = files.map((f) => (typeof f === 'string' ? readSafe(cwd, f) : String(f.text ?? ''))).join('\n');
-
-  const hasParallelLaunch = /\b(?:Promise\.all|Promise\.allSettled|asyncio\.gather|create_task|threading\.Thread|ThreadPoolExecutor|wg\.Add|tokio::join)\b/.test(combined);
-  if (!hasParallelLaunch) {
+  // Approximate test boundaries so a sequential case cannot supply the missing polarity.
+  const launch = /\b(?:Promise\.all|Promise\.allSettled|asyncio\.gather|create_task|threading\.Thread|ThreadPoolExecutor|wg\.Add|tokio::join)\b/;
+  const concurrentTests = files
+    .flatMap((f) => (typeof f === 'string' ? readSafe(cwd, f) : String(f.text ?? ''))
+      .split(/\b(?:test|it)\s*\(|^\s*(?:async\s+)?(?:def|fn|func)\s+(?:test|Test)/m))
+    .filter((body) => launch.test(body));
+  if (!concurrentTests.length) {
     return {
       triggered: true,
       kind: 'missing_overlapping_concurrency_test',
@@ -65,15 +68,23 @@ export function detectSinglePolarityConcurrencyGap({ cwd, specText = '', testFil
     };
   }
 
-  // Check for blanket single-polarity outcomes like `[503, 503]`, `[429, 429]`, `[false, false]`, `[200, 200]`
-  // WITHOUT mixed-polarity evidence (both a passing outcome like 200/true AND a rejecting/distinct outcome like 503/429/false).
-  const hasBlanketSameStatus = /\[\s*(503|429|403|500|false|true)\s*,\s*\1\s*\]/i.test(combined);
-  const hasSuccessPolarity = /\b(?:200|201|allowed\s*:\s*true|===?\s*true|equal\([^,\n]+,\s*(?:200|true)\))\b/.test(combined);
-  const hasRejectPolarity = /\b(?:503|429|403|allowed\s*:\s*false|===?\s*false|equal\([^,\n]+,\s*(?:503|429|false)\))\b/.test(combined);
-  const hasDistinctCounts = /equal\([^,\n]+,\s*["']?1["']?\)|equal\([^,\n]+,\s*["']?2["']?\)/.test(combined) &&
-    /equal\([^,\n]+,\s*["']?3["']?\)|equal\([^,\n]+,\s*["']?2["']?\)/.test(combined);
-
-  if (hasBlanketSameStatus && !(hasSuccessPolarity && hasRejectPolarity)) {
+  let blanket = false;
+  for (const body of concurrentTests) {
+    const evidence = body.slice(body.search(launch));
+    const uniform = /\[\s*(200|201|503|429|403|500|false|true)\s*,\s*\1\s*\]/i.test(evidence);
+    if (uniform) {
+      blanket = true;
+      continue;
+    }
+    const success = /\b(?:200|201)\b|(?:allowed\s*:|===?|equal\([^,\n]+,)\s*true\b/i.test(evidence);
+    const rejection = /\b(?:503|429|403)\b|(?:allowed\s*:|===?|equal\([^,\n]+,)\s*false\b/i.test(evidence);
+    const mixedBooleans = /\[\s*(?:true\s*,\s*false|false\s*,\s*true)\s*\]/.test(evidence);
+    const counts = new Set([...evidence.matchAll(/equal\([^,\n]+,\s*["']?([123])["']?\s*\)/gi)].map((m) => m[1]));
+    if (mixedBooleans || (success && rejection) || counts.size >= 2) {
+      return { triggered: false, reason: 'mixed_polarity_concurrent_verified' };
+    }
+  }
+  if (blanket) {
     return {
       triggered: true,
       kind: 'single_polarity_blanket_assertion',
@@ -81,15 +92,11 @@ export function detectSinglePolarityConcurrencyGap({ cwd, specText = '', testFil
     };
   }
 
-  if (!((hasSuccessPolarity && hasRejectPolarity) || hasDistinctCounts)) {
-    return {
-      triggered: true,
-      kind: 'missing_mixed_polarity_assertion',
-      message: 'Concurrent test does not assert mixed-polarity outcomes across overlapping callers (e.g. caller A succeeds `200`/`allowed:true` while overlapping caller B is rejected `503`/`429`/`allowed:false`).',
-    };
-  }
-
-  return { triggered: false, reason: 'mixed_polarity_concurrent_verified' };
+  return {
+    triggered: true,
+    kind: 'missing_mixed_polarity_assertion',
+    message: 'Concurrent test does not assert mixed-polarity outcomes across overlapping callers (e.g. caller A succeeds `200`/`allowed:true` while overlapping caller B is rejected `503`/`429`/`allowed:false`).',
+  };
 }
 
 /**

@@ -54,9 +54,9 @@
     "deepseek/deepseek-flash": {
       "decision": "advance",
       "finding": "deepseek/deepseek-flash: stock=6/8 (turns=40, cutoffs=0, $0.02268), armA-0hold=8/8 (turns=45, notes=2, holds=0, cutoffs=0, $0.02431), armB-arbiter=8/8 (turns=44, holds=2, rescued=2, cutoffs=0, $0.02354).",
-      "next": "Graduate mixed-polarity concurrency + public package-root export audit via the winning delivery mechanism."
+      "next": "Repeat with explicit root-export requirements before choosing a delivery mechanism."
     }
   },
   "finding": "Blinded 3-Arm Mixed-Polarity & Public Boundary Audit A/B (48 episodes, $0.12242): stock=11/16, armA-0hold=15/16, armB-arbiter=14/16.",
-  "next": "Adopt the winning delivery mechanism (0-hold first-green guidance vs 1-shot pre-review arbiter) for mixed-polarity concurrency and package-root export verification."
+  "next": "Treat delivery differences as exploratory. The export oracles require unstated behavior. Validate the revised detector on explicit contracts before promotion."
 }

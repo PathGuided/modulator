@@ -128,12 +128,13 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     });
 
     const elapsedMs = Date.now() - startMs;
-    const usd = Number(res.usage?.spend_usd ?? 0);
+    const usd = res.usage?.spend_usd;
+    assert.ok(Number.isFinite(usd) && usd >= 0, 'Unknown session cost. Stop before scheduling more work.');
     spentRef.usd += usd;
     const cutoff = Boolean(res.error === 'aborted' || turnsUsed > 14);
     const finalGrade = gradeDir(task, dir);
     const f0Pass = f0Grade === null ? finalGrade.ok : f0Grade;
-    const mark = cutoff ? 'C' : (finalGrade.ok ? 'P' : 'F');
+    const mark = cutoff ? 'C' : res.error ? 'I' : finalGrade.ok ? 'P' : 'F';
 
     return {
       model: job.model,
@@ -163,13 +164,19 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
 async function runPool(items, limit, fn) {
   const results = [];
   let idx = 0;
+  let failure;
   async function worker() {
-    while (idx < items.length) {
+    while (!failure && idx < items.length) {
       const i = idx++;
-      results[i] = await fn(items[i], i);
+      try {
+        results[i] = await fn(items[i], i);
+      } catch (error) {
+        failure ??= error;
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  if (failure) throw failure;
   return results;
 }
 

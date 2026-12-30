@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import {
+  parseSpecRequirements,
   computeRetractedClaims,
   computeUnenumeratedSpecSignals,
   formatRetractionProseAuditBlock,
@@ -45,6 +46,7 @@ for (const task of TASKS) {
     execFileSync(process.execPath, ['__oracle.mjs'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
     rmSync(oraclePath, { force: true });
 
+    assert.equal(parseSpecRequirements(task.specMarkdown).length, 16);
     const stockBlock = formatStockObligationAuditBlock({ acceptedCert: task.acceptedCert });
     const upgBlock = formatRetractionProseAuditBlock({
       specMarkdown: task.specMarkdown,
@@ -55,7 +57,8 @@ for (const task of TASKS) {
     const unenum = computeUnenumeratedSpecSignals({ specMarkdown: task.specMarkdown, acceptedCert: task.acceptedCert });
 
     if (task.expectedVerdict === 'REQUEST_CHANGES') {
-      // Stock `.slice(0, 8)` FIFO MUST NOT mention the missing R11/R12 requirement!
+      // The target is absent even before truncation in these fixtures.
+      assert.ok(!task.acceptedCert.cases.some((entry) => entry.id === task.expectedMissingId));
       assert.ok(!stockBlock.includes(task.expectedMissingId), `${task.id}: stock block must truncate/miss ${task.expectedMissingId}`);
       // Upgraded block MUST surface it at the top via RETRACTED_FROM_DRAFT or UNENUMERATED_SPEC_SIGNAL!
       assert.ok(upgBlock.includes(task.expectedMissingId), `${task.id}: upgraded block must surface ${task.expectedMissingId}`);
@@ -88,5 +91,5 @@ if (existsSync(planPath)) {
 }
 
 console.log(
-  'certification-retraction-prose-diff check.mjs OK: 8 12-requirement scenarios audited (strict ws- blinding, executable oracles, 6/6 retracted/unenumerated defects surfaced at priority 1-2, 2/2 benign controls verified with 0 false alarms).',
+  'certification-retraction-prose-diff check.mjs OK: 8 16-requirement scenarios audited (strict ws- blinding, executable oracles, 6/6 retracted/unenumerated defects surfaced at priority 1-2, 2/2 benign controls verified with 0 false alarms).',
 );

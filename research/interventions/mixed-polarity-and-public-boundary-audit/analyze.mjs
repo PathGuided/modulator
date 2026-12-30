@@ -3,7 +3,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { digest, summarize } from '../../trials/registry.mjs';
+import { score } from '../../trials/paired.mjs';
+import { summarize } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-polarity-boundary-ab');
@@ -11,7 +12,10 @@ const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
 const observations = obsFile.observations;
-const scores = [];
+const { planHash, date, scores } = score(plan, { ...obsFile, outcomes: observations });
+// The per-task diagnostics below compare one paired observation per arm.
+if (plan.repeats !== 1) throw new Error('Expected one repeat per task');
+for (const row of scores) row.usd = Number(row.usd.toFixed(6));
 const byModel = {};
 
 for (const model of plan.models) {
@@ -22,10 +26,7 @@ for (const model of plan.models) {
       if (!m) throw new Error(`Missing observation for ${model} | ${arm} | ${tid}`);
       return m;
     });
-    const marks = rows.map((r) => r.mark).join('');
-    const usd = Number(rows.reduce((s, r) => s + r.usd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.elapsedMs, 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
+    const { usd } = scores.find((s) => s.model === model && s.arm === arm);
     perArm[arm] = {
       pass: rows.filter((r) => r.mark === 'P').length,
       f0Pass: rows.filter((r) => r.f0Pass).length,
@@ -67,7 +68,7 @@ for (const model of plan.models) {
     decision: advance ? 'advance' : 'hold',
     finding: `${model}: stock=${base.pass}/8 (turns=${base.turns}, cutoffs=${base.cutoffs}, $${base.usd.toFixed(5)}), armA-0hold=${armA.pass}/8 (turns=${armA.turns}, notes=${armA.notes}, holds=${armA.holds}, cutoffs=${armA.cutoffs}, $${armA.usd.toFixed(5)}), armB-arbiter=${armB.pass}/8 (turns=${armB.turns}, holds=${armB.holds}, rescued=${armB.rescued}, cutoffs=${armB.cutoffs}, $${armB.usd.toFixed(5)}).`,
     next: advance
-      ? 'Graduate mixed-polarity concurrency + public package-root export audit via the winning delivery mechanism.'
+      ? 'Repeat with explicit root-export requirements before choosing a delivery mechanism.'
       : 'Compare Arm A (0-hold) vs Arm B (1-shot arbiter) turn-cost and rescue trade-offs before promoting.',
   };
 }
@@ -76,12 +77,12 @@ const totalUsd = observations.reduce((s, r) => s + r.usd, 0);
 const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 
 const result = {
-  planHash: digest(plan),
-  date: obsFile.date || new Date().toISOString().slice(0, 10),
+  planHash,
+  date,
   scores,
   byModel,
   finding: `Blinded 3-Arm Mixed-Polarity & Public Boundary Audit A/B (${observations.length} episodes, $${totalUsd.toFixed(5)}): stock=${sumArm('stock-build')}/16, armA-0hold=${sumArm('arm-a-zero-hold-guidance')}/16, armB-arbiter=${sumArm('arm-b-unified-arbiter-hold')}/16.`,
-  next: 'Adopt the winning delivery mechanism (0-hold first-green guidance vs 1-shot pre-review arbiter) for mixed-polarity concurrency and package-root export verification.',
+  next: 'Treat delivery differences as exploratory. The export oracles require unstated behavior. Validate the revised detector on explicit contracts before promotion.',
 };
 
 summarize(plan, result);
