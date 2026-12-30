@@ -946,6 +946,17 @@ test('review-spec-omission-grounding quotes the matched clause past either excer
   }
 });
 
+test('review-spec-omission-grounding anchors on a code option after the same word in prose', () => {
+  const spec = [
+    '## REQ-1', 'Stop on failure.',
+    '## REQ-2', 'Never retry writes.',
+    'Details.\n'.repeat(10) + 'Keep `retry` enabled for reads.',
+  ].join('\n');
+  const finding = { summary: 'Per REQ-1, remove `retry`.' };
+  const annotation = buildFindingSpecOmissionAnnotations([finding], spec).get(0);
+  assert.match(annotation, /Keep `retry` enabled for reads\./);
+});
+
 test('review-spec-omission-grounding ignores prose between short inline code spans', () => {
   const spec = '## REQ-1\nCheck coordinates.\n## REQ-2\nPreserve `a` and `b` on rollback.';
   const finding = { summary: 'Per REQ-1, compare `x` and `y`.' };
