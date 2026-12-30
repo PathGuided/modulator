@@ -29,18 +29,20 @@ const STOP_IDENTIFIERS = new Set([
 const RE_OVERRIDE_OR_BOUNDARY_SECTION =
   /\b(?:override|exception|special|bypass|exempt|legacy|grace|sticky|pinned|fallback|strict|opaque|critical\s+boundary|unless|except|unschedulable|parked|backoff|rootless|deferred|not_deferrable|nullsdistinct|idempotent|rollback|withdraw)\b/i;
 
-export function extractSpecificationIdentifiers(text) {
-  const ids = new Set();
+function* specificationIdentifierOccurrences(text) {
   const rawText = String(text ?? '');
 
   // 1. Backticked code tokens (`ChainHandler`, `opts.allowRoot === true`, `unschedulable_parked`)
-  for (const m of rawText.matchAll(/`([^`\n]{2,72})`/g)) {
+  // Consume even short or long spans so adjacent delimiters cannot turn prose into code.
+  for (const m of rawText.matchAll(/`([^`\n]*)`/g)) {
+    if (m[1].length > 72) continue;
     const span = m[1].trim();
     if (span.includes('/') && /\.[a-z0-9]{1,5}$/i.test(span)) continue; // skip file paths
-    for (const tok of span.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{2,36})\b/g)) {
+    // Keep leading whitespace when measuring the offset inside the backticks.
+    for (const tok of m[1].matchAll(/\b([A-Za-z_][A-Za-z0-9_]{2,36})\b/g)) {
       const id = tok[1];
       if (!STOP_IDENTIFIERS.has(id) && !STOP_IDENTIFIERS.has(id.toLowerCase())) {
-        ids.add(id);
+        yield { id, index: m.index + 1 + tok.index };
       }
     }
   }
@@ -50,10 +52,14 @@ export function extractSpecificationIdentifiers(text) {
     const id = tok[1];
     if (STOP_IDENTIFIERS.has(id) || STOP_IDENTIFIERS.has(id.toLowerCase())) continue;
     if (/[A-Z]/.test(id.slice(1)) || id.includes('_') || /^[A-Z][A-Z0-9_]{3,}$/.test(id)) {
-      ids.add(id);
+      yield { id, index: tok.index };
     }
   }
+}
 
+export function extractSpecificationIdentifiers(text) {
+  const ids = new Set();
+  for (const { id } of specificationIdentifierOccurrences(text)) ids.add(id);
   return ids;
 }
 
@@ -113,6 +119,26 @@ export function parseSpecificationSections(specText) {
       isOverrideLike: RE_OVERRIDE_OR_BOUNDARY_SECTION.test(full),
     };
   });
+}
+
+function matchingExcerpt(body, identifiers) {
+  // Code spans are scanned first, so compare offsets across both passes.
+  let match = null;
+  for (const occurrence of specificationIdentifierOccurrences(body)) {
+    if (identifiers.includes(occurrence.id) && (!match || occurrence.index < match.index)) {
+      match = occurrence;
+    }
+  }
+  let start = 0;
+  if (match) {
+    const prefix = body.slice(0, match.index);
+    if (match.index + match.id.length > MAX_EXCERPT_CHARS || prefix.split('\n').length > 8) {
+      const context = prefix.split('\n').slice(-3).join('\n');
+      start = match.index - Math.min(context.length, Math.floor(MAX_EXCERPT_CHARS / 3));
+    }
+  }
+  const excerpt = body.slice(start, start + MAX_EXCERPT_CHARS).split('\n').slice(0, 8).join('\n');
+  return start + excerpt.length < body.length ? `${excerpt.trimEnd()}...` : excerpt;
 }
 
 export function loadWorkspaceSpecFallback(cwd) {
@@ -190,13 +216,8 @@ export function buildFindingSpecOmissionAnnotations(findings = [], specText = nu
 
     if (bestMatch) {
       totalAnnotations += 1;
-      const clippedBody =
-        bestMatch.sec.body.length > MAX_EXCERPT_CHARS
-          ? `${bestMatch.sec.body.slice(0, MAX_EXCERPT_CHARS).trimEnd()}...`
-          : bestMatch.sec.body;
-      const quoted = clippedBody
-        .split(/\r?\n/)
-        .slice(0, 8)
+      const quoted = matchingExcerpt(bestMatch.sec.body, bestMatch.uniqueHits)
+        .split('\n')
         .map((ln) => `  > ${ln}`)
         .join('\n');
       byFindingIdx.set(

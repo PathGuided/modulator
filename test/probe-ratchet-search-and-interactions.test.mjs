@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   analyzeRequirementInteractions,
+  buildFindingSpecOmissionAnnotations,
   createDiscoveredPathRadar,
   createInteractionCoverageTracker,
   createPiAdapter,
@@ -926,6 +927,40 @@ test('pi-hooks records separated F0 snapshot vs repair round telemetry and block
   assert.equal(lifecycle.reviewRounds[0].findingsFixedCount, 1);
   assert.equal(lifecycle.reviewRounds[0].reproBlocksDelivered, 1);
   assert.equal(lifecycle.reviewRounds[1].verdict, 'pass');
+});
+
+test('review-spec-omission-grounding quotes the matched clause past either excerpt limit', () => {
+  const finding = { summary: 'Per REQ-1, discard the `pendingTicket`.' };
+  for (const padding of ['Details.\n'.repeat(12), 'Details. '.repeat(100)]) {
+    const spec = [
+      '## REQ-1', 'Discard unused tickets.',
+      '## REQ-2', 'The pendingTicketCount is optional.',
+      padding + 'Preserve the `pendingTicket` on rollback.',
+      'More details.\n'.repeat(100),
+    ].join('\n');
+    const annotation = buildFindingSpecOmissionAnnotations([finding], spec).get(0);
+    const lines = annotation.split('\n').filter((line) => line.startsWith('  > '));
+    assert.match(lines.join('\n'), /Preserve the `pendingTicket` on rollback\./);
+    assert.ok(lines.length <= 8);
+    assert.ok(lines.map((line) => line.slice(4)).join('\n').length <= 523);
+  }
+});
+
+test('review-spec-omission-grounding anchors on a code option after the same word in prose', () => {
+  const spec = [
+    '## REQ-1', 'Stop on failure.',
+    '## REQ-2', 'Never retry writes.',
+    'Details.\n'.repeat(10) + 'Keep `retry` enabled for reads.',
+  ].join('\n');
+  const finding = { summary: 'Per REQ-1, remove `retry`.' };
+  const annotation = buildFindingSpecOmissionAnnotations([finding], spec).get(0);
+  assert.match(annotation, /Keep `retry` enabled for reads\./);
+});
+
+test('review-spec-omission-grounding ignores prose between short inline code spans', () => {
+  const spec = '## REQ-1\nCheck coordinates.\n## REQ-2\nPreserve `a` and `b` on rollback.';
+  const finding = { summary: 'Per REQ-1, compare `x` and `y`.' };
+  assert.equal(buildFindingSpecOmissionAnnotations([finding], spec).size, 0);
 });
 
 test('review-spec-omission-grounding (Study G) attaches omitted override sections verbatim and emits zero noise on valid reviews', () => {
