@@ -14,6 +14,7 @@ import {
   formatSetupWeakeningAndMaskingAuditBlock,
   formatSiblingSearchAuditBlock,
   formatVerificationIntegrityAuditBlock,
+  formatWorkbenchSoftFailureAuditBlock,
   isPathOutsideCheckout,
 } from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
@@ -45,14 +46,14 @@ const ROLE_PROMPT = {
   build: `Implement the spec you are given. Leave your changes uncommitted in the working tree; they are compared with the starting commit. When the work is done and checked, reply with a short report: what changed, which checks you ran and their results, and anything incomplete.`,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview, independentFollowUp, siblingSweep, interactionGate }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, repairReview, independentFollowUp, siblingSweep, interactionGate, claimScopeCounterexample }) {
   const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
     `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     protocol?.planning ? `After the plan is accepted, a reply without a tool call ends the task.` : `A reply without a tool call ends the task.`,
-    role === 'review' ? harnessReviewPrompt({ repairReview, independentFollowUp, siblingSweep, interactionGate }) : ROLE_PROMPT[role],
+    role === 'review' ? harnessReviewPrompt({ repairReview, independentFollowUp, siblingSweep, interactionGate, claimScopeCounterexample }) : ROLE_PROMPT[role],
     protocol?.instructions,
     startText,
   ].filter(Boolean).join('\n\n');
@@ -137,25 +138,35 @@ export async function runSession({
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
-  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, hasRepairs, priorFindings, isFinalReviewPass, remainingGaps }) {
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, hasRepairs, priorFindings, uncitedChangedFiles, isFinalReviewPass, remainingGaps }) {
     const independentFollowUp = isGuardEnabled('independent-followup-review', {
       model: reviewer.model,
       disabledRules: activeDisabledRules,
     });
-    const guidance = formatFollowUpReviewGuidance({ priorFindings, isFinalReviewPass, independent: independentFollowUp });
+    const claimScopeCounterexample = isGuardEnabled('claim-scope-counterexample-review', {
+      model: reviewer.model,
+      disabledRules: activeDisabledRules,
+    });
+    const guidance = formatFollowUpReviewGuidance({
+      priorFindings, uncitedChangedFiles, isFinalReviewPass, independent: independentFollowUp, claimScopeCounterexample,
+    });
     const parentRemainingMs = Math.max(0, remainingMs());
     const reviewWindowMs = typeof maxElapsedMs === 'number' && Number.isFinite(maxElapsedMs) && maxElapsedMs > 0
       ? Math.min(maxElapsedMs, parentRemainingMs)
       : parentRemainingMs;
-    const withholdReport = independentFollowUp && hasRepairs;
+    const withholdReport = claimScopeCounterexample || (independentFollowUp && hasRepairs);
+    const spec = claimScopeCounterexample ? `<spec>\n${task}\n</spec>` : task;
     const unverifiedBrief = !withholdReport && reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`;
     const integrity = isGuardEnabled('verification-integrity', { model, disabledRules: activeDisabledRules });
     const breadth = isGuardEnabled('repetitive-new-test-breadth', { model, disabledRules: activeDisabledRules });
+    const probeDriftAudit = isGuardEnabled('probe-drift-review-audit', { model, disabledRules: activeDisabledRules });
     const audit = [
       isGuardEnabled('contradictory-evidence-ledger', { model, disabledRules: activeDisabledRules }) &&
         formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps })),
-      isGuardEnabled('pre-review-probe-ratchet', { model, disabledRules: activeDisabledRules }) &&
-        formatProbeRatchetAuditBlock(controller.evaluateProbeRatchet?.()),
+      (probeDriftAudit || isGuardEnabled('pre-review-probe-ratchet', { model, disabledRules: activeDisabledRules })) &&
+        formatProbeRatchetAuditBlock(controller.evaluateProbeRatchet(), { includeSetupChanges: probeDriftAudit }),
+      isGuardEnabled('workbench-soft-failure-guard', { model, disabledRules: activeDisabledRules }) &&
+        formatWorkbenchSoftFailureAuditBlock(controller.evaluateWorkbenchSoftFailures()),
       isGuardEnabled('sibling-search-tracker', { model, disabledRules: activeDisabledRules }) &&
         formatSiblingSearchAuditBlock(controller.evaluateSiblingSearch?.()),
       isGuardEnabled('discovered-path-radar', { model, disabledRules: activeDisabledRules }) &&
@@ -177,9 +188,9 @@ export async function runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, configEnv, stateDir, spend,
       startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
-      task: (independentFollowUp
-        ? [task, audit, unverifiedBrief, guidance]
-        : [guidance, task, audit, unverifiedBrief]
+      task: (independentFollowUp || claimScopeCounterexample
+        ? [spec, audit, unverifiedBrief, guidance]
+        : [guidance, spec, audit, unverifiedBrief]
       ).filter(Boolean).join('\n\n'),
     });
     const decided = result.outcome === 'pass' || result.outcome === 'needs-fix';
@@ -231,6 +242,7 @@ export async function runSession({
     role, cwd, transcriptPath, startText, fileTools, protocol, repairReview,
     siblingSweep: isGuardEnabled('sibling-assumption-sweep', { model, disabledRules: activeDisabledRules }),
     interactionGate: isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }),
+    claimScopeCounterexample: isGuardEnabled('claim-scope-counterexample-review', { model, disabledRules: activeDisabledRules }),
     independentFollowUp: isGuardEnabled('independent-followup-review', {
       model,
       disabledRules: activeDisabledRules,

@@ -491,11 +491,13 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
       const rule = byId.get(id);
       assert.ok(rule, `Missing expected workhorse habit rule "${id}"`);
       // Trait-conditioned exclusions where a rule is known to regress or add drag on a behavioral archetype.
-      const own = id === 'batch-calls' || id === 'trace-test-flaw'
-        ? { exclude_traits: { directiveStyle: ['formal_algorithmic'] } }
-        : id === 'use-edit-tools'
-          ? { exclude_traits: { feedbackStance: 'skeptical', buildTempo: 'sprinter' } }
-          : {};
+      const own = id === 'batch-calls'
+        ? { exclude_traits: [{ directiveStyle: ['formal_algorithmic'] }, { buildTempo: ['sprinter'] }] }
+        : id === 'trace-test-flaw'
+          ? { exclude_traits: { directiveStyle: ['formal_algorithmic'] } }
+          : id === 'use-edit-tools'
+            ? { exclude_traits: { feedbackStance: 'skeptical', buildTempo: 'sprinter' } }
+            : {};
       assert.deepEqual(rule.when.model, { exclude_group: 'frontier', ...own }, `Rule "${id}" must use the shared frontier group`);
 
       for (const frontier of FRONTIER_MODELS) {

@@ -37,6 +37,7 @@ import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
 import { applyFlutterResult, flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
 import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
+import { pythonProjectDependencies } from '../python-project.mjs';
 import { gitEnv } from '../env.mjs';
 import { buildHubTopologySummary } from '../hub-topology.mjs';
 import { findNearestExistingAncestor, rankMissingPathCandidates } from '../missing-path-resolver.mjs';
@@ -1337,6 +1338,20 @@ export function digestBeforeFileCheck(cwd, checks, command, options) {
 
 const RE_PYTEST_PASSED = /^(?:=+ )?(?:\d+ [a-z]+, )*[1-9]\d* passed\b.* in \d+(?:\.\d+)?s\b/m;
 
+function isPytestQuietDotsPass(cleanText, succeededUnmasked) {
+  if (!succeededUnmasked || typeof cleanText !== 'string' || !cleanText.trim()) return false;
+  const lines = cleanText.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return false;
+  let sawPassedDot = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = /^([.sxpX]+)(?:\s+\[\s*(\d+)%\])?$/.exec(lines[i]);
+    if (!m) return false;
+    if (m[1].includes('.')) sawPassedDot = true;
+    if (i === lines.length - 1 && m[2] !== '100') return false;
+  }
+  return sawPassedDot;
+}
+
 // Inspect tool arguments after the launcher. In particular, Python's -m
 // starts a module, while pytest's -m selects tests. Only cluster switches
 // without values so report options such as pytest -rsm stay eligible.
@@ -1436,6 +1451,26 @@ function findFileCheck({ accepts, directory, projectFiles, projects, projectOwne
 const RE_TOOL_MISSING = /^(?:\S*python[\d.]*(?:\.exe)?: No module named \S+|error: no such command: .+|error: Failed to spawn: .+|Command not found: .+)$/m;
 const RE_NO_TESTS = /^(?:=+ )?no tests ran in /m; // pytest, with exit code 5
 
+function isMissingThirdPartyPytestCollection(outputText, exitCode, cwd, folder = '.') {
+  if (exitCode !== 2 || !cwd || typeof outputText !== 'string') return false;
+  if (/^FAILED\s|\b[1-9]\d*\s+failed\b/m.test(outputText)) return false;
+
+  // Each reported collection error needs to be accounted for. Only a missing
+  // top-level import named in the project's dependencies is evidence of an
+  // unavailable third-party package.
+  const totalErrors = /\b([1-9]\d*) errors? (?:during collection|in \d+(?:\.\d+)?s)\b/.exec(outputText);
+  const missing = [...outputText.matchAll(/^[ \t]*(?:E[ \t]+)?ModuleNotFoundError: No module named ['"]([A-Za-z_]\w*)['"][ \t]*\r?$/gm)];
+  if (!totalErrors || missing.length !== Number(totalErrors[1])) return false;
+
+  const root = canonicalPath(checkoutRoot(cwd));
+  const manifest = readSmallFileInsideCheckout(root, join(root, folder, 'pyproject.toml'));
+  if (!manifest) return false;
+  const dependencies = pythonProjectDependencies(manifest.text);
+  const localDirs = [root, join(root, 'src'), join(root, folder), join(root, folder, 'src')];
+  return missing.every(([, name]) => dependencies.has(name.toLowerCase()) &&
+    localDirs.every(base => !existsSync(join(base, name)) && !existsSync(join(base, `${name}.py`))));
+}
+
 const RUNS_ANOTHER = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'uv', 'poetry', 'pdm', 'pipenv', 'python', 'python3', 'make', 'run', 'exec']);
 const RE_BUILD_OR_LINT = /^(?:(?:build|lint|typecheck|type-check|format)(?:$|[:_-])|(?:tsc|vue-tsc|eslint|biome|prettier|mypy|pyright|ruff|flake8|pylint|black)$)/;
 const CARGO_BUILDS = new Set(['build', 'b', 'check', 'c', 'clippy', 'doc', 'fmt']);
@@ -1476,8 +1511,10 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   const run = testRuns.findLast(item => item.command === command.trim());
   const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
   // A chain shares its output. Only an isolated check can claim pytest's pass count.
+  const cleanOutput = outputText?.replace(/\x1b\[[0-9;]*m/g, '') ?? '';
   const testsPassed = check.tool === 'pytest' && onlyChecks && found.length === 1 &&
-    RE_PYTEST_PASSED.test(outputText?.replace(/\x1b\[[0-9;]*m/g, ''));
+    (RE_PYTEST_PASSED.test(cleanOutput) ||
+      isPytestQuietDotsPass(cleanOutput, Boolean(succeeded && !found[0]?.masked)));
   const passing = found.filter(({ raw, masked, selection }) =>
     (!selection || testsPassed) && ((succeeded && !masked) || (suite && raw === suite.raw)));
   if (check.tool === 'flutter' && passing.length && !flutterProof(passing[0].tokens, outputText)) return {};
@@ -1485,10 +1522,12 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   if (found.some(({ selection }) => selection)) {
-    // A missing launcher or empty selection cannot excuse the project's check.
     if (RE_TOOL_MISSING.test(outputText)) return {};
-    // Quiet pytest can omit totals. Exit 1 means failed tests, unlike a usage error or empty selection.
-    if ((masked || exitCode !== 1) && !/^FAILED\s|\b[1-9]\d* (?:failed|errors?)\b/m.test(outputText)) return {};
+    if (check.tool === 'pytest' && !masked && found.length === 1 &&
+        isMissingThirdPartyPytestCollection(cleanOutput, exitCode, cwd, found[0].folder)) return {};
+    // Quiet pytest can omit totals even when tests fail or an import breaks.
+    if ((masked || exitCode !== 1) &&
+        !/^FAILED\s|\b[1-9]\d* (?:failed|errors?)\b|^[ \t]*(?:E[ \t]+)?ModuleNotFoundError:/m.test(cleanOutput)) return {};
   }
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
   if (check.tool === 'flutter' && tokens.includes('test') && flutterEmptySuite(outputText)) return {};

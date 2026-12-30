@@ -2372,6 +2372,24 @@ const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
   path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
 })], { stopReason: 'toolUse' });
 
+// node --test --test-name-pattern='sprinter Pi review requires shell opt-in' test/v2-e2e.test.mjs
+test('sprinter Pi review requires shell opt-in', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const reviewers = scriptReviewers();
+  const run = await runV2PiSession({
+    workspace, reviewers, env: { MODULATOR_ROLE: 'build' },
+    otherModelIds: ['meta/muse-ember-1.1'],
+    flags: { 'modulator-review-model': 'openrouter/meta/muse-ember-1.1' },
+    prompts: ['Add a /metrics route'], responses: [addRoute, complete()],
+  });
+
+  const [review] = reviewers.reviews();
+  assert.equal(review.model, 'openrouter/meta/muse-ember-1.1');
+  assert.ok(!review.tools.includes('bash'));
+  assert.equal(run.toolResults.at(-1).details.reviewResult?.verdict, 'pass');
+});
+
 test('Pi review shell checks the changed behavior in its copy and refuses a suite before launch', async t => {
   const ws = makeTempGitRepo({
     '.gitignore': 'node_modules\n.env\n',
@@ -4510,4 +4528,60 @@ test('Pi --modulator-config loads YAML user settings and inline behavioral_profi
     tools: [{ type: 'function', function: { name: 'write', parameters: { type: 'object' }, strict: true } }],
   });
   assert.equal(out.tools[0].function.strict, true);
+});
+
+// node --test --test-name-pattern='sprinter-auto-certification' test/v2-e2e.test.mjs
+test('sprinter-auto-certification retains pre-edit matrix on sprinter Ember builds and accepts certification without manual schema rejection', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const matrixPayload = JSON.stringify({
+    requirements: [
+      {
+        id: 'REQ-1',
+        clause: 'Compute deterministic grammar diff without mutating input',
+        edge_or_fault_cases: ['shadowing terminal unless exemption preserved'],
+        planned_test_file: 'test/diff.test.mjs',
+        verification_command: 'node --test',
+      },
+    ],
+  });
+  let matrixResultText = '';
+  let certResultText = '';
+  const run = await runV2PiSession({
+    workspace,
+    provider: 'openrouter-meta',
+    modelId: 'meta/muse-ember-1.1',
+    env: { MODULATOR_ROLE: 'build' },
+    flags: { 'modulator-no-review': true },
+    prompts: ['Implement feature'],
+    responses: [
+      () => piAi.fauxAssistantMessage(
+        [piAi.fauxToolCall('modulator_artifact', { kind: 'matrix', payload: matrixPayload })],
+        { stopReason: 'toolUse' },
+      ),
+      (context) => {
+        const lastTool = context.messages.findLast((m) => m.role === 'toolResult');
+        matrixResultText = JSON.stringify(lastTool?.content ?? '');
+        return piAi.fauxAssistantMessage(
+          [piAi.fauxToolCall('modulator_artifact', { kind: 'certification', payload: '{"verified_requirements":[]}' })],
+          { stopReason: 'toolUse' },
+        );
+      },
+      (context) => {
+        const lastTool = context.messages.findLast((m) => m.role === 'toolResult');
+        certResultText = JSON.stringify(lastTool?.content ?? '');
+        return piAi.fauxAssistantMessage(
+          [piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+          { stopReason: 'toolUse' },
+        );
+      },
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+  const activeNames = run.session.getActiveToolNames();
+  assert.ok(activeNames.includes('modulator_complete_build'));
+  assert.ok(activeNames.includes('modulator_artifact'));
+  assert.match(matrixResultText, /Recorded matrix artifact \(1 requirements\)/);
+  assert.match(matrixResultText, /skip manual certification artifacts/i);
+  assert.match(certResultText, /automatically reconstructed/i);
 });

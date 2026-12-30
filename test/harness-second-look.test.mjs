@@ -12,7 +12,7 @@ import { readSession } from '../src/harness/saved-session.mjs';
 import {
   buildSecondLookPrompt, changeSnapshot, extractInterfaceCone, formatSecondLookMessage, parseSecondLookPicks, specSections,
 } from '../src/harness/second-look.mjs';
-import { REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
+import { CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE, REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
 import { runSession } from '../src/harness/session.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -115,6 +115,40 @@ test('independent harness follow-up receives the task without prior findings or 
   const reviews = events(repo).flatMap(event => event.outcomes ?? [])
     .filter(outcome => outcome.rule_id === 'fresh-self-review' && outcome.status === 'delivered');
   assert.deepEqual(reviews.map(review => review.injected_bytes), [Buffer.byteLength(initialReport), 0]);
+});
+
+// node --test --test-name-pattern='sprinter harness review receives' test/harness-second-look.test.mjs
+test('sprinter harness review receives the current spec and unresolved probe evidence', async t => {
+  const repo = setup(t);
+  const probeTest = "const input = 'default';\nassert.equal(parse(input), true);\n";
+  const editProbe = input => bash(`printf '%s' "${probeTest.replace('default', input)}" > parser.test.mjs`);
+  const buildScript = scripted([
+    fix('*'),
+    bash("printf 'export const limit = 2;\\n' > limit.mjs"),
+    editProbe('default'),
+    text('Initial report.'),
+    fix('+'),
+    editProbe('override'),
+    bash(`node -e 'console.log("FAIL first case")'`),
+    text('Fixed multiplication per review.'),
+    text('The scratch probe still needs investigation.'),
+  ]);
+  const reviewScript = scripted([text(REJECT), text(PASS)]);
+  const sprinter = 'openrouter-meta/meta/muse-ember-1.1';
+  const result = await build(repo, buildScript.complete, {
+    model: sprinter, reviewer: lookAt(reviewScript, sprinter), disabledRules: ['rothermel-verify'],
+  });
+
+  assert.equal(result.outcome, 'finished', result.reason);
+  const [initial, followUp] = reviewScript.contexts;
+  assert.ok(initial.systemPrompt.includes(CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE));
+  const firstTask = userTexts(initial)[0];
+  assert.match(firstTask, /^<spec>\nMake add\(\) add\.\n<\/spec>/);
+  assert.doesNotMatch(firstTask, /Initial report/);
+  const repairTask = userTexts(followUp)[0];
+  assert.match(repairTask, /Changed non-test files not yet cited.*limit\.mjs/);
+  assert.match(repairTask, /input\/setup.*(?:\n[^\n]*)*default.*override/);
+  assert.match(repairTask, /inline scratch probe.*failure marker line/);
 });
 
 // node --test --test-name-pattern='oversized repair checklist' test/harness-second-look.test.mjs

@@ -83,6 +83,18 @@ test('disabled_rules comes before behavioral traits and the model family', () =>
   assert.equal(isGuardEnabled('late-spec-recall', { model: deepseek }), true);
   assert.equal(isGuardEnabled('late-spec-recall', { model: hy }), true);
   assert.equal(isGuardEnabled('late-spec-recall', { model: ember }), false);
+  assert.equal(isGuardEnabled('sprinter-closeout-spec-recall', { model: ember }), true);
+  assert.equal(isGuardEnabled('sprinter-closeout-spec-recall', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('sprinter-auto-certification', { model: ember }), true);
+  assert.equal(isGuardEnabled('sprinter-auto-certification', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('claim-scope-counterexample-review', { model: ember }), true);
+  assert.equal(isGuardEnabled('claim-scope-counterexample-review', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('probe-drift-review-audit', { model: ember }), true);
+  assert.equal(isGuardEnabled('probe-drift-review-audit', { model: deepseek }), false);
+  assert.equal(isGuardEnabled('pre-review-probe-ratchet', { model: ember }), false);
+  assert.equal(isGuardEnabled('pre-review-probe-ratchet', { model: deepseek }), true);
+  assert.equal(isGuardEnabled('workbench-soft-failure-guard', { model: ember }), true);
+  assert.equal(isGuardEnabled('workbench-soft-failure-guard', { model: deepseek }), false);
   assert.equal(isGuardEnabled('late-spec-recall', { model: 'anthropic/claude-opus-4-6' }), false);
   assert.equal(isGuardEnabled('independent-followup-review', { model: deepseek }), true);
   assert.equal(isGuardEnabled('independent-followup-review', { model: ember }), true);

@@ -71,10 +71,10 @@ test('Phase 2 guards activate strictly for their matching 10-dimension behaviora
   assert.equal(isGuardEnabled('cross-clause-reuse-check', { model: hy }), false);
   assert.equal(isGuardEnabled('cross-clause-reuse-check', { model: mistral }), false);
 
-  // Fagan grounded review: deferential sprinters (Mistral advanced; marathoner DeepSeek retired)
+  // Fagan grounded review: deferential builders only (Mistral; kept off on skeptical Ember + marathoners DeepSeek + HY4.1)
   assert.equal(isGuardEnabled('fagan-grounded-review', { model: mistral }), true);
-  assert.equal(isGuardEnabled('fagan-grounded-review', { model: deepseek }), false);
   assert.equal(isGuardEnabled('fagan-grounded-review', { model: ember }), false);
+  assert.equal(isGuardEnabled('fagan-grounded-review', { model: deepseek }), false);
   assert.equal(isGuardEnabled('fagan-grounded-review', { model: hy }), false);
 });
 
@@ -116,7 +116,7 @@ test('fagan-grounded-review filters contradicted phantom findings and strips unt
     path: 'src/auth.mjs',
     line: 2,
     summary: 'Negative cents bypass',
-    evidence: 'verifyAmount checks `cents > maxCents` but does not reject negative `cents < 0`.',
+    evidence: 'verifyAmount checks `cents > maxCents` but live probe runs `node -e "import(\'./src/auth.mjs\').then(m => console.log(m.verifyAmount(-5, 10)))"` and does not reject negative `cents < 0`.',
     correction: 'Replace whole function with unsigned parseInt.',
   };
 

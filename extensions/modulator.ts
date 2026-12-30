@@ -45,6 +45,7 @@ import {
 	formatSetupWeakeningAndMaskingAuditBlock,
 	formatSiblingSearchAuditBlock,
 	formatVerificationIntegrityAuditBlock,
+	formatWorkbenchSoftFailureAuditBlock,
 	inspectModifiedHeadTestFiles,
 	isChangedInGit,
 	isPathOutsideCheckout,
@@ -1170,12 +1171,28 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const ceBlock = formatContradictoryEvidenceAuditBlock(ceSnapshot);
 					if (ceBlock) blocks.push(ceBlock);
 				}
-				if (isGuardEnabled("pre-review-probe-ratchet", {
+				const probeRatchetOn = isGuardEnabled("pre-review-probe-ratchet", {
+					model: currentModelLabel,
+					disabledRules: effectiveDisabledRules,
+				});
+				const probeDriftAuditOn = isGuardEnabled("probe-drift-review-audit", {
+					model: currentModelLabel,
+					disabledRules: effectiveDisabledRules,
+				});
+				if (probeRatchetOn || probeDriftAuditOn) {
+					const prBlock = formatProbeRatchetAuditBlock(v2Controller?.evaluateProbeRatchet?.(), {
+						includeSetupChanges: probeDriftAuditOn,
+					});
+					if (prBlock) blocks.push(prBlock);
+				}
+				if (isGuardEnabled("workbench-soft-failure-guard", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
 				})) {
-					const prBlock = formatProbeRatchetAuditBlock(v2Controller?.evaluateProbeRatchet?.());
-					if (prBlock) blocks.push(prBlock);
+					const wsfBlock = formatWorkbenchSoftFailureAuditBlock(
+						v2Controller?.evaluateWorkbenchSoftFailures?.(),
+					);
+					if (wsfBlock) blocks.push(wsfBlock);
 				}
 				if (isGuardEnabled("sibling-search-tracker", {
 					model: currentModelLabel,
@@ -1834,7 +1851,30 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						model: modelLabel,
 						disabledRules,
 					});
+					const sprinterAutoCert = isGuardEnabled("sprinter-auto-certification", {
+						model: modelLabel,
+						disabledRules,
+					});
 					let baselineTestRecs = v2ReconciledBaselineTests;
+					if (params.kind === "certification" && sprinterAutoCert) {
+						const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
+						const artDir = join(scratch, "task-artifacts");
+						const outPath = join(artDir, `certification-${randomUUID()}.json`);
+						if (!isPathOutsideCheckout(outPath, checkoutRoot(lastCtx.cwd))) {
+							throw new Error("Task artifacts must be outside the repository checkout");
+						}
+						mkdirSync(artDir, { recursive: true, mode: 0o700 });
+						writeFileSync(outPath, `${String(params.payload ?? "")}\n`, { flag: "wx", mode: 0o600 });
+						return {
+							content: [
+								{
+									type: "text",
+									text: `Verification evidence is automatically reconstructed from observed repository test execution against your initial matrix obligations (saved note at ${outPath}). Skip further certification calls and invoke modulator_complete_build directly once your repository tests pass.`,
+								},
+							],
+							details: { ok: true, kind: "certification", path: outPath, autoReconstructed: true },
+						};
+					}
 					if (params.kind !== "plan") {
 						const controllerState = v2Controller?.getState?.();
 						const evidence = controllerState?.verificationEvidence;
@@ -1931,11 +1971,16 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								includeFalsification: falsificationAuditOn,
 							})
 							: "";
+					const autoCertNote =
+						params.kind === "matrix" && sprinterAutoCert
+							? "Note: Modulator automatically reconstructs verification evidence from your executed repository test runs against these initial obligations — skip manual certification artifacts and call modulator_complete_build directly once all repository tests pass."
+							: "";
+					const tailNotes = [f0Checklist, autoCertNote].filter(Boolean).join("\n\n");
 					return {
 						content: [
 							{
 								type: "text",
-								text: `Recorded ${params.kind} artifact${rows} at ${outPath}${f0Checklist ? `\n\n${f0Checklist}` : ""}`,
+								text: `Recorded ${params.kind} artifact${rows} at ${outPath}${tailNotes ? `\n\n${tailNotes}` : ""}`,
 							},
 						],
 						details: { ok: true, kind: params.kind, path: outPath },
@@ -2427,6 +2472,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				await v2Controller?.onModelSelect(event, ctx);
 				syncRoleThinking(ctx);
 				refreshV2ExplainForModel(ctx);
+				syncActiveTools();
 				showStatus(ctx);
 				return;
 			}

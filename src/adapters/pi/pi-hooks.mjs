@@ -92,7 +92,7 @@ import {
   provisionWorkbenchDir,
 } from './workbench-falsifier.mjs';
 import { createLateSpecRecallTracker } from './late-spec-recall.mjs';
-import { createContradictoryEvidenceTracker } from './contradictory-evidence.mjs';
+import { createContradictoryEvidenceTracker, isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { createProbeRatchet } from './probe-ratchet.mjs';
 import { createSiblingSearchTracker } from './search-ledger.mjs';
 import { createVerificationIntegrityTracker } from './verification-integrity.mjs';
@@ -112,6 +112,7 @@ import {
   createContextVariationTracker,
 } from './context-variation-audit.mjs';
 import { createSetupWeakeningTracker } from './setup-weakening-audit.mjs';
+import { createWorkbenchSoftFailureTracker } from './workbench-soft-failure.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -550,10 +551,12 @@ export function createPiHookController({
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
   const setupWeakening = createSetupWeakeningTracker();
+  const workbenchSoftFailure = createWorkbenchSoftFailureTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
   const reviewRoundTelemetry = [];
+  const citedReviewPaths = new Set();
   const evidenceRevision = git => git?.diff_sha256 ??
     (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
 
@@ -1035,10 +1038,12 @@ export function createPiHookController({
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
+    workbenchSoftFailure.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
     reviewRoundTelemetry.length = 0;
+    citedReviewPaths.clear();
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     hasEditedFile = false;
@@ -1180,7 +1185,9 @@ export function createPiHookController({
     compactedReminders = [...new Set(seqs)];
     adapter.forgetStartRules(sessionId, compactedReminders);
     startedRoles.clear();
-    postCompactionWorkbench = workbenchEnabled() ? { anchored: hasWorkbenchManifest(context) } : null;
+    const anchored = hasWorkbenchManifest(context);
+    postCompactionWorkbench = workbenchEnabled() ? { anchored } : null;
+    if (!anchored) guardKeysSeen.delete('workbench-compaction-bridge');
     lateSpecRecall.onCompaction();
   }
 
@@ -1259,6 +1266,10 @@ export function createPiHookController({
       }
       if (event.review_result) {
         reviewRound += 1;
+        for (const f of listFindings(event.review_result)) {
+          const fp = typeof f?.path === 'string' ? f.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+          if (fp) citedReviewPaths.add(fp);
+        }
         const { verdict } = event.review_result;
         if (verdict !== 'pass') repairRound += 1;
         if (verdict === 'pass' || verdict === 'needs-fix') {
@@ -1843,6 +1854,16 @@ export function createPiHookController({
         testPassed: observations.test_runs?.findLast(run => run.command === shellCommand)?.passed,
         outputText: rawText,
       });
+      if (guardOn('workbench-soft-failure-guard')) {
+        workbenchSoftFailure.observeCommandResult({
+          command: checked.command ?? rawCommand ?? '',
+          exitCode: checked.exitCode ?? exitCode ?? (isError ? 1 : 0),
+          isError,
+          outputText: rawText,
+          workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+          turn,
+        });
+      }
       if (!withholdPass && guardOn('discovered-path-radar')) {
         discoveredPathRadar.observeTestCommand({
           cwd: sessionCwd,
@@ -2473,9 +2494,14 @@ export function createPiHookController({
       });
     }
     let lateSpecRecallReason;
+    const closeoutSpecRecallRuleId = guardOn('late-spec-recall')
+      ? 'late-spec-recall'
+      : guardOn('sprinter-closeout-spec-recall') && turn >= 18
+        ? 'sprinter-closeout-spec-recall'
+        : null;
     if (
       !rothermelReason &&
-      guardOn('late-spec-recall') &&
+      closeoutSpecRecallRuleId &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict'
@@ -2545,13 +2571,28 @@ export function createPiHookController({
       contradictoryEvidenceReason = contradictoryEvidence.evaluateFinishHold(ceSnapshot, { preview: true });
     }
 
+    let workbenchSoftFailureReason;
+    if (
+      !rothermelReason &&
+      !verificationIntegrityReason &&
+      !lateSpecRecallReason &&
+      !contradictoryEvidenceReason &&
+      guardOn('workbench-soft-failure-guard') &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict'
+    ) {
+      workbenchSoftFailureReason = workbenchSoftFailure.peekFinishHold();
+    }
+
     let probeRatchetReason, prSnapshot;
     if (
       !rothermelReason &&
       !verificationIntegrityReason &&
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
-      guardOn('pre-review-probe-ratchet') &&
+      !workbenchSoftFailureReason &&
+      (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit')) &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict' &&
@@ -2562,7 +2603,9 @@ export function createPiHookController({
         workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
         reconciledProbes: event.reconciled_probes ?? [],
       });
-      probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot, { rejectionHelp, fixHelp });
+      if (guardOn('pre-review-probe-ratchet')) {
+        probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot, { rejectionHelp, fixHelp });
+      }
     }
 
     let siblingSearchReason, discoveredPathReason, breadthHoldReason, falsificationHoldReason, interactionHoldReason;
@@ -2571,6 +2614,7 @@ export function createPiHookController({
       !verificationIntegrityReason &&
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
+      !workbenchSoftFailureReason &&
       !probeRatchetReason &&
       !preReviewHoldDelivered &&
       role === 'build' &&
@@ -2646,6 +2690,7 @@ export function createPiHookController({
       verificationIntegrityReason ||
       lateSpecRecallReason ||
       contradictoryEvidenceReason ||
+      workbenchSoftFailureReason ||
       probeRatchetReason ||
       consolidatedPreReviewParts.length > 0,
     );
@@ -2776,11 +2821,19 @@ export function createPiHookController({
     });
 
     const attemptSession = sessionId;
+    const uncitedChangedFiles =
+      role === 'build' && reviewRound >= 1
+        ? [...new Set([...(observations.git?.changed_files ?? []), ...(observations.git?.untracked_files ?? [])])]
+            .map((p) => String(p ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, ''))
+            .filter((p) => p && !isBaselineTestFilePath(p) && !citedReviewPaths.has(p))
+            .sort()
+        : [];
     const deliveryCtx = adapter.createDeliveryContext({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
       hasRepairs,
       priorReviewFindings: answer?.reportedFixes?.length ? priorRepairFindings(pendingReview.result, answer.reportedFixes) : [],
+      uncitedChangedFiles,
       disabledRules: roleDisabledRules(),
     });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
@@ -2870,7 +2923,7 @@ export function createPiHookController({
         refused: true,
         hold: 'spec_recall',
         reason: lateSpecRecallReason,
-        ruleIds: ['late-spec-recall'],
+        ruleIds: [closeoutSpecRecallRuleId ?? 'late-spec-recall'],
         decision,
         outcomes,
       };
@@ -2884,6 +2937,19 @@ export function createPiHookController({
         hold: 'contradictory_evidence',
         reason: contradictoryEvidenceReason,
         ruleIds: ['contradictory-evidence-ledger'],
+        decision,
+        outcomes,
+      };
+    }
+
+    if (workbenchSoftFailureReason) {
+      workbenchSoftFailure.markFinishHoldDelivered();
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'workbench_soft_failure',
+        reason: workbenchSoftFailureReason,
+        ruleIds: ['workbench-soft-failure-guard'],
         decision,
         outcomes,
       };
@@ -3037,9 +3103,14 @@ export function createPiHookController({
 
         if (rr.verdict === 'needs-fix') {
           heldAnswer = null;
+          rothermelRefusals = 0;
           if (passedRevision === activeRevision) passedRevision = null;
           openReview = unanswered(rr, currentChange(observations.git));
           const allFindings = listFindings(rr);
+          for (const f of allFindings) {
+            const fp = typeof f?.path === 'string' ? f.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+            if (fp) citedReviewPaths.add(fp);
+          }
           reviewRoundTelemetry.push({
             round: reviewRound,
             verdict: 'needs-fix',
@@ -3050,7 +3121,7 @@ export function createPiHookController({
           if (guardOn('repair-repro-before-edit')) {
             repairReproGate.beginRepairRound(reviewRound);
           }
-          if (guardOn('pre-review-probe-ratchet')) {
+          if (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit')) {
             probeRatchet.snapshotBeforeRepair({
               cwd: sessionCwd,
               workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
@@ -3946,6 +4017,9 @@ export function createPiHookController({
         baseRef: buildStart?.head || 'HEAD',
       });
     },
+    evaluateWorkbenchSoftFailures() {
+      return workbenchSoftFailure.evaluate();
+    },
     getBuildLifecycleSummary() {
       const git = sessionCwd
         ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
@@ -4004,6 +4078,7 @@ export function createPiHookController({
         representationConsumers: representationConsumers.getState(),
         contextVariation: contextVariation.getState(),
         setupWeakening: setupWeakening.getState(),
+        workbenchSoftFailure: workbenchSoftFailure.getState(),
         buildLifecycle: {
           f0: f0LifecycleSnapshot,
           reviewRounds: structuredClone(reviewRoundTelemetry),

@@ -278,14 +278,97 @@ function pytestPath(arg, prefix) {
   return rel === '..' || rel.startsWith('../') ? null : rel;
 }
 
+function resolveUnittestModule(arg, prefix, cwd) {
+  if (!/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(arg)) return null;
+  const name = arg.replaceAll('.', '/');
+  // unittest loads the named module or package's own tests. A class or
+  // method suffix and a package's sibling modules do not count as coverage.
+  for (const candidate of [`${name}/__init__.py`, `${name}.py`]) {
+    const file = posix.join(prefix, candidate);
+    const resolved = resolveInsideCheckout(cwd, file);
+    if (resolved.ok && lstatSync(resolved.absPath, { throwIfNoEntry: false })?.isFile()) return file;
+  }
+  return null;
+}
+
+function packageMayOverrideDiscovery(cwd, initPath) {
+  const src = readBounded(cwd, initPath);
+  // An unreadable initializer, or one that mentions the hook, can select
+  // a different suite. Leave its descendants unverified.
+  return src === null || /\bload_tests\b/.test(src);
+}
+
+function unittestDiscoveredFiles(cwd, startDir, topDir, prefix) {
+  const directory = pytestPath(startDir, prefix);
+  const top = topDir === null ? directory : pytestPath(topDir, prefix);
+  if (!directory || !top) return [];
+  const fromTop = posix.relative(top, directory);
+  if (fromTop === '..' || fromTop.startsWith('../')) return [];
+  const root = resolveInsideCheckout(cwd, directory);
+  if (!root.ok || !lstatSync(root.absPath, { throwIfNoEntry: false })?.isDirectory()) return [];
+
+  // unittest imports the start directory as a package only below its top level.
+  if (fromTop) {
+    const startInit = posix.join(directory, '__init__.py');
+    const init = resolveInsideCheckout(cwd, startInit);
+    if (!init.ok || !lstatSync(init.absPath, { throwIfNoEntry: false })?.isFile()) return [];
+    if (packageMayOverrideDiscovery(cwd, startInit)) return [startInit];
+  }
+
+  const packageRecurses = new Map();
+  return listRepositoryPythonFiles(cwd).filter(file => {
+    const rel = posix.relative(directory, file);
+    if (rel.startsWith('../') || !/^test\w*\.py$/.test(posix.basename(rel))) return false;
+    // Default discovery recurses into nested packages whose initializers
+    // leave test selection to unittest.
+    for (let parent = posix.dirname(file); parent !== directory && parent !== '.'; parent = posix.dirname(parent)) {
+      if (!packageRecurses.has(parent)) {
+        const initPath = posix.join(parent, '__init__.py');
+        const init = resolveInsideCheckout(cwd, initPath);
+        const exists = init.ok && lstatSync(init.absPath, { throwIfNoEntry: false })?.isFile();
+        packageRecurses.set(parent, exists && !packageMayOverrideDiscovery(cwd, initPath));
+      }
+      if (!packageRecurses.get(parent)) return false;
+    }
+    return true;
+  });
+}
+
+function unittestDiscoveryScope(args, project, testPaths, prefix, cwd) {
+  if (!cwd) return Boolean(prefix) || project.length > 0 || args.some(arg => !UNITTEST_RUN_OPTION.test(arg));
+  if (project.length > 0) return true;
+
+  let startDir = null;
+  let topDir = null;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (UNITTEST_RUN_OPTION.test(arg)) continue;
+    if ((arg === '-s' || arg === '--start-directory') && args[i + 1]) {
+      startDir = args[++i];
+    } else if (arg.startsWith('--start-directory=')) {
+      startDir = arg.slice('--start-directory='.length);
+    } else if ((arg === '-t' || arg === '--top-level-directory') && args[i + 1]) {
+      topDir = args[++i];
+    } else if (arg.startsWith('--top-level-directory=')) {
+      topDir = arg.slice('--top-level-directory='.length);
+    } else if (!arg.startsWith('-') && startDir === null) {
+      startDir = arg;
+    } else {
+      // A filter or custom discovery pattern can skip affected tests.
+      return true;
+    }
+  }
+  for (const file of unittestDiscoveredFiles(cwd, startDir ?? '.', topDir, prefix)) testPaths.add(file);
+  return true;
+}
+
 // Keep each directory paired with its own exclusions. A later unfiltered
 // invocation can cover a test that an earlier invocation skipped.
-function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix) {
+function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, cwd = null) {
   if (prefix === null) return true;
   const pytest = tool === 'pytest';
-  // Discovery takes a start directory and a pattern, never explicit test files.
-  if (!pytest && args[0] === 'discover') {
-    return Boolean(prefix) || project.length > 0 || args.slice(1).some(arg => !UNITTEST_RUN_OPTION.test(arg));
+  if (!pytest && (args[0] === 'discover' || args.every(arg => UNITTEST_RUN_OPTION.test(arg)))) {
+    return unittestDiscoveryScope(args[0] === 'discover' ? args.slice(1) : args, project, testPaths, prefix, cwd);
   }
   for (let i = 0; i < project.length; i += 2) {
     if (project[i] === '--project' && launcher === 'uv') continue;
@@ -320,18 +403,23 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix) {
       if (arg.startsWith('-')) continue;
     } else {
       if (UNITTEST_RUN_OPTION.test(arg)) continue;
-      if (arg === '-k') {
+      if (arg === '-k' || arg.startsWith('-k')) {
+        filtered = true;
         scoped = true;
-        i++;
+        if (arg === '-k') i++;
         continue;
       }
     }
     scoped = true;
     const file = normalizeTestFileArg(arg, prefix);
-    if (file?.endsWith('.py')) targets.push(file);
-    else if (pytest) {
+    if (file?.endsWith('.py')) {
+      targets.push(file);
+    } else if (pytest) {
       const directory = pytestPath(arg, prefix);
       if (directory) targets.push({ directory, ignored });
+    } else if (cwd) {
+      const resolved = resolveUnittestModule(arg, prefix, cwd);
+      if (resolved) targets.push(resolved);
     }
   }
   // A marker, keyword or other selection can skip every test in a target.
@@ -376,7 +464,7 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
     const node = tool === 'node';
     const vitest = tool === 'vitest';
     if (tool === 'pytest' || tool === 'unittest') {
-      if (!pythonTestScope(run, testPaths, pythonDir)) fullSuites.add(tool);
+      if (!pythonTestScope(run, testPaths, pythonDir, cwd)) fullSuites.add(tool);
       continue;
     }
     let scoped = false;

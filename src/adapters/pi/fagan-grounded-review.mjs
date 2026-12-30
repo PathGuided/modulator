@@ -12,6 +12,8 @@ import { resolveInsideCheckout } from './observations.mjs';
 const MAX_FILE_BYTES = 512 * 1024;
 const POSITIVE_EXEC_QUOTE_RE =
   /\b(?:executes|evaluates|returns|checks|computes|calls|runs|performs|uses)\s+`([^`]{5,})`/gi;
+const SHELL_PROBE_SNIPPET_RE =
+  /^(?:(?:[A-Za-z_]\w*=\S+\s+)*)(?:\.\/|\.\.\/|\/[\w./-]*\/)?(?:python[\d.]*|pytest|uv\s+run|poetry\s+run|node|npm|pnpm|yarn|bun|npx|tsx|cargo|go\s+(?:test|run)|mix\s+test|bash|sh|timeout)\b/i;
 const SCALAR_RESULT_RE =
   /^(?:undefined|null|true|false|NaN|[+-]?Infinity|[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?|".*"|'.*')$/i;
 const NEGATED_ABSENCE_RE =
@@ -78,6 +80,7 @@ export function groundReviewFindingOnDisk(cwd, finding) {
   const windowNorm = collapseWs(lines.slice(winStart - 1, winEnd).join('\n'));
 
   for (const m of evidence.matchAll(POSITIVE_EXEC_QUOTE_RE)) {
+    if (SHELL_PROBE_SNIPPET_RE.test(m[1].trim())) continue;
     const prefix = evidence.slice(0, m.index);
     // Qualifiers and contractions can separate or express negation, as in "doesn't call" or "cannot call".
     const clause = prefix.split(/[.!?;,]|\b(?:but|yet|however)\b/i).at(-1);
