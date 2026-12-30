@@ -392,7 +392,14 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
     }
     scoped = true;
     const file = normalizeTestFileArg(arg, prefix);
-    if (file?.endsWith('.py')) targets.push(file);
+    if (file?.endsWith('.py')) {
+      if (!pytest && /(?:^|\/)__main__\.py$/.test(file)) {
+        const dir = posix.dirname(file);
+        targets.push({ directory: dir || '.', ignored: [] });
+      } else {
+        targets.push(file);
+      }
+    }
     else if (pytest) {
       const directory = pytestPath(arg, prefix);
       if (directory) targets.push({ directory, ignored });

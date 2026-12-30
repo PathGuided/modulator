@@ -36,10 +36,10 @@ export const CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE = [
   'Read <spec> and inspect `modulator_review_diff` and the changed production and test files BEFORE reading any builder report or obligation checklist below.',
   'Challenge passing builder tests for claim-vs-test generalization gaps — identify where a passing test proves a narrower case than the specification requires:',
   '  1. Shared vs partitioned scope/budget: a request-wide, route-wide, or pipeline-wide counter/limit enforced per sub-target (or vice versa) because tests exercise only a single target or database.',
-  '  2. Reused-instance & mode isolation: per-operation counters, error flags, or snapshots leaking across repeated calls on the same instance after an error, rollback, `async`, or `silent`/option override.',
+  '  2. Reused-instance, cache, and concurrency/mode isolation: per-operation counters, caches, worker/parallel execution paths, error flags, or snapshots returning stale results or leaking state across repeated calls after a config/policy change, error, rollback, `async`, or `silent`/option override.',
   '  3. Caller, owner, and indirect-lookup variation: options/aliases tested only when declaring and consuming callers agree or only through direct indexing, missing conflicting owner values, indirect internal lookups, or exact output inventory from the other caller.',
   '  4. Alternate structural/recursive entry points & proxy observables: limits or policies enforced on one syntax/entry point while an alternate recursive or nested construct bypasses the guard, or tests checking substring/no-error proxies instead of the exact required output.',
-  'When `bash` is available, run a small, fast counterexample probe testing the narrower assumption and include the exact command and observed vs required output in `evidence`.',
+  'When `bash` is available, run small, fast counterexample probes spanning at least two distinct subsystems or execution modes (rather than probing only a single function) and include the exact command and observed vs required output in `evidence`.',
 ].join('\n');
 
 export const FINAL_PASS_COUNTEREXAMPLE_DISCIPLINE =

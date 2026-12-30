@@ -161,6 +161,11 @@ test('rothermel-verify credits python -m unittest package/__main__/module/discov
   assert.equal(mainRun.isFullSuite, false);
   assert.deepEqual(mainRun.testPaths, [{ directory: 'tests', ignored: [] }]);
 
+  const mainFileRun = classifyVerifiedTestsFromCommand('.venv/bin/python -m unittest tests/__main__.py', cwd);
+  assert.equal(mainFileRun.isTestRun, true);
+  assert.equal(mainFileRun.isFullSuite, false);
+  assert.deepEqual(mainFileRun.testPaths, [{ directory: 'tests', ignored: [] }]);
+
   const modRun = classifyVerifiedTestsFromCommand('.venv/bin/python -m unittest tests.test_trees', cwd);
   assert.deepEqual(modRun.testPaths, ['tests/test_trees.py']);
 
