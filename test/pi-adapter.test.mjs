@@ -3090,6 +3090,27 @@ async function buildWithOpenFindings(t, { requirements = REVIEW_REQUEST, reviewL
   return { cwd, controller, ctx, uiNotices, edit, answer, finish, review, reviewCount: () => reviews };
 }
 
+// node --test --test-name-pattern='repair probe' test/pi-adapter.test.mjs
+for (const { name, command, text, exitCode = 0, failures, passes, reminder } of [
+  { name: 'filtered failure', command: 'go test ./cart | tail', text: 'FAIL\texample/cart', failures: 1, passes: 0, reminder: false },
+  { name: 'inconclusive output', command: 'go test ./cart | tail', text: 'starting tests', failures: 0, passes: 0, reminder: true },
+  { name: 'passing tests', command: 'go test ./cart', text: 'ok\texample/cart', failures: 0, passes: 1, reminder: true },
+  { name: 'standalone failure', command: 'node cart/probe.mjs', text: 'AssertionError', exitCode: 1, failures: 1, passes: 0, reminder: false },
+]) {
+  test(`repair probe before a same-package edit with ${name}`, async t => {
+    const { controller } = await buildWithOpenFindings(t);
+    await controller.onToolResult({
+      toolName: 'bash', input: { command }, exitCode, isError: exitCode !== 0, content: [{ type: 'text', text }],
+    });
+    await controller.onToolResult({ toolName: 'edit', input: { path: 'cart/price.go' } });
+    const stats = controller.getState().repairReproGate.currentRoundStats;
+    assert.equal(stats.failingProbes, failures);
+    assert.equal(stats.passingProbes, passes);
+    assert.equal(stats.firstProdEditWasReproduced, !reminder);
+    assert.equal(stats.blocksDelivered, reminder ? 1 : 0);
+  });
+}
+
 // node --test --test-name-pattern='repair numbers' test/pi-adapter.test.mjs
 test('repair numbers stay stable when reviewer IDs are out of order', async t => {
   const { review, edit, answer } = await buildWithOpenFindings(t);

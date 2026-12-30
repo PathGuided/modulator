@@ -262,18 +262,19 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
     command = '',
     exitCode = 0,
     isError = false,
+    // Only fall back to shell status for probes without a test observation.
+    testPassed = exitCode === 0 && !isError,
     outputText = '',
   } = {}) {
-    if (!active || !isTestOrProbeCommand(command)) return;
-    const failed = exitCode !== 0 || Boolean(isError);
-    const out = String(outputText ?? '');
+    if (!active || !isTestOrProbeCommand(command) || testPassed === null) return;
 
-    if (!failed) {
+    if (testPassed) {
       roundPassingProbes += 1;
       return;
     }
 
     // Ignore pure command typos that did not execute code/assertions
+    const out = String(outputText ?? '');
     if (RE_SHELL_INFRA_TYPO.test(out) && !RE_RUNTIME_FAILURE_SIGNAL.test(out)) {
       return;
     }
