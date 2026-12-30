@@ -499,6 +499,26 @@ test('the public symbol audit skips a helper that was internal before the change
   }).unexportedPublicSymbols.map(({ symbol }) => symbol);
   assert.deepEqual(audit('Add `Parser.plan` using `PairHelper`. It throws `PlanError`.'), ['PlanError']);
   assert.deepEqual(audit('Publicly export `PairHelper`.'), ['PairHelper']);
+  assert.deepEqual(audit('Export `PairHelper` from the package root.'), ['PairHelper']);
+  assert.deepEqual(audit('Do not export `PairHelper` from the package root.'), []);
+});
+
+test('the public symbol audit reports a removed export from the baseline package entry', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'package.json': '{"exports":{".":"./public.js"}}',
+    'public.js': 'export { Parser } from "./lib/parser.js";',
+    'index.js': 'export const version = 1;',
+    'lib/parser.js': 'export class Parser {}',
+  });
+  write('package.json', '{"exports":{".":"./index.js"}}');
+  write('lib/parser.js', 'export class Parser { plan() {} }');
+  execFileSync('git', ['commit', '-qam', 'change package entry during the build'], { cwd });
+
+  assert.deepEqual(analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: ['lib/parser.js'], baseRef: 'HEAD~1', specText: 'Extend `Parser` with planning.',
+  }).unexportedPublicSymbols, [
+    { symbol: 'Parser', definedIn: 'lib/parser.js', missingFromRoot: 'index.js' },
+  ]);
 });
 
 test('Django T79 -> T84 replay: computeCertificationRetractionAudit surfaces retracted concurrent ASGI isolation claims and unenumerated spec signals at zero builder turns', (t) => {
