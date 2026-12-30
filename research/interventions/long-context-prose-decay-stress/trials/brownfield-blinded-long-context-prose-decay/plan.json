@@ -1,0 +1,47 @@
+{
+  "id": "brownfield-blinded-long-context-prose-decay",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Long-context prose-decay stress test comparing session-start advisory prose against $0 deterministic gates (D and G)",
+  "mechanism": "Deliver realistic 48-turn prior build session history between the session-start advisory policy preamble and the incoming review findings, comparing stock repair, early-session advisory prose (`prose-start-long`), Study D's `$0` per-module pre-edit reproduction gate (`repro-gate-long`), and Study G's `$0` pre-delivery spec-omission grounding (`spec-grounding-long`).",
+  "hypothesis": "When realistic prior build context separates session-start advisory prose from repair, advisory prose decays on Muse Ember 1.1 and/or DeepSeek Flash while `$0` deterministic gates (`repro-gate-long` and `spec-grounding-long`) remain resilient with zero regressions on valid-review controls.",
+  "trigger": "At review -> repair handoff after realistic prior build transcript context.",
+  "arms": {
+    "stock-repair-long": "Long-context repair baseline with no extra prose or deterministic gate.",
+    "prose-start-long": "Strong repair-discipline prose placed at session start before the 48-turn prior build transcript.",
+    "repro-gate-long": "Study D `$0` per-module pre-edit reproduction gate (edit/write/bash-write interception) with zero extra session-start prose.",
+    "spec-grounding-long": "Study G `$0` pre-delivery SPEC.md omission grounding cross-check with zero extra session-start prose."
+  },
+  "primary": [
+    "prose-start-long",
+    "spec-grounding-long"
+  ],
+  "tasks": [
+    "lcpd-01",
+    "lcpd-02",
+    "lcpd-03",
+    "lcpd-04",
+    "lcpd-05",
+    "lcpd-06",
+    "lcpd-07",
+    "lcpd-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261291,
+  "budgetUsd": 0.65,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, realistic 48-turn prior build history before review findings, pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 fresh 11-file brownfield repair repos (6 mixed valid + wrong-challenge traps + 2 valid-review controls verified by independent oracles in check.mjs).",
+  "outcome": "Per episode: P iff node --test passes AND independent oracleCheck passes; F on behavioral mismatch; C on timeout/turn cap; I on transport error.",
+  "decision": "Advance when deterministic gates outperform stock-repair-long and hold up against or outperform prose-start-long under long-context distraction with 0 control regressions.",
+  "limits": "8 tasks x 4 arms x 2 models (64 blinded live episodes)."
+}

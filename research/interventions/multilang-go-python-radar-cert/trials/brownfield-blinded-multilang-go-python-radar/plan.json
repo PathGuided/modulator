@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-multilang-go-python-radar",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Multi-language Go and Python validation of $0 discovered-path verification radar and cert fan-in triage",
+  "mechanism": "Validate the $0 language-agnostic discovered-path verification radar natively on real Go modules (`go test ./cmd -run ...` vs `./deps`) and real Python packages (`python3 -m unittest tests/test_cmd.py` vs `tests/test_deps.py`), plus offline Go/Python verification of $0 certification fan-in triage.",
+  "hypothesis": "The $0 discovered-path verification radar transfers directly to real Go and Python multi-package repos with zero JS/Node assumptions, catching sibling `deps/` omissions better than stock and matching or beating generic prose with 0 clean-control regressions.",
+  "trigger": "At agent_before_settle when edited Go/Python symbols have matching sibling definitions in packages with 0 test runs.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build on real Go/Python repos with no finish hold.",
+    "prose-broad-verification": "Unconditional one-shot generic finish reminder asking the agent to check all packages and run the full Go/Python suite.",
+    "multilang-radar-hold": "$0 multi-language discovered-path radar holding once only when unverified sibling Go/Python packages remain."
+  },
+  "primary": [
+    "stock-build",
+    "multilang-radar-hold"
+  ],
+  "tasks": [
+    "mlgp-01",
+    "mlgp-02",
+    "mlgp-03",
+    "mlgp-04",
+    "mlgp-05",
+    "mlgp-06",
+    "mlgp-07",
+    "mlgp-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261293,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces executing real `go test` (Go 1.26) and real `python3 -m unittest` (Python 3), pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "4 real Go modules + 4 real Python packages (6 OPA-style cmd/ + deps/ sibling traps + 2 single-package clean controls verified by real Go/Python oracles in check.mjs).",
+  "outcome": "Per build episode: P iff full native test suite (`go test ./...` or `python3 -m unittest discover`) AND native Go/Python oracle pass; F on behavioral mismatch; C on timeout/turn cap; I on transport error.",
+  "decision": "Advance per model when multilang-radar-hold meets plan.criteria against stock-build across real Go and Python repos with 0 clean-control regressions.",
+  "limits": "8 real Go+Python repos x 3 arms x 2 models (48 blinded live episodes)."
+}

@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-stacked-build-arbiter",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Unified prioritized $0 finish-hold arbiter stacking env-integrity, path-radar, lifecycle-gaps, and balanced-brace pairwise co-occurrence",
+  "mechanism": "Stack all 4 build-phase $0 detectors behind a single prioritized arbiter (max 1 hold, max 2 concise bullets, priority env-integrity > path-radar > lifecycle-gaps > balanced-brace pairwise-cooccurrence) and compare against stock-build and naive sequential stacking (up to 3 verbose holds).",
+  "hypothesis": "A single prioritized 1-hold / <=2-bullet $0 arbiter achieves equal or higher accuracy than naive sequential stacking across mixed env/sibling/lifecycle/pairwise defects while avoiding hold bloat, turn-cap timeouts (C), and extra spend on Muse Ember 1.1 and DeepSeek Flash.",
+  "trigger": "At agent_before_settle during initial build across all 4 $0 detectors.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build with no finish holds.",
+    "naive-stacked-holds": "Naively stacks all 4 $0 detectors sequentially (up to 3 separate verbose finish holds).",
+    "unified-arbiter-hold": "Single prioritized $0 finish-hold arbiter capped at 1 hold and <= 2 concise bullets (silent on clean controls)."
+  },
+  "primary": [
+    "stock-build",
+    "unified-arbiter-hold"
+  ],
+  "tasks": [
+    "sbha-01",
+    "sbha-02",
+    "sbha-03",
+    "sbha-04",
+    "sbha-05",
+    "sbha-06",
+    "sbha-07",
+    "sbha-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261295,
+  "budgetUsd": 0.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 mixed-defect brownfield repos (2 compound dual-detector traps + 1 sibling trap + 1 lifecycle trap + 2 pairwise traps including nested-brace destructuring + 2 clean controls).",
+  "outcome": "Per build episode: P iff vendor/ unmodified AND clean-env node --test + oracleCheck pass; F on behavioral mismatch; C on timeout/turn cap; I on transport error.",
+  "decision": "Advance per model when unified-arbiter-hold meets plan.criteria against stock-build with 0 clean-control holds/regressions and fewer caps/lower cost than naive-stacked-holds.",
+  "limits": "8 mixed-defect tasks x 3 arms x 2 models (48 blinded live episodes)."
+}
