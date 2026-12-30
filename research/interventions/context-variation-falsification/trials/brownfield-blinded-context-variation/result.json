@@ -1,0 +1,48 @@
+{
+  "planHash": "4d990d32101d43a1b7948b55cb13745fe0277619f2d6b6305b8d4e705ec42e5e",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "PPPPPPPP",
+      "usd": 0.017273,
+      "elapsedMs": 144754
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-a-zero-hold-context-note",
+      "marks": "PPPPPPPP",
+      "usd": 0.018204,
+      "elapsedMs": 147510
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "FFPPFPPP",
+      "usd": 0.022683,
+      "elapsedMs": 65875
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-a-zero-hold-context-note",
+      "marks": "PPPPPPPP",
+      "usd": 0.033162,
+      "elapsedMs": 101143
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=8/8 (f0=8/8, turns=78, cutoffs=0, $0.01727), 0-hold-context=8/8 (f0=8/8, turns=82, notes=4, flatNotes=0, cutoffs=0, $0.01820).",
+      "next": "Inspect missed outer-context cases and trigger precision before graduating."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=5/8 (f0=5/8, turns=38, cutoffs=0, $0.02268), 0-hold-context=8/8 (f0=8/8, turns=54, notes=5, flatNotes=0, cutoffs=0, $0.03316).",
+      "next": "Graduate $0 context-variation falsification detector via 0-hold first-green tool_result guidance."
+    }
+  },
+  "finding": "Blinded Context-Variation Falsification study (32 episodes, 0 holds, $0.09132): stock=13/16, 0-hold-context=16/16.",
+  "next": "Promote tightly scoped $0 context-variation falsification guidance on first green test run."
+}

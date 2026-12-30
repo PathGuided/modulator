@@ -1,0 +1,84 @@
+// Analyze Study 5 (representation-consumer-sweep) 3-arm A/B and write result.json.
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { score } from '../../trials/paired.mjs';
+import { summarize } from '../../trials/registry.mjs';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const trialDir = join(here, 'trials', 'brownfield-blinded-consumer-sweep-ab');
+const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
+const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
+
+const observations = obsFile.observations;
+const run = score(plan, { ...obsFile, outcomes: observations });
+// Keep the six-decimal precision of the recorded charges.
+const scores = run.scores.map((row) => ({ ...row, usd: Number(row.usd.toFixed(6)) }));
+const byModel = {};
+
+for (const model of plan.models) {
+  const perArm = {};
+  for (const { arm, marks, usd } of scores.filter((row) => row.model === model)) {
+    const rows = observations.filter((r) => r.model === model && r.arm === arm);
+    perArm[arm] = {
+      pass: rows.filter((r) => r.mark === 'P').length,
+      f0Pass: rows.filter((r) => r.f0Pass).length,
+      rescued: rows.filter((r) => r.rescued).length,
+      rawBySpecPass: rows.filter((r) => r.category === 'raw_by_spec' && r.mark === 'P').length,
+      turns: rows.reduce((s, r) => s + (r.turnsUsed || 0), 0),
+      holds: rows.reduce((s, r) => s + (r.holdsFired || 0), 0),
+      notes: rows.reduce((s, r) => s + (r.zeroHoldNotesFired || 0), 0),
+      cutoffs: rows.filter((r) => r.mark === 'C').length,
+      usd,
+      marks,
+    };
+  }
+
+  const base = perArm[plan.primary[0]];
+  const prim = perArm[plan.primary[1]];
+  const armA = perArm['arm-a-first-green-consumer-note'];
+  const armB = perArm['arm-b-consumer-disposition-hold'];
+
+  let validGains = 0;
+  let losses = 0;
+  for (let i = 0; i < base.marks.length; i += 1) {
+    const bm = base.marks[i];
+    const pm = prim.marks[i];
+    if (bm === 'F' && pm === 'P') validGains += 1;
+    if (bm === 'P' && pm !== 'P') losses += 1;
+  }
+  const baseCpp = base.pass > 0 ? base.usd / base.pass : Infinity;
+  const primCpp = prim.pass > 0 ? prim.usd / prim.pass : Infinity;
+  const cppRatio = Number.isFinite(baseCpp) && baseCpp > 0 ? primCpp / baseCpp : 1;
+
+  const advance =
+    validGains - losses >= plan.criteria.minNetGains &&
+    validGains >= plan.criteria.minImprovedTasks &&
+    losses <= plan.criteria.maxLosses &&
+    cppRatio <= plan.criteria.maxCostPerPassRatio;
+
+  byModel[model] = {
+    decision: advance ? 'advance' : 'hold',
+    finding: `${model}: stock=${base.pass}/8 (f0=${base.f0Pass}/8, turns=${base.turns}, cutoffs=${base.cutoffs}, rawCtrl=${base.rawBySpecPass}/2, $${base.usd.toFixed(5)}), armA-0hold=${armA.pass}/8 (f0=${armA.f0Pass}/8, turns=${armA.turns}, notes=${armA.notes}, cutoffs=${armA.cutoffs}, rawCtrl=${armA.rawBySpecPass}/2, $${armA.usd.toFixed(5)}), armB-hold=${armB.pass}/8 (f0=${armB.f0Pass}/8, rescued=${armB.rescued}, turns=${armB.turns}, holds=${armB.holds}, cutoffs=${armB.cutoffs}, rawCtrl=${armB.rawBySpecPass}/2, $${armB.usd.toFixed(5)}).`,
+    next: advance
+      ? 'Graduate multi-edit search-cluster ranker + raw-vs-filtered representation consumer sweep via 0-hold first-green guidance into src/adapters/pi/search-ledger.mjs.'
+      : 'Review per-consumer disposition and raw-by-spec false-alarm rates before graduating.',
+  };
+}
+
+const totalUsd = observations.reduce((s, r) => s + r.usd, 0);
+const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
+
+const result = {
+  planHash: run.planHash,
+  date: run.date,
+  scores,
+  byModel,
+  finding: `Blinded 3-Arm Representation-Consumer Sweep A/B (${observations.length} episodes, Go+JS, $${totalUsd.toFixed(5)}): stock=${sumArm('stock-build')}/16, armA-0hold=${sumArm('arm-a-first-green-consumer-note')}/16, armB-hold=${sumArm('arm-b-consumer-disposition-hold')}/16.`,
+  next: 'Promote multi-edit cluster ranking + diff-derived raw-accessor consumer sweep into src/adapters/pi/search-ledger.mjs.',
+};
+
+summarize(plan, result);
+writeFileSync(join(trialDir, 'result.json'), JSON.stringify(result, null, 2) + '\n', 'utf8');
+console.log(JSON.stringify(result, null, 2));
