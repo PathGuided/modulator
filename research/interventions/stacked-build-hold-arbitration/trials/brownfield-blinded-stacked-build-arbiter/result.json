@@ -12,14 +12,14 @@
     {
       "model": "meta/muse-ember-1.1",
       "arm": "naive-stacked-holds",
-      "marks": "CPPFPFPP",
+      "marks": "CCCFPFPP",
       "usd": 0.014506,
       "elapsedMs": 131436
     },
     {
       "model": "meta/muse-ember-1.1",
       "arm": "unified-arbiter-hold",
-      "marks": "PPPFPPPP",
+      "marks": "PCCFPPPP",
       "usd": 0.013778,
       "elapsedMs": 123435
     },
@@ -47,9 +47,9 @@
   ],
   "byModel": {
     "meta/muse-ember-1.1": {
-      "decision": "advance",
-      "finding": "meta/muse-ember-1.1: stock=4/8 ($0.01167), naive-stacked=5/8 (holds=3, caps=1, $0.01451), unified-arbiter=7/8 (holds=3, caps=0, ctrlHolds=0, ctrlReg=0, $0.01378).",
-      "next": "Graduate single prioritized 1-hold / <=2-bullet $0 build-finish arbiter combining env-integrity, path-radar, lifecycle-gaps, and balanced-brace pairwise co-occurrence."
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=4/8 ($0.01167), naive-stacked=3/8 (holds=3, caps=3, $0.01451), unified-arbiter=5/8 (holds=3, caps=2, ctrlHolds=0, ctrlReg=0, $0.01378).",
+      "next": "Tune bullet budget and priority order."
     },
     "deepseek/deepseek-flash": {
       "decision": "hold",
@@ -57,6 +57,6 @@
       "next": "Tune bullet budget and priority order."
     }
   },
-  "finding": "Stacked Build-Hold Arbitration study (48 episodes, $0.09775): stock=8/16, naive-stacked=12/16, unified-arbiter=12/16.",
-  "next": "Use the unified prioritized 1-hold arbiter when graduating multiple build-phase $0 detectors together."
+  "finding": "Stacked Build-Hold Arbitration study (48 episodes, $0.09775): stock=8/16, naive-stacked=10/16, unified-arbiter=10/16.",
+  "next": "Retest arbitration on fresh tasks before adoption. Neither model gained the required two passes over stock."
 }

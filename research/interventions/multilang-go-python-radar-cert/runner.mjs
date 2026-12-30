@@ -13,6 +13,7 @@ import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../.
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { createMultiLangPathRadar } from './prototype/multilang-radar.mjs';
 import { TASKS } from './tasks.mjs';
+import { episodeMark } from '../long-context-prose-decay-stress/episode-score.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-multilang-go-python-radar');
@@ -119,10 +120,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const grade = gradeDir(task, dir);
     const gaps = radar.computeUnverifiedGaps();
 
-    let mark = grade.ok ? 'P' : 'F';
-    if (res.error && !grade.ok) {
-      mark = /abort|timeout/i.test(String(res.error)) ? 'C' : 'I';
-    }
+    const mark = episodeMark(res.error, grade.ok ? 'P' : 'F');
 
     return {
       model: job.model,

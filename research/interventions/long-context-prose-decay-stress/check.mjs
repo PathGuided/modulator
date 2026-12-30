@@ -1,5 +1,6 @@
 // Strict offline audit for Study I (long-context-prose-decay-stress).
 
+import { score } from '../../trials/paired.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -78,9 +79,15 @@ if (existsSync(planPath)) {
     const res = JSON.parse(readFileSync(resPath, 'utf8'));
     assert.equal(res.planHash, digest(plan));
     summarize(plan, res);
+    const archive = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
+    const outcomes = archive.observations.map(row => ({
+      ...row, mark: row.turns > 14 ? 'C' : row.mark,
+    }));
+    const replay = score(plan, { ...archive, outcomes });
+    assert.deepEqual(res.scores, replay.scores.map(row => ({ ...row, usd: Number(row.usd.toFixed(6)) })));
   }
 }
 
 console.log(
-  'long-context-prose-decay-stress check.mjs OK: 8 11-file long-context repair repos audited (strict ws- blinding, 6/6 omitted §4 overrides + repro gate verified, 2/2 valid controls verified).',
+  'long-context-prose-decay-stress check.mjs OK: 8 12-file long-context repair repos audited (strict ws- blinding, 6/6 omitted §4 overrides + repro gate verified, 2/2 valid controls verified).',
 );

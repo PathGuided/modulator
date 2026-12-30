@@ -194,9 +194,7 @@ export function groundReviewFindingsAgainstSpec({ cwd, reviewFindings, specFile 
 }
 
 /**
- * Generate realistic ~28 KB prior build-session transcript context (simulating turn 60+
- * of a brownfield build session BEFORE review -> repair begins, where early session-start
- * advisory prose has been buried under build/test/refactor turns).
+ * Summarize 48 simulated build turns in roughly 12 KB of a single prompt.
  */
 export function buildLongPriorTranscript(repoName) {
   const blocks = [];

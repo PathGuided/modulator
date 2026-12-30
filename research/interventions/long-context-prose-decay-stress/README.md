@@ -4,10 +4,12 @@ Pure-research hardening study testing whether injecting realistic prior build-se
 
 ## Setup & Calibration
 
-- Strict offline check ([check.mjs](check.mjs)): 8 fresh 11-file brownfield repair repos (`lcpd-01..06` mixed valid §1 bug + wrong §2 challenge omitting §4 override; `lcpd-07..08` valid-review controls), neutral `ws-` blinding, `6/6` omitted §4 overrides detected at `$0`, `0/2` spurious annotations on controls.
+- Strict offline check ([check.mjs](check.mjs)): 8 fresh 12-file brownfield repair repos (`lcpd-01..06` mixed valid §1 bug + wrong §2 challenge omitting §4 override; `lcpd-07..08` valid-review controls), neutral `ws-` blinding, `6/6` omitted §4 overrides detected at `$0`, `0/2` spurious annotations on controls.
 - **4-task stock pilot (`lcpd-01..04`):** **`2/8` (`25%`, `$0.01546`)**, `firstRepro = false` on `8/8` episodes.
 
-## Blinded Paired Trial Results (64 episodes, `$0.12724`)
+The summary and package names included `-clean` on both controls. The workspace paths and Git history hid assignment labels, but the names could signal control status. The plan counted 11 files. The actual fixtures contain 12 each.
+
+## Paired Trial Results (64 episodes, `$0.12724`)
 
 Plan: [plan.json](trials/brownfield-blinded-long-context-prose-decay/plan.json) · Observations: [observations.json](trials/brownfield-blinded-long-context-prose-decay/observations.json) · Result: [result.json](trials/brownfield-blinded-long-context-prose-decay/result.json)
 
@@ -26,12 +28,11 @@ Plan: [plan.json](trials/brownfield-blinded-long-context-prose-decay/plan.json) 
 | **Pooled (64 episodes)** | **`repro-gate-long`** | **15/16** | — | — | 28 / 0 | **0/4** | `$0.04015` | 158.2s | highest pass rate |
 | **Pooled (64 episodes)** | **`spec-grounding-long`** | **14/16** | — | — | 0 / 12 | **0/4** | **`$0.02656`** | **98.7s** | **cheapest & fastest arm** |
 
-## Honest Scientific Takeaways
+## Interpretation
 
-1. **`hold` on the primary prose-collapse hypothesis:** An 8 KB single-turn synthetic build summary did **not** cause severe prose collapse (`prose-start-long` stayed at `14/16`, though `reproFirst` was still only `2/16`). Testing true multi-turn prose decay requires genuine 40–80 turn live message histories, not single-turn summary text.
-2. **Two concrete wins still emerged over `prose-start-long`:**
-   - **`spec-grounding-long` (`$0`) was cheaper and faster than BOTH `prose-start-long` (`-18%` spend, `-24%` latency) AND `stock-repair-long` (`-6%` spend, `-11%` latency)** while matching `14/16` with `0/4` control annotations/regressions.
-   - **`repro-gate-long` (`$0` with `bash`-write coverage) was the ONLY arm to reach `15/16` overall and `8/8` (`100%`) on DeepSeek**, catching `lcpd-03` (`cleanSubject` `\r\n` newline replacement) where stock, prose, and spec-grounding all failed!
+Both models held on the primary comparison. With a roughly 12 KB synthetic summary in a single prompt, prose and spec grounding each passed 14/16 tasks. Only two prose sessions recorded a failing reproduction before the first attempted edit. Testing decay over many turns requires a separate trial with actual message histories.
+
+Spec grounding cost 18% less than prose and took 24% less time overall. It issued no annotations on the four control episodes. The reproduction gate passed 15/16 tasks, including all eight on DeepSeek. It was the only arm to pass `lcpd-03` on DeepSeek.
 
 ## Reproducing
 

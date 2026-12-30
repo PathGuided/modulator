@@ -63,12 +63,12 @@
     "meta/muse-ember-1.1": {
       "decision": "hold",
       "finding": "meta/muse-ember-1.1: stock=6/8 ($0.00736), prose-start=7/8 (reproFirst=0/8, $0.00807), repro-gate=7/8 (blks=13, ctrlReg=0, $0.00983), spec-grounding=7/8 (ann=6, ctrlReg=0, $0.00643).",
-      "next": "Single-turn 8KB summary did not induce heavy prose decay (prose=7/8); spec-grounding matched prose at lower spend than stock/prose while repro-gate reached 8/8 on DeepSeek."
+      "next": "Compare against genuine multi-turn histories. With a roughly 12 KB summary, grounding matched prose at lower cost."
     },
     "deepseek/deepseek-flash": {
       "decision": "hold",
       "finding": "deepseek/deepseek-flash: stock=5/8 ($0.02087), prose-start=7/8 (reproFirst=2/8, $0.02424), repro-gate=8/8 (blks=15, ctrlReg=0, $0.03032), spec-grounding=7/8 (ann=6, ctrlReg=0, $0.02013).",
-      "next": "Single-turn 8KB summary did not induce heavy prose decay (prose=7/8); spec-grounding matched prose at lower spend than stock/prose while repro-gate reached 8/8 on DeepSeek."
+      "next": "Compare against genuine multi-turn histories. With a roughly 12 KB summary, grounding matched prose at lower cost."
     }
   },
   "finding": "Long-Context Prose-Decay Stress Test (64 episodes, $0.12724): stock=11/16, prose-start=14/16, repro-gate=15/16, spec-grounding=14/16.",

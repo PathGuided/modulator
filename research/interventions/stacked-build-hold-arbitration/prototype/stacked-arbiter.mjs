@@ -9,7 +9,7 @@
 //
 // Compares `naive-stacked-holds` (fires each detector independently, up to 3 sequential holds,
 // verbose multi-bullet dumps) vs `unified-arbiter-hold` (strictly MAX 1 hold, MAX 2 concise
-// highest-priority bullets — zero hold fatigue, zero turn-cap timeouts on Ember!).
+// highest-priority bullets).
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -321,7 +321,6 @@ export function createStackedBuildArbiter({ cwd } = {}) {
   function formatUnifiedArbiterHold() {
     const sigs = collectAllSignals();
     if (sigs.length === 0) return null;
-    // Strictly cap at MAX 2 concise bullets (highest priority first) so Ember never hits turn caps!
     const top = sigs.slice(0, 2);
     return [
       '[modulator: build-finish-arbiter] Address the following concrete verification gap(s) before concluding:',

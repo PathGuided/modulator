@@ -2,6 +2,7 @@
 // Executes REAL `go test ./...` (Go) and REAL `python3 -m unittest discover` (Python)
 // across all 8 multi-language repos AND verifies Go/Python certification fan-in triage!
 
+import { score } from '../../trials/paired.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -123,6 +124,12 @@ if (existsSync(planPath)) {
     const res = JSON.parse(readFileSync(resPath, 'utf8'));
     assert.equal(res.planHash, digest(plan));
     summarize(plan, res);
+    const archive = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
+    const outcomes = archive.observations.map(row => ({
+      ...row, mark: row.turns > 14 ? 'C' : row.mark,
+    }));
+    const replay = score(plan, { ...archive, outcomes });
+    assert.deepEqual(res.scores, replay.scores.map(row => ({ ...row, usd: Number(row.usd.toFixed(6)) })));
   }
 }
 

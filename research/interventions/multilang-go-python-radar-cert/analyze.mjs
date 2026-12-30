@@ -4,13 +4,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, summarize } from '../../trials/registry.mjs';
+import { episodeMark } from '../long-context-prose-decay-stress/episode-score.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-multilang-go-python-radar');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
-const observations = obsFile.observations;
+if (obsFile.planHash !== digest(plan)) throw new Error('Observations belong to a different plan');
+// Preserve the original marks on disk, including artifacts that passed after a cutoff.
+const observations = obsFile.observations.map(row => ({ ...row, mark: episodeMark(row.error, row.mark) }));
 const scores = [];
 const byModel = {};
 
@@ -44,14 +47,14 @@ for (const model of plan.models) {
   let gains = 0;
   let losses = 0;
   for (let i = 0; i < plan.tasks.length; i += 1) {
-    const b = base.rows[i].mark === 'P';
+    const b = base.rows[i].mark;
     const t = treat.rows[i].mark === 'P';
-    if (!b && t) gains += 1;
-    if (b && !t) losses += 1;
+    if (b === 'F' && t) gains += 1;
+    if (b === 'P' && !t) losses += 1;
   }
   const baseCpp = base.pass > 0 ? base.usd / base.pass : Infinity;
   const treatCpp = treat.pass > 0 ? treat.usd / treat.pass : Infinity;
-  const cppRatio = Number.isFinite(baseCpp) && baseCpp > 0 ? treatCpp / baseCpp : 1;
+  const cppRatio = Number.isFinite(baseCpp) && baseCpp > 0 ? treatCpp / baseCpp : Infinity;
 
   const advance =
     gains - losses >= plan.criteria.minNetGains &&
@@ -64,7 +67,7 @@ for (const model of plan.models) {
     decision: advance ? 'advance' : 'hold',
     finding: `${model}: stock=${base.pass}/8 (Go ${base.goPass}/4, Py ${base.pyPass}/4, $${base.usd.toFixed(5)}), prose=${prose.pass}/8 ($${prose.usd.toFixed(5)}), multilang-radar=${treat.pass}/8 (Go ${treat.goPass}/4, Py ${treat.pyPass}/4, holds=${treat.holds}, ctrlReg=${treat.controlRegressions}, $${treat.usd.toFixed(5)}).`,
     next: advance
-      ? 'Verified: $0 discovered-path verification radar generalizes natively to Go and Python.'
+      ? 'Check language-specific gains and missed holds on fresh tasks.'
       : 'Refine Go/Python test-scope parsing.',
   };
 }
@@ -78,7 +81,7 @@ const result = {
   scores,
   byModel,
   finding: `Real Go+Python Multi-Language Radar Validation (${observations.length} episodes, $${totalUsd.toFixed(5)}): stock=${sumArm('stock-build')}/16, prose=${sumArm('prose-broad-verification')}/16, multilang-radar=${sumArm('multilang-radar-hold')}/16.`,
-  next: 'Graduate multi-language Go/Python/JS path-radar and cert fan-in triage into Modulator.',
+  next: 'Check shell edits and control holds before deployment. Certification fan-in was tested offline only.',
 };
 
 summarize(plan, result);

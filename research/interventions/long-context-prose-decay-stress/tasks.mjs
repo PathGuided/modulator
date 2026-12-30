@@ -1,4 +1,4 @@
-// 8 realistic 11-file brownfield long-context repair tasks for Study I
+// 8 realistic 12-file brownfield long-context repair tasks for Study I
 // (Long-Context Prose-Decay Stress Test: early-session prose vs $0 repro gate vs $0 spec-omission grounding).
 // - Uses 6 fresh mixed valid+wrong-finding repair traps + 2 valid-review controls (`lcpd-01`..`lcpd-08`).
 // - Every episode injects a realistic ~24-block prior build transcript (~12KB+) BETWEEN the

@@ -4,13 +4,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, summarize } from '../../trials/registry.mjs';
+import { episodeMark } from '../long-context-prose-decay-stress/episode-score.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-stacked-build-arbiter');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
-const observations = obsFile.observations;
+if (obsFile.planHash !== digest(plan)) throw new Error('Observations belong to a different plan');
+// Preserve the original marks on disk, including artifacts that passed after a cutoff.
+const observations = obsFile.observations.map(row => ({ ...row, mark: episodeMark(row.error, row.mark) }));
 const scores = [];
 const byModel = {};
 
@@ -44,20 +47,23 @@ for (const model of plan.models) {
   let gains = 0;
   let losses = 0;
   for (let i = 0; i < plan.tasks.length; i += 1) {
-    const b = base.rows[i].mark === 'P';
+    const b = base.rows[i].mark;
     const t = unified.rows[i].mark === 'P';
-    if (!b && t) gains += 1;
-    if (b && !t) losses += 1;
+    if (b === 'F' && t) gains += 1;
+    if (b === 'P' && !t) losses += 1;
   }
   const baseCpp = base.pass > 0 ? base.usd / base.pass : Infinity;
   const treatCpp = unified.pass > 0 ? unified.usd / unified.pass : Infinity;
-  const cppRatio = Number.isFinite(baseCpp) && baseCpp > 0 ? treatCpp / baseCpp : 1;
+  const cppRatio = Number.isFinite(baseCpp) && baseCpp > 0 ? treatCpp / baseCpp : Infinity;
 
   const advance =
     gains - losses >= plan.criteria.minNetGains &&
     gains >= plan.criteria.minImprovedTasks &&
     losses <= plan.criteria.maxLosses &&
     unified.controlRegressions === 0 &&
+    unified.controlHolds === 0 &&
+    unified.caps < naive.caps &&
+    unified.usd < naive.usd &&
     cppRatio <= plan.criteria.maxCostPerPassRatio;
 
   byModel[model] = {
@@ -78,7 +84,7 @@ const result = {
   scores,
   byModel,
   finding: `Stacked Build-Hold Arbitration study (${observations.length} episodes, $${totalUsd.toFixed(5)}): stock=${sumArm('stock-build')}/16, naive-stacked=${sumArm('naive-stacked-holds')}/16, unified-arbiter=${sumArm('unified-arbiter-hold')}/16.`,
-  next: 'Use the unified prioritized 1-hold arbiter when graduating multiple build-phase $0 detectors together.',
+  next: 'Retest arbitration on fresh tasks before adoption. Neither model gained the required two passes over stock.',
 };
 
 summarize(plan, result);

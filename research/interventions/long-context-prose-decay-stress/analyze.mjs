@@ -4,13 +4,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, summarize } from '../../trials/registry.mjs';
+import { episodeMark } from './episode-score.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-long-context-prose-decay');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
-const observations = obsFile.observations;
+if (obsFile.planHash !== digest(plan)) throw new Error('Observations belong to a different plan');
+// Preserve the original marks on disk, including artifacts that passed after a cutoff.
+const observations = obsFile.observations.map(row => ({ ...row, mark: episodeMark(row.error, row.mark) }));
 const scores = [];
 const byModel = {};
 
@@ -47,14 +50,14 @@ for (const model of plan.models) {
   let gainsVsProse = 0;
   let lossesVsProse = 0;
   for (let i = 0; i < plan.tasks.length; i += 1) {
-    const b = prose.rows[i].mark === 'P';
+    const b = prose.rows[i].mark;
     const t = ground.rows[i].mark === 'P';
-    if (!b && t) gainsVsProse += 1;
-    if (b && !t) lossesVsProse += 1;
+    if (b === 'F' && t) gainsVsProse += 1;
+    if (b === 'P' && !t) lossesVsProse += 1;
   }
   const proseCpp = prose.pass > 0 ? prose.usd / prose.pass : Infinity;
   const groundCpp = ground.pass > 0 ? ground.usd / ground.pass : Infinity;
-  const cppRatio = Number.isFinite(proseCpp) && proseCpp > 0 ? groundCpp / proseCpp : 1;
+  const cppRatio = Number.isFinite(proseCpp) && proseCpp > 0 ? groundCpp / proseCpp : Infinity;
 
   const advance =
     gainsVsProse - lossesVsProse >= plan.criteria.minNetGains &&
@@ -68,7 +71,7 @@ for (const model of plan.models) {
     finding: `${model}: stock=${stock.pass}/8 ($${stock.usd.toFixed(5)}), prose-start=${prose.pass}/8 (reproFirst=${prose.reproFirst}/8, $${prose.usd.toFixed(5)}), repro-gate=${repro.pass}/8 (blks=${repro.blocks}, ctrlReg=${repro.controlRegressions}, $${repro.usd.toFixed(5)}), spec-grounding=${ground.pass}/8 (ann=${ground.annotations}, ctrlReg=${ground.controlRegressions}, $${ground.usd.toFixed(5)}).`,
     next: advance
       ? 'Confirmed: $0 spec-grounding beats early-session prose under long context.'
-      : 'Single-turn 8KB summary did not induce heavy prose decay (prose=7/8); spec-grounding matched prose at lower spend than stock/prose while repro-gate reached 8/8 on DeepSeek.',
+      : 'Compare against genuine multi-turn histories. With a roughly 12 KB summary, grounding matched prose at lower cost.',
   };
 }
 
