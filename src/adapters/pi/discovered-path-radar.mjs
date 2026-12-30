@@ -129,7 +129,7 @@ function extractDefinedSymbols(sourceText) {
   return syms;
 }
 
-function resolveNpmScriptTestCommand(command, cwd = null) {
+export function resolveNpmScriptTestCommand(command, cwd = null) {
   const cmd = String(command ?? '').trim();
   if (!cwd) return cmd;
   // Bare `npm test`, `npm run test`, `pnpm test`, `pnpm run test`, `yarn test`, `yarn run test`

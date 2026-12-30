@@ -1,0 +1,99 @@
+{
+  "planHash": "4ad713fa741a57df632d2bf75f0f090aae906acb71e423637c48bf7c2c0debaa",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "main-post-pr946",
+      "marks": "CPPPCPFF",
+      "usd": 0.9571000319999999,
+      "elapsedMs": 2805569
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "f0-selection-retraction-and-falsification",
+      "marks": "FPPPFPPF",
+      "usd": 1.1568865799999999,
+      "elapsedMs": 3386876
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "main-post-pr946": {
+        "passes": 4,
+        "cutoffs": 2,
+        "total": 8,
+        "f0Passes": 4,
+        "baselinePasses": 6,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "28/40",
+        "finalClauseScore": "28/40",
+        "certRejectionsTotal": 9,
+        "wrapperMismatchRejectionsTotal": 0,
+        "retractedClaimsTotal": 4,
+        "rothermelHoldsFired": 1,
+        "obligationGateRefusals": 0,
+        "falsificationHoldsFired": 0,
+        "unexportedPublicSymbolsTotal": 0,
+        "singlePolarityTestsTotal": 4,
+        "episodesWithHeadTestRuns": 8,
+        "totalTurns": 336,
+        "meanTurns": 42,
+        "usd": 0.9571000319999999,
+        "perPass": 0.23927500799999998,
+        "meanElapsedMs": 350696.125
+      },
+      "f0-selection-retraction-and-falsification": {
+        "passes": 5,
+        "cutoffs": 0,
+        "total": 8,
+        "f0Passes": 5,
+        "baselinePasses": 8,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "37/40",
+        "finalClauseScore": "37/40",
+        "certRejectionsTotal": 17,
+        "wrapperMismatchRejectionsTotal": 0,
+        "retractedClaimsTotal": 13,
+        "rothermelHoldsFired": 1,
+        "obligationGateRefusals": 0,
+        "falsificationHoldsFired": 3,
+        "unexportedPublicSymbolsTotal": 0,
+        "singlePolarityTestsTotal": 5,
+        "episodesWithHeadTestRuns": 8,
+        "totalTurns": 344,
+        "meanTurns": 43,
+        "usd": 1.1568865799999999,
+        "perPass": 0.23137731599999997,
+        "meanElapsedMs": 423359.5
+      },
+      "contrasts": {
+        "f0-selection-retraction-and-falsification": {
+          "gains": 1,
+          "losses": 0,
+          "netGains": 1,
+          "f0ClauseDelta": 9,
+          "clauseDelta": 9,
+          "turnDelta": 8,
+          "extraUsdPerAttempt": 0.024973318499999994,
+          "extraMeanMs": 72663.375
+        }
+      },
+      "primaryGains": 1,
+      "primaryLosses": 0,
+      "primaryNetGains": 1,
+      "f0ClauseDelta": 9,
+      "clauseDelta": 9,
+      "turnDelta": 8,
+      "extraUsdPerAttempt": 0.024973318499999994,
+      "extraMeanMs": 72663.375,
+      "decision": "advance",
+      "finding": "Passes: 4/8 [F0 4/8 (28/40), final 28/40, cutoffs 2, turns 336, rescues +0/-0] (main-post-pr946), 5/8 [F0 5/8 (37/40), final 37/40, cutoffs 0, turns 344, rescues +0/-0] (f0-selection-retraction-and-falsification). Primary (f0-selection-retraction-and-falsification vs main-post-pr946): +1/-0 (net +1, F0 clauses +9, final clauses +9, turns +8), +$0.0250/attempt.",
+      "next": "Ship universal subsystem-diverse downstream test selection + 4-way obligation evidence dispatch across all models, and promote certification-retraction-audit + falsification-contract-audit/gate on marathoner profiles (excludeTraits: { buildTempo: [\"sprinter\"] })."
+    }
+  },
+  "finding": "deepseek/deepseek-flash: Passes: 4/8 [F0 4/8 (28/40), final 28/40, cutoffs 2, turns 336, rescues +0/-0] (main-post-pr946), 5/8 [F0 5/8 (37/40), final 37/40, cutoffs 0, turns 344, rescues +0/-0] (f0-selection-retraction-and-falsification). Primary (f0-selection-retraction-and-falsification vs main-post-pr946): +1/-0 (net +1, F0 clauses +9, final clauses +9, turns +8), +$0.0250/attempt.",
+  "next": "Ship universal subsystem-diverse downstream test selection + 4-way obligation dispatch across all models, and trait-scope certification-retraction-audit + falsification-contract-audit/gate to non-sprinter profiles (excludeTraits: { buildTempo: [\"sprinter\"] })."
+}

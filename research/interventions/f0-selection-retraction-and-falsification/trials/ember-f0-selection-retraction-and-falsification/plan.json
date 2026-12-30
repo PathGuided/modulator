@@ -1,0 +1,44 @@
+{
+  "id": "ember-f0-selection-retraction-and-falsification",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Neuro-symbolic downstream test-selection diversity, 4-way obligation evidence dispatch, zero-turn certification retraction audit, and discriminating falsification / package-root contract verification",
+  "mechanism": "Fixes 2-hop/3-hop Python source-scan starvation and selects subsystem-diverse downstream unit tests across consumer packages; dispatches immutability invariants silently via git diff (0 builder turns), checks HEAD-tracked provenance for existing-suite obligations, merges shell-written git-status tests into obligation coverage, and normalizes benign timeout/time/nice/env wrappers; preserves rejected certification drafts to expose silently retracted claims to isolated review at 0 extra builder turns; and synthesizes discriminating mixed-polarity falsification & public package-root export obligations into F0 matrix/review (with sprinter finish-hold exclusion).",
+  "hypothesis": "Upgrading main-post-pr946 with subsystem-diverse downstream test selection, 4-way obligation evidence dispatch + wrapper equivalence, zero-turn certification retraction auditing, and discriminating falsification / package-root contract checks improves or preserves Muse Ember 1.1 multi-package Python + Node ESM pass rate and F0 clause score while reducing certification/obligation retry turn churn.",
+  "trigger": "Deterministic $0-LLM selectors, git-provenance obligation dispatchers, rejected-certification diff trackers, and package-root / polarity contract auditors across build, finish, and review.",
+  "arms": {
+    "main-post-pr946": "Current main Modulator runtime (stock 450-cap alphabetical Python selector, untyped editedTestFiles obligation coverage without shell-status or wrapper normalization, no rejected-certification retraction diff, and no package-root re-export / mixed-polarity falsification audit).",
+    "f0-selection-retraction-and-falsification": "main-post-pr946 plus subsystem-diverse 2200-cap 3-hop downstream test selection, 4-way obligation evidence dispatch (silent git-diff immutability, HEAD-tracked existing-suite provenance, git-status test discovery, timeout/time/nice/env wrapper equivalence), zero-turn certification-retraction-audit, and falsification-contract-audit (sprinter finish-hold excluded)."
+  },
+  "primary": [
+    "main-post-pr946",
+    "f0-selection-retraction-and-falsification"
+  ],
+  "tasks": [
+    "fsrf-01-py-dep-graph-cmake-generator",
+    "fsrf-02-py-asgi-budget-context-isolation",
+    "fsrf-03-esm-ast-refactor-public-exports",
+    "fsrf-04-esm-router-opaque-mount-immutability",
+    "fsrf-05-py-orm-savepoint-retry-exports",
+    "fsrf-06-esm-bundle-cli-policy-quota",
+    "fsrf-07-py-template-sandbox-generator-files",
+    "fsrf-08-esm-scheduler-backoff-lease-recovery"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 20261298,
+  "budgetUsd": 2.00,
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Meta-pinned OpenRouter meta/muse-ember-1.1 (provider.only=['meta'], allow_fallbacks=false), reasoning.effort=high, neutral fsrf-ws-* workspace paths, out-of-checkout eval/spec.md and workbenchDir, up to 3 isolated review rounds.",
+  "source": "8 multi-package Python 3 and Node ESM brownfield repositories (40 independent REQ-* oracle clauses, 2-hop Mock downstream consumer suites, protected manifest constraints, public root export contracts, and concurrent mixed-polarity budgets; 24 offline mutants rejected in check.mjs) grounded in Microbenchmark 002 failure traces.",
+  "outcome": "Per episode: P iff candidate suite passes, protected manifests remain untouched, all HEAD-restored baseline tests pass, and all 5 REQ-* oracle clauses pass; F otherwise; C on turn-limit cutoff; I on transport error. Also records F0->final clause scores, turn count, certification rejections/retractions, selected downstream tests, and falsification/export audit hits.",
+  "decision": "Advance if f0-selection-retraction-and-falsification meets plan.criteria against main-post-pr946; hold on non-negative net gains / F0 lift / turn reduction with zero baseline regressions; retire on net regression.",
+  "limits": "8 multi-package Python 3 + Node ESM brownfield repositories (16 paired live multi-turn build+review episodes on Muse Ember 1.1)."
+}

@@ -6,6 +6,7 @@ import { basename, join } from 'node:path';
 import {
   formatContradictoryEvidenceAuditBlock,
   formatDiscoveredPathAuditBlock,
+  formatFalsificationContractAuditBlock,
   formatInteractionCoverageAuditBlock,
   formatProbeRatchetAuditBlock,
   formatSiblingSearchAuditBlock,
@@ -158,6 +159,8 @@ export async function runSession({
         formatDiscoveredPathAuditBlock(controller.evaluateDiscoveredPathRadar?.()),
       (integrity || breadth) &&
         formatVerificationIntegrityAuditBlock(controller.evaluateVerificationIntegrity?.(), { integrity, breadth }),
+      isGuardEnabled('falsification-contract-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatFalsificationContractAuditBlock(controller.evaluateFalsificationContracts?.({ specText: task })),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

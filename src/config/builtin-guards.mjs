@@ -196,6 +196,21 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('review-spec-omission-grounding',
     'Cross-reference incoming review findings against omitted specification override and boundary sections before repair',
     ['pi', 'harness']),
+  guard('certification-retraction-audit',
+    'Surface behavioral claims retracted across certification retries and unenumerated high-risk specification signals to isolated review at zero extra builder turns',
+    ['pi'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
+  guard('falsification-contract-audit',
+    'Audit single-polarity blanket-rejection concurrency tests and missing public package-root exports in initial matrix, first-green test guidance, and isolated review',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
+  guard('falsification-contract-gate',
+    'Hold pre-review finish once on marathoners when spec-named public package-root exports or concurrent mixed-polarity tests are missing',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
 ]);
 const BY_ID = new Map(BUILTIN_GUARDS.map((entry) => [entry.id, entry]));
 
