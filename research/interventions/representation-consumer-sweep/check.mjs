@@ -56,11 +56,27 @@ assert.ok(!/NODE_V8_COVERAGE|module\.register|\bspawnSync\b/.test(protoSrc), 'pr
   const readFiles = new Set(opaClusters[3].hits.map((h) => h.path));
 
   const stock = evaluateStockSearchLedger({ clusters: opaClusters, editedFiles, readFiles });
+  assert.deepEqual(stock.surfacedClusters.map((c) => c.id), ['c2-early-file', 'c3-early-rego']);
   assert.equal(stock.surfacedPaths.includes('cmd/deps.go'), false, 'OPA T73 replay: stock search-ledger MUST drop cmd/deps.go');
 
   const upgraded = evaluateUpgradedSearchLedger({ clusters: opaClusters, editedFiles, readFiles });
   assert.equal(upgraded.surfacedClusters[0].id, 'c4-T73-ParsedModules', 'OPA T73 replay: upgraded ranker MUST rank 4-edit ParsedModules cluster #1');
   assert.ok(upgraded.surfacedClusters[0].actionable.slice(0, 3).some((h) => h.path === 'cmd/deps.go'), 'OPA T73 replay: cmd/deps.go MUST be in top 3 entrypoint slots');
+  // Isolate FIFO from the all-read cutoff. Activate the first cluster and
+  // leave the target unread so T73 qualifies even under the stock rule.
+  const fifo = {
+    clusters: opaClusters,
+    editedFiles: new Set([...editedFiles, 'bundle/bundle.go']),
+    readFiles: new Set(readFiles),
+  };
+  fifo.readFiles.delete('cmd/deps.go');
+  const target = 'c4-T73-ParsedModules';
+  const withRoom = evaluateStockSearchLedger({ ...fifo, clusters: opaClusters.slice(1) });
+  assert.ok(withRoom.surfacedPaths.includes('cmd/deps.go'), 'T73 qualifies when one earlier cluster is removed');
+  assert.deepEqual(evaluateStockSearchLedger(fifo).surfacedClusters.map((c) => c.id),
+    ['c1-early-bundle', 'c2-early-file', 'c3-early-rego']);
+  assert.equal(evaluateUpgradedSearchLedger(fifo).surfacedClusters[0].id, target);
+
   console.log('OPA T73 10-file replay diagnostics:', JSON.stringify({
     stockTopCluster: stock.surfacedClusters[0]?.id ?? null,
     stockFoundCmdDeps: stock.surfacedPaths.includes('cmd/deps.go'),

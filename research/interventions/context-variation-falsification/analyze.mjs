@@ -3,7 +3,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { digest, summarize } from '../../trials/registry.mjs';
+import { score } from '../../trials/paired.mjs';
+import { summarize } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-context-variation');
@@ -11,21 +12,15 @@ const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsFile = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 
 const observations = obsFile.observations;
-const scores = [];
+const run = score(plan, { ...obsFile, outcomes: observations });
+// Keep the six-decimal precision of the recorded charges.
+const scores = run.scores.map((row) => ({ ...row, usd: Number(row.usd.toFixed(6)) }));
 const byModel = {};
 
 for (const model of plan.models) {
   const perArm = {};
-  for (const arm of Object.keys(plan.arms)) {
-    const rows = plan.tasks.map((tid) => {
-      const m = observations.find((r) => r.model === model && r.arm === arm && r.task === tid);
-      if (!m) throw new Error(`Missing observation for ${model} | ${arm} | ${tid}`);
-      return m;
-    });
-    const marks = rows.map((r) => r.mark).join('');
-    const usd = Number(rows.reduce((s, r) => s + r.usd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.elapsedMs, 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
+  for (const { arm, marks, usd } of scores.filter((row) => row.model === model)) {
+    const rows = observations.filter((r) => r.model === model && r.arm === arm);
     perArm[arm] = {
       pass: rows.filter((r) => r.mark === 'P').length,
       f0Pass: rows.filter((r) => r.f0Pass).length,
@@ -34,7 +29,7 @@ for (const model of plan.models) {
       flatNotes: rows.filter((r) => r.category === 'flat_baseline' && r.notesFired > 0).length,
       cutoffs: rows.filter((r) => r.mark === 'C').length,
       usd,
-      rows,
+      marks,
     };
   }
 
@@ -42,9 +37,9 @@ for (const model of plan.models) {
   const treat = perArm['arm-a-zero-hold-context-note'];
   let validGains = 0;
   let losses = 0;
-  for (let i = 0; i < plan.tasks.length; i += 1) {
-    const bm = base.rows[i].mark;
-    const tm = treat.rows[i].mark;
+  for (let i = 0; i < base.marks.length; i += 1) {
+    const bm = base.marks[i];
+    const tm = treat.marks[i];
     if (bm === 'F' && tm === 'P') validGains += 1;
     if (bm === 'P' && tm !== 'P') losses += 1;
   }
@@ -71,8 +66,8 @@ const totalUsd = observations.reduce((s, r) => s + r.usd, 0);
 const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 
 const result = {
-  planHash: digest(plan),
-  date: obsFile.date || new Date().toISOString().slice(0, 10),
+  planHash: run.planHash,
+  date: run.date,
   scores,
   byModel,
   finding: `Blinded Context-Variation Falsification study (${observations.length} episodes, 0 holds, $${totalUsd.toFixed(5)}): stock=${sumArm('stock-build')}/16, 0-hold-context=${sumArm('arm-a-zero-hold-context-note')}/16.`,

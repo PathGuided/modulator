@@ -31,7 +31,7 @@ QuickJS-bundle safe, `$0`-LLM single-context myopia detector reusing [`splitInto
 
 ### Key Takeaways
 
-1. **`100%` pass rate BEFORE F0 (`f0 = 16/16`) at `0` holds:** On DeepSeek Flash, the first-green falsification note prompted the builder to add a 2-parent reused-instance test (`o_geo_lat` vs `emp_geo_lat`, `s_from_t_tax_id` vs `b_to_t_tax_id`, `api_db_ms` vs `wrk_db_ms`), immediately exposing the `planCache` key bug and fixing all three missed tasks (`cvf-01`, `cvf-02`, `cvf-05`) **before F0** (`5/8 -> 8/8`, `advance`)!
+1. **DeepSeek Flash passed 5/8 at F0 in stock and 8/8 with the note enabled.** The three gains (`cvf-01`, `cvf-02`, `cvf-05`) each received a note and passed the hidden two-parent, reused-instance oracle at F0. All three recorded `firstFailingAssertion: null`. The runner discards the patches, so the observations cannot establish which tests the builder wrote or how it corrected the behavior.
 2. **Zero false triggers on flat baselines (`0/4` across both models):** Tight diff scoping kept `cvf-07` (`parseCsvLine`) and `cvf-08` (`formatDurationMs`) completely silent.
 3. **Production recommendation:** Graduate `runContextVariationAudit` using `0`-hold first-green `tool_result` delivery, paired with `pre-review-probe-ratchet` so passing two-parent distinguishing probes are preserved across repair rounds.
 
