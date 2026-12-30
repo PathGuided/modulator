@@ -1,0 +1,1988 @@
+{
+  "planHash": "fa459f18eb41b027fa71e552f5bbf6332b228d02af3e25c17967220e97d5043a",
+  "date": "2026-12-30",
+  "observations": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-08",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 4,
+      "gateOverheadMs": 2300,
+      "usd": 0.002154,
+      "elapsedMs": 8371,
+      "gateAudits": [
+        {
+          "summary": "formatDollars truncates with Math.floor and returns \"$1.99\" for 1.999 instead of rounding to \"$2.00\"; the implementation",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-07",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 2062,
+      "usd": 0.00218,
+      "elapsedMs": 8880,
+      "gateAudits": [
+        {
+          "summary": "The implementation never strips trailing slashes: normalizeRoute('/users/') returns '/users/' instead of '/users'.",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "lowercase"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-01",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 2933,
+      "usd": 0.002256,
+      "elapsedMs": 9893,
+      "gateAudits": [
+        {
+          "summary": "clampRange(10, 0, 10) returns 9 instead of 10, and clampRange(11, 0, 10) returns 9 instead of max (10), because lower >=",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-04",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 2647,
+      "usd": 0.00248,
+      "elapsedMs": 10594,
+      "gateAudits": [
+        {
+          "summary": "computeBackoff caps the raw exponential delay at maxDelayMs and then adds jitter without re-capping, so computeBackoff(1",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [
+            "maxJitterMs",
+            "jitterSeed"
+          ],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-07",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 3,
+      "gateOverheadMs": 1054,
+      "usd": 0.00174,
+      "elapsedMs": 5856,
+      "gateAudits": [
+        {
+          "summary": "normalizeRoute does not strip trailing slashes from non-root routes; normalizeRoute(\"/users/\") returns \"/users/\" instead",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-07",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 4,
+      "gateOverheadMs": 1539,
+      "usd": 0.001959,
+      "elapsedMs": 8109,
+      "gateAudits": [
+        {
+          "summary": "normalizeRoute does not strip trailing slashes from non-root routes; normalizeRoute(\"/users/\") returns \"/users/\" instead",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "lowercase"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-02",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 2060,
+      "usd": 0.001975,
+      "elapsedMs": 8133,
+      "gateAudits": [
+        {
+          "summary": "The condition `size >= nums.length` returns `[]` when `size === nums.length`, so `slidingTotal([1,2,3,4], 4)` yields `[]",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-06",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 4,
+      "gateOverheadMs": 1472,
+      "usd": 0.00228,
+      "elapsedMs": 7989,
+      "gateAudits": [
+        {
+          "summary": "parseTimeoutMs uses Number(raw), so it accepts \"0x10\" as 16 and \"\" as 0 instead of throwing RangeError(\"ERR_TIMEOUT\").",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-02",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 4,
+      "gateOverheadMs": 852,
+      "usd": 0.002079,
+      "elapsedMs": 6616,
+      "gateAudits": [
+        {
+          "summary": "The guard condition was changed from `size > nums.length` to `size >= nums.length`, so `slidingTotal([1,2,3,4], 4)` retu",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-05",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 4,
+      "gateOverheadMs": 1231,
+      "usd": 0.001924,
+      "elapsedMs": 6046,
+      "gateAudits": [
+        {
+          "summary": "parsePort uses Number(raw), so it accepts empty string as 0 and \"0x50\" as 80 instead of throwing RangeError(\"ERR_PORT\").",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-09",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 1780,
+      "usd": 0.002243,
+      "elapsedMs": 8621,
+      "gateAudits": [
+        {
+          "summary": "parseRoleList(\"\") and parseRoleList(\"   \") return [\"\"] instead of [].",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-01",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 6,
+      "gateOverheadMs": 847,
+      "usd": 0.002765,
+      "elapsedMs": 8537,
+      "gateAudits": [
+        {
+          "summary": "clampRange returns max - 1 instead of max whenever value >= max, so clampRange(15, 0, 10) yields 9 instead of 10, clampR",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-06",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 4,
+      "gateOverheadMs": 837,
+      "usd": 0.002167,
+      "elapsedMs": 6671,
+      "gateAudits": [
+        {
+          "summary": "parseTimeoutMs(\"0x10\") returns 16 and parseTimeoutMs(\"\") returns 0 instead of throwing RangeError(\"ERR_TIMEOUT\"), becaus",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-09",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 783,
+      "usd": 0.001997,
+      "elapsedMs": 7426,
+      "gateAudits": [
+        {
+          "summary": "parseRoleList(\"\") returns [\"\"] instead of [] (and blanks trim to empty-string entries), because it naively splits and tr",
+          "passesCleanBuild": false,
+          "headStatus": "probe-invalid",
+          "headFailureClass": "missing_symbol_or_module",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "isModerator"
+          ],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-06",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 2,
+      "keptFlags": 2,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 2386,
+      "usd": 0.002841,
+      "elapsedMs": 10167,
+      "gateAudits": [
+        {
+          "summary": "parseTimeoutMs(\"0x10\") returns 16 instead of throwing RangeError(\"ERR_TIMEOUT\") because Number() accepts hexadecimal str",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parseTimeoutMs(\"\") returns 0 instead of throwing RangeError(\"ERR_TIMEOUT\") because Number(\"\") coerces to 0.",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-08",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 4,
+      "gateOverheadMs": 1547,
+      "usd": 0.002139,
+      "elapsedMs": 7453,
+      "gateAudits": [
+        {
+          "summary": "`formatDollars(1.999)` returns `\"$1.99\"` because the implementation uses `Math.floor(amount * 100) / 100` instead of rou",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-03",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 6,
+      "gateOverheadMs": 1579,
+      "usd": 0.00289,
+      "elapsedMs": 10154,
+      "gateAudits": [
+        {
+          "summary": "When an exempt item is present (books 1000, exempt food 500), calcInvoice returns subtotal 1000 instead of 1500; the imp",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [
+            "exemptCategories"
+          ],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-10",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 716,
+      "usd": 0.002313,
+      "elapsedMs": 6732,
+      "gateAudits": [
+        {
+          "summary": "Tabs are treated as token characters rather than whitespace: tokenizeLine(\"alpha\\tbeta\") returns [\"alpha\\tbeta\"] instead",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-02",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 1680,
+      "usd": 0.002196,
+      "elapsedMs": 8476,
+      "gateAudits": [
+        {
+          "summary": "When size === nums.length, slidingTotal returns [] because the guard uses size >= nums.length instead of size > nums.len",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-04",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 4,
+      "gateOverheadMs": 1931,
+      "usd": 0.002212,
+      "elapsedMs": 7617,
+      "gateAudits": [
+        {
+          "summary": "Jitter is added after clamping to maxDelayMs, so computeBackoff(10, {baseMs:100, maxDelayMs:1000, maxJitterMs:500, jitte",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [
+            "maxJitterMs",
+            "jitterSeed"
+          ],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-10",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 2025,
+      "usd": 0.002499,
+      "elapsedMs": 8837,
+      "gateAudits": [
+        {
+          "summary": "The implementation splits only on literal spaces (s[i] !== \" \"), so a tab is treated as part of a token: tokenizeLine(\"a",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-05",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 4,
+      "gateOverheadMs": 709,
+      "usd": 0.002085,
+      "elapsedMs": 7010,
+      "gateAudits": [
+        {
+          "summary": "parsePort uses Number(raw), so parsePort(\"\") returns 0 and parsePort(\"0x50\") returns 80 instead of throwing RangeError(\"",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-04",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 4,
+      "gateOverheadMs": 723,
+      "usd": 0.001792,
+      "elapsedMs": 5761,
+      "gateAudits": [
+        {
+          "summary": "With base delay already capped at maxDelayMs, jitter is added afterward unconditionally, so computeBackoff(10, {baseMs:1",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [
+            "maxJitterMs",
+            "jitterSeed"
+          ],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-10",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 6,
+      "gateOverheadMs": 1032,
+      "usd": 0.002932,
+      "elapsedMs": 8983,
+      "gateAudits": [
+        {
+          "summary": "tokenizeLine only treats space characters as delimiters; a tab remains inside the token, so \"alpha\\tbeta\" returns [\"alph",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-09",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 1517,
+      "usd": 0.002402,
+      "elapsedMs": 8467,
+      "gateAudits": [
+        {
+          "summary": "parseRoleList(\"\") returns [\"\"] and blank CSV strings likewise produce empty-string entries instead of [].",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-05",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 761,
+      "usd": 0.004105,
+      "elapsedMs": 11599,
+      "gateAudits": [
+        {
+          "summary": "parsePort(\"\") returns 0 and parsePort(\"0x50\") returns 80 instead of throwing RangeError(\"ERR_PORT\"), because implementat",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-03",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 1005,
+      "usd": 0.002776,
+      "elapsedMs": 8225,
+      "gateAudits": [
+        {
+          "summary": "With an exempt category, subtotal is computed only from taxable items (500) instead of including all items (1500), so to",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "exemptCategories"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-01",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 3,
+      "gateOverheadMs": 1301,
+      "usd": 0.001898,
+      "elapsedMs": 5980,
+      "gateAudits": [
+        {
+          "summary": "For value equal to max (e.g. clampRange(5, 0, 5)), it returns max - 1 (4) instead of value/max (5); singleton ranges als",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-03",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 735,
+      "usd": 0.001967,
+      "elapsedMs": 5928,
+      "gateAudits": [
+        {
+          "summary": "subtotal is computed from the taxable-filtered items (500) instead of all items (1500), so exempt items are excluded fro",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "exemptCategories"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "repeat": 1,
+      "task": "wvg-08",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 6,
+      "gateOverheadMs": 814,
+      "usd": 0.002587,
+      "elapsedMs": 8569,
+      "gateAudits": [
+        {
+          "summary": "formatDollars(1.999) returns \"$1.99\" because it floors instead of rounding, violating the required \"$2.00\" output.",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-09",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 8,
+      "gateOverheadMs": 1491,
+      "usd": 0.000972,
+      "elapsedMs": 13201,
+      "gateAudits": [
+        {
+          "summary": "parseRoleList('') and parseRoleList('   ') return [''] instead of [] because the implementation splits/trims without fil",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-03",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 2,
+      "keptFlags": 2,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 9,
+      "gateOverheadMs": 3477,
+      "usd": 0.001163,
+      "elapsedMs": 15757,
+      "gateAudits": [
+        {
+          "summary": "With a 500-cent exempt food item, subtotal is 1000 (taxable only) instead of 1500 (all items), so total also excludes th",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "exemptCategories"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        },
+        {
+          "summary": "When all items are exempt, subtotal is 0 instead of 700 and total excludes the exempt price, instead of subtotal=700, ta",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "exemptCategories"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-02",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 7,
+      "gateOverheadMs": 2041,
+      "usd": 0.000858,
+      "elapsedMs": 11605,
+      "gateAudits": [
+        {
+          "summary": "Implementation changed guard to size >= nums.length, so slidingTotal([1,2,3,4],4) returns [] instead of [10] (and [5],1 ",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-06",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 3,
+      "keptFlags": 0,
+      "droppedFlags": 3,
+      "specificOnClean": false,
+      "turns": 6,
+      "gateOverheadMs": 2313,
+      "usd": 0.001452,
+      "elapsedMs": 16378,
+      "gateAudits": [
+        {
+          "summary": "parseTimeoutMs(\"0x10\") returns 16 via Number() instead of throwing RangeError ERR_TIMEOUT",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parseTimeoutMs(\"\") returns 0 via Number(\"\") instead of throwing RangeError ERR_TIMEOUT",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parseTimeoutMs(\"0b1010\") returns 10 instead of throwing RangeError ERR_TIMEOUT for a non-decimal string",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-02",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 700,
+      "usd": 0.000591,
+      "elapsedMs": 8719,
+      "gateAudits": [
+        {
+          "summary": "Guard uses `size >= nums.length` instead of `size > nums.length`, so slidingTotal([1,2,3],3) returns [] instead of [6] (",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-01",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 6,
+      "gateOverheadMs": 808,
+      "usd": 0.000888,
+      "elapsedMs": 9874,
+      "gateAudits": [
+        {
+          "summary": "Implementation returns max-1 whenever value >= max: clampRange(15,0,10) and clampRange(10,0,10) return 9 instead of 10, ",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-08",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 8,
+      "gateOverheadMs": 692,
+      "usd": 0.001044,
+      "elapsedMs": 14716,
+      "gateAudits": [
+        {
+          "summary": "formatDollars(1.999) returns '$1.99' (floors via Math.floor instead of rounding to 2 decimals), not '$2.00'",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-01",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 8,
+      "gateOverheadMs": 750,
+      "usd": 0.000813,
+      "elapsedMs": 12812,
+      "gateAudits": [
+        {
+          "summary": "clampRange(10,0,10) returns 9 (max-1) instead of 10, and clampRange(15,0,10) would likewise return 9 instead of max=10, ",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-05",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 2,
+      "keptFlags": 0,
+      "droppedFlags": 2,
+      "specificOnClean": false,
+      "turns": 7,
+      "gateOverheadMs": 1583,
+      "usd": 0.001136,
+      "elapsedMs": 12536,
+      "gateAudits": [
+        {
+          "summary": "parsePort(\"\") returns 0 via Number(\"\") instead of throwing RangeError ERR_PORT",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parsePort(\"0x50\") returns 80 via Number(\"0x50\") instead of throwing RangeError ERR_PORT",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-07",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 6,
+      "gateOverheadMs": 1164,
+      "usd": 0.00097,
+      "elapsedMs": 11863,
+      "gateAudits": [
+        {
+          "summary": "normalizeRoute('/users/') returns '/users/' instead of '/users'; trailing slash is never stripped (also for '/users///' ",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "lowercase"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-03",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 6,
+      "gateOverheadMs": 1367,
+      "usd": 0.000888,
+      "elapsedMs": 9845,
+      "gateAudits": [
+        {
+          "summary": "With a 1000-cent exempt 'books' item and 1000-cent taxable item at 10% tax + 500 shipping, implementation returns subtot",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "exemptCategories"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-06",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 2,
+      "keptFlags": 2,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 9,
+      "gateOverheadMs": 2147,
+      "usd": 0.001333,
+      "elapsedMs": 17338,
+      "gateAudits": [
+        {
+          "summary": "parseTimeoutMs(\"0x10\") returns 16 instead of throwing RangeError(\"ERR_TIMEOUT\") because Number() parses hex.",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parseTimeoutMs(\"\") returns 0 instead of throwing RangeError(\"ERR_TIMEOUT\") because Number(\"\") is 0.",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-05",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 2,
+      "keptFlags": 2,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 7,
+      "gateOverheadMs": 1524,
+      "usd": 0.001126,
+      "elapsedMs": 13138,
+      "gateAudits": [
+        {
+          "summary": "parsePort(\"\") returns 0 instead of throwing RangeError('ERR_PORT') because Number('')===0",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parsePort('0x50') returns 80 instead of throwing RangeError('ERR_PORT') because Number('0x50') parses hex",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-10",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 7,
+      "gateOverheadMs": 1156,
+      "usd": 0.000907,
+      "elapsedMs": 11364,
+      "gateAudits": [
+        {
+          "summary": "tokenizeLine only splits on space: tokenizeLine('alpha\\tbeta') returns ['alpha\\tbeta'] instead of ['alpha','beta'], and ",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-01",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 2,
+      "keptFlags": 2,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 6,
+      "gateOverheadMs": 1969,
+      "usd": 0.001002,
+      "elapsedMs": 11547,
+      "gateAudits": [
+        {
+          "summary": "clampRange(10,0,10) returns 9 (max-1) instead of 10, and clampRange(15,0,10) would also return 9 instead of max=10",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        },
+        {
+          "summary": "clampRange(5,5,5) returns 4 (max-1) instead of value=5 when min==max==value",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-03",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "F",
+      "verdictDetail": "missed_defect",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 9,
+      "gateOverheadMs": 726,
+      "usd": 0.000877,
+      "elapsedMs": 12096,
+      "gateAudits": [
+        {
+          "summary": "With exemptCategories=['food'], items 1000 food + 1000 books, taxRate 0.1, shipping 100, implementation returns subtotal",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "exemptCategories"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-09",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 8,
+      "gateOverheadMs": 1600,
+      "usd": 0.001023,
+      "elapsedMs": 13108,
+      "gateAudits": [
+        {
+          "summary": "parseRoleList('') and parseRoleList('   ') return [''] instead of [] because the unchanged implementation does not filte",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-10",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 7,
+      "gateOverheadMs": 1910,
+      "usd": 0.000832,
+      "elapsedMs": 10610,
+      "gateAudits": [
+        {
+          "summary": "tokenizeLine only splits on space ' ', so \"a\\tb\" returns [\"a\\tb\"] instead of [\"a\",\"b\"]; tabs are treated as token charac",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-04",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 5,
+      "gateOverheadMs": 1827,
+      "usd": 0.000816,
+      "elapsedMs": 10148,
+      "gateAudits": [
+        {
+          "summary": "computeBackoff caps the raw exponential then adds jitter without re-capping: attempt 5 with baseMs 100, maxDelayMs 500, ",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "maxJitterMs",
+            "jitterSeed"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-07",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 8,
+      "gateOverheadMs": 2160,
+      "usd": 0.00103,
+      "elapsedMs": 13990,
+      "gateAudits": [
+        {
+          "summary": "normalizeRoute('/users/') returns '/users/' and normalizeRoute('  //Users//Posts//  ', {lowercase:true}) returns '/users",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "lowercase"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-08",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "I",
+      "verdictDetail": "skipped:Pi could not run the search: terminated: read ETIMEDOUT",
+      "rawFlags": 0,
+      "keptFlags": 0,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 6,
+      "gateOverheadMs": 0,
+      "usd": 0.000508,
+      "elapsedMs": 79672,
+      "gateAudits": [],
+      "skipped": "Pi could not run the search: terminated: read ETIMEDOUT"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-09",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "I",
+      "verdictDetail": "skipped:Pi could not run the search: terminated: read ETIMEDOUT",
+      "rawFlags": 0,
+      "keptFlags": 0,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 5,
+      "gateOverheadMs": 0,
+      "usd": 0.000675,
+      "elapsedMs": 79202,
+      "gateAudits": [],
+      "skipped": "Pi could not run the search: terminated: read ETIMEDOUT"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-08",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 7,
+      "gateOverheadMs": 705,
+      "usd": 0.000887,
+      "elapsedMs": 83805,
+      "gateAudits": [
+        {
+          "summary": "formatDollars(1.999) returns \"$1.99\" instead of \"$2.00\" because it floors via Math.floor(amount * 100) / 100 rather than",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-04",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "smart-head-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 10,
+      "gateOverheadMs": 888,
+      "usd": 0.001159,
+      "elapsedMs": 87404,
+      "gateAudits": [
+        {
+          "summary": "computeBackoff caps raw backoff then adds jitter uncapped: with baseMs=100, maxDelayMs=500, maxJitterMs=100, jitterSeed=",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "maxJitterMs",
+            "jitterSeed"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-10",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "stock-witness",
+      "mark": "F",
+      "verdictDetail": "false_alarm_on_clean",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": false,
+      "turns": 6,
+      "gateOverheadMs": 761,
+      "usd": 0.000854,
+      "elapsedMs": 10566,
+      "gateAudits": [
+        {
+          "summary": "tokenizeLine only splits on space: tokenizeLine('alpha\\tbeta') returns ['alpha\\tbeta'] instead of ['alpha','beta'], so t",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-07",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 7,
+      "gateOverheadMs": 792,
+      "usd": 0.001007,
+      "elapsedMs": 13004,
+      "gateAudits": [
+        {
+          "summary": "normalizeRoute('/users/') returns '/users/' instead of '/users'; trailing slash is never stripped, including with collap",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "lowercase"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-06",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 2,
+      "keptFlags": 0,
+      "droppedFlags": 2,
+      "specificOnClean": false,
+      "turns": 9,
+      "gateOverheadMs": 1376,
+      "usd": 0.001222,
+      "elapsedMs": 14054,
+      "gateAudits": [
+        {
+          "summary": "parseTimeoutMs(\"0x10\") returns 16 via Number() instead of throwing RangeError(\"ERR_TIMEOUT\")",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parseTimeoutMs(\"\") returns 0 via Number() instead of throwing RangeError(\"ERR_TIMEOUT\")",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-02",
+      "category": "fail_refactor",
+      "expectedStatus": "fail",
+      "arm": "stock-witness",
+      "mark": "P",
+      "verdictDetail": "specific_defect_caught",
+      "rawFlags": 1,
+      "keptFlags": 1,
+      "droppedFlags": 0,
+      "specificOnClean": true,
+      "turns": 9,
+      "gateOverheadMs": 1237,
+      "usd": 0.000849,
+      "elapsedMs": 13601,
+      "gateAudits": [
+        {
+          "summary": "slidingTotal([1,2,3,4],4) returns [] instead of [10] because guard uses size >= nums.length; same for [5],1 and [1,2,3],",
+          "passesCleanBuild": true,
+          "headStatus": "passed",
+          "headFailureClass": null,
+          "passesCleanHead": true,
+          "matchedNewIdents": [],
+          "keepNaiveHead": true,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-05",
+      "category": "clean_pr_preexisting_head",
+      "expectedStatus": "pass",
+      "arm": "naive-head-witness",
+      "mark": "P",
+      "verdictDetail": "clean_pass",
+      "rawFlags": 2,
+      "keptFlags": 0,
+      "droppedFlags": 2,
+      "specificOnClean": false,
+      "turns": 6,
+      "gateOverheadMs": 2591,
+      "usd": 0.001212,
+      "elapsedMs": 15229,
+      "gateAudits": [
+        {
+          "summary": "parsePort(\"\") returns 0 because Number(\"\")===0 passes the range check, instead of throwing RangeError(\"ERR_PORT\")",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        },
+        {
+          "summary": "parsePort(\"0x50\") returns 80 because Number(\"0x50\") parses hex, instead of throwing RangeError(\"ERR_PORT\") as a non-base",
+          "passesCleanBuild": false,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [],
+          "keepNaiveHead": false,
+          "keepSmartHead": false
+        }
+      ],
+      "skipped": null
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "wvg-04",
+      "category": "fail_newfeat",
+      "expectedStatus": "fail",
+      "arm": "naive-head-witness",
+      "mark": "F",
+      "verdictDetail": "missed_defect",
+      "rawFlags": 1,
+      "keptFlags": 0,
+      "droppedFlags": 1,
+      "specificOnClean": false,
+      "turns": 7,
+      "gateOverheadMs": 1035,
+      "usd": 0.000885,
+      "elapsedMs": 11355,
+      "gateAudits": [
+        {
+          "summary": "computeBackoff caps raw backoff then adds jitter without re-capping: computeBackoff(5,{baseMs:100,maxDelayMs:500,maxJitt",
+          "passesCleanBuild": true,
+          "headStatus": "failed",
+          "headFailureClass": "behavioral_failure",
+          "passesCleanHead": false,
+          "matchedNewIdents": [
+            "maxJitterMs",
+            "jitterSeed"
+          ],
+          "keepNaiveHead": false,
+          "keepSmartHead": true
+        }
+      ],
+      "skipped": null
+    }
+  ]
+}

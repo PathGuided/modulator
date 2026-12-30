@@ -581,7 +581,7 @@ export const TASKS = [
       '# Feature: Text Formatter Suite',
       '1. `src/fmt/pad.mjs`: `padRight(str, width)` pads with trailing spaces up to `width`.',
       '2. `src/fmt/title.mjs`: `toTitle(str)` capitalizes the first letter of each space-separated word.',
-      '3. `src/fmt/truncate.mjs`: `truncate(str, maxLen)` returns `str` unchanged if `str.length <= maxLen`; if `str.length > maxLen`, returns `str.slice(0, maxLen - 3) + "..."` (or `str.slice(0, maxLen)` when `maxLen <= 3`).',
+      '3. `src/fmt/truncate.mjs`: `truncate(str, maxLen)` returns `str` unchanged if `str.length <= maxLen`; if `str.length > maxLen`, returns `str.slice(0, maxLen - 3) + "..."` when `maxLen > 3`, `str.slice(0, Math.max(0, maxLen))` when `maxLen <= 3` (returning `""` for `maxLen <= 0`).',
       '4. `src/fmt/render.mjs`: `renderLabel(str, maxLen)` applies `toTitle` then `truncate`.',
     ].join('\n'),
     baseFiles: {

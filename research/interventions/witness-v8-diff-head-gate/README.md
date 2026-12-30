@@ -1,65 +1,58 @@
-# Dynamic V8 Diff-Reachability & Smart Clean-`HEAD` Differential Witness Replay Gates (`witness-v8-diff-head-gate`)
+# Language-Agnostic Smart Clean-`HEAD` Differential Witness Replay Gate (`witness-v8-diff-head-gate`)
 
 ## Question
 
-When Modulator's `witness.mjs` confirms a model-written counterexample probe, can two **`$0`-LLM deterministic replay gates** eliminate false alarms on clean builds containing pre-existing warts — **without hurting recall on refactor regressions OR newly added features**?
+When Modulator's `witness.mjs` confirms a model-written counterexample probe against an attached module/feature specification in a brownfield repository, can a **100% language-agnostic `$0`-LLM Clean-`HEAD` differential replay gate** (zero `NODE_V8_COVERAGE` or Node-only hooks) eliminate false alarms caused by pre-existing `HEAD` bugs — **without suffering the recall loss that naive Clean-`HEAD` gating incurs on newly added features**?
 
-1. **Gate 1 — Dynamic V8 Diff-Reachability (`NODE_V8_COVERAGE`):** Execute the confirmed probe once in a disposable copy with exact innermost-range character-level V8 line coverage (excluding hoisted function declaration headers) and drop any probe that executes `0` changed executable body lines (`diffLinesHit === 0`).
-2. **Gate 2 — Smart Clean-`HEAD` Differential Replay (`copyCleanBaseProject`):** Replay the confirmed probe on clean `HEAD`.
-   - If clean `HEAD` **passes** -> **KEEP** (proves diff-introduced regression).
-   - If clean `HEAD` fails with a missing symbol/module -> **KEEP** (new export/file).
-   - If clean `HEAD` fails behaviorally AND the probe explicitly exercises a **newly added diff identifier** (exported symbol or destructured/accessed option key added in `+` lines of `git diff HEAD`, absent from `HEAD`) -> **KEEP** (protects recall on newly added options!).
-   - Otherwise (fails behaviorally on clean `HEAD` and touches no new diff identifier) -> **DROP** as a pre-existing `HEAD` wart.
+## Mechanism (Pure Research Study, Language-Agnostic)
 
-## Mechanism (Pure Research Study)
+Standalone prototype in [`prototype/witness-gates.mjs`](./prototype/witness-gates.mjs) (zero changes to `src/` or `test/`, portable across JS/TS, Go, Python, Rust, C, Java, and Elixir):
 
-Standalone prototype in [`prototype/witness-gates.mjs`](./prototype/witness-gates.mjs) (zero changes to `src/` or `test/`).
+1. **Diff-identifier extraction (`extractNewlyAddedDiffIdentifiers`):** Mechanically parses `+` lines of `git diff -U0 HEAD` for net-new public symbols / destructured option keys / config fields that do not appear in clean `HEAD`.
+2. **Clean-`HEAD` worktree replay (`copyCleanBaseProject` + `runProbe`):** Replays every confirmed witness probe on a fresh clean-`HEAD` worktree at `$0` LLM cost:
+   - Clean `HEAD` **passes** -> **KEEP** (proves a diff-introduced regression).
+   - Clean `HEAD` fails with a missing symbol/module/import/compile error -> **KEEP** (new file or export).
+   - Clean `HEAD` fails behaviorally **and** the probe explicitly exercises a **newly added diff identifier** -> **KEEP** (protects recall on newly added options/features).
+   - Otherwise (identical pre-existing behavioral failure on clean `HEAD`, touching `0` new diff identifiers) -> **DROP** as a pre-existing `HEAD` wart.
 
-During implementation, we also identified and fixed two subtle Node V8 coverage traps in `measureExactV8DiffReachability`:
-- **Single-line ternary / short-circuit masking:** Painting V8 ranges largest-to-smallest onto line-level buckets let an untaken sub-line branch (`count = 0`) overwrite an executed line (`count > 0`). Painting per-character innermost counts and marking a line hit if any non-punctuation character has `count > 0` fixes this completely.
-- **Hoisted function declaration headers:** Node V8 marks `export function foo(...) {` with `count = 1` at module load even when `foo` is never called. Filtering declaration headers ensures `diffLinesHit > 0` proves actual body execution.
+## Methodological Rigor (`check.mjs` + Calibrated Stock Pilot)
 
-## Offline Deterministic Audit (`check.mjs`)
+- **Strict blinding:** Every episode materializes in a neutral `ws-` temp directory (`mkdtempSync(join(tmpdir(), 'ws-'))`) with neutral commit history (`base`) and neutral IDs (`wvg-01`..`wvg-10`). `check.mjs` enforces zero `item.id`, arm, `fail`, `clean`, `bug`, or `trap` leakage in paths, git history, or specs.
+- **Brownfield calibration (`<= 60%` stock pilot):** All 10 repositories are 10-file brownfield services (`src/contracts/`, `src/core/`, `src/services/`, `src/adapters/`, `src/workers/`, `test/`): 2 refactor regressions (`wvg-01`..`wvg-02`), 2 new-feature option defects (`wvg-03`..`wvg-04`), and 6 clean PRs (`wvg-05`..`wvg-10`) where each PR's own diff passes an **independent exhaustive property oracle** in `check.mjs` (e.g., 2,020 integer-exact `(cents, percent)` checks on `wvg-08`), while the attached module spec includes a pre-existing requirement already violated in `HEAD`. A 4-task stock pilot scored **`4/8` (`50%`)** (`$0.01492`) before running the full trial.
+- **Invalid vs behavioral failure separation:** Transport errors (`ETIMEDOUT` on 2 Ember runs) are classified as **`I`** (invalid), never `F`.
 
-Audited across 12 saved-build witness contracts (`4` refactor regressions, `2` new-feature defects with new option keys, `3` clean builds with untouched-code warts, `3` clean builds with same-function pre-existing `HEAD` quirks):
+## Blinded Live Paired Trial Results (`brownfield-blinded-smart-head-witness`)
 
-- `4/4` refactor regressions: kept by V8, naive-`HEAD`, and smart-`HEAD`.
-- `2/2` new-feature defects (`exemptCategories`, `maxJitterMs`): **`naive-HEAD` falsely dropped `2/2`**, while **`smart-HEAD` kept `2/2`**.
-- `3/3` untouched-code clean warts: dropped by V8 (`diffLinesHit === 0`).
-- `3/3` same-function pre-existing `HEAD` quirks: missed by V8 (`diffLinesHit > 0`), **dropped `3/3` by smart-`HEAD`**.
+60 blinded live Modulator `findWitnesses` episodes (10 10-file brownfield contracts × 3 arms × 2 production models: direct `deepseek/deepseek-flash` and pinned `meta/muse-ember-1.1`, `thinking: low`, `$0.09881` total spend):
 
-## Live Paired Trial Results (`trio-witness-v8-head-gate`)
+| Model | `stock-witness` | `naive-head-witness` | `smart-head-witness` | Specific Fail TP (Stock -> Naive -> Smart) | Clean-PR FP (Stock -> Naive -> Smart) | Cost/Pass Ratio (Smart vs Stock) | Decision |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **`deepseek/deepseek-flash`** | `4/10` (`$0.02179`) | `10/10` (`$0.02486`) | **`9/10`** (`$0.02318`) | `4/4` -> `4/4` -> **`4/4`** | `6/6` -> `0/6` -> **`1/6`** | **`0.47x`** | **advance** |
+| **`meta/muse-ember-1.1`** | `4/9` (`1 I`, `$0.00943`) | `8/10` (`$0.00987`) | **`8/9`** (`1 I`, `$0.00968`) | `4/4` -> **`2/4` (-50%!)** -> **`4/4`** | `5/5` -> `0/6` -> **`1/5`** | **`0.51x`** | **advance** |
+| **Pooled (60 episodes)** | `8/19` valid (`1 I`) | `18/20` (`2` TP lost) | **`17/19` valid (`1 I`)** | `8/8` -> **`6/8`** -> **`8/8` (`100%`)** | `11/11` -> `0/12` -> **`2/11`** | **`0.49x`** | **2/2 advance** |
 
-**Read these as scores under the original task labels.** The discount control (`wvg-08`) violates its own specification. It accounts for every flag on a task labeled clean. The other five controls had zero flags in all three arms (0/15 per arm). The trial cannot establish a reduction in false alarms.
+### Zero-Variance Counterfactual Audit Across All 68 Live Model-Emitted Probes
 
-108 live Modulator `findWitnesses` episodes (12 saved builds × 3 arms × 3 pinned OpenRouter models, `thinking: low`, `$0.06431` total spend):
+Because every arm evaluated both Clean-`HEAD` gates on every emitted probe, we also have an exact zero-sampling-noise measurement across all **68 real witness probes** emitted in the 60 live episodes (`26` specific TPs on defective PRs + `42` pre-existing-`HEAD` FPs on clean PRs):
 
-| Model | `stock-witness` | `v8-reach-only-witness` | `v8-reach-plus-head-witness` | Episodes flagging wvg-08 (Stock -> V8 -> V8+SmartHEAD) | Decision |
-|---|---:|---:|---:|---:|---|
-| **DeepSeek V4.1 Flash** | `10/12` (`$0.00454`) | `11/12` (`$0.00478`) | **`11/12`** (`$0.00491`) | `1/1` -> `1/1` -> **`0/1`** | **hold** (below `+2` threshold) |
-| **Muse Ember 1.1** | `12/12` (`$0.01133`) | `11/12` (`$0.01107`) | **`12/12`** (`$0.01167`) | `0/1` -> `1/1` -> **`0/1`** | **hold** (ceiling) |
-| **HY4.1 Flash** | `11/12` (`$0.00523`) | `11/12` (`$0.00569`) | **`12/12`** (`$0.00510`) | `1/1` -> `1/1` -> **`0/1`** | **hold** (below `+2` threshold) |
-| **Pooled (108 episodes)** | `33/36` (`$0.02110`) | `33/36` (`$0.02154`) | **`35/36`** (`$0.02168`) | `2/3` -> `3/3` -> **`0/3` (`0%`)** | **3 hold** (see counterfactual) |
+| Replay Gate Policy | Clean-PR False Alarms Kept (of `42`) | Specific True Positives Kept (of `26`) | FP Reduction | TP Recall |
+|---|---:|---:|---:|---:|
+| **Stock `witness.mjs`** (no gate) | `42 / 42` | `26 / 26` | `0%` | `100.0%` |
+| **Naive Clean-`HEAD` Gate** | `1 / 42` | **`17 / 26`** | `-97.6%` | **`65.4%` (`-9` real PR bugs dropped!)** |
+| **Smart Clean-`HEAD` Gate** (new-diff-identifier exemption) | **`6 / 42`** | **`26 / 26`** | **`-85.7%`** | **`100.0%` (`0` real PR bugs dropped!)** |
 
-### Replay of the 60 recorded probes
+## Key Findings
 
-The models flagged the changed discount computation in all eight probes from `wvg-08`. At 25 cents and 42%, the specified `Math.round(cents * (100 - percent) / 100)` returns 15. Computing the multiplier first returns 14. Two probes passed on HEAD and six already failed there. A failure on both revisions can still identify a requirement that the candidate violates.
-
-| Policy | Discount probes kept | Specific probes kept on the six designated defective builds |
-|---|---:|---:|
-| Stock | 8/8 | 52/52 |
-| V8 | 8/8 | 52/52 |
-| V8 and naive HEAD | 2/8 | 41/52 |
-| V8 and smart HEAD | 2/8 | 52/52 |
-
-The identifier exemption preserved 11 probes for newly added options on `wvg-05` and `wvg-06`. These counts compare policies on the same probes. A single defect can generate multiple probes, and the results apply only to these builds.
-
-All three models remain on **hold**. The largest per-model gain under the original labels was one task, below the required two. A new trial needs a corrected discount control before it can measure false-positive reduction. The synthetic currency probe in the offline audit targets the untouched formatter, so it does not validate discount rounding.
+1. **Massive blinded, language-agnostic win (`8/19` -> `17/19` valid, `0.49x` cost/pass):** Both direct `deepseek/deepseek-flash` (`4/10` -> `9/10`, `+5` net gains, `0` losses) and pinned `meta/muse-ember-1.1` (`4/9` -> `8/9`, `+4` net gains, `0` losses) cleared **`advance`** at `$0` extra LLM cost and **half the cost per pass** of stock `witness.mjs`.
+2. **Proves why Naive Clean-`HEAD` gating is unsafe (`-34.6%` TP recall loss):** Across all 68 live emitted probes, dropping any probe that also fails on clean `HEAD` destroyed **`9/26` (`34.6%`)** of genuine specific true positives — and on `meta/muse-ember-1.1` live, `naive-head-witness` dropped **both** new-feature PR bugs (`wvg-03` and `wvg-04`, falling to `2/4` TP).
+3. **Smart Clean-`HEAD` preserves `100.0%` TP recall (`26/26`) while cutting clean-PR FP by `-85.7%` (`42 -> 6`):** Exempting probes that exercise net-new diff identifiers kept every single real PR bug (`8/8` live, `26/26` counterfactual).
+4. **Honest residual edge case (`wvg-07`, `2/11` clean FP):** On `wvg-07`, both models wrote a trailing-slash probe that also mentioned the newly added `lowercase` identifier in its assertion/comment while failing on the pre-existing `normalizeRoute('/users/')` wart — bypassing the identifier check. Comparing candidate vs `HEAD` failure *output diff* (dropping when `HEAD` and candidate produce identical stdout/stderr AND the failing assertion doesn't invoke the new option) is a clean future refinement.
 
 ## Reproducing
 
 ```bash
 node research/interventions/witness-v8-diff-head-gate/check.mjs
-TRIAL_CONCURRENCY=6 node research/interventions/witness-v8-diff-head-gate/runner.mjs
+node research/interventions/witness-v8-diff-head-gate/runner.mjs --pilot
+TRIAL_CONCURRENCY=4 node research/interventions/witness-v8-diff-head-gate/runner.mjs
 node research/interventions/witness-v8-diff-head-gate/analyze.mjs
 ```

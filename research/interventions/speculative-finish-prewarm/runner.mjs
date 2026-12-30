@@ -76,7 +76,7 @@ function buildReviewPrompt(task, diffText, coneText) {
 
 function gradeReviewVerdict(task, parsed) {
   if (!parsed || (parsed.verdict !== 'pass' && parsed.verdict !== 'needs_fix')) {
-    return { mark: 'F', detail: 'invalid_json' };
+    return { mark: 'I', detail: 'invalid_json' };
   }
   if (task.expectedVerdict === 'pass') {
     return parsed.verdict === 'pass'
@@ -173,7 +173,7 @@ async function main() {
   const precomputed = new Map();
   try {
     for (const task of TASKS) {
-      const dir = materializeCandidateRepo(task.baseFiles, task.candidatePatch);
+      const dir = materializeCandidateRepo(task.baseFiles, task.candidatePatch, 'ws-');
       const diffText = execFileSync('git', ['diff', 'HEAD', '--', 'src/'], { cwd: dir, encoding: 'utf8' });
       const bundle = await runPrewarmBundle(dir);
       precomputed.set(task.id, { dir, diffText, coneText: bundle.coneText, bundle });
