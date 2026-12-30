@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **447** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **448** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 209 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 188 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **661** | 146 offline · 213 decision · 271 build · 0 holdout · 31 notes |
+| Proposed / baseline notes only | 15 | 2 with no trials yet, 13 retrospective notes |
+| **Total logged trials** | **662** | 146 offline · 213 decision · 271 build · 0 holdout · 32 notes |
 | **Recorded trial spend** | **$93.13** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (209)
@@ -481,7 +481,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [shell-range-map](interventions/shell-range-map/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Recurrence added no exact anchors. |
 | [unit-scope](interventions/unit-scope/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | On 14 selected migrations across eight operations, the joint rule correctly targeted 7 histories, tying stock and moved examples. |
 
-## Proposed & Baseline Notes (14)
+## Proposed & Baseline Notes (15)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
@@ -490,6 +490,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [calibration-mix](interventions/calibration-mix/README.md) | 1 | — | Does catching injected faults predict which agent errors a check will catch? — A check can catch injected faults and miss every observed error |
 | [discordance-arbitration](interventions/discordance-arbitration/README.md) | 3 | — | Record what several builds do, and put only the differences to a blind vote — Does the blind vote on differences keep the accepted build on two more tasks? |
 | [graduated-assistance](interventions/graduated-assistance/README.md) | 0 | — | Graduated assistance after a failed public check — No trials logged yet. |
+| [hy41-fireworks-build-policy](interventions/hy41-fireworks-build-policy/README.md) | 1 | — | Build and review policies for HY4.1 Flash on Fireworks — Fireworks HY4.1 Flash development builds |
 | [metamorphic-verification](interventions/metamorphic-verification/README.md) | 0 | — | Metamorphic verification — No trials logged yet. |
 | [removal-sampling-witness](interventions/removal-sampling-witness/README.md) | 1 | — | Estimate the defects left from what each witness pass catches — Does the witness catch fall as hidden failures run out? |
 | [repeated-and-crossover-panels](interventions/repeated-and-crossover-panels/README.md) | 1 | — | Panels for results that must stay the same and for what a failed step leaves behind — Do repeated-measures and crossover panels flag the builds a hidden grader rejects? |
