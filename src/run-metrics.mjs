@@ -266,6 +266,18 @@ export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
         record({ ruleId: 'before_settle_contract', action: 'settle_nudge', text });
       }
     }
+    if (custom?.customType === 'modulator-finish-refusal' && Array.isArray(custom.details?.ruleIds)) {
+      // Engine refusals have their own records. A built-in guard can also hold a plain stop.
+      const guards = custom.details.ruleIds.filter(isGuardId);
+      const text = textBlocks(custom.content).join('\n\n');
+      const key = JSON.stringify(['finish-refusal', guards, text]);
+      if (guards.length && !seenSettleTextsInTurn.has(key)) {
+        seenSettleTextsInTurn.add(key);
+        for (const [index, ruleId] of guards.entries()) {
+          record({ ruleId, action: 'refuse_completion', text: index === 0 ? text : '' });
+        }
+      }
+    }
     if (custom?.customType === 'modulator-reminder') {
       const text = textBlocks(custom.content).join('\n\n');
       const key = JSON.stringify([custom.details?.call_ids, text]);
