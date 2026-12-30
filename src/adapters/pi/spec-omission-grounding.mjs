@@ -34,7 +34,9 @@ export function extractSpecificationIdentifiers(text) {
   const rawText = String(text ?? '');
 
   // 1. Backticked code tokens (`ChainHandler`, `opts.allowRoot === true`, `unschedulable_parked`)
-  for (const m of rawText.matchAll(/`([^`\n]{2,72})`/g)) {
+  // Consume even short or long spans so adjacent delimiters cannot turn prose into code.
+  for (const m of rawText.matchAll(/`([^`\n]*)`/g)) {
+    if (m[1].length > 72) continue;
     const span = m[1].trim();
     if (span.includes('/') && /\.[a-z0-9]{1,5}$/i.test(span)) continue; // skip file paths
     for (const tok of span.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{2,36})\b/g)) {
@@ -115,6 +117,22 @@ export function parseSpecificationSections(specText) {
   });
 }
 
+function matchingExcerpt(body, identifiers) {
+  // The identifier extractor only returns ASCII word tokens. A heading-only
+  // match keeps the opening of the section as context.
+  const match = new RegExp(`\\b(?:${identifiers.join('|')})\\b`).exec(body);
+  let start = 0;
+  if (match) {
+    const prefix = body.slice(0, match.index);
+    if (match.index + match[0].length > MAX_EXCERPT_CHARS || prefix.split('\n').length > 8) {
+      const context = prefix.split('\n').slice(-3).join('\n');
+      start = match.index - Math.min(context.length, Math.floor(MAX_EXCERPT_CHARS / 3));
+    }
+  }
+  const excerpt = body.slice(start, start + MAX_EXCERPT_CHARS).split('\n').slice(0, 8).join('\n');
+  return start + excerpt.length < body.length ? `${excerpt.trimEnd()}...` : excerpt;
+}
+
 export function loadWorkspaceSpecFallback(cwd) {
   if (!cwd) return null;
   for (const candidate of ['SPEC.md', 'spec.md', 'docs/SPEC.md']) {
@@ -190,13 +208,8 @@ export function buildFindingSpecOmissionAnnotations(findings = [], specText = nu
 
     if (bestMatch) {
       totalAnnotations += 1;
-      const clippedBody =
-        bestMatch.sec.body.length > MAX_EXCERPT_CHARS
-          ? `${bestMatch.sec.body.slice(0, MAX_EXCERPT_CHARS).trimEnd()}...`
-          : bestMatch.sec.body;
-      const quoted = clippedBody
-        .split(/\r?\n/)
-        .slice(0, 8)
+      const quoted = matchingExcerpt(bestMatch.sec.body, bestMatch.uniqueHits)
+        .split('\n')
         .map((ln) => `  > ${ln}`)
         .join('\n');
       byFindingIdx.set(
