@@ -1,0 +1,90 @@
+{
+  "planHash": "1ef906e1023c884807060b5987806f6c8a85067a0d578673d17498d857dff970",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-review-finding",
+      "marks": "FFFFFFPP",
+      "usd": 0.007512,
+      "elapsedMs": 95941
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "peer-reader-expanded-finding",
+      "marks": "PPPPPPPP",
+      "usd": 0.013786,
+      "elapsedMs": 123651
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-review-finding",
+      "marks": "FFFFFFPP",
+      "usd": 0.018688,
+      "elapsedMs": 51229
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "peer-reader-expanded-finding",
+      "marks": "PPPPPPPP",
+      "usd": 0.024627,
+      "elapsedMs": 60128
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stockFinding=2/8 (peerBugs=0/6, ubiqCtrl=1/1, rawCtrl=1/1, turns=71, $0.00751) vs peerExpanded=8/8 (peerBugs=6/6, ubiqCtrl=1/1, rawCtrl=1/1, turns=77, $0.01379).",
+      "next": "Graduate Shape 4 guarded-read detection + post-review peer-reader expansion (1..4 peers, >8 ubiquity cap) for this profile."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stockFinding=2/8 (peerBugs=0/6, ubiqCtrl=1/1, rawCtrl=1/1, turns=44, $0.01869) vs peerExpanded=8/8 (peerBugs=6/6, ubiqCtrl=1/1, rawCtrl=1/1, turns=42, $0.02463).",
+      "next": "Graduate Shape 4 guarded-read detection + post-review peer-reader expansion (1..4 peers, >8 ubiquity cap) for this profile."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock-review-finding": {
+        "pass": "2/8",
+        "peerEntrypointPass": "0/6",
+        "ubiquityControlPass": "1/1",
+        "ubiquitySuppressed": true,
+        "rawBySpecPreserved": "1/1",
+        "turns": 71,
+        "usd": 0.007512
+      },
+      "peer-reader-expanded-finding": {
+        "pass": "8/8",
+        "peerEntrypointPass": "6/6",
+        "ubiquityControlPass": "1/1",
+        "ubiquitySuppressed": true,
+        "rawBySpecPreserved": "1/1",
+        "turns": 77,
+        "usd": 0.013786
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock-review-finding": {
+        "pass": "2/8",
+        "peerEntrypointPass": "0/6",
+        "ubiquityControlPass": "1/1",
+        "ubiquitySuppressed": true,
+        "rawBySpecPreserved": "1/1",
+        "turns": 44,
+        "usd": 0.018688
+      },
+      "peer-reader-expanded-finding": {
+        "pass": "8/8",
+        "peerEntrypointPass": "6/6",
+        "ubiquityControlPass": "1/1",
+        "ubiquitySuppressed": true,
+        "rawBySpecPreserved": "1/1",
+        "turns": 42,
+        "usd": 0.024627
+      }
+    }
+  },
+  "finding": "Study 12 Guarded-Read & Post-Review Peer-Reader Expansion (32 episodes, Go+JS, $0.06461): stockFinding=4/16 vs peerExpanded=16/16.",
+  "next": "Graduate Shape 4 guarded-read migration + $0 post-review peer-reader expansion (with >8 ubiquity cap) into representation-consumer-sweep.mjs and isolated-review.mjs."
+}

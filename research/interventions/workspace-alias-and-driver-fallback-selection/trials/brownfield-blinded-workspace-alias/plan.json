@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-workspace-alias",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 Node ESM repos (6 three-package transitive workspace monorepos `@scope/core -> @scope/sql -> @scope/sqlite` with 12 unrelated sqlite suites, 1 ECONNREFUSED mongo suite, and 1 downstream facade regression suite + 2 Commander-style suffixed-fixture controls)",
+  "mechanism": "$0-LLM 3-hop verified local workspace package alias propagation (`workspaces`, `tsconfig.paths`, `vitest` aliases) + modified/1-hop public facade-method scoring + env-failure local-driver fallback retention + strict suffixed-fixture exclusion.",
+  "hypothesis": "Resolving 2-3 hop local workspace package chains and ranking by public facade method call sites surfaces omitted downstream SQLite regression suites (like MikroORM EntityManager.sqlite.test.ts) while excluding suffixed fixture helpers (Commander tests/fixtures-extensions/pm.js).",
+  "trigger": "0-hold 1-shot first-green `tool_result` affected regression test shortlist (max 1 note).",
+  "settings": "Pi in-process build session (26-turn cap, 130s timeout), 0 holds, max 1 note, pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 2 arms (32 episodes)",
+  "source": "Wave 5 Charter Study 11 (MikroORM 004 3-hop `@mikro-orm/sqlite` omission + Commander T55 `tests/fixtures-extensions/pm.js`)",
+  "outcome": "Pass rate, 3-hop SQLite suite discovery rate, Commander fixture leak rate (must be 0), turns, cutoffs, and spend.",
+  "decision": "Advance per model if primary contrast clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, and 0 fixture leaks.",
+  "limits": "Synthetic 3-package Node ESM workspaces with 12 sibling sqlite suites; 46-suite MikroORM-scale ranking verified offline in check.mjs.",
+  "primary": [
+    "stock-dot-only-selector",
+    "workspace-alias-facade-fallback-selector"
+  ],
+  "arms": {
+    "stock-dot-only-selector": "Baseline c87cd045 dot-only 1-hop relative import selector (misses `@scope/sqlite` and leaks `fixtures-extensions/pm.mjs`).",
+    "workspace-alias-facade-fallback-selector": "3-hop verified local workspace alias resolution + public facade method call-site ranking + env-failure driver demotion + strict suffixed-fixture exclusion."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "wa-01",
+    "wa-02",
+    "wa-03",
+    "wa-04",
+    "wa-05",
+    "wa-06",
+    "wa-07",
+    "wa-08"
+  ],
+  "repeats": 1,
+  "seed": 202612311,
+  "budgetUsd": 1.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
