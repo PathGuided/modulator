@@ -167,7 +167,7 @@ export const BUILTIN_GUARDS = Object.freeze([
     'Anchor stack verification to HEAD-tracked package manifests and flag untracked scratch subprojects created to satisfy gates',
     HOOK_HOSTS),
   guard('pre-review-probe-ratchet',
-    'Snapshot passing builder tests and workbench probes before review and require specification arbitration before overwriting pre-review assertions during repair',
+    'Snapshot builder tests and workbench probes before review and require specification arbitration before overwriting pre-review assertions during repair',
     ['pi', 'harness']),
   guard('sibling-search-tracker',
     'Track multi-file production search hits when one matched file is edited and flag uninspected or unaddressed sibling locations',
@@ -185,7 +185,7 @@ export const BUILTIN_GUARDS = Object.freeze([
     'Detect diagonal single-requirement test suites and require cross-requirement and multi-step lifecycle interaction tests',
     ['pi', 'harness']),
   guard('repair-repro-before-edit',
-    'Hold premature production edits and shell writes during repair until an executable reproduction or spec check runs',
+    'Flag production edits and shell writes during repair when no failing reproduction has run',
     HOOK_HOSTS),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',

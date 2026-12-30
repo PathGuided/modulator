@@ -1167,17 +1167,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const ssBlock = formatSiblingSearchAuditBlock(v2Controller?.evaluateSiblingSearch?.());
 					if (ssBlock) blocks.push(ssBlock);
 				}
-				if (
-					isGuardEnabled("verification-integrity", {
-						model: currentModelLabel,
-						disabledRules: effectiveDisabledRules,
-					}) ||
-					isGuardEnabled("repetitive-new-test-breadth", {
-						model: currentModelLabel,
-						disabledRules: effectiveDisabledRules,
-					})
-				) {
-					const viBlock = formatVerificationIntegrityAuditBlock(v2Controller?.evaluateVerificationIntegrity?.());
+				const guardOptions = { model: currentModelLabel, disabledRules: effectiveDisabledRules };
+				const integrity = isGuardEnabled("verification-integrity", guardOptions);
+				const breadth = isGuardEnabled("repetitive-new-test-breadth", guardOptions);
+				if (integrity || breadth) {
+					const viBlock = formatVerificationIntegrityAuditBlock(
+						v2Controller?.evaluateVerificationIntegrity?.(), { integrity, breadth },
+					);
 					if (viBlock) blocks.push(viBlock);
 				}
 				if (isGuardEnabled("discovered-path-radar", {

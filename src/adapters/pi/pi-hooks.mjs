@@ -517,10 +517,11 @@ export function createPiHookController({
   const siblingSearch = createSiblingSearchTracker();
   const verificationIntegrity = createVerificationIntegrityTracker();
   const interactionCoverage = createInteractionCoverageTracker();
-  const repairReproGate = createRepairReproGate();
+  const repairReproGate = createRepairReproGate({ maxBlocksPerRound: 1 });
   const discoveredPathRadar = createDiscoveredPathRadar();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
+  let preReviewHoldDelivered = false;
   const reviewRoundTelemetry = [];
   const evidenceRevision = git => git?.diff_sha256 ??
     (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
@@ -978,6 +979,7 @@ export function createPiHookController({
     discoveredPathRadar.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
+    preReviewHoldDelivered = false;
     reviewRoundTelemetry.length = 0;
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
@@ -1210,6 +1212,9 @@ export function createPiHookController({
         openReview = null;
         if (lastReview?.verdict !== 'pass') lastReview = null;
       }
+    }
+    if (openReview && lastReview?.verdict === 'needs-fix' && guardOn('repair-repro-before-edit')) {
+      repairReproGate.beginRepairRound(reviewRound);
     }
     if (repairRound) phase = sanitizePhase(`repair-${repairRound}`);
 
@@ -1579,6 +1584,28 @@ export function createPiHookController({
       ? readPowerShellResult(readable, exitCode, rawText, isError)
       : { command: readable, exitCode };
 
+    const shellCommand = SHELL_TOOLS.has(toolName) ? checked.command?.trim() : null;
+    const editCommand = shellCommand ?? (hostTool === 'powershell' ? rawCommand?.trim() : null);
+    // Rewrites can take effect even when a subsequent command fails.
+    const tail = editCommand ? passingTailAfterEdit(editCommand, sessionCwd) : null;
+    const succeeded = !cancelled && !timedOut && !isError;
+    const inCheckout = Boolean(pathVal && resolveInsideCheckout(sessionCwd, pathVal).ok);
+    const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && inCheckout;
+    const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
+    const integrityCheck =
+      role === 'build' && currentMode === 'active' && !cancelled && !timedOut &&
+      (guardOn('verification-integrity') || guardOn('repetitive-new-test-breadth'))
+        ? verificationIntegrity.observeToolResult({
+            cwd: sessionCwd,
+            toolName,
+            pathVal,
+            command: checked.command ?? rawCommand ?? '',
+            passed: Boolean(shellPassed),
+          })
+        : { taintedVerification: false };
+    // Keep the raw event and failures. A substituted success cannot establish
+    // a stack digest, clear a prior failure, or satisfy a command-only obligation.
+    const withholdPass = shellPassed && guardOn('verification-integrity') && integrityCheck.taintedVerification;
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
       disabledRules: roleDisabledRules(),
@@ -1587,8 +1614,8 @@ export function createPiHookController({
       tool: toolName,
       path: pathVal ?? null,
       writtenContent: inputObj.content,
-      command: checked.command,
-      commandUnreadable: Boolean(commandVal) && !checked.command,
+      command: withholdPass ? null : checked.command,
+      commandUnreadable: withholdPass || (Boolean(commandVal) && !checked.command),
       isError,
       exitCode: checked.exitCode,
       outputExcerpt: outputSummary.output_excerpt,
@@ -1681,25 +1708,6 @@ export function createPiHookController({
       }
     }
 
-    // A rewrite can take effect even if a later command in the list fails.
-    // PowerShell redirects can edit files even when we cannot verify the command's exit status.
-    const shellCommand = SHELL_TOOLS.has(toolName) ? checked.command?.trim() : null;
-    const editCommand = shellCommand ?? (hostTool === 'powershell' ? rawCommand?.trim() : null);
-    const tail = editCommand ? passingTailAfterEdit(editCommand, sessionCwd) : null;
-    const succeeded = !cancelled && !timedOut && !isError;
-    const inCheckout = Boolean(pathVal && resolveInsideCheckout(sessionCwd, pathVal).ok);
-    const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && inCheckout;
-    const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
-    const integrityCheck =
-      role === 'build' && currentMode === 'active' && !cancelled && !timedOut
-        ? verificationIntegrity.observeToolResult({
-            cwd: sessionCwd,
-            toolName,
-            pathVal,
-            command: checked.command ?? rawCommand ?? '',
-            passed: Boolean(shellPassed),
-          })
-        : { taintedVerification: false };
     let pendingReproAuditNote = null;
     if (role === 'build' && currentMode === 'active' && succeeded) {
       if (guardOn('repair-repro-before-edit') && (directEdit || SHELL_TOOLS.has(toolName))) {
@@ -1708,10 +1716,17 @@ export function createPiHookController({
           toolName,
           pathVal,
           command: checked.command ?? rawCommand ?? '',
+          verifiedTail: Boolean(tail && shellPassed && !withholdPass &&
+            analyzeVerificationCommand(tail, { cwd: sessionCwd })?.testRunSegments.some(
+              run => run.kind === 'test_run' && !run.isMixCompile && !['lint', 'typecheck'].includes(run.scriptName),
+            )),
         });
-        // Deliver as a non-blocking 1-shot tool_result audit note unless a chained test command already passed in the same shell call.
-        if (reproCheck?.block && !(tail !== null && shellPassed)) {
-          pendingReproAuditNote = reproCheck.reason;
+        if (reproCheck?.block) {
+          pendingReproAuditNote = [
+            `[repair-repro-before-edit] You edited \`${reproCheck.targetPath}\` without a failing reproduction in this repair round.`,
+            'Check the finding against the specification. If it applies, verify the fix with a test or probe that fails on the original behavior. Otherwise reject the finding.',
+            rejectionHelp,
+          ].filter(Boolean).join(' ');
         }
       }
       lateSpecRecall.observeToolResult({
@@ -1746,7 +1761,7 @@ export function createPiHookController({
         isError,
         outputText: rawText,
       });
-      if (!(guardOn('verification-integrity') && integrityCheck.taintedVerification)) {
+      if (!withholdPass && guardOn('discovered-path-radar')) {
         discoveredPathRadar.observeTestCommand({
           cwd: sessionCwd,
           command: checked.command ?? rawCommand ?? '',
@@ -1759,7 +1774,7 @@ export function createPiHookController({
       observedPassingCommandsSinceLastEdit.clear();
       if (directEdit && pathVal) allSessionEditedPaths.add(pathVal);
     }
-    if (shellPassed && !(guardOn('verification-integrity') && integrityCheck.taintedVerification)) {
+    if (shellPassed && !withholdPass) {
       for (const cmd of new Set([rawCommand, checked.command])) {
         if (typeof cmd !== 'string' || !cmd.trim()) continue;
         rememberPassingCommand(observedPassingCommands, cmd.trim());
@@ -2028,10 +2043,9 @@ export function createPiHookController({
           command: checked.command ?? commandVal ?? '',
           outputText: rawText,
         });
-        discoveredPathRadar.observeSearchOrListOutput({
-          cwd: sessionCwd,
-          outputText: rawText,
-        });
+        if (guardOn('discovered-path-radar')) {
+          discoveredPathRadar.observeSearchOrListOutput({ cwd: sessionCwd, outputText: rawText });
+        }
       }
       const zeroQuery = extractZeroHitSearchQuery({
         toolName,
@@ -2117,7 +2131,7 @@ export function createPiHookController({
           }
         }
       }
-      const verifiedCommand = shellPassed && (tail ?? shellCommand);
+      const verifiedCommand = shellPassed && !withholdPass && (tail ?? shellCommand);
       if (verifiedCommand) {
         const cls = classifyVerifiedTestsFromCommand(verifiedCommand, sessionCwd);
         if (cls.isTestRun && !reportsZeroTests(rawText)) {
@@ -2392,7 +2406,8 @@ export function createPiHookController({
         workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
         reconciledProbes: event.reconciled_probes ?? [],
       });
-      probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot);
+      const hold = probeRatchet.peekFinishHold(prSnapshot);
+      if (hold) probeRatchetReason = [hold, rejectionHelp].filter(Boolean).join(' ');
     }
 
     let siblingSearchReason, discoveredPathReason, breadthHoldReason, interactionHoldReason;
@@ -2402,6 +2417,7 @@ export function createPiHookController({
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
       !probeRatchetReason &&
+      !preReviewHoldDelivered &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict'
@@ -2539,6 +2555,7 @@ export function createPiHookController({
       observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
     }
 
+    let f0Candidate = null;
     if (
       role === 'build' &&
       reviewRound === 0 &&
@@ -2557,7 +2574,7 @@ export function createPiHookController({
               untrackedFiles: git?.untracked_files ?? [],
             })
           : null;
-      f0LifecycleSnapshot = {
+      f0Candidate = {
         revision: activeRevision ?? evidenceRevision(git) ?? null,
         turn,
         elapsedMs: elapsedMs(),
@@ -2568,25 +2585,6 @@ export function createPiHookController({
         jointTestCount: f0Ic?.jointTestCount ?? 0,
         multiStepLifecycleTestCount: f0Ic?.multiStepLifecycleTestCount ?? 0,
       };
-    }
-
-    if (answer && !answer.refused && reviewRoundTelemetry.length > 0) {
-      const lastRoundEntry = reviewRoundTelemetry.at(-1);
-      if (lastRoundEntry && lastRoundEntry.postRepairRevision === undefined) {
-        const prSnapAfterRepair = probeRatchet.evaluate({
-          cwd: sessionCwd,
-          workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
-        });
-        const reproStats = repairReproGate.getCurrentRoundStats();
-        lastRoundEntry.postRepairRevision = activeRevision ?? null;
-        lastRoundEntry.changedSinceReview = Boolean(answer.changedSinceReview);
-        lastRoundEntry.findingsFixedCount = answer.reportedFixes?.length ?? 0;
-        lastRoundEntry.findingsRejectedCount = answer.rejectedFindings?.length ?? 0;
-        lastRoundEntry.prodEditReproducedFirst = reproStats.firstProdEditWasReproduced;
-        lastRoundEntry.reproBlocksDelivered = reproStats.blocksDelivered;
-        lastRoundEntry.preReviewProbesMutatedCount = prSnapAfterRepair.mutatedProbes.length;
-      }
-      repairReproGate.endRepairRound();
     }
 
     const attemptEvent = recordAndValidateEvent({
@@ -2721,8 +2719,9 @@ export function createPiHookController({
     }
 
     if (consolidatedPreReviewParts.length > 0) {
-      for (const part of consolidatedPreReviewParts) part.mark();
+      preReviewHoldDelivered = true;
       const deliveredParts = consolidatedPreReviewParts.slice(0, 2);
+      for (const part of deliveredParts) part.mark();
       return {
         accepted: false,
         refused: true,
@@ -2754,6 +2753,27 @@ export function createPiHookController({
           return { ...reopened, decision, outcomes };
         }
       }
+    }
+
+    // A refused preview can be retried with a different revision.
+    if (f0Candidate) f0LifecycleSnapshot = f0Candidate;
+    if (answer && !answer.refused) {
+      const lastRoundEntry = reviewRoundTelemetry.at(-1);
+      if (lastRoundEntry && lastRoundEntry.postRepairRevision === undefined) {
+        const prSnapAfterRepair = probeRatchet.evaluate({
+          cwd: sessionCwd,
+          workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+        });
+        const reproStats = repairReproGate.getCurrentRoundStats();
+        lastRoundEntry.postRepairRevision = activeRevision ?? null;
+        lastRoundEntry.changedSinceReview = Boolean(answer.changedSinceReview);
+        lastRoundEntry.findingsFixedCount = answer.reportedFixes?.length ?? 0;
+        lastRoundEntry.findingsRejectedCount = answer.rejectedFindings?.length ?? 0;
+        lastRoundEntry.prodEditReproducedFirst = reproStats.firstProdEditWasReproduced;
+        lastRoundEntry.reproBlocksDelivered = reproStats.blocksDelivered;
+        lastRoundEntry.preReviewProbesMutatedCount = prSnapAfterRepair.mutatedProbes.length;
+      }
+      repairReproGate.endRepairRound();
     }
 
     const reviewAnswer = answer ?? heldAnswer;
@@ -2839,7 +2859,7 @@ export function createPiHookController({
             totalFindings: allFindings.length,
             preReviewRevision: activeRevision ?? null,
           });
-          if (guardOn('repair-repro-before-edit') && observedPassingCommands.size > 0) {
+          if (guardOn('repair-repro-before-edit')) {
             repairReproGate.beginRepairRound(reviewRound);
           }
           if (guardOn('pre-review-probe-ratchet')) {

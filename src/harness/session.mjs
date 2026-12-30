@@ -145,6 +145,8 @@ export async function runSession({
       : parentRemainingMs;
     const withholdReport = independentFollowUp && hasRepairs;
     const unverifiedBrief = !withholdReport && reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`;
+    const integrity = isGuardEnabled('verification-integrity', { model, disabledRules: activeDisabledRules });
+    const breadth = isGuardEnabled('repetitive-new-test-breadth', { model, disabledRules: activeDisabledRules });
     const audit = [
       isGuardEnabled('contradictory-evidence-ledger', { model, disabledRules: activeDisabledRules }) &&
         formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps })),
@@ -154,9 +156,8 @@ export async function runSession({
         formatSiblingSearchAuditBlock(controller.evaluateSiblingSearch?.()),
       isGuardEnabled('discovered-path-radar', { model, disabledRules: activeDisabledRules }) &&
         formatDiscoveredPathAuditBlock(controller.evaluateDiscoveredPathRadar?.()),
-      (isGuardEnabled('verification-integrity', { model, disabledRules: activeDisabledRules }) ||
-        isGuardEnabled('repetitive-new-test-breadth', { model, disabledRules: activeDisabledRules })) &&
-        formatVerificationIntegrityAuditBlock(controller.evaluateVerificationIntegrity?.()),
+      (integrity || breadth) &&
+        formatVerificationIntegrityAuditBlock(controller.evaluateVerificationIntegrity?.(), { integrity, breadth }),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

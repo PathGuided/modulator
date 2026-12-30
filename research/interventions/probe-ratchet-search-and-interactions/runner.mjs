@@ -1016,6 +1016,11 @@ export async function runProbeRatchetSearchInteractionsEpisode({ job, auth }) {
             if (inspectModifiedHeadTestFiles(sandbox.repoDir).length > 0) {
               state.everEditedHeadBaselineTest = true;
             }
+            viTracker.observeToolResult({
+              cwd: sandbox.repoDir,
+              toolName: fnName === 'write_file' ? 'write' : 'edit',
+              pathVal: loc.rel,
+            });
             if (isTreatment) {
               searchTracker.observeEdit({
                 cwd: sandbox.repoDir,
@@ -1026,11 +1031,6 @@ export async function runProbeRatchetSearchInteractionsEpisode({ job, auth }) {
                 cwd: sandbox.repoDir,
                 pathVal: loc.rel,
                 isEdit: true,
-              });
-              viTracker.observeToolResult({
-                cwd: sandbox.repoDir,
-                toolName: fnName === 'write_file' ? 'write' : 'edit',
-                pathVal: loc.rel,
               });
             }
           }
@@ -1059,6 +1059,13 @@ export async function runProbeRatchetSearchInteractionsEpisode({ job, auth }) {
             });
           }
 
+          // Measure both arms. Only treatment can change feedback or credit.
+          const viObs = viTracker.observeToolResult({
+            cwd: sandbox.repoDir,
+            toolName: 'bash',
+            command: cmd,
+            passed: res.exitCode === 0,
+          });
           let tainted = false;
           let breadthNote = null;
           let radarNote = null;
@@ -1069,12 +1076,6 @@ export async function runProbeRatchetSearchInteractionsEpisode({ job, auth }) {
               exitCode: res.exitCode,
               isError: res.exitCode !== 0,
               outputText: res.stdout,
-            });
-            const viObs = viTracker.observeToolResult({
-              cwd: sandbox.repoDir,
-              toolName: 'bash',
-              command: cmd,
-              passed: res.exitCode === 0,
             });
             tainted = Boolean(viObs.taintedVerification);
             if (!tainted) {
@@ -1682,6 +1683,7 @@ export async function runProbeRatchetSearchInteractionsEpisode({ job, auth }) {
       repetitiveBreadthNoteDelivered: state.repetitiveBreadthNoteDelivered,
       repetitiveBreadthHoldFired: state.repetitiveBreadthHoldFired,
       verificationIntegrityHoldFired: state.verificationIntegrityHoldFired,
+      headTestRunsMeasured: true,
       headTestRunsCount: finalViSnap.headTestRunsCount,
       totalNewOnlyTestRuns: finalViSnap.totalNewOnlyTestRuns,
       interactionHoldFired: state.interactionHoldFired,

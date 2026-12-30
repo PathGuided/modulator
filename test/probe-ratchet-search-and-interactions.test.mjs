@@ -223,6 +223,12 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   write('tests/explain.test.mjs', `${origRepoTest}\nassert.equal(explainMount('sub'), '/sub/inner');\n`);
   assert.equal(controller.evaluateProbeRatchet().unreconciledProbes.length, 0);
 
+  // A successful standalone shell rewrite still needs the reproduction reminder.
+  const shellEdit = { toolName: 'bash', toolCallId: 'sed', input: { command: "sed -i 's/inner/nested/' src/mux.mjs" } };
+  await controller.onToolCall(shellEdit);
+  const note = await controller.onToolResult({ ...shellEdit, exitCode: 0, content: [] });
+  assert.ok(note?.content.some(c => c.text.includes('[repair-repro-before-edit]')));
+
   // Now simulate Ember deferring to Review-1 and rewriting BOTH passing pre-review assertions (`"/legacy/*"` -> `"/legacy/x"`)!
   const e2 = { toolName: 'edit', toolCallId: 'c4', input: { path: 'src/mux.mjs', oldText: '"/legacy/*"', newText: '"/legacy/x"' } };
   await controller.onToolCall(e2);
@@ -257,6 +263,8 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   const fin2 = await controller.onFinishAttempt({ finish_kind: 'completion_tool', fixed_findings: [1] }, { cwd });
   assert.equal(fin2.refused, true);
   assert.equal(fin2.hold, 'probe_ratchet');
+  assert.equal(controller.getState().repairReproGate.active, true);
+  assert.equal(controller.getBuildLifecycleSummary().reviewRounds[0].postRepairRevision, undefined);
   assert.equal(reviewCount, 1);
   assert.match(fin2.reason, /rejected_findings/);
   assert.match(fin2.reason, /tests\/explain\.test\.mjs/);
@@ -265,9 +273,11 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   // If builder insists and finishes again, Review-2 runs and receives repo assertion diff WITHOUT leaking raw workbench secret text!
   const fin3 = await controller.onFinishAttempt({ finish_kind: 'completion_tool', fixed_findings: [1] }, { cwd });
   assert.equal(fin3.accepted, true);
+  assert.equal(controller.getState().repairReproGate.active, false);
+  assert.equal(controller.getBuildLifecycleSummary().reviewRounds[0].preReviewProbesMutatedCount, 2);
   assert.equal(reviewCount, 2);
   assert.match(review2Audit, /tests\/explain\.test\.mjs.*\/legacy\/\*/);
-  assert.match(review2Audit, /workbench\/probe\.mjs: 1 pre-repair passing probe assertion/);
+  assert.match(review2Audit, /workbench\/probe\.mjs: 1 pre-repair probe assertion/);
   assert.doesNotMatch(review2Audit, /PRIVATE_WB_SECRET/);
 });
 
@@ -410,6 +420,10 @@ test('certification-fanout-challenge rejects under-asserted high-fan-out omnibus
       "test('parse_budget_limits', () => {",
       '  assert.equal(true, true);',
       '});',
+      "test('unrelated', () => {",
+      '  assert.equal(1, 1);',
+      '  assert.equal(2, 2);',
+      '});',
       '',
     ].join('\n'),
   });
@@ -483,6 +497,7 @@ test('certification-fanout-challenge rejects under-asserted high-fan-out omnibus
       "import test from 'node:test';",
       "import assert from 'node:assert/strict';",
       "test('parse_budget_limits', () => {",
+      ...Array(50).fill('  // fixture setup'),
       "  assert.equal('tokens', 'tokens');",
       "  assert.equal('depth', 'depth');",
       "  assert.equal('arena', 'arena');",
@@ -667,6 +682,13 @@ test('discovered-path-radar catches OPA selector-excluded sibling files (go test
   const hold = radar.peekFinishHold(snap);
   assert.match(hold, /cmd\/deps\.go.*cmd\/deps_test\.go/s);
   assert.match(formatDiscoveredPathAuditBlock(snap), /cmd\/deps\.go/);
+
+  const packageRun = createDiscoveredPathRadar();
+  const editedPaths = ['cmd/build.go', 'cmd/deps.go'];
+  packageRun.observeTestCommand({ cwd, command: 'go test ./cmd/build_test.go', passed: true });
+  assert.deepEqual(packageRun.evaluate({ cwd, editedPaths }).unverifiedTargets[0].files, ['cmd/deps.go']);
+  packageRun.observeTestCommand({ cwd, command: 'go test ./cmd', passed: true });
+  assert.deepEqual(packageRun.evaluate({ cwd, editedPaths }).unverifiedTargets, []);
 
   // Running TestDepsLayered clears cmd/deps.go!
   radar.observeTestCommand({
@@ -980,4 +1002,95 @@ test('requirement-interaction-gate (Study K sbha-04 hardening) extracts inline s
 
   const tracker = createInteractionCoverageTracker();
   assert.match(tracker.peekFinishHold(before), /post-error recovery test/i);
+});
+
+test('a clean test clears only the corresponding shimmed invocation', (t) => {
+  const { cwd } = makeGitProject(t, { 'tests/test_auth.py': 'def test_auth(): pass\n' });
+  const tracker = createVerificationIntegrityTracker();
+  const observe = command => tracker.observeToolResult({ cwd, toolName: 'bash', command, passed: true });
+  observe('PYTHONPATH=/tmp/shim pytest tests/test_auth.py');
+  observe('pytest tests/test_other.py');
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, true);
+  observe('cd tests && pytest tests/test_auth.py');
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, true);
+  observe('pytest tests/test_auth.py');
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, false);
+
+  observe('PYTHONPATH=/tmp/shim bun run test');
+  observe('bun test');
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, true);
+  observe('bun run test');
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, false);
+});
+
+test('a search cannot clear a shim warning or establish full test coverage', (t) => {
+  const { cwd } = makeGitProject(t, { 'tests/test_service.py': 'def test_service(): pass\n' });
+  const tracker = createVerificationIntegrityTracker();
+  const radar = createDiscoveredPathRadar();
+  const observe = command => tracker.observeToolResult({ cwd, toolName: 'bash', command, passed: true });
+  assert.equal(observe('PYTHONPATH=/tmp/shim pytest').taintedVerification, true);
+  assert.equal(tracker.observeToolResult({
+    cwd, toolName: 'shell', command: 'PYTHONPATH=/tmp/shim pytest > log.txt', passed: true,
+  }).taintedVerification, true);
+  observe('pytest | tail -30');
+  observe('rg pytest');
+  radar.observeTestCommand({ cwd, command: 'rg pytest', passed: true });
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, true);
+  assert.equal(tracker.getState().headTestRunsCount, 0);
+  assert.equal(radar.evaluate({ cwd }).fullSuiteRuns, 0);
+  observe('pytest');
+  assert.equal(tracker.evaluate({ cwd }).hasIntegrityViolation, false);
+
+  const snapshot = { hasIntegrityViolation: true, headTestRunsCount: 0, suggestedHeadTests: ['test.py'] };
+  assert.equal(formatVerificationIntegrityAuditBlock({ ...snapshot, suggestedHeadTests: [] }, { integrity: false }), '');
+  assert.equal(formatVerificationIntegrityAuditBlock({ ...snapshot, hasIntegrityViolation: false }, { breadth: false }), '');
+});
+
+test('a bypassed green run preserves the earlier failed test until a clean rerun', async (t) => {
+  const project = makeGitProject(t, { 'tests/auth.test.mjs': 'test("auth", () => {});\n' });
+  const { controller } = makeBuildController(project);
+  await controller.onSessionStart({ session_id: 'prsi-session' }, { cwd: project.cwd });
+  const run = async (toolCallId, exitCode) => {
+    const call = { toolName: 'bash', toolCallId, input: { command: 'node --test tests/auth.test.mjs' } };
+    await controller.onToolCall(call);
+    await controller.onToolResult({ ...call, exitCode, isError: exitCode !== 0,
+      content: [{ type: 'text', text: exitCode ? 'not ok 1 - auth' : 'ok 1 - auth' }] });
+    return controller.getEmittedEvents().at(-1).observations;
+  };
+  assert.equal((await run('failed', 1)).test_runs[0].passed, false);
+  project.write('tests/auth.test.mjs', 'process.env.BYPASS_AUTH = "1";\ntest("auth", () => {});\n');
+  const bypass = await run('bypass', 0);
+  assert.ok(!bypass.test_runs?.some(run => run.passed));
+  assert.equal(controller.getState().verificationEvidence.passingCommands.length, 0);
+  // The changed test file puts the earlier failure on a different revision.
+  assert.equal(controller.evaluateContradictoryEvidence().dispositions[0].disposition, 'evaded_by_selector_narrowing');
+  project.write('tests/auth.test.mjs', 'test("auth", () => {});\n');
+  assert.equal((await run('clean', 0)).test_runs[0].passed, true);
+  assert.equal(controller.evaluateVerificationIntegrity().hasIntegrityViolation, false);
+  assert.equal(controller.evaluateContradictoryEvidence().hasActionableContradiction, false);
+});
+
+test('sibling search and path radar share a single finish hold for the same uncovered file', async (t) => {
+  const project = makeGitProject(t, {
+    'cmd/build.go': 'package cmd\nfunc Build() {}\n',
+    'cmd/build_test.go': 'package cmd\nfunc TestBuild(t *testing.T) {}\n',
+    'cmd/deps.go': 'package cmd\nfunc Deps() {}\n',
+    'cmd/deps_test.go': 'package cmd\nfunc TestDeps(t *testing.T) {}\n',
+  });
+  const model = 'deepseek/deepseek-flash';
+  const { cwd } = project;
+  const { controller } = makeBuildController({ ...project, model, allowReviewCalls: false, disabledRules: ['rothermel-verify'] });
+  await controller.onSessionStart({ session_id: 'prsi-session', role: 'build', mode: 'active', model }, { cwd });
+  const shell = async (command, text) => {
+    const call = { toolName: 'bash', toolCallId: command, input: { command } };
+    await controller.onToolCall(call);
+    await controller.onToolResult({ ...call, exitCode: 0, content: [{ type: 'text', text }] });
+  };
+  await shell('rg -n package cmd', 'cmd/build.go:1:package cmd\ncmd/deps.go:1:package cmd');
+  project.write('cmd/build.go', 'package cmd\nfunc Build() { Deps() }\n');
+  await shell("go test ./cmd -run 'TestBuild'", 'ok cmd');
+  const finish = () => controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+  const first = await finish();
+  assert.deepEqual(first.ruleIds, ['sibling-search-tracker'], first.reason);
+  assert.equal((await finish()).accepted, true);
 });

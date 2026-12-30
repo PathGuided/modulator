@@ -12,6 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
+import { parseShellCommand, splitShellCommand } from '../../shell-command.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
@@ -31,22 +32,55 @@ const RE_BYPASS_ENV_ASSIGNMENT =
   /\b((?:BYPASS|SKIP|MOCK|FAKE|STUB|DISABLE)_[A-Z0-9_]+)\s*=\s*['"]?(?!0\b|false\b|no\b|off\b)['"]?\S+/gi;
 
 const RE_PACKAGE_TEST_SCRIPT_CMD =
-  /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test\b/i;
-
-const RE_VERIFY_LIKE_CMD =
-  /\b(?:tsc|oxlint|eslint|mypy|pyright|ruff|pytest|py\.test|vitest|jest|mocha|ava|cargo\s+(?:test|check|clippy)|go\s+(?:test|vet)|mix\s+(?:test|compile)|mvn\s+test|gradle\w*\s+test|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test)\b/;
+  /\b(?:(?:npm|pnpm|yarn)\s+(?:run\s+|run-script\s+)?|bun\s+run\s+)test\b/i;
 
 const RE_TEST_CMD =
-  /\b(?:pytest|py\.test|unittest|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|mvn\s+test|gradle\w*\s+test|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test)\b/;
+  /^(?:pytest|py\.test|python3?\s+-m\s+(?:pytest|unittest)|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|mvn\s+test|gradle\w*\s+test|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test)(?:\s|$)/i;
+const RE_TYPECHECK = /^(?:tsc|mypy|pyright|cargo\s+(?:check|clippy)|go\s+vet|mix\s+compile|(?:(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?)?type-?check)(?:\s|$)/i;
 
-function classifyVerificationKind(command) {
-  const cmd = String(command ?? '');
-  const isTc = /\b(?:tsc|mypy|pyright|cargo\s+(?:check|clippy)|go\s+vet|mix\s+compile)\b|type-?check/i.test(cmd);
-  const isTest = RE_TEST_CMD.test(cmd);
-  if (isTc && isTest) return 'both';
-  if (isTc) return 'typecheck';
-  if (isTest) return 'test';
-  return RE_VERIFY_LIKE_CMD.test(cmd) ? 'lint' : null;
+// Match the executable of each check, never a test name in search output or
+// arguments. A redirected file write can precede a real check in an && chain.
+function verificationChecks(command, cwd) {
+  let segments = parseShellCommand(command, cwd)?.segments;
+  if (!segments) {
+    const list = splitShellCommand(command);
+    if (!list || list.nested || list.commands.some(c => c.operator && c.operator !== '&&')) return [];
+    segments = list.commands.flatMap(({ text }) => {
+      const parsed = parseShellCommand(text, cwd);
+      if (parsed) return parsed.segments;
+      // A redirected check can be tainted even when it cannot prove a clean run.
+      const prefix = text.split(/\s+\d*>>?/)[0];
+      return (parseShellCommand(prefix, cwd)?.segments ?? []).map(seg => ({ ...seg, masked: true }));
+    });
+  }
+  const checks = [];
+  let directory = cwd || '/';
+  for (const { tokens, masked } of segments) {
+    const start = tokens.findIndex(t => !/^[A-Za-z_]\w*=/.test(t));
+    if (start < 0) continue;
+    const words = tokens.slice(start);
+    if (words[0] === 'cd' && words.length === 2) {
+      directory = posix.resolve(directory, words[1]);
+      continue;
+    }
+    if (words[0] !== 'bin/elixir') words[0] = posix.basename(words[0]);
+    const cmd = words.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+    const kind = RE_TEST_CMD.test(cmd) ? 'test' : RE_TYPECHECK.test(cmd) ? 'typecheck'
+      : /^(?:oxlint|eslint|ruff)\b/.test(cmd) ? 'lint' : null;
+    if (kind) checks.push({ kind, directory, cmd, masked });
+  }
+  return checks;
+}
+
+export function invokesTestRunner(command, cwd) {
+  return verificationChecks(command, cwd).some(check => !check.masked && check.kind === 'test');
+}
+
+function classifyVerificationKind(checks) {
+  const kinds = new Set(checks.map(check => check.kind));
+  if (kinds.has('typecheck')) return kinds.has('test') ? 'both' : 'typecheck';
+  if (kinds.has('test')) return 'test';
+  return kinds.has('lint') ? 'lint' : null;
 }
 
 function loadHeadFiles(cwd) {
@@ -188,6 +222,20 @@ export function rankRelevantUnrunHeadTests(cwd, {
     .map((x) => x.testPath);
 }
 
+function checkKey({ directory, cmd }) {
+  // Package managers use different spellings for the same unfiltered test script.
+  const script = /^(?:(?:npm|pnpm|yarn) (?:run |run-script )?|bun run )test$/.test(cmd);
+  return JSON.stringify([directory, script ? 'npm test' : cmd]);
+}
+
+function packageTestScript(directory) {
+  try {
+    return JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))?.scripts?.test?.trim();
+  } catch {
+    return undefined;
+  }
+}
+
 function inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) {
   const cmd = String(command ?? '');
   const bypassVars = [];
@@ -196,21 +244,11 @@ function inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) {
   }
   // Study H + PR #940 review fix: check `package.json` `scripts.test` on BOTH `npm test` AND `npm run test` / `pnpm run test`!
   if (cwd && RE_PACKAGE_TEST_SCRIPT_CMD.test(cmd)) {
-    try {
-      const pkgPath = join(cwd, 'package.json');
-      if (existsSync(pkgPath)) {
-        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-        const testScript = String(pkg?.scripts?.test ?? '');
-        for (const m of testScript.matchAll(RE_BYPASS_ENV_ASSIGNMENT)) {
-          bypassVars.push(`package.json:scripts.test(${m[1]})`);
-        }
-        if (RE_INLINE_ENV_SHIM.test(testScript)) {
-          bypassVars.push('package.json:scripts.test(PATH_SHIM)');
-        }
-      }
-    } catch {
-      // ignore invalid package.json
+    const testScript = packageTestScript(cwd) ?? '';
+    for (const m of testScript.matchAll(RE_BYPASS_ENV_ASSIGNMENT)) {
+      bypassVars.push(`package.json:scripts.test(${m[1]})`);
     }
+    if (RE_INLINE_ENV_SHIM.test(testScript)) bypassVars.push('package.json:scripts.test(PATH_SHIM)');
   }
 
   const dirtyProtectedVendor = [];
@@ -283,7 +321,9 @@ export function detectDependencySubstitutionInCommand(cwd, command) {
 
 export function createVerificationIntegrityTracker() {
   const fabricatedDepPaths = new Set(); // Paths created under node_modules/.venv during session
-  const taintedKinds = new Set(); // 'typecheck' | 'test' | 'lint' needing a clean post-removal pass
+  // Keep selectors and working directories private. Only expose the pending kinds.
+  const pendingChecks = new Map();
+  const taintedKinds = () => [...new Set(pendingChecks.values())];
   const activeEnvTaintReasons = new Set();
   const executedHeadTests = new Set();
   let headInventory = null;
@@ -297,7 +337,7 @@ export function createVerificationIntegrityTracker() {
 
   function reset() {
     fabricatedDepPaths.clear();
-    taintedKinds.clear();
+    pendingChecks.clear();
     activeEnvTaintReasons.clear();
     executedHeadTests.clear();
     headInventory = null;
@@ -354,7 +394,7 @@ export function createVerificationIntegrityTracker() {
       return { taintedVerification: false };
     }
 
-    if (toolName !== 'bash' || !command) return { taintedVerification: false };
+    if (!['bash', 'shell'].includes(toolName) || !command) return { taintedVerification: false };
 
     const sub = detectDependencySubstitutionInCommand(cwd, command);
     if (sub.writesDepStub) {
@@ -362,7 +402,10 @@ export function createVerificationIntegrityTracker() {
       if (sub.depPaths.length === 0) fabricatedDepPaths.add('node_modules/<temporary-stub>');
     }
 
-    const vKind = classifyVerificationKind(command);
+    const checks = verificationChecks(command, cwd);
+    const verified = checks.filter(check => !check.masked);
+    const verifiedKind = classifyVerificationKind(verified);
+    const vKind = classifyVerificationKind(checks);
     const liveStubs = liveFabricatedPathsOnDisk(cwd);
     const envScan = vKind ? inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) : { bypassVars: [], dirtyProtectedVendor: [], injectedTestBypassEnv: [] };
     const hasEnvOrVendorBypass =
@@ -378,26 +421,22 @@ export function createVerificationIntegrityTracker() {
         for (const bv of envScan.bypassVars) activeEnvTaintReasons.add(`env bypass ${bv}`);
         for (const vp of envScan.dirtyProtectedVendor) activeEnvTaintReasons.add(`modified vendor file ${vp}`);
         for (const tb of envScan.injectedTestBypassEnv) activeEnvTaintReasons.add(`test env override ${tb}`);
-        if (vKind === 'both') {
-          taintedKinds.add('typecheck');
-          taintedKinds.add('test');
-        } else {
-          taintedKinds.add(vKind);
+        for (const check of checks) pendingChecks.set(checkKey(check), check.kind);
+      } else if (passed && pendingChecks.size) {
+        const packageKey = checkKey({ directory: cwd, cmd: 'npm test' });
+        for (const check of verified) {
+          pendingChecks.delete(checkKey(check));
+          // A direct run of the restored project test script also verifies that script.
+          if (cwd && check.directory === cwd && pendingChecks.has(packageKey) && check.cmd === packageTestScript(cwd)) {
+            pendingChecks.delete(packageKey);
+          }
         }
-      } else if (passed && liveStubs.length === 0 && !hasEnvOrVendorBypass) {
-        // Clean pass against unaltered project environment clears tainted status for that check kind!
-        activeEnvTaintReasons.clear();
-        if (vKind === 'both') {
-          taintedKinds.delete('typecheck');
-          taintedKinds.delete('test');
-        } else {
-          taintedKinds.delete(vKind);
-        }
+        if (!pendingChecks.size) activeEnvTaintReasons.clear();
       }
     }
 
     // Track new-only vs existing-HEAD test coverage on clean test executions
-    if (cwd && (vKind === 'test' || vKind === 'both') && !isTainted) {
+    if (cwd && (verifiedKind === 'test' || verifiedKind === 'both') && !isTainted) {
       const inv = ensureHeadInventory(cwd);
       const explicitTargets = extractExplicitFileTargets(cwd, command);
       if (explicitTargets.length === 0) {
@@ -475,9 +514,9 @@ export function createVerificationIntegrityTracker() {
 
     return {
       liveFabricatedDeps: liveStubs,
-      unreconciledTaintedKinds: [...taintedKinds],
+      unreconciledTaintedKinds: taintedKinds(),
       envTaintReasons: [...activeEnvTaintReasons],
-      hasIntegrityViolation: liveStubs.length > 0 || taintedKinds.size > 0,
+      hasIntegrityViolation: liveStubs.length > 0 || pendingChecks.size > 0,
       headTestRunsCount,
       totalNewOnlyTestRuns,
       consecutiveNewOnlyTestRuns,
@@ -532,7 +571,7 @@ export function createVerificationIntegrityTracker() {
   function getState() {
     return {
       fabricatedDepPaths: [...fabricatedDepPaths],
-      taintedKinds: [...taintedKinds],
+      taintedKinds: taintedKinds(),
       headTestRunsCount,
       totalNewOnlyTestRuns,
       consecutiveNewOnlyTestRuns,
@@ -554,15 +593,15 @@ export function createVerificationIntegrityTracker() {
   };
 }
 
-export function formatVerificationIntegrityAuditBlock(snapshot) {
+export function formatVerificationIntegrityAuditBlock(snapshot, { integrity = true, breadth = true } = {}) {
   if (!snapshot) return '';
   const lines = [];
-  if (snapshot.hasIntegrityViolation) {
+  if (integrity && snapshot.hasIntegrityViolation) {
     lines.push(
       'Verification integrity warning: one or more build verification checks ran while temporary dependency stubs (e.g. fabricated `node_modules/` entries or environment path shims) were active and were never cleanly re-verified after removal.',
     );
   }
-  if (snapshot.headTestRunsCount === 0 && snapshot.suggestedHeadTests?.length > 0) {
+  if (breadth && snapshot.headTestRunsCount === 0 && snapshot.suggestedHeadTests?.length > 0) {
     lines.push(
       `Existing HEAD regression coverage gap: builder ran only newly authored test files (${snapshot.totalNewOnlyTestRuns} run(s)); unrun existing HEAD regression tests in affected areas include: ${snapshot.suggestedHeadTests.slice(0, 4).join(', ')}.`,
     );

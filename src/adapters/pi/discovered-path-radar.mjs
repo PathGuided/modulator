@@ -15,6 +15,7 @@
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix, relative, sep } from 'node:path';
+import { invokesTestRunner } from './verification-integrity.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 import { isProductionCheckoutSourcePath, productionModuleStem } from './repair-repro-gate.mjs';
@@ -31,9 +32,6 @@ const CODE_EXTS = new Set([
   '.mjs', '.js', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx',
   '.py', '.go', '.rs', '.rb', '.ex', '.exs', '.java', '.kt', '.cs', '.php', '.c', '.cc', '.cpp',
 ]);
-
-const RE_TEST_COMMAND =
-  /\b(?:node\s+(?:--[\w=-]+\s+)*--test|go\s+test|pytest|py\.test|python3?\s+-m\s+(?:pytest|unittest)|cargo\s+test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test|vitest|jest|mocha|ava|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|rspec|phpunit|mvn\s+test|gradle\w*\s+test|dotnet\s+test|ctest)\b/i;
 
 const RE_FILTER_ARG =
   /(?:^|\s)(?:-run|--run|-k|-t|--test-name-pattern|--testNamePattern|--grep|--filter)(?:=|\s+)(?:'([^']+)'|"([^"]+)"|(\S+))/g;
@@ -141,7 +139,7 @@ function resolveNpmScriptTestCommand(command, cwd = null) {
   try {
     const pkg = JSON.parse(rawPkg);
     const script = typeof pkg?.scripts?.test === 'string' ? pkg.scripts.test.trim() : '';
-    if (script && RE_TEST_COMMAND.test(script)) return script;
+    if (script) return invokesTestRunner(script, cwd) ? script : null;
   } catch {
     // ignore malformed package.json
   }
@@ -153,8 +151,9 @@ function resolveNpmScriptTestCommand(command, cwd = null) {
  */
 export function parseTestCommandScope(command, allPackages = [], testFiles = [], cwd = null) {
   const rawCmd = String(command ?? '').trim();
-  if (!RE_TEST_COMMAND.test(rawCmd)) return null;
+  if (!invokesTestRunner(rawCmd, cwd)) return null;
   const cmd = resolveNpmScriptTestCommand(rawCmd, cwd);
+  if (!cmd) return null;
 
   const filterPatterns = [];
   for (const m of cmd.matchAll(RE_FILTER_ARG)) {
@@ -167,9 +166,16 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
     filterPatterns.push(cargoPositional[1]);
   }
 
+  // A Go package target runs its own tests, unlike a single test file
+  // whose path happens to contain the same package name.
+  const goTargets = /\bgo\s+test\b/.test(cmd)
+    ? cmd.split(/\s+/).filter(arg => arg.startsWith('./')).map(arg => arg.slice(2))
+    : [];
   const explicitTestFiles = [];
   for (const tf of testFiles) {
-    if (cmd.includes(tf) || (tf.includes('/') && cmd.includes(posix.basename(tf)))) {
+    const ranPackage = tf.endsWith('_test.go') && goTargets.some(target =>
+      posix.dirname(tf) === target || (target.endsWith('/...') && tf.startsWith(target.slice(0, -3))));
+    if (ranPackage || cmd.includes(tf) || (tf.includes('/') && cmd.includes(posix.basename(tf)))) {
       explicitTestFiles.push(tf);
     }
   }
@@ -363,10 +369,10 @@ export function createDiscoveredPathRadar() {
   }
 
   function observeTestCommand({ cwd, command = '', passed = false } = {}) {
-    if (!cwd || !command) return;
+    if (!cwd || !command || !passed || !invokesTestRunner(command, cwd)) return;
     const inv = ensureInventory(cwd);
     const scope = parseTestCommandScope(command, inv.allPackages, inv.testFiles, cwd);
-    if (!scope || !passed) return;
+    if (!scope) return;
 
     totalPassingTestRuns += 1;
     if (scope.isFullUnfiltered) {

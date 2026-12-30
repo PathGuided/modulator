@@ -196,7 +196,7 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
     active = false;
   }
 
-  function checkCandidatePaths(cwd, relPaths) {
+  function checkCandidatePaths(cwd, relPaths, verifiedTail = false) {
     if (!active) return null;
     for (const rel of relPaths) {
       if (!isProductionCheckoutSourcePath(rel)) continue;
@@ -211,7 +211,7 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
         sawAnyProdEditInRound = true;
         firstProdEditWasReproduced = hasRepro;
       }
-      if (hasRepro) continue;
+      if (hasRepro || verifiedTail) continue;
 
       if (roundBlocks >= maxBlocksPerRound) continue;
       const prevBlocks = blocksByFile.get(rel) ?? 0;
@@ -235,7 +235,7 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
     return null;
   }
 
-  function checkToolCall({ cwd, toolName, pathVal = null, command = '' } = {}) {
+  function checkToolCall({ cwd, toolName, pathVal = null, command = '', verifiedTail = false } = {}) {
     if (!active || !cwd) return null;
     if (toolName === 'edit' || toolName === 'write') {
       if (!pathVal) return null;
@@ -243,10 +243,10 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
       if (!res.ok || !res.relPath) return null; // Outside checkout (e.g. workbench probe) -> always allowed!
       return checkCandidatePaths(cwd, [res.relPath.replaceAll('\\', '/')]);
     }
-    if (toolName === 'bash' && command) {
+    if ((toolName === 'bash' || toolName === 'shell') && command) {
       const written = extractBashWrittenProductionPaths(cwd, command);
       if (written.length > 0) {
-        return checkCandidatePaths(cwd, written);
+        return checkCandidatePaths(cwd, written, verifiedTail);
       }
     }
     return null;

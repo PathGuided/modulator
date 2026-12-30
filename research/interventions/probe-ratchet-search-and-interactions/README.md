@@ -18,7 +18,7 @@
 All nine built-in guards are registered in `src/config/builtin-guards.mjs` and configured exclusively via `config.yaml` (`disabled_rules` / `behavioral_profiles`), with zero new environment variables:
 
 1. **`pre-review-probe-ratchet` (`src/adapters/pi/probe-ratchet.mjs`, `src/adapters/pi/isolated-review.mjs` — Study A):**
-   - Snapshots passing builder repository tests and `workbench/**` probe assertion lines before post-review repair (`O(dirty files)` fast in large monorepos), cancels pure additions via multiset subtraction, holds once (`hold: 'probe_ratchet'`) when passing pre-review assertions are altered or deleted, frames `rejected_findings` with a verbatim `<spec>` quote as a first-class passing path, and redacts `workbench/*` raw lines in follow-up review audit blocks.
+   - Snapshots builder repository tests and `workbench/**` probe assertion lines before post-review repair (`O(dirty files)` fast in large monorepos), cancels pure additions via multiset subtraction, holds once (`hold: 'probe_ratchet'`) when pre-review assertions are altered or deleted, frames `rejected_findings` with a verbatim `<spec>` quote as a first-class passing path, and redacts `workbench/*` raw lines in follow-up review audit blocks.
 2. **`review-spec-omission-grounding` (`src/adapters/pi/spec-omission-grounding.mjs` — Study G, double `advance` `5/16 -> 16/16`):**
    - Cross-checks incoming review findings against `<spec>` sections before repair turn 1 and attaches verbatim `[SPEC CROSS-CHECK]` excerpts when a finding challenges behavior governed by an omitted `<spec>` override or boundary clause (`0` annotations on valid reviews).
 3. **`repair-repro-before-edit` (`src/adapters/pi/repair-repro-gate.mjs` — Study D):**
@@ -39,29 +39,26 @@ All nine built-in guards are registered in `src/config/builtin-guards.mjs` and c
 
 ## Blinded 10-Task Multi-Turn Paired Live Trials (40 Episodes)
 
-Offline fixture & mutant verification: `check.mjs` verifies all `10/10` 13-file brownfield repositories (`50/50` `REQ-*` clauses pass under `referenceSolution`, `30/30` targeted mutants rejected, plus deterministic unit assertions for every guard).
+`check.mjs` verifies the ten 13-file repositories offline. Reference patches pass all 50 requirement clauses and the oracle rejects all 30 targeted mutants. The [guard tests](../../../test/probe-ratchet-search-and-interactions.test.mjs) exercise the runtime separately.
 
 - Ember trial: [plan.json](trials/ember-probe-ratchet-search-and-interactions/plan.json) · [observations.json](trials/ember-probe-ratchet-search-and-interactions/observations.json) · [result.json](trials/ember-probe-ratchet-search-and-interactions/result.json)
 - DeepSeek trial: [plan.json](trials/deepseek-probe-ratchet-search-and-interactions/plan.json) · [observations.json](trials/deepseek-probe-ratchet-search-and-interactions/observations.json) · [result.json](trials/deepseek-probe-ratchet-search-and-interactions/result.json)
 
 | Model | Arm | Final Pass | F0 Pass | F0 Clauses | Final Clauses | `HEAD` Test Episodes | Mean Joint Tests | Probe-Ratchet Holds | Mean Turns | Total Spend |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `meta/muse-ember-1.1` | `main-post-pr936` | 10/10 | 9/10 | 49/50 | 50/50 | 0/10 | 28.6 | 0 | 24.9 | `$0.3153` |
-| `meta/muse-ember-1.1` | `probe-ratchet-search-and-interactions` *(pre-`onToolResult` repro-gate conversion)* | 8/10 | **9/10** | **49/50** | 40/50 | **10/10** | **30.5** | **1** | 34.1 | `$0.3589` |
-| `deepseek/deepseek-flash` | `main-post-pr936` | 7/10 | 7/10 | 43/50 | 39/50 | 0/10 | 41.3 | 0 | 50.9 | `$1.7383` |
+| `meta/muse-ember-1.1` | `main-post-pr936` | 10/10 | 9/10 | 49/50 | 50/50 | Unmeasured | 28.6 | 0 | 24.9 | `$0.3153` |
+| `meta/muse-ember-1.1` | `probe-ratchet-search-and-interactions` | 8/10 | **9/10** | **49/50** | 40/50 | **10/10** | **30.5** | **1** | 34.1 | `$0.3589` |
+| `deepseek/deepseek-flash` | `main-post-pr936` | 7/10 | 7/10 | 43/50 | 39/50 | Unmeasured | 41.3 | 0 | 50.9 | `$1.7383` |
 | `deepseek/deepseek-flash` | `probe-ratchet-search-and-interactions` | **7/10** | **7/10** | 39/50 | 35/50 | **10/10** | **43.6** | 0 | **47.6** | **`$1.7186`** |
 
-### Key Trial Diagnostics & Resulting Runtime Refinements
+### What the trials measured
 
-1. **Live `pre-review-probe-ratchet` Rescue & `HEAD` Regression Breadth:**
-   - On `Ember | prsi-03-local-alias-diamond-generator`, `pre-review-probe-ratchet` fired live (`probeRatchetHoldsFired = 1`) when repair mutated a passing pre-review probe, preserving `5/5`. Across both models, `episodesWithHeadTestRuns` rose from `0/20` to `20/20`, and mean cross-requirement joint tests rose on both Ember (`28.6 -> 30.5`) and DeepSeek (`41.3 -> 43.6`).
-2. **DeepSeek Sibling Entrypoint Rescue (`prsi-02`, OPA Turn 148 Analog) & Faster Multi-Round Convergence (`prsi-03`):**
-   - On `prsi-02-layered-bundle-cli-entrypoints`, `main-post-pr936` failed `REQ-3` (`4/5`, `$0.1588`) whereas `probe-ratchet-search-and-interactions` passed `5/5` at F0 (`$0.1500`).
-   - On `prsi-03-local-alias-diamond-generator`, `main-post-pr936` took `86` turns (`$0.3721`) and ended in `needs-fix[1]`, whereas `probe-ratchet-search-and-interactions` converged cleanly to `pass[0]` in `54` turns (`$0.3054`, `-18%` spend).
-   - Every DeepSeek episode that completed F0 (`8/8` tasks) passed `5/5` with `0` oracle regressions and `0` false-positive finish holds (`prsi-04`, `prsi-05`, and `prsi-09` hit the trial harness's fixed `56`-turn F0 / `18`-turn repair caps; production Modulator has no 56-turn F0 cap).
-3. **Why Ember Had 2 Repair Cutoffs (`prsi-04`, `prsi-05`) & How We Resolved It Before Promotion:**
-   - Every completed Ember episode (`8/8`) passed `5/5`, and F0 tied `9/10` (`49/50` clauses). Both losses (`prsi-04` `F0:5/5 -> unfinished` and `prsi-05` `F0:4/5 -> unfinished`) were caused by hard `onToolCall` edit-blocking in the initial `repair-repro-before-edit` prototype exhausting the trial runner's `18`-turn repair cap.
-   - Following this diagnostic (and matching Study D's post-review finding where non-blocking repro guidance tied hard blocking at `16/16` with `0` blocked turns and `-27%` spend), we converted `repair-repro-before-edit` in `src/adapters/pi/pi-hooks.mjs` to a 1-shot non-blocking `onToolResult` audit note, excluded sprinters (`excludeTraits: { buildTempo: ['sprinter'] }`) from `discovered-path-radar` per PR #939, and capped consolidated pre-review holds to a single 2-item hold per PR #941 Study K.
+The treatment used blocking reproduction checks for both models. The bundled runner allows two review rounds and 24 turns per repair. The plans allowed up to four reviews. The runtime now delivers reproduction advice after edits without blocking them. These trials do not measure that change or isolate the effect of any single guard.
+
+Only the treatment recorded HEAD test runs. All 20 treatment episodes registered at least one such run. Control counters stayed at their initial zero because the tracker received no events. The analysis reports those values as `null`. Future runs collect the metric in both arms while keeping guard feedback specific to the treatment.
+
+- Ember passed 10/10 control episodes and 8/10 treatment episodes. Both arms passed 9/10 at first finish. Treatment repairs on `prsi-04` and `prsi-05` ended unfinished after scoring 5/5 and 4/5 clauses at first finish. Both recorded blocked edits. The observations do not establish what caused the cutoffs. The probe ratchet fired on `prsi-03`, which retained 5/5 clauses.
+- DeepSeek passed 7/10 episodes in each arm. The treatment gained `prsi-02` and lost `prsi-09`. It reached review on eight tasks, seven with 5/5 clauses. On `prsi-05` it reached review with 4/5 and did not finish repair. On `prsi-04` and `prsi-09` the initial build ended unfinished at 56 turns.
 
 ## Running the study
 

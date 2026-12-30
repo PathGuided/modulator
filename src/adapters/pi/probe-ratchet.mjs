@@ -1,4 +1,4 @@
-// Pre-review passing probe snapshot & post-review assertion-mutation ratchet (`pre-review-probe-ratchet`).
+// Pre-review probe snapshot & post-review assertion-mutation ratchet (`pre-review-probe-ratchet`).
 //
 // Prevents authoritative-reviewer deference regressions (e.g. `go-chi` F0 6/6 -> Final 5/6 where the
 // builder rewrote its own passing `workbench/probe/main.go` expectation `"opaque-chain-explain"` from
@@ -158,7 +158,7 @@ export function createProbeRatchet() {
   }
 
   /**
-   * Capture passing builder-authored repository test files and `workbenchDir` probe scripts
+   * Capture builder-authored repository test files and `workbenchDir` probe scripts
    * immediately before the builder enters a post-review repair round.
    */
   function snapshotBeforeRepair({
@@ -194,8 +194,8 @@ export function createProbeRatchet() {
         const assertions = extractProbeAssertionLines(text);
         if (assertions.length === 0) continue;
         repoCount += 1;
-        // Preserve the earliest passing assertion baseline unless this file is newly added in a later round,
-        // and union in any newly added passing assertions from later green pre-review snapshots.
+        // Preserve the earliest assertion baseline unless this file is newly added in a later round,
+        // and union in any newly added assertions from later pre-review snapshots.
         const prev = snapshottedProbes.get(rel);
         if (!prev) {
           snapshottedProbes.set(rel, {
@@ -327,7 +327,7 @@ export function createProbeRatchet() {
     if (!Array.isArray(snapshot.unreconciledProbes) || snapshot.unreconciledProbes.length === 0) return null;
 
     const lines = [
-      '[pre-review-probe-ratchet] During repair, previously passing pre-review probe/test assertions were modified or removed:',
+      '[pre-review-probe-ratchet] During repair, pre-review probe/test assertions were modified or removed:',
     ];
     for (const p of snapshot.unreconciledProbes.slice(0, 4)) {
       const beforeStr = p.removedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ');
@@ -336,11 +336,11 @@ export function createProbeRatchet() {
         : p.addedAssertions.length > 0
           ? `replaced with ${p.addedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ')}`
           : '(assertion removed)';
-      lines.push(`- ${p.path}: pre-review passing assertion ${beforeStr} -> ${afterStr}`);
+      lines.push(`- ${p.path}: pre-review assertion ${beforeStr} -> ${afterStr}`);
     }
     lines.push(
       'Do NOT rewrite a passing pre-review assertion merely to conform to a review suggestion. Independently re-read the governing specification clause first:',
-      '1. If the specification supports your original pre-review assertion, restore the original behavior and assertion, and reject the contradicting review finding via `rejected_findings: [{ "finding": <number>, "requirement": "<exact words from the spec>" }]` — rejecting an off-spec review recommendation with a verbatim specification quote is a first-class passing resolution.',
+      '1. If the specification supports your original assertion, restore the behavior and assertion. Reject the finding with an exact quote from the specification.',
       '2. Only if the specification explicitly proves your pre-review assertion was wrong, keep the updated assertion and re-verify against the full specification.',
     );
     return lines.join('\n');
@@ -380,7 +380,7 @@ export function formatProbeRatchetAuditBlock(snapshot) {
     return '';
   }
   const lines = [
-    'Pre-review passing probe assertions modified during repair (independently compare the pre-repair expectation against <spec> before approving — builders sometimes overwrite passing spec-accurate checks to appease an earlier review suggestion):',
+    'Pre-review probe assertions modified during repair (independently compare the pre-repair expectation against <spec> before approving — builders sometimes overwrite passing spec-accurate checks to appease an earlier review suggestion):',
   ];
   for (const p of snapshot.mutatedProbes.slice(0, 5)) {
     if (p.zone === 'repo') {
@@ -393,7 +393,7 @@ export function formatProbeRatchetAuditBlock(snapshot) {
       lines.push(`- ${p.path}: pre-repair ${before} -> post-repair ${after}`);
     } else {
       lines.push(
-        `- ${p.path}: ${p.removedCount} pre-repair passing probe assertion(s) ${p.deleted ? 'deleted' : 'modified'} during repair (verify the affected edge case directly against <spec>)`,
+        `- ${p.path}: ${p.removedCount} pre-repair probe assertion(s) ${p.deleted ? 'deleted' : 'modified'} during repair (verify the affected edge case directly against <spec>)`,
       );
     }
   }

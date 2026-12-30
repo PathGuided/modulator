@@ -35,7 +35,7 @@
         "unresolvedSearchClustersTotal": 0,
         "repetitiveBreadthNotesDelivered": 0,
         "repetitiveBreadthHoldsFired": 0,
-        "episodesWithHeadTestRuns": 0,
+        "episodesWithHeadTestRuns": null,
         "interactionHoldsFired": 0,
         "meanJointTests": 28.6,
         "rejectedFindingsAcceptedTotal": 0,

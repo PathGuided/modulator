@@ -1180,6 +1180,20 @@ test('a TypeScript change from messages alone still needs a check', async t => {
 });
 
 // node --test --test-name-pattern='a resumed repair' test/harness.test.mjs
+test('a resumed repair uses the harness rejection format and reports unavailable checks', async t => {
+  const repo = setup(t);
+  await build(repo, scripted([fix('*'), text('Done.'), text(REJECT)]).complete, { maxTurns: 2 });
+  const repair = scripted([fix('+'), text('Fixed.'), text(PASS)]);
+  const result = await resume(repo, repair.complete);
+  const feedback = repair.contexts[1].messages.at(-1).content.map(block => block.text).join('\n');
+  assert.match(feedback, /repair-repro-before-edit/);
+  assert.match(feedback, /Rejected <number>:/);
+  assert.doesNotMatch(feedback, /rejected_findings/);
+  assert.ok(result.unrestored_checks.includes('pre-review-probe-ratchet'));
+  assert.ok(result.unrestored_checks.includes('repair-repro-before-edit'));
+  assert.equal(result.outcome, 'finished', result.reason);
+});
+
 test('a resumed repair gets the follow-up review deadline', async t => {
   const repo = setup(t);
   await build(repo, scripted([fix('*'), text('Done.'), text(REJECT)]).complete, { maxTurns: 2 });
@@ -1198,6 +1212,7 @@ test('a resumed repair gets the follow-up review deadline', async t => {
   await controller.onTurnStart();
   await controller.onFinishAttempt({ finish_kind: 'stop' });
   assert.deepEqual(requests, [{ followUp: true, maxElapsedMs: null }]);
+  assert.equal(controller.getState().repairReproGate.active, false);
 });
 
 test('a continued session keeps its review count and open findings', async t => {

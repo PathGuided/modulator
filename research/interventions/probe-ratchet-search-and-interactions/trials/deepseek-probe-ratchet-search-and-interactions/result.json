@@ -35,7 +35,7 @@
         "unresolvedSearchClustersTotal": 0,
         "repetitiveBreadthNotesDelivered": 0,
         "repetitiveBreadthHoldsFired": 0,
-        "episodesWithHeadTestRuns": 0,
+        "episodesWithHeadTestRuns": null,
         "interactionHoldsFired": 0,
         "meanJointTests": 41.3,
         "rejectedFindingsAcceptedTotal": 0,
@@ -87,7 +87,7 @@
       "extraMeanMs": 7107.400000000023,
       "decision": "hold",
       "finding": "Passes: 7/10 [F0 7/10, clauses 39/50, baselineOK 8/10, rescues +0/-0] (main-post-pr936), 7/10 [F0 7/10, clauses 35/50, baselineOK 7/10, rescues +0/-0] (probe-ratchet-search-and-interactions). Primary (probe-ratchet-search-and-interactions vs main-post-pr936): +1/-1 (net +0, clauses -4), $-0.0020/attempt, +7.1s/attempt.",
-      "next": "Retain zero-regression deterministic probe-ratchet, sibling-search, verification-integrity, fan-out audit, and interaction tracking across holdout benchmarks."
+      "next": "Evaluate the guard suite on holdout tasks before attributing changes in pass rate or coverage to individual guards."
     }
   },
   "finding": "deepseek/deepseek-flash: Passes: 7/10 [F0 7/10, clauses 39/50, baselineOK 8/10, rescues +0/-0] (main-post-pr936), 7/10 [F0 7/10, clauses 35/50, baselineOK 7/10, rescues +0/-0] (probe-ratchet-search-and-interactions). Primary (probe-ratchet-search-and-interactions vs main-post-pr936): +1/-1 (net +0, clauses -4), $-0.0020/attempt, +7.1s/attempt.",

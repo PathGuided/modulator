@@ -65,7 +65,11 @@ export function analyze(observationsOverride = null, trialId = 'ember-probe-ratc
         unresolvedSearchClustersTotal: rows.reduce((s, r) => s + (r.unresolvedSearchClusterCount ?? 0), 0),
         repetitiveBreadthNotesDelivered: rows.filter((r) => r.repetitiveBreadthNoteDelivered === true).length,
         repetitiveBreadthHoldsFired: rows.filter((r) => r.repetitiveBreadthHoldFired === true).length,
-        episodesWithHeadTestRuns: rows.filter((r) => (r.headTestRunsCount ?? 0) > 0).length,
+        // Historical controls stored the untouched tracker's initial zero.
+        episodesWithHeadTestRuns: rows.every(r => Number.isInteger(r.headTestRunsCount) &&
+          (r.headTestRunsMeasured ?? arm === primaryArm))
+          ? rows.filter(r => r.headTestRunsCount > 0).length
+          : null,
         interactionHoldsFired: rows.filter((r) => r.interactionHoldFired === true).length,
         meanJointTests: rows.reduce((s, r) => s + (r.finalJointTestCount ?? 0), 0) / rows.length,
         rejectedFindingsAcceptedTotal: rows.reduce((s, r) => s + (r.rejectedFindingsAccepted ?? 0), 0),
@@ -142,7 +146,7 @@ export function analyze(observationsOverride = null, trialId = 'ember-probe-ratc
           ? 'Promote `pre-review-probe-ratchet`, `certification-fanout-challenge`, `sibling-search-tracker`, `verification-integrity`, `repetitive-new-test-breadth`, and `requirement-interaction-gate` in Modulator v2 runtime defaults.'
           : decision === 'retire'
             ? 'Retire or trait-gate finish holds where regressions exceeded pre-registered limits.'
-            : 'Retain zero-regression deterministic probe-ratchet, sibling-search, verification-integrity, fan-out audit, and interaction tracking across holdout benchmarks.',
+            : 'Evaluate the guard suite on holdout tasks before attributing changes in pass rate or coverage to individual guards.',
     };
   }
 

@@ -9,6 +9,7 @@
 
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { splitIntoTestBlocks } from './test-blocks.mjs';
 import { inlineRustTests } from './adapters/lang-decls.mjs';
 import {
   exitCodeProves,
@@ -461,12 +462,11 @@ export function analyzeCertificationFanOut(certification, cwd = null, { maxExcer
         const hit = loaded?.text
           ? extractCertificationTestExcerpt(loaded.text, testName, maxExcerptLines)
           : null;
-        const rawBody = hit
-          ? hit.excerpt
-              .split('\n')
-              .map((l) => l.replace(/^\s*\d+:\s?/, ''))
-              .join('\n')
-          : '';
+        // Display excerpts can include neighboring tests or clip long setup.
+        // Only enforce the assertion threshold on an identifiable test block.
+        if (loaded?.text && !loaded.blocks) loaded.blocks = splitIntoTestBlocks(loaded.text, testFile);
+        const matches = loaded?.blocks?.filter(block => block.name === testName);
+        const rawBody = matches?.length === 1 ? matches[0].body : null;
         grp = {
           testFile,
           canonicalFile,
@@ -474,8 +474,8 @@ export function analyzeCertificationFanOut(certification, cwd = null, { maxExcer
           claims: [],
           claimKeys: new Set(),
           hit,
-          assertionCount: hit ? countConcreteAssertions(rawBody) : null,
-          hasErrorAssertion: hit ? RE_ERROR_ASSERTION.test(rawBody) : true,
+          assertionCount: rawBody ? countConcreteAssertions(rawBody) : null,
+          hasErrorAssertion: rawBody ? RE_ERROR_ASSERTION.test(rawBody) : true,
         };
         byTest.set(groupKey, grp);
       }
