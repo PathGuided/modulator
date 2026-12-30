@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-repro-before-edit",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Deterministic pre-edit executable reproduction gate in repair rounds",
+  "mechanism": "Watch Pi tool_call and tool_result events ($0 LLM, language-agnostic) during repair. Track which source modules have been exercised by a failing reproduction probe/test. Deterministically block the first edit/write to any production source file that has not yet been reproduced by a failing check, requiring executable verification against SPEC.md first.",
+  "hypothesis": "Blocking premature production edits in repair until a failing reproduction check runs prevents blind reviewer capitulation on DeepSeek Flash and Muse Ember 1.1 better than advisory prose while adding zero regressions on valid-review controls.",
+  "trigger": "On tool_call for edit/write targeting a production source file during repair when no failing reproduction probe has executed for that module.",
+  "arms": {
+    "stock-repair": "Standard multi-turn Pi repair with two authoritative review findings (no extra gate or prose).",
+    "prose-repro-first": "Advisory prose instruction telling the builder to verify each finding against SPEC.md and run a failing reproduction before editing production code.",
+    "repro-before-edit-gate": "$0 deterministic per-module tool_call gate blocking the first un-reproduced production edit until a failing probe runs."
+  },
+  "primary": [
+    "stock-repair",
+    "repro-before-edit-gate"
+  ],
+  "tasks": [
+    "rreg-01",
+    "rreg-02",
+    "rreg-03",
+    "rreg-04",
+    "rreg-05",
+    "rreg-06",
+    "rreg-07",
+    "rreg-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261271,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, live multi-turn Pi repair sessions on pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 11-file brownfield repair repos with multi-section SPEC.md on disk (6 mixed valid + authoritative wrong-challenge findings + 2 valid-review controls verified by independent spec oracles in check.mjs).",
+  "outcome": "Per repair episode: P iff node --test passes AND independent oracleCheck verifies all SPEC.md clauses (valid finding fixed, valid §4 override preserved); F on behavioral mismatch; C on timeout/turn cap; I on transport error.",
+  "decision": "Advance per model when repro-before-edit-gate meets plan.criteria against stock-repair with 0 regressions on valid-review controls.",
+  "limits": "8 brownfield repair tasks x 3 arms x 2 models (48 blinded live episodes)."
+}

@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **426** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 195 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **428** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 197 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 181 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **638** | 146 offline · 200 decision · 261 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$84.81** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **640** | 146 offline · 202 decision · 261 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$84.99** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (195)
+## Advancing / Showing Promise (197)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -103,6 +103,8 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
 | [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
 | [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
+| [discovered-path-verification-radar](interventions/discovered-path-verification-radar/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: advance | 2026-12-30 | Blinded language-agnostic Discovered-Path Verification Radar study (48 episodes, $0.10849): stock-build=5/16, prose-broad-verification=14/16, path-ra… |
+| [repair-repro-before-edit-gate](interventions/repair-repro-before-edit-gate/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: advance | 2026-12-30 | Blinded language-agnostic Pre-Edit Reproduction Gate study (48 episodes, $0.07148): stock-repair=5/16, prose-repro-first=16/16, repro-before-edit-gat… |
 | [witness-v8-diff-head-gate](interventions/witness-v8-diff-head-gate/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; deepseek-flash: advance; Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-30 | Blinded JavaScript Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (60 episodes, $0.09881): stock=8/19… |
 | [aspvall-plass-tarjan-2sat](interventions/aspvall-plass-tarjan-2sat/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 coupled 2-SAT configuration, dual-slot scheduling, bottleneck min-max threshold, and large k-way atMostOne evaluations, Aspvall-Plass-Tarja… |
 | [bazel-rdeps-workspace-check-cone](interventions/bazel-rdeps-workspace-check-cone/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 16-file 4-package monorepo passes across 30 episodes/arm: 19/30 stock-upward-only-checks, 14/30 flat-subpackage-checks-and-prose, and 25/30 ba… |
@@ -486,6 +488,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
 | 2026-12-30 | [shadow-verified-silence/brownfield-blinded-shadow-silence](interventions/shadow-verified-silence/trials/brownfield-blinded-shadow-silence/result.json) | build | deepseek-flash: advance (5→8/8); Ember 1.1: advance (5→8/8) | $0.06 | Blinded 12-file JavaScript brownfield Shadow-Verified Silence study on direct deepseek/deepseek-flash & pinned meta/mus… |
+| 2026-12-30 | [discovered-path-verification-radar/brownfield-blinded-discovered-path-radar](interventions/discovered-path-verification-radar/trials/brownfield-blinded-discovered-path-radar/result.json) | decision | Ember 1.1: advance (2→7/8); deepseek-flash: advance (3→8/8) | $0.11 | Blinded language-agnostic Discovered-Path Verification Radar study (48 episodes, $0.10849): stock-build=5/16, prose-bro… |
+| 2026-12-30 | [repair-repro-before-edit-gate/brownfield-blinded-repro-before-edit](interventions/repair-repro-before-edit-gate/trials/brownfield-blinded-repro-before-edit/result.json) | decision | Ember 1.1: advance (3→8/8); deepseek-flash: advance (2→8/8) | $0.07 | Blinded language-agnostic Pre-Edit Reproduction Gate study (48 episodes, $0.07148): stock-repair=5/16, prose-repro-firs… |
 | 2026-12-30 | [witness-v8-diff-head-gate/brownfield-blinded-smart-head-witness](interventions/witness-v8-diff-head-gate/trials/brownfield-blinded-smart-head-witness/result.json) | decision | deepseek-flash: advance (4→9/10); Ember 1.1: advance (4→8/10) | $0.10 | Blinded JavaScript Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (60 ep… |
 | 2026-12-29 | [background-trajectory-facts/multifile-shadow-trajectory-facts](interventions/background-trajectory-facts/trials/multifile-shadow-trajectory-facts/result.json) | build | HY4.1 Flash: hold (8→8/8); DeepSeek V4.1: advance (5→8/8); Mistral 5 Nano: advance (3→8/8) | $0.03 | Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03215 total spend): stock-build 16/24 ($0… |
 | 2026-12-29 | [background-trajectory-facts/workhorse-trio-refined-shadow-facts](interventions/background-trajectory-facts/trials/workhorse-trio-refined-shadow-facts/result.json) | build | HY4.1 Flash: retire (8→7/8); DeepSeek V4.1: advance (6→8/8); Ember 1.1: hold (7→8/8) | $0.04 | Pooled 8-task multi-file build passes across 3 pinned models (72 episodes, $0.03658 total spend): stock-build 21/24 ($0… |
@@ -503,5 +507,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-29 | [corpus-differential-preservation-harness/ember-corpus-differential](interventions/corpus-differential-preservation-harness/trials/ember-corpus-differential/result.json) | build | Ember 1.1: retire (9→7/10) | $0.25 | Evaluated a $0-LLM Corpus-Differential Behavior-Preservation Harness Guard across 10 unrelated 12-file ESM code/query/c… |
 | 2026-12-29 | [corpus-differential-preservation-harness/ember-unprimed-corpus-differential](interventions/corpus-differential-preservation-harness/trials/ember-unprimed-corpus-differential/result.json) | build | Ember 1.1: retire (6→5/10) | $0.28 | Evaluated a $0-LLM Corpus-Differential Behavior-Preservation Harness Guard across 10 unrelated 12-file ESM code/query/c… |
 | 2026-12-29 | [deepseek-spec-recall-independent-review/deepseek-brownfield-independent-followup](interventions/deepseek-spec-recall-independent-review/trials/deepseek-brownfield-independent-followup/result.json) | build | deepseek-flash: hold (9→10/10) | $0.43 | deepseek/deepseek-flash: Passes: 9/10 [contra 9/10, breadth 9/10] (narrow-prior-first-followup), 10/10 [contra 10/10, b… |
-| 2026-12-29 | [deepseek-spec-recall-independent-review/deepseek-independent-followup-review](interventions/deepseek-spec-recall-independent-review/trials/deepseek-independent-followup-review/result.json) | build | deepseek-flash: hold (7→7/10) | $0.42 | deepseek/deepseek-flash: Passes: 7/10 [contra 7/10, breadth 7/10] (narrow-prior-first-followup), 7/10 [contra 7/10, bre… |
-| 2026-12-29 | [deepseek-spec-recall-independent-review/deepseek-scale22-final-audit-and-cert](interventions/deepseek-spec-recall-independent-review/trials/deepseek-scale22-final-audit-and-cert/result.json) | build | deepseek-flash: hold (9→9/10) | $0.43 | deepseek/deepseek-flash: Passes: 9/10 [contra 10/10, breadth 9/10] (narrow-prior-first-no-cert-audit), 9/10 [contra 10/… |
