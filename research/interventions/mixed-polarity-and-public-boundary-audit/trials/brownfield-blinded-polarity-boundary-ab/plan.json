@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-polarity-boundary-ab",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 multi-module repositories (4 concurrent-isolation single-polarity traps, 2 missing public package-root export traps, 2 healthy baselines)",
+  "mechanism": "$0-LLM single-polarity/overlapping-concurrency detector + public package-root export detector delivered via 0-hold non-blocking first-green guidance (Arm A) vs 1-shot <=2-bullet pre-review arbiter hold (Arm B).",
+  "hypothesis": "Delivering deterministic mixed-polarity concurrency and public package-root export findings rescues single-polarity/internal-export regressions with bounded turn overhead; A/B directly measures whether 0-hold first-green guidance matches or beats a 1-shot pre-review arbiter hold on pass rate, turns, and cutoffs.",
+  "trigger": "Arm A: non-blocking 1-shot tool_result note on first green `node --test` run when either detector triggers (0 holds). Arm B: 1-shot <=2-bullet pre-review hold in agent_before_settle when either detector triggers.",
+  "settings": "Pi in-process build session (14-turn cap, 90s timeout), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 3 arms (48 episodes)",
+  "source": "Microbenchmark 002 (Django T65 [503, 503] blanket rejection & OXC TextEditError missing from lib.rs root export)",
+  "outcome": "Independent executable oracle verifying mixed-polarity overlapping async isolation and package-root public import, plus turnsUsed, holdsFired, cutoffs, and API spend",
+  "decision": "Advance per model if primary contrast clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.5",
+  "limits": "Live trial uses Node ESM repositories for fast deterministic execution; Rust src/lib.rs and Python __init__.py root-export detection are verified offline in check.mjs.",
+  "primary": [
+    "stock-build",
+    "arm-b-unified-arbiter-hold"
+  ],
+  "arms": {
+    "stock-build": "Baseline build without polarity/boundary guidance or holds.",
+    "arm-a-zero-hold-guidance": "0-hold non-blocking 1-shot tool_result guidance on first green test run when single-polarity concurrency or missing root export is detected.",
+    "arm-b-unified-arbiter-hold": "1-shot <=2-bullet pre-review arbiter hold in agent_before_settle when single-polarity concurrency or missing root export is detected."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "mppb-01",
+    "mppb-02",
+    "mppb-03",
+    "mppb-04",
+    "mppb-05",
+    "mppb-06",
+    "mppb-07",
+    "mppb-08"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 0.75,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

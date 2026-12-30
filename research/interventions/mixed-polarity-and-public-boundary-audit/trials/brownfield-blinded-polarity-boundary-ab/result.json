@@ -1,0 +1,62 @@
+{
+  "planHash": "fcbf138072070a4ec0a99f6cd02223b23abf362675c9f7a1ef6419b535e5d993",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "PPPPFFPC",
+      "usd": 0.016084,
+      "elapsedMs": 138419
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-a-zero-hold-guidance",
+      "marks": "PPPPFPPP",
+      "usd": 0.016785,
+      "elapsedMs": 144047
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-b-unified-arbiter-hold",
+      "marks": "PPPCCPPP",
+      "usd": 0.019006,
+      "elapsedMs": 161500
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "PPPPFFPP",
+      "usd": 0.022683,
+      "elapsedMs": 67771
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-a-zero-hold-guidance",
+      "marks": "PPPPPPPP",
+      "usd": 0.024315,
+      "elapsedMs": 75322
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-b-unified-arbiter-hold",
+      "marks": "PPPPPPPP",
+      "usd": 0.023545,
+      "elapsedMs": 73053
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=5/8 (turns=73, cutoffs=1, $0.01608), armA-0hold=7/8 (turns=75, notes=2, holds=0, cutoffs=0, $0.01679), armB-arbiter=6/8 (turns=86, holds=2, rescued=0, cutoffs=2, $0.01901).",
+      "next": "Compare Arm A (0-hold) vs Arm B (1-shot arbiter) turn-cost and rescue trade-offs before promoting."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=6/8 (turns=40, cutoffs=0, $0.02268), armA-0hold=8/8 (turns=45, notes=2, holds=0, cutoffs=0, $0.02431), armB-arbiter=8/8 (turns=44, holds=2, rescued=2, cutoffs=0, $0.02354).",
+      "next": "Repeat with explicit root-export requirements before choosing a delivery mechanism."
+    }
+  },
+  "finding": "Blinded 3-Arm Mixed-Polarity & Public Boundary Audit A/B (48 episodes, $0.12242): stock=11/16, armA-0hold=15/16, armB-arbiter=14/16.",
+  "next": "Treat delivery differences as exploratory. The export oracles require unstated behavior. Validate the revised detector on explicit contracts before promotion."
+}
