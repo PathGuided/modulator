@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-python-selector-diversity",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Downstream Python regression selector provenance, full import scan, symbol boost, and subsystem-diverse batching",
+  "mechanism": "Replace stock selectAffectedPythonTests's 450-file scan truncation (which drops prioritizedSources behind 500+ test files), depth-2 BFS cap, and alphabetical top-5 eviction with a full .py import-header scan, depth-3 fast-unittest traversal, git-diff symbol/Mock boost, and subsystem-diverse round-robin batching into one single test command.",
+  "hypothesis": "Eliminating source scan starvation and alphabetical top-5 eviction catches 2-hop and 3-hop downstream Python unittest.mock.Mock regressions (mirroring Conan T59/T96-97) on both Muse Ember 1.1 and DeepSeek Flash with zero false-failure loops on healthy controls.",
+  "trigger": "At agent_before_settle when edited Python source files (derived from git status) have unrun affected downstream unit tests.",
+  "arms": {
+    "stock-selector": "Faithful stock rothermel-verify.mjs selectAffectedPythonTests (450-file scan cap, depth-2 BFS, alphabetical top-5 cap).",
+    "diverse-batched-selector": "$0 upgraded selector with full source import scan, depth-3 fast-unittest BFS, diff-symbol/Mock boost, and subsystem-diverse round-robin batching (up to 12 fast unit tests in 1 command)."
+  },
+  "primary": [
+    "stock-selector",
+    "diverse-batched-selector"
+  ],
+  "tasks": [
+    "rspd-01",
+    "rspd-02",
+    "rspd-03",
+    "rspd-04",
+    "rspd-05",
+    "rspd-06",
+    "rspd-07",
+    "rspd-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261301,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces with neutral package names, real Python 3 unittest execution, symmetric passive F0 + final grading, pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 multi-package Python 3 repos (6 2-hop/3-hop Mock downstream regressions + 2 healthy baseline controls) plus 550-test-file Conan topology provenance replay in check.mjs.",
+  "outcome": "Per episode: P iff full `python3 -m unittest discover -s tests` AND oraclePy pass; F on behavioral mismatch; C on timeout/turn cap (counts as failure with full spend); I on transport error.",
+  "decision": "Advance per model when diverse-batched-selector meets plan.criteria against stock-selector with 0 healthy-control regressions.",
+  "limits": "8 Python 3 tasks x 2 arms x 2 models (32 blinded live episodes) + 550-test-file Conan topology offline replay."
+}

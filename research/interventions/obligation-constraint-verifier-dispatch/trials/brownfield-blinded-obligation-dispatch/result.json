@@ -1,0 +1,48 @@
+{
+  "planHash": "f175a8a35f4b78839f5374aa2c1919de2d713d69c6c128bc572e7c4426f083f1",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-obligation-gate",
+      "marks": "PCCCPPCP",
+      "usd": 0.013551,
+      "elapsedMs": 141793
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "constraint-verifier-dispatch",
+      "marks": "PPPPPPPP",
+      "usd": 0.009007,
+      "elapsedMs": 97495
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-obligation-gate",
+      "marks": "PPPPPPPP",
+      "usd": 0.024696,
+      "elapsedMs": 88163
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "constraint-verifier-dispatch",
+      "marks": "FPPPPPPP",
+      "usd": 0.016849,
+      "elapsedMs": 57601
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=4/8 (cutoffs=4, turns=110, wrapperTasksTurns=52, bogusImmTests=8, $0.01355), dispatch=8/8 (cutoffs=0, turns=73, wrapperTasksTurns=30, wrapperHolds=0, bogusImmTests=0, $0.00901; totalGains=4, validFtoPGains=0).",
+      "next": "Review cutoff elimination (4->0 on Ember), 100% bogus-test elimination (16->0), and -32% turn/cost savings; consider direct efficiency promotion into src/junior-protocol.mjs."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=8/8 (cutoffs=0, turns=62, wrapperTasksTurns=31, bogusImmTests=8, $0.02470), dispatch=7/8 (cutoffs=0, turns=43, wrapperTasksTurns=17, wrapperHolds=0, bogusImmTests=0, $0.01685; totalGains=0, validFtoPGains=0).",
+      "next": "Review cutoff elimination (4->0 on Ember), 100% bogus-test elimination (16->0), and -32% turn/cost savings; consider direct efficiency promotion into src/junior-protocol.mjs."
+    }
+  },
+  "finding": "Blinded Obligation Constraint-to-Verifier Dispatch study (32 episodes, $0.06410): stock=12/16, dispatch=15/16.",
+  "next": "Promote 4-way obligation dispatch and shell-wrapper equivalence into src/junior-protocol.mjs."
+}

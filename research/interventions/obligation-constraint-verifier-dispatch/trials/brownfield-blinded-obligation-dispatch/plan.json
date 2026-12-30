@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-obligation-dispatch",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "4-way $0 obligation constraint-to-verifier dispatch, silent git immutability checks, HEAD existing-suite provenance, and shell-wrapper normalization",
+  "mechanism": "Classify obligations deterministically into immutability_invariant (verified silently via git diff at 0 builder turns), existing_suite_obligation (verified via git cat-file -e HEAD:<path> against passing test commands, rejecting newly-added-only citations), generated_artifact_obligation, and runtime_behavior_obligation, while normalizing benign shell wrappers (timeout, env, time, nice, cd &&) during certification command matching.",
+  "hypothesis": "Replacing edited-test-only obligation checks with 4-way verifier dispatch catches existing-suite regressions missed by newly-added tests (Conan T92-95) AND reduces wasted builder turns and bogus immutability tests (Chi T58 + Conan timeout 900) on both Muse Ember 1.1 and DeepSeek Flash.",
+  "trigger": "At agent_before_settle when checking initial obligations and certification command equivalence.",
+  "arms": {
+    "stock-obligation-gate": "Mirrors junior-protocol.mjs findUncoveredInitialObligations (checking editedTestFiles only) + strict command matching without wrapper normalization.",
+    "constraint-verifier-dispatch": "$0 4-way verifier dispatch (silent git diff immutability, HEAD-tracked existing-suite provenance, shell-wrapper command normalization)."
+  },
+  "primary": [
+    "stock-obligation-gate",
+    "constraint-verifier-dispatch"
+  ],
+  "tasks": [
+    "ocvd-01",
+    "ocvd-02",
+    "ocvd-03",
+    "ocvd-04",
+    "ocvd-05",
+    "ocvd-06",
+    "ocvd-07",
+    "ocvd-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261303,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces with neutral package names, symmetric passive observation (F0, final, turnsUsed, bogusImmutabilityTests, holdsFired, cutoffs), pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 brownfield repos (4 existing-suite HEAD-provenance regression tasks + 4 immutability/timeout-wrapper turn-savings tasks).",
+  "outcome": "Per episode: P iff package.json unmodified AND full node --test + oracleCheck pass; F on behavioral/baseline mismatch; C on timeout/turn cap; I on transport error. Also measures total turnsUsed and bogus package.json unit tests written.",
+  "decision": "Advance per model when constraint-verifier-dispatch meets plan.criteria against stock-obligation-gate with lower or equal turns on immutability/wrapper tasks and 0 bogus immutability tests.",
+  "limits": "8 tasks x 2 arms x 2 models (32 blinded live episodes)."
+}

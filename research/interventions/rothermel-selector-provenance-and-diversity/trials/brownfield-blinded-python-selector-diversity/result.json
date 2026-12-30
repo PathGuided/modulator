@@ -1,0 +1,48 @@
+{
+  "planHash": "92ccb6c265368b00e85e54f8711d3b9181426b296b091a5d2a2a690cbdef1d6e",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-selector",
+      "marks": "PPPPPPPP",
+      "usd": 0.013055,
+      "elapsedMs": 129861
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "diverse-batched-selector",
+      "marks": "PPPPPPPP",
+      "usd": 0.015341,
+      "elapsedMs": 139268
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-selector",
+      "marks": "PPPFFFPP",
+      "usd": 0.017945,
+      "elapsedMs": 64510
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "diverse-batched-selector",
+      "marks": "PPPPPPPP",
+      "usd": 0.024222,
+      "elapsedMs": 86534
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock-selector=8/8 (f0=8/8, rescued=0, turns=84, $0.01306), diverse-batched=8/8 (f0=8/8, rescued=0, turns=85, cutoffs=0, ctrlReg=0, $0.01534).",
+      "next": "Review downstream candidate diagnostics before tuning."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock-selector=5/8 (f0=5/8, rescued=0, turns=56, $0.01794), diverse-batched=8/8 (f0=4/8, rescued=4, turns=69, cutoffs=0, ctrlReg=0, $0.02422).",
+      "next": "Graduate full source import scan + depth-3 fast-unittest traversal + diff-symbol boost + subsystem-diverse batching into rothermel-verify.mjs."
+    }
+  },
+  "finding": "Blinded Python Downstream Selector Provenance & Diversity study (32 episodes, $0.07056): stock-selector=13/16, diverse-batched-selector=16/16.",
+  "next": "Promote structured selector provenance logging + subsystem-diverse fast-unittest batching into rothermel-verify.mjs."
+}
