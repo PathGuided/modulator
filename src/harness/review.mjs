@@ -29,10 +29,14 @@ export const INITIAL_REVIEW_BOUNDARY_GUIDE =
 export const SIBLING_ASSUMPTION_REVIEW_GUIDE =
   'Whenever you find a defect caused by a faulty structural assumption — such as unbounded scope or AST ancestor traversal, mismatched allocation/cleanup ownership, partial cache or state invalidation across multiple representations, or asymmetric option/mode rules — search sibling modules, analyzers, serializers, handlers, and callers across the workspace for parallel implementations of that same assumption and cite every affected site in your findings rather than stopping at the first file.';
 
+export const INTERACTION_REVIEW_GUIDE =
+  'Ask which individually implemented behaviors have never been exercised together: trace at least one cross-feature combination (for example, alias/policy/override inheritance × transitive resolution, downstream serializer/generator, or explain endpoint) and one multi-step lifecycle sequence (interleaved mutation, partial flush/load, error/rollback, and subsequent retry or repeated operation) directly through the production code.';
+
 export const FOLLOW_UP_AUDIT_GUIDE = [
   INDEPENDENT_FOLLOW_UP_NOTE,
   REVIEW_AUDIT_GUIDE,
   SIBLING_ASSUMPTION_REVIEW_GUIDE,
+  INTERACTION_REVIEW_GUIDE,
   INITIAL_REVIEW_BOUNDARY_GUIDE,
 ].join('\n');
 
@@ -72,12 +76,18 @@ Give the code or command output that shows the problem as "evidence", what goes 
 Use "needs-fix" when there is at least one blocking finding.`;
 }
 
-export function harnessReviewPrompt({ repairReview = false, independentFollowUp = true, siblingSweep = true } = {}) {
+export function harnessReviewPrompt({
+  repairReview = false,
+  independentFollowUp = true,
+  siblingSweep = true,
+  interactionGate = true,
+} = {}) {
   if (repairReview && !independentFollowUp) return LEGACY_FOLLOW_UP_REVIEW_PROMPT;
   return reviewPrompt([
     repairReview ? INDEPENDENT_FOLLOW_UP_NOTE : 'Judge whether it does what was asked and what it breaks. Read the surrounding code.',
     REVIEW_AUDIT_GUIDE,
     siblingSweep && SIBLING_ASSUMPTION_REVIEW_GUIDE,
+    interactionGate && INTERACTION_REVIEW_GUIDE,
     INITIAL_REVIEW_BOUNDARY_GUIDE,
   ].filter(Boolean).join('\n'));
 }

@@ -1223,7 +1223,7 @@ for (const [limit, passes] of [[0.75, 2], [0.60, 1]]) {
 
     const repair = scripted([fix('+'), text('Fixed.')]);
     const reviewer = scripted([text(PASS)]);
-    const result = await resume(repo, reviewer.complete, { repairComplete: repair.complete });
+    const result = await resume(repo, reviewer.complete, { repairComplete: repair.complete, ...legacyReview });
     assert.equal(repair.contexts.length, 2, 'continue uses the repair policy');
     assert.match(repair.contexts[0].messages.at(-1).content, /multiplies/);
     assert.equal(reviewer.contexts.length, passes - 1, 'the completed review consumed one pass');

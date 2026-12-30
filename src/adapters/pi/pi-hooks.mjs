@@ -92,6 +92,12 @@ import {
 } from './workbench-falsifier.mjs';
 import { createLateSpecRecallTracker } from './late-spec-recall.mjs';
 import { createContradictoryEvidenceTracker } from './contradictory-evidence.mjs';
+import { createProbeRatchet } from './probe-ratchet.mjs';
+import { createSiblingSearchTracker } from './search-ledger.mjs';
+import { createVerificationIntegrityTracker } from './verification-integrity.mjs';
+import { analyzeRequirementInteractions, createInteractionCoverageTracker } from './interaction-coverage.mjs';
+import { createRepairReproGate, extractBashWrittenProductionPaths } from './repair-repro-gate.mjs';
+import { createDiscoveredPathRadar } from './discovered-path-radar.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -507,6 +513,15 @@ export function createPiHookController({
     ...(lateSpecRecallThresholds ?? {}),
   });
   const contradictoryEvidence = createContradictoryEvidenceTracker();
+  const probeRatchet = createProbeRatchet();
+  const siblingSearch = createSiblingSearchTracker();
+  const verificationIntegrity = createVerificationIntegrityTracker();
+  const interactionCoverage = createInteractionCoverageTracker();
+  const repairReproGate = createRepairReproGate();
+  const discoveredPathRadar = createDiscoveredPathRadar();
+  let lastKnownMatrixRows = [];
+  let f0LifecycleSnapshot = null;
+  const reviewRoundTelemetry = [];
   const evidenceRevision = git => git?.diff_sha256 ??
     (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
 
@@ -955,6 +970,15 @@ export function createPiHookController({
     rothermelRefusals = 0;
     lateSpecRecall.reset();
     contradictoryEvidence.reset();
+    probeRatchet.reset();
+    siblingSearch.reset();
+    verificationIntegrity.reset();
+    interactionCoverage.reset();
+    repairReproGate.reset();
+    discoveredPathRadar.reset();
+    lastKnownMatrixRows = [];
+    f0LifecycleSnapshot = null;
+    reviewRoundTelemetry.length = 0;
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     hasEditedFile = false;
@@ -1666,7 +1690,30 @@ export function createPiHookController({
     const inCheckout = Boolean(pathVal && resolveInsideCheckout(sessionCwd, pathVal).ok);
     const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && inCheckout;
     const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
+    const integrityCheck =
+      role === 'build' && currentMode === 'active' && !cancelled && !timedOut
+        ? verificationIntegrity.observeToolResult({
+            cwd: sessionCwd,
+            toolName,
+            pathVal,
+            command: checked.command ?? rawCommand ?? '',
+            passed: Boolean(shellPassed),
+          })
+        : { taintedVerification: false };
+    let pendingReproAuditNote = null;
     if (role === 'build' && currentMode === 'active' && succeeded) {
+      if (guardOn('repair-repro-before-edit') && (directEdit || SHELL_TOOLS.has(toolName))) {
+        const reproCheck = repairReproGate.checkToolCall({
+          cwd: sessionCwd,
+          toolName,
+          pathVal,
+          command: checked.command ?? rawCommand ?? '',
+        });
+        // Deliver as a non-blocking 1-shot tool_result audit note unless a chained test command already passed in the same shell call.
+        if (reproCheck?.block && !(tail !== null && shellPassed)) {
+          pendingReproAuditNote = reproCheck.reason;
+        }
+      }
       lateSpecRecall.observeToolResult({
         cwd: sessionCwd,
         turn,
@@ -1677,13 +1724,42 @@ export function createPiHookController({
         shellEdited: tail !== null,
         workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? null,
       });
+      if (directEdit && pathVal) {
+        siblingSearch.observeEdit({ cwd: sessionCwd, turn, path: pathVal });
+        discoveredPathRadar.observePathAccess({ cwd: sessionCwd, pathVal, isEdit: true });
+      } else if (toolName === 'read' && inCheckout && pathVal) {
+        discoveredPathRadar.observePathAccess({ cwd: sessionCwd, pathVal, isEdit: false });
+      }
+      if (SHELL_TOOLS.has(toolName) && (checked.command ?? rawCommand)) {
+        for (const bp of extractBashWrittenProductionPaths(sessionCwd, checked.command ?? rawCommand ?? '')) {
+          siblingSearch.observeEdit({ cwd: sessionCwd, turn, path: bp });
+          discoveredPathRadar.observePathAccess({ cwd: sessionCwd, pathVal: bp, isEdit: true });
+          allSessionEditedPaths.add(bp);
+        }
+      }
+    }
+    if (role === 'build' && currentMode === 'active' && !cancelled && !timedOut && SHELL_TOOLS.has(toolName)) {
+      repairReproGate.observeCommandResult({
+        cwd: sessionCwd,
+        command: checked.command ?? rawCommand ?? '',
+        exitCode: checked.exitCode ?? exitCode ?? (isError ? 1 : 0),
+        isError,
+        outputText: rawText,
+      });
+      if (!(guardOn('verification-integrity') && integrityCheck.taintedVerification)) {
+        discoveredPathRadar.observeTestCommand({
+          cwd: sessionCwd,
+          command: checked.command ?? rawCommand ?? '',
+          passed: Boolean(shellPassed),
+        });
+      }
     }
     if (tail !== null || directEdit) {
       hasEditedFile = true;
       observedPassingCommandsSinceLastEdit.clear();
       if (directEdit && pathVal) allSessionEditedPaths.add(pathVal);
     }
-    if (shellPassed) {
+    if (shellPassed && !(guardOn('verification-integrity') && integrityCheck.taintedVerification)) {
       for (const cmd of new Set([rawCommand, checked.command])) {
         if (typeof cmd !== 'string' || !cmd.trim()) continue;
         rememberPassingCommand(observedPassingCommands, cmd.trim());
@@ -1709,6 +1785,9 @@ export function createPiHookController({
       resultOutcomes.push(...callTells.outcomes);
     }
     const initialNoteCount = allNotes.length;
+    if (pendingReproAuditNote) {
+      allNotes.push(pendingReproAuditNote);
+    }
     const wasTransformed = Boolean(deliveryCtx.toolResult?.transformed);
 
     if (
@@ -1830,6 +1909,13 @@ export function createPiHookController({
           if (!ranTests(true)) return null;
           return lateSpecRecall.evaluatePostGreen({ cwd: sessionCwd, turn });
         });
+        addGuardNote(allNotes, 'repetitive-new-test-breadth', () => {
+          if (!ranTests(true)) return null;
+          return verificationIntegrity.maybeBuildRepetitiveNewTestNote({
+            cwd: sessionCwd,
+            editedPaths: [...allSessionEditedPaths],
+          });
+        });
       }
       for (const tr of testRuns) {
         if (Array.isArray(tr.passed_cases)) {
@@ -1872,6 +1958,15 @@ export function createPiHookController({
           cwd: sessionCwd, path: pathVal, startLine, limit: inputObj.limit, rawText,
           truncation: event.details?.truncation, result: deliveryCtx.toolResult,
         });
+        if (inCheckout && returnedLines > 0) {
+          siblingSearch.observeRead({
+            cwd: sessionCwd,
+            turn,
+            path: pathVal,
+            startLine,
+            endLine: startLine + returnedLines - 1,
+          });
+        }
         if (inCheckout && returnedLines > 0 && guardOn('fisheye-read')) {
           const outline = buildFisheyeOutlineNote(
             sessionCwd,
@@ -1925,6 +2020,19 @@ export function createPiHookController({
       !timedOut &&
       (toolName === 'grep' || SHELL_TOOLS.has(toolName))
     ) {
+      if (!isError && rawText) {
+        siblingSearch.observeSearch({
+          cwd: sessionCwd,
+          turn,
+          toolName,
+          command: checked.command ?? commandVal ?? '',
+          outputText: rawText,
+        });
+        discoveredPathRadar.observeSearchOrListOutput({
+          cwd: sessionCwd,
+          outputText: rawText,
+        });
+      }
       const zeroQuery = extractZeroHitSearchQuery({
         toolName,
         inputObj,
@@ -1976,6 +2084,22 @@ export function createPiHookController({
       commandVal
     ) {
       addGuardNote(allNotes, 'nonvacuous-test-guard', () => buildNonVacuousTestNote(commandVal, rawText));
+      if (guardOn('repetitive-new-test-breadth')) {
+        const breadthNote = verificationIntegrity.maybeBuildRepetitiveNewTestNote({
+          cwd: sessionCwd,
+          editedPaths: [...allSessionEditedPaths],
+        });
+        if (breadthNote) allNotes.push(breadthNote);
+      }
+      if (guardOn('discovered-path-radar')) {
+        const radarNote = discoveredPathRadar.maybeBuildMidBuildRadarNote(
+          discoveredPathRadar.evaluate({
+            cwd: sessionCwd,
+            editedPaths: [...allSessionEditedPaths],
+          }),
+        );
+        if (radarNote) allNotes.push(radarNote);
+      }
     }
 
     if (guardOn('rothermel-verify') && role === 'build' && currentMode === 'active') {
@@ -2201,18 +2325,46 @@ export function createPiHookController({
           })
         : [];
 
+    if (Array.isArray(event.matrix_rows) && event.matrix_rows.length > 0) {
+      lastKnownMatrixRows = event.matrix_rows;
+    }
+    if (Array.isArray(event.ruled_out_siblings) && event.ruled_out_siblings.length > 0) {
+      siblingSearch.recordRuledOutSiblings(sessionCwd, event.ruled_out_siblings);
+    }
+
+    const preFinishGit =
+      role === 'build' && currentMode === 'active' && finishKind !== 'review_verdict' && sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+
+    let verificationIntegrityReason, viSnapshot;
+    if (
+      !rothermelReason &&
+      (guardOn('verification-integrity') || guardOn('repetitive-new-test-breadth')) &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict'
+    ) {
+      viSnapshot = verificationIntegrity.evaluate({
+        cwd: sessionCwd,
+        editedPaths: [...allSessionEditedPaths],
+        changedFiles: preFinishGit?.changed_files ?? [],
+      });
+      if (guardOn('verification-integrity')) {
+        verificationIntegrityReason = verificationIntegrity.peekIntegrityFinishHold(viSnapshot);
+      }
+    }
+
     let contradictoryEvidenceReason, ceSnapshot;
     if (
       !rothermelReason &&
+      !verificationIntegrityReason &&
       !lateSpecRecallReason &&
       guardOn('contradictory-evidence-ledger') &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict'
     ) {
-      const preFinishGit = captureGitObservation(sessionCwd, {
-        disabledRules: roleDisabledRules(),
-      }).git;
       ceSnapshot = contradictoryEvidence.evaluate({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
@@ -2222,6 +2374,97 @@ export function createPiHookController({
       });
       contradictoryEvidenceReason = contradictoryEvidence.evaluateFinishHold(ceSnapshot, { preview: true });
     }
+
+    let probeRatchetReason, prSnapshot;
+    if (
+      !rothermelReason &&
+      !verificationIntegrityReason &&
+      !lateSpecRecallReason &&
+      !contradictoryEvidenceReason &&
+      guardOn('pre-review-probe-ratchet') &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      reviewRound > 0
+    ) {
+      prSnapshot = probeRatchet.evaluate({
+        cwd: sessionCwd,
+        workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+        reconciledProbes: event.reconciled_probes ?? [],
+      });
+      probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot);
+    }
+
+    let siblingSearchReason, discoveredPathReason, breadthHoldReason, interactionHoldReason;
+    if (
+      !rothermelReason &&
+      !verificationIntegrityReason &&
+      !lateSpecRecallReason &&
+      !contradictoryEvidenceReason &&
+      !probeRatchetReason &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict'
+    ) {
+      let ssSnap = null;
+      if (guardOn('sibling-search-tracker')) {
+        ssSnap = siblingSearch.evaluate({
+          cwd: sessionCwd,
+          editedPaths: [...allSessionEditedPaths],
+          changedFiles: preFinishGit?.changed_files ?? [],
+          ruledOut: event.ruled_out_siblings ?? [],
+        });
+        siblingSearchReason = siblingSearch.peekFinishHold(ssSnap);
+      }
+      if (guardOn('discovered-path-radar')) {
+        const dpSnap = discoveredPathRadar.evaluate({
+          cwd: sessionCwd,
+          editedPaths: [
+            ...allSessionEditedPaths,
+            ...(preFinishGit?.changed_files ?? []),
+            ...(preFinishGit?.untracked_files ?? []),
+          ],
+          ruledOutPaths: event.ruled_out_siblings ?? [],
+        });
+        // Avoid duplicate holds if sibling-search-tracker already covers every unverified file in dpSnap
+        const ssFiles = new Set(
+          (ssSnap?.unresolvedClusters ?? []).flatMap((c) => c.unaddressedSiblings.map((s) => s.path)),
+        );
+        const hasDistinctRadarTarget = dpSnap.unverifiedTargets.some((t) =>
+          t.files.some((f) => !ssFiles.has(f)),
+        );
+        if (hasDistinctRadarTarget || !siblingSearchReason) {
+          discoveredPathReason = discoveredPathRadar.peekFinishHold(dpSnap);
+        }
+      }
+      if (guardOn('repetitive-new-test-breadth') && viSnapshot) {
+        breadthHoldReason = verificationIntegrity.peekBreadthFinishHold(viSnapshot);
+      }
+      if (guardOn('requirement-interaction-gate') && lastKnownMatrixRows.length >= 3) {
+        const icSnap = analyzeRequirementInteractions({
+          cwd: sessionCwd,
+          matrixRows: lastKnownMatrixRows,
+          editedPaths: [...allSessionEditedPaths],
+          changedFiles: preFinishGit?.changed_files ?? [],
+          untrackedFiles: preFinishGit?.untracked_files ?? [],
+        });
+        interactionHoldReason = interactionCoverage.peekFinishHold(icSnap);
+      }
+    }
+    const consolidatedPreReviewParts = [
+      siblingSearchReason && { id: 'sibling-search-tracker', text: siblingSearchReason, mark: () => siblingSearch.markFinishHoldDelivered() },
+      discoveredPathReason && { id: 'discovered-path-radar', text: discoveredPathReason, mark: () => discoveredPathRadar.markFinishHoldDelivered() },
+      breadthHoldReason && { id: 'repetitive-new-test-breadth', text: breadthHoldReason, mark: () => verificationIntegrity.markBreadthFinishHoldDelivered() },
+      interactionHoldReason && { id: 'requirement-interaction-gate', text: interactionHoldReason, mark: () => interactionCoverage.markFinishHoldDelivered() },
+    ].filter(Boolean);
+    const hasPreReviewHold = Boolean(
+      rothermelReason ||
+      verificationIntegrityReason ||
+      lateSpecRecallReason ||
+      contradictoryEvidenceReason ||
+      probeRatchetReason ||
+      consolidatedPreReviewParts.length > 0,
+    );
 
     // Witnesses come from another model and from running code, so a review by the build's own model adds little.
     const witnessReplacesReview = Boolean(witness?.replacesReview) && allowsExtraChecks();
@@ -2236,7 +2479,7 @@ export function createPiHookController({
       diffReads,
       extraFacts: {
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
-        ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || rothermelReason || lateSpecRecallReason || contradictoryEvidenceReason ? { reviews_disabled: true } : {}),
+        ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || hasPreReviewHold ? { reviews_disabled: true } : {}),
         ...(retiredTestChecks.length > 0 ? { retired_test_checks: retiredTestChecks } : {}),
         session_folder: sessionFolder(),
         ...shellFact(),
@@ -2294,6 +2537,56 @@ export function createPiHookController({
     }
     if (sameFailedReview || answer?.refused) {
       observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
+    }
+
+    if (
+      role === 'build' &&
+      reviewRound === 0 &&
+      !hasPreReviewHold &&
+      f0LifecycleSnapshot === null &&
+      finishKind !== 'review_verdict'
+    ) {
+      const f0Acct = adapter.getSessionAccounting(sessionId);
+      const f0Ic =
+        lastKnownMatrixRows.length >= 2
+          ? analyzeRequirementInteractions({
+              cwd: sessionCwd,
+              matrixRows: lastKnownMatrixRows,
+              editedPaths: [...allSessionEditedPaths],
+              changedFiles: git?.changed_files ?? [],
+              untrackedFiles: git?.untracked_files ?? [],
+            })
+          : null;
+      f0LifecycleSnapshot = {
+        revision: activeRevision ?? evidenceRevision(git) ?? null,
+        turn,
+        elapsedMs: elapsedMs(),
+        spendUsd: Number(((f0Acct?.spentUsd ?? 0) + (pendingUsage.spend_usd ?? 0)).toFixed(6)),
+        changedFilesCount: (git?.changed_files ?? []).length,
+        untrackedFilesCount: (git?.untracked_files ?? []).length,
+        passingCommandsCount: observedPassingCommands.size,
+        jointTestCount: f0Ic?.jointTestCount ?? 0,
+        multiStepLifecycleTestCount: f0Ic?.multiStepLifecycleTestCount ?? 0,
+      };
+    }
+
+    if (answer && !answer.refused && reviewRoundTelemetry.length > 0) {
+      const lastRoundEntry = reviewRoundTelemetry.at(-1);
+      if (lastRoundEntry && lastRoundEntry.postRepairRevision === undefined) {
+        const prSnapAfterRepair = probeRatchet.evaluate({
+          cwd: sessionCwd,
+          workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+        });
+        const reproStats = repairReproGate.getCurrentRoundStats();
+        lastRoundEntry.postRepairRevision = activeRevision ?? null;
+        lastRoundEntry.changedSinceReview = Boolean(answer.changedSinceReview);
+        lastRoundEntry.findingsFixedCount = answer.reportedFixes?.length ?? 0;
+        lastRoundEntry.findingsRejectedCount = answer.rejectedFindings?.length ?? 0;
+        lastRoundEntry.prodEditReproducedFirst = reproStats.firstProdEditWasReproduced;
+        lastRoundEntry.reproBlocksDelivered = reproStats.blocksDelivered;
+        lastRoundEntry.preReviewProbesMutatedCount = prSnapAfterRepair.mutatedProbes.length;
+      }
+      repairReproGate.endRepairRound();
     }
 
     const attemptEvent = recordAndValidateEvent({
@@ -2383,6 +2676,19 @@ export function createPiHookController({
       return { accepted: false, refused: true, hold: 'verify', reason: rothermelReason, decision, outcomes };
     }
 
+    if (verificationIntegrityReason) {
+      verificationIntegrity.markIntegrityFinishHoldDelivered();
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'verification_integrity',
+        reason: verificationIntegrityReason,
+        ruleIds: ['verification-integrity'],
+        decision,
+        outcomes,
+      };
+    }
+
     if (lateSpecRecallReason) {
       lateSpecRecall.markFinishHoldDelivered();
       return { accepted: false, refused: true, hold: 'spec_recall', reason: lateSpecRecallReason, decision, outcomes };
@@ -2396,6 +2702,33 @@ export function createPiHookController({
         hold: 'contradictory_evidence',
         reason: contradictoryEvidenceReason,
         ruleIds: ['contradictory-evidence-ledger'],
+        decision,
+        outcomes,
+      };
+    }
+
+    if (probeRatchetReason) {
+      probeRatchet.markFinishHoldDelivered();
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'probe_ratchet',
+        reason: probeRatchetReason,
+        ruleIds: ['pre-review-probe-ratchet'],
+        decision,
+        outcomes,
+      };
+    }
+
+    if (consolidatedPreReviewParts.length > 0) {
+      for (const part of consolidatedPreReviewParts) part.mark();
+      const deliveredParts = consolidatedPreReviewParts.slice(0, 2);
+      return {
+        accepted: false,
+        refused: true,
+        hold: deliveredParts[0].id,
+        reason: deliveredParts.map((p) => p.text).join('\n\n'),
+        ruleIds: deliveredParts.map((p) => p.id),
         decision,
         outcomes,
       };
@@ -2466,6 +2799,13 @@ export function createPiHookController({
         const { decision: verdictDecision } = await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
+          reviewRoundTelemetry.push({
+            round: reviewRound,
+            verdict: 'pass',
+            blockingCount: 0,
+            totalFindings: listFindings(rr).length,
+            preReviewRevision: activeRevision ?? null,
+          });
           const rejected = reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
             await takeWitnesses(event, ctx, decision, observations.git) ??
@@ -2491,6 +2831,27 @@ export function createPiHookController({
           heldAnswer = null;
           if (passedRevision === activeRevision) passedRevision = null;
           openReview = unanswered(rr, currentChange(observations.git));
+          const allFindings = listFindings(rr);
+          reviewRoundTelemetry.push({
+            round: reviewRound,
+            verdict: 'needs-fix',
+            blockingCount: allFindings.filter((f) => f.severity === 'blocking').length,
+            totalFindings: allFindings.length,
+            preReviewRevision: activeRevision ?? null,
+          });
+          if (guardOn('repair-repro-before-edit') && observedPassingCommands.size > 0) {
+            repairReproGate.beginRepairRound(reviewRound);
+          }
+          if (guardOn('pre-review-probe-ratchet')) {
+            probeRatchet.snapshotBeforeRepair({
+              cwd: sessionCwd,
+              workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+              editedPaths: [...allSessionEditedPaths],
+              changedFiles: observations.git?.changed_files ?? [],
+              untrackedFiles: observations.git?.untracked_files ?? [],
+              reviewRound,
+            });
+          }
         }
         // Return to builder for repair (needs-fix, failed, timeout, cancelled NEVER count as pass).
         if (rr.verdict === 'cancelled' && (cancellationRecorded || deliveryCtx.signal?.aborted)) {
@@ -3275,6 +3636,83 @@ export function createPiHookController({
         remainingGaps,
       });
     },
+    evaluateProbeRatchet({ reconciledProbes = [] } = {}) {
+      return probeRatchet.evaluate({
+        cwd: sessionCwd,
+        workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+        reconciledProbes,
+      });
+    },
+    evaluateSiblingSearch({ ruledOut = [] } = {}) {
+      const git = sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+      return siblingSearch.evaluate({
+        cwd: sessionCwd,
+        editedPaths: [...allSessionEditedPaths],
+        changedFiles: git?.changed_files ?? [],
+        ruledOut,
+      });
+    },
+    evaluateVerificationIntegrity() {
+      const git = sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+      return verificationIntegrity.evaluate({
+        cwd: sessionCwd,
+        editedPaths: [...allSessionEditedPaths],
+        changedFiles: git?.changed_files ?? [],
+      });
+    },
+    evaluateInteractionCoverage({ matrixRows = null } = {}) {
+      const git = sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+      return analyzeRequirementInteractions({
+        cwd: sessionCwd,
+        matrixRows: matrixRows ?? lastKnownMatrixRows,
+        editedPaths: [...allSessionEditedPaths],
+        changedFiles: git?.changed_files ?? [],
+        untrackedFiles: git?.untracked_files ?? [],
+      });
+    },
+    evaluateDiscoveredPathRadar({ ruledOutPaths = [] } = {}) {
+      const git = sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+      return discoveredPathRadar.evaluate({
+        cwd: sessionCwd,
+        editedPaths: [
+          ...allSessionEditedPaths,
+          ...(git?.changed_files ?? []),
+          ...(git?.untracked_files ?? []),
+        ],
+        ruledOutPaths,
+      });
+    },
+    getBuildLifecycleSummary() {
+      const git = sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+      const finalRev = currentChange(git) ?? evidenceRevision(git) ?? null;
+      const acct = adapter.getSessionAccounting(sessionId);
+      const totalSpendUsd = Number(((acct?.spentUsd ?? 0) + (pendingUsage.spend_usd ?? 0)).toFixed(6));
+      const f0Spend = f0LifecycleSnapshot?.spendUsd ?? totalSpendUsd;
+      const f0Turn = f0LifecycleSnapshot?.turn ?? turn;
+      return {
+        f0: f0LifecycleSnapshot,
+        reviewRounds: structuredClone(reviewRoundTelemetry),
+        finalRevision: finalRev,
+        f0PreservedUnchanged: Boolean(f0LifecycleSnapshot?.revision && f0LifecycleSnapshot.revision === finalRev),
+        totalReviewRounds: reviewRound,
+        totalRepairRounds: repairRound,
+        repairTurns: Math.max(0, turn - f0Turn),
+        repairSpendUsd: Number(Math.max(0, totalSpendUsd - f0Spend).toFixed(6)),
+        totalRejectedFindings: reviewRoundTelemetry.reduce((s, r) => s + (r.findingsRejectedCount ?? 0), 0),
+        totalMutatedPreReviewProbes: reviewRoundTelemetry.reduce((s, r) => s + (r.preReviewProbesMutatedCount ?? 0), 0),
+        totalReproGateBlocks: repairReproGate.getState().totalBlocks,
+      };
+    },
     getState() {
       return {
         sessionId,
@@ -3300,6 +3738,18 @@ export function createPiHookController({
         },
         lateSpecRecall: lateSpecRecall.getState(),
         contradictoryEvidence: contradictoryEvidence.getState(),
+        probeRatchet: probeRatchet.getState(),
+        siblingSearch: siblingSearch.getState(),
+        verificationIntegrity: verificationIntegrity.getState(),
+        interactionCoverage: interactionCoverage.getState(),
+        repairReproGate: repairReproGate.getState(),
+        discoveredPathRadar: discoveredPathRadar.getState(),
+        buildLifecycle: {
+          f0: f0LifecycleSnapshot,
+          reviewRounds: structuredClone(reviewRoundTelemetry),
+          totalReviewRounds: reviewRound,
+          totalRepairRounds: repairRound,
+        },
       };
     },
     getEmittedEvents() {

@@ -387,12 +387,182 @@ export function extractCertificationTestExcerpt(sourceText, rawName, maxLines = 
   };
 }
 
+const RE_CONCRETE_TEST_ASSERTION =
+  /\b(?:assert[\w.!]*|expect|expect_\w+|require\.\w+|should\b|deepStrictEqual|deepEqual|strictEqual|notEqual|notDeepEqual|throws|rejects|assertEqual|assertNotEqual|assertRaises|assertTrue|assertFalse|assertIn|pytest\.raises|t\.(?:Fatal|Fatalf|Error|Errorf|FailNow)|assert_eq!|assert_ne!|matches!|refute[\w_]*)\b/;
+
+export function countConcreteAssertions(sourceSnippet) {
+  if (typeof sourceSnippet !== 'string' || !sourceSnippet.trim()) return 0;
+  let count = 0;
+  for (const raw of sourceSnippet.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed || /^(?:\/\/|#|\/\*|\*|--)/.test(trimmed)) continue;
+    if (/^(?:import\b|from\b|export\b|use\b|package\b|(?:const|let|var)\s+[\w{}[\],\s]+\s*=\s*require\s*\()/.test(trimmed)) {
+      continue;
+    }
+    if (RE_CONCRETE_TEST_ASSERTION.test(trimmed)) count += 1;
+  }
+  return count;
+}
+
+/**
+ * Analyze per-test certification fan-out (`1 test -> K distinct certified scenarios`)
+ * so omnibus smoke tests claiming 6-8 distinct requirements/cases without distinct assertions
+ * can be challenged deterministically at certification time and highlighted for semantic review.
+ */
+const RE_ERROR_ASSERTION =
+  /\b(?:throws|rejects|raises|assertThrows|assertRaises|should_panic|expect_err|is_err|Error|err\b|denied|rollback|violation|4\d\d|5\d\d)\b/i;
+
+const RE_ERROR_CLAIM_TEXT =
+  /\b(?:throw|throws|reject|rejects|error|fail|fails|rollback|deny|denied|invalid|collision|exceeded|exhausted|violation|refuse|abort|expired|403|404|405|503)\b/i;
+
+export function analyzeCertificationFanOut(certification, cwd = null, { maxExcerptLines = 48, matrixRows = [] } = {}) {
+  const verified = Array.isArray(certification?.verified_requirements)
+    ? certification.verified_requirements
+    : [];
+  if (verified.length === 0) {
+    return { maxFanOut: 0, groups: [], highFanOut: [], underAsserted: [] };
+  }
+
+  const clauseById = new Map();
+  for (const row of Array.isArray(matrixRows) ? matrixRows : []) {
+    if (typeof row?.id === 'string' && typeof row?.clause === 'string') {
+      clauseById.set(row.id.trim(), row.clause.trim());
+    }
+  }
+
+  const fileCache = new Map();
+  const loadTestFile = (relPath) => {
+    if (!cwd || typeof relPath !== 'string' || !relPath.trim()) return null;
+    const key = relPath.trim();
+    if (fileCache.has(key)) return fileCache.get(key);
+    const resolved = resolveCheckoutFile(cwd, key);
+    const file = resolved ? { resolved, text: readBoundedFileText(resolved) } : null;
+    fileCache.set(key, file);
+    return file;
+  };
+
+  const byTest = new Map();
+  for (const entry of verified) {
+    const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
+    const clause = clauseById.get(reqId) ?? '';
+    const cases = Array.isArray(entry?.verified_cases) ? entry.verified_cases : [];
+    for (const vc of cases) {
+      const kind = vc?.evidence_kind ?? 'permanent_test';
+      if (kind !== 'permanent_test') continue;
+      const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
+      const testFile = typeof vc?.test_file === 'string' ? vc.test_file.trim() : '';
+      const testName = typeof vc?.test_name === 'string' ? vc.test_name.trim() : '';
+      if (!reqId || !label || !testFile || !testName) continue;
+      const loaded = loadTestFile(testFile);
+      const canonicalFile = loaded?.resolved ?? testFile;
+      const groupKey = `${canonicalFile}::${testName}`;
+      let grp = byTest.get(groupKey);
+      if (!grp) {
+        const hit = loaded?.text
+          ? extractCertificationTestExcerpt(loaded.text, testName, maxExcerptLines)
+          : null;
+        const rawBody = hit
+          ? hit.excerpt
+              .split('\n')
+              .map((l) => l.replace(/^\s*\d+:\s?/, ''))
+              .join('\n')
+          : '';
+        grp = {
+          testFile,
+          canonicalFile,
+          testName,
+          claims: [],
+          claimKeys: new Set(),
+          hit,
+          assertionCount: hit ? countConcreteAssertions(rawBody) : null,
+          hasErrorAssertion: hit ? RE_ERROR_ASSERTION.test(rawBody) : true,
+        };
+        byTest.set(groupKey, grp);
+      }
+      const claimKey = `${reqId}::${normalizeCaseLabel(label)}`;
+      if (!grp.claimKeys.has(claimKey)) {
+        grp.claimKeys.add(claimKey);
+        grp.claims.push({ reqId, clause, caseLabel: label });
+      }
+    }
+  }
+
+  const groups = [...byTest.values()]
+    .map(({ claimKeys: _ck, ...rest }) => {
+      const claimCount = rest.claims.length;
+      const distinctReqs = new Set(rest.claims.map((c) => c.reqId)).size;
+      const claimsErrorClause = rest.claims.some((c) => RE_ERROR_CLAIM_TEXT.test(`${c.clause} ${c.caseLabel}`));
+      const errorClauseWithoutAssertion = Boolean(rest.hit && claimsErrorClause && !rest.hasErrorAssertion);
+      const flags = [];
+      if (claimCount >= 3) flags.push(`high_fan_out(${claimCount}_claims)`);
+      if (typeof rest.assertionCount === 'number' && rest.assertionCount < distinctReqs) {
+        flags.push(`assertion_deficit(${rest.assertionCount}_asserts_for_${distinctReqs}_reqs)`);
+      }
+      if (errorClauseWithoutAssertion) flags.push('error_clause_without_error_assertion');
+      return {
+        ...rest,
+        claimCount,
+        distinctReqs,
+        claimsErrorClause,
+        errorClauseWithoutAssertion,
+        flags,
+      };
+    })
+    .sort((a, b) => b.claimCount - a.claimCount || a.testFile.localeCompare(b.testFile));
+
+  const highFanOut = groups.filter(
+    (g) => g.claimCount >= 3 || g.errorClauseWithoutAssertion || (g.distinctReqs >= 2 && typeof g.assertionCount === 'number' && g.assertionCount < g.distinctReqs),
+  );
+  const underAsserted = groups.filter(
+    (g) =>
+      g.claimCount >= 4 &&
+      typeof g.assertionCount === 'number' &&
+      g.assertionCount < Math.max(2, Math.ceil(g.claimCount / 2)),
+  );
+
+  return {
+    maxFanOut: groups[0]?.claimCount ?? 0,
+    groups,
+    highFanOut,
+    underAsserted,
+  };
+}
+
+function formatFanOutChallengeLines(fanOut, shownExcerpts) {
+  if (!fanOut || !Array.isArray(fanOut.highFanOut) || fanOut.highFanOut.length === 0) return [];
+  const out = [
+    'High-fan-out omnibus test challenge (line-to-claim proof check: 1) map each claimed requirement/case below to the exact numbered assertion line that would FAIL if that requirement were broken; 2) multi-requirement interaction tests that explicitly assert each claimed outcome are VALID and should pass; 3) flag as blocking ONLY claimed scenarios with no assertion proving the required outcome or error path):',
+  ];
+  let budget = 2600;
+  for (const g of fanOut.highFanOut.slice(0, 4)) {
+    const assertNote =
+      typeof g.assertionCount === 'number'
+        ? `, ${g.assertionCount} assertion line(s) detected`
+        : '';
+    const flagNote = g.flags?.length ? `, flags=${g.flags.join(',')}` : '';
+    const claimList = g.claims
+      .slice(0, 10)
+      .map((c, idx) => `${idx + 1}) [${c.reqId}] ${JSON.stringify(c.caseLabel)}`)
+      .join('; ');
+    let entry = `- ${g.testFile} :: ${g.testName} [certifies ${g.claimCount} distinct scenarios${assertNote}${flagNote}]: ${claimList}`;
+    const loc = g.hit && `${g.canonicalFile}:L${g.hit.startLine}`;
+    if (g.hit && (!shownExcerpts || !shownExcerpts.has(loc)) && budget - g.hit.excerpt.length > 0) {
+      if (shownExcerpts && loc) shownExcerpts.add(loc);
+      budget -= g.hit.excerpt.length;
+      entry += `\n    On-disk omnibus test excerpt (${g.testFile}:L${g.hit.startLine}..L${g.hit.endLine}):\n${g.hit.excerpt}`;
+    }
+    out.push(entry);
+    if (budget <= 0) break;
+  }
+  return out;
+}
+
 /**
  * Format recorded `certification` (`verified_requirements` + `verified_cases`) and optional
  * on-disk test excerpts for isolated review so hollow or single-case tests claiming broader
  * scenarios (e.g. single-prefix tests certifying nested multi-prefix accumulation) are exposed.
  */
-export function formatCertificationAuditBlock(certification, matrixRows = [], cwd = null) {
+export function formatCertificationAuditBlock(certification, matrixRows = [], cwd = null, { fanOutChallenge = true } = {}) {
   const verified = Array.isArray(certification?.verified_requirements)
     ? certification.verified_requirements
     : [];
@@ -418,6 +588,10 @@ export function formatCertificationAuditBlock(certification, matrixRows = [], cw
 
   const rows = [];
   const shownExcerpts = new Set();
+  const fanOutLines =
+    fanOutChallenge && cwd
+      ? formatFanOutChallengeLines(analyzeCertificationFanOut(certification, cwd, { matrixRows }), shownExcerpts)
+      : [];
   let charBudget = 5500;
   for (const entry of verified.slice(0, 10)) {
     const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
@@ -434,7 +608,7 @@ export function formatCertificationAuditBlock(certification, matrixRows = [], cw
       let block = `  * Certified case ${JSON.stringify(label)} -> ${testFile} :: ${testName}`;
       const file = loadTestFile(testFile);
       const hit = file?.text ? extractCertificationTestExcerpt(file.text, testName, 14) : null;
-      const location = hit && `${file.resolved}:L${hit.startLine}..L${hit.endLine}`;
+      const location = hit && `${file.resolved}:L${hit.startLine}`;
       if (hit && !shownExcerpts.has(location)) {
         block += `\n    On-disk test excerpt (${testFile}:L${hit.startLine}..L${hit.endLine}):\n${hit.excerpt}`;
       }
@@ -449,8 +623,9 @@ export function formatCertificationAuditBlock(certification, matrixRows = [], cw
     if (charBudget <= 0) break;
   }
 
-  if (rows.length === 0) return '';
+  if (rows.length === 0 && fanOutLines.length === 0) return '';
   return [
+    ...fanOutLines,
     'The builder submitted these requirement-to-test certification claims (unverified — inspect each cited test body and its production implementation to verify semantically that the test actually sets up the claimed scenario, such as nested/accumulated, compositional, or fault inputs rather than a single flat happy case, and asserts the required outcome value rather than merely executing without error; report any over-claimed test or unimplemented requirement case as blocking):',
     ...rows,
   ].join('\n');
@@ -1051,7 +1226,7 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
  * evidence (`permanent_test`, `workbench_probe`, `static_check`) and on-disk test excerpts
  * for isolated review.
  */
-export function formatObligationEvidenceAuditBlock(ledger, { certification = null, cwd = null } = {}) {
+export function formatObligationEvidenceAuditBlock(ledger, { certification = null, cwd = null, fanOutChallenge = true } = {}) {
   if (!ledger) return '';
   const hasObligations = ledger.initialObligations.length > 0;
   const hasCert = Array.isArray(certification?.verified_requirements) && certification.verified_requirements.length > 0;
@@ -1099,6 +1274,13 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
   let excerptBudget = 4200;
   if (hasCert && cwd) {
     const shownExcerpts = new Set();
+    if (fanOutChallenge) {
+      const fanOutLines = formatFanOutChallengeLines(
+        analyzeCertificationFanOut(certification, cwd, { matrixRows: ledger.initialMatrixRows }),
+        shownExcerpts,
+      );
+      if (fanOutLines.length > 0) evLines.push(...fanOutLines);
+    }
     for (const entry of certification.verified_requirements.slice(0, 8)) {
       const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
       const cases = Array.isArray(entry?.verified_cases) ? entry.verified_cases : [];
@@ -1113,7 +1295,7 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
           const resolved = resolveCheckoutFile(cwd, testFile);
           const src = resolved ? readBoundedFileText(resolved) : null;
           const hit = src ? extractCertificationTestExcerpt(src, testName, 14) : null;
-          const location = hit && `${resolved}:L${hit.startLine}..L${hit.endLine}`;
+          const location = hit && `${resolved}:L${hit.startLine}`;
           if (hit && !shownExcerpts.has(location) && excerptBudget - hit.excerpt.length > 0) {
             shownExcerpts.add(location);
             excerptBudget -= hit.excerpt.length;
@@ -1287,6 +1469,7 @@ export function checkProtocolArtifact(
     hasEditedFile = false,
     enforceImmutableObligations = true,
     enforceTypedEvidence = true,
+    enforceFanOutChallenge = false,
     modifiedHeadTestFiles = null,
   } = {},
 ) {
@@ -1559,6 +1742,15 @@ export function checkProtocolArtifact(
           : [];
         if (requiredEdges.length > 0 || Array.isArray(entry.verified_cases)) {
           validateCasesForEntry(entry, requiredEdges);
+        }
+      }
+
+      if (issues.length === 0 && cwd && enforceFanOutChallenge) {
+        const fanOut = analyzeCertificationFanOut(parsed.value, cwd);
+        for (const under of fanOut.underAsserted) {
+          issues.push(
+            `omnibus test ${under.testFile} :: ${under.testName} is cited to certify ${under.claimCount} distinct scenarios, but only ${under.assertionCount} concrete assertion line(s) were detected in its body; add explicit assertions or separate test cases establishing each claimed outcome`,
+          );
         }
       }
     }

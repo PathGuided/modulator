@@ -1,0 +1,46 @@
+{
+  "id": "ember-probe-ratchet-search-and-interactions",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Neuro-symbolic passing-probe ratchet, high-fan-out certification verification, sibling search tracking, and cross-requirement interaction synthesis",
+  "mechanism": "Snapshots passing builder repo tests and workbench probes before review so repair rounds arbitrate assertion flips against <spec> via rejected_findings rather than deferring blindly; challenges high-fan-out omnibus certification claims; tracks sibling production search hits through resolution; detects repetitive new-only test loops and surfaces unrun HEAD regressions; and holds diagonal single-requirement test suites once for cross-requirement and multi-step lifecycle interaction tests.",
+  "hypothesis": "Adding pre-review-probe-ratchet, certification-fanout-challenge, sibling-search-tracker, verification-integrity/repetitive-new-test-breadth, and requirement-interaction-gate preserves or improves Muse Ember 1.1 multi-file brownfield build pass rate and requirement-clause score over main-post-pr936 while preventing reviewer-deference probe overwrites and unexercised feature-pair regressions.",
+  "trigger": "Deterministic $0-LLM lifecycle trackers across search, edit, test execution, certification, pre-review finish, and post-review repair.",
+  "arms": {
+    "main-post-pr936": "Current main Modulator runtime (immutable obligations, reconstructed verification ledger, contradictory-evidence ledger, sibling-assumption sweep, independent follow-up review with withheld repair reports, up to 4 review passes).",
+    "probe-ratchet-search-and-interactions": "main-post-pr936 plus pre-review-probe-ratchet, certification-fanout-challenge, sibling-search-tracker, verification-integrity, repetitive-new-test-breadth, and requirement-interaction-gate."
+  },
+  "primary": [
+    "main-post-pr936",
+    "probe-ratchet-search-and-interactions"
+  ],
+  "tasks": [
+    "prsi-01-mount-chain-policy-explain",
+    "prsi-02-layered-bundle-cli-entrypoints",
+    "prsi-03-local-alias-diamond-generator",
+    "prsi-04-uow-nested-flush-rollback",
+    "prsi-05-sql-cte-alias-budget-savepoint",
+    "prsi-06-parser-arena-refactor-exports",
+    "prsi-07-unwrapped-prefix-symmetric-codec",
+    "prsi-08-scheduler-parked-vs-backoff-queue",
+    "prsi-09-deferred-constraint-ddl-rollback",
+    "prsi-10-stream-subrequest-budget-cascades"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 20261291,
+  "budgetUsd": 2.50,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Meta-pinned OpenRouter meta/muse-ember-1.1 (provider.only=['meta'], allow_fallbacks=false), reasoning.effort=high, neutral prsi-ws-* workspace paths, out-of-checkout eval/spec.md and workbenchDir, up to 4 isolated review rounds.",
+  "source": "10 13-file brownfield repositories (50 independent REQ-* oracle clauses, 2 HEAD regression suites per repo including 2-hop issues/ regressions, 30 offline mutants rejected in check.mjs) grounded in run-2026-12-29-3 failure traces.",
+  "outcome": "Per episode: P iff candidate suite passes, all HEAD-restored regression tests pass, and all 5 REQ-* oracle clauses pass; F otherwise; I on transport/protocol error. Also records F0->final clause scores, probe-ratchet events, sibling-search resolutions, HEAD regression runs, and interaction tests.",
+  "decision": "Advance if probe-ratchet-search-and-interactions meets plan.criteria against main-post-pr936; hold on non-negative net gains / clause lift with zero baseline regressions; retire on net regression.",
+  "limits": "10 13-file brownfield ESM repositories (20 paired live multi-turn build+review episodes on Muse Ember 1.1)."
+}
