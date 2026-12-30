@@ -1759,6 +1759,7 @@ export function createPiHookController({
         command: checked.command ?? rawCommand ?? '',
         exitCode: checked.exitCode ?? exitCode ?? (isError ? 1 : 0),
         isError,
+        testPassed: observations.test_runs?.findLast(run => run.command === shellCommand)?.passed,
         outputText: rawText,
       });
       if (!withholdPass && guardOn('discovered-path-radar')) {
