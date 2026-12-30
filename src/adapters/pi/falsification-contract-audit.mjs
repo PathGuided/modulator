@@ -15,8 +15,9 @@
 // 3. Consumer-Visible Generated Artifact Readback (`Conan` generated filenames & target names):
 //    Generator tasks verified only on in-memory model dicts without asserting emitted filenames/contents.
 //
-// QuickJS / embedded-bundle safe: uses only `existsSync`, `lstatSync`, `readFileSync`, `node:path`.
+// QuickJS / embedded-bundle safe: uses only `existsSync`, `lstatSync`, `readFileSync`, `execFileSync`, `node:path`.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import { inlineRustTests } from '../lang-decls.mjs';
@@ -74,6 +75,7 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
   const combined = `${specText ?? ''}\n${matrixText}`;
 
   const publicSymbols = new Set();
+  const requestedExports = new Set();
   // 1. Backticked PascalCase types / errors / structs / enums / classes (`TextEditError`, `RequestExplanation`)
   for (const m of combined.matchAll(/`(?:[A-Za-z0-9_]+(?:::\s*|\.))?([A-Z][A-Za-z0-9]{3,48})`/g)) {
     const sym = m[1];
@@ -86,6 +88,7 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
     const sym = m[1];
     if (!BUILTIN_OR_GENERIC_SYMBOLS.has(sym) && !/^(?:from|crate|root|module|package|types|errors)$/i.test(sym)) {
       publicSymbols.add(sym);
+      requestedExports.add(sym);
     }
   }
 
@@ -96,6 +99,7 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
 
   return {
     publicSymbols: [...publicSymbols].slice(0, 24),
+    requestedExports: [...requestedExports],
     needsMixedPolarityGate,
     needsMixedPolarityConcurrency,
     needsGeneratedConsumerReadback,
@@ -250,7 +254,17 @@ function checkPythonInitExport(cwd, relSourcePath, symbol) {
   return { exportedAtRoot: false, rootFile: initRel };
 }
 
-function extractNewlyDefinedSymbolsInSource(relPath, sourceText, targetPublicSymbols) {
+function readBaseSource(cwd, baseRef, relPath) {
+  try {
+    return execFileSync('git', ['show', '--no-textconv', `${baseRef || 'HEAD'}:./${relPath}`], {
+      cwd, encoding: 'utf8', timeout: 1200, maxBuffer: 2 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+    });
+  } catch {
+    return ''; // A new file, or no Git history.
+  }
+}
+
+function extractDefinedSymbolsInSource(relPath, sourceText, targetPublicSymbols) {
   if (!sourceText || targetPublicSymbols.length === 0) return [];
   const ext = extname(relPath).toLowerCase();
   const found = [];
@@ -285,6 +299,7 @@ export function analyzeFalsificationAndPublicContracts({
   editedPaths = [],
   changedFiles = [],
   untrackedFiles = [],
+  baseRef = 'HEAD',
 } = {}) {
   const obligations = extractSpecFalsificationObligations({ specText, matrixRows });
   const empty = {
@@ -346,7 +361,8 @@ export function analyzeFalsificationAndPublicContracts({
 
   for (const ps of prodSources) {
     const ext = extname(ps.file).toLowerCase();
-    const defs = extractNewlyDefinedSymbolsInSource(ps.file, ps.text, obligations.publicSymbols);
+    const defs = extractDefinedSymbolsInSource(ps.file, ps.text, obligations.publicSymbols);
+    let baseSymbols = null;
     for (const { symbol: sym, typeOnly } of defs) {
       if (seenSymbols.has(`${ps.file}::${sym}`)) continue;
       seenSymbols.add(`${ps.file}::${sym}`);
@@ -355,6 +371,13 @@ export function analyzeFalsificationAndPublicContracts({
       if (ext === '.rs') rootCheck = checkRustCrateRootExport(cwd, ps.file, sym);
       else if (/\.[cm]?[jt]sx?$/.test(ext)) rootCheck = checkJsTsBarrelExport(cwd, ps.file, sym, typeOnly);
       else if (ext === '.py') rootCheck = checkPythonInitExport(cwd, ps.file, sym);
+
+      // A symbol that was already internal stays internal unless the specification asks to export it.
+      if (!rootCheck.exportedAtRoot && !obligations.requestedExports.includes(sym)) {
+        baseSymbols ??= new Set(extractDefinedSymbolsInSource(
+          ps.file, readBaseSource(cwd, baseRef, ps.file), obligations.publicSymbols).map(({ symbol }) => symbol));
+        if (baseSymbols.has(sym)) continue;
+      }
 
       if (!rootCheck.exportedAtRoot && rootCheck.rootFile) {
         unexportedPublicSymbols.push({

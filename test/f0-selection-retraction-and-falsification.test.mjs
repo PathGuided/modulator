@@ -487,6 +487,20 @@ test('the public symbol audit follows a package root export before a conventiona
   assert.deepEqual(audit(), []);
 });
 
+test('the public symbol audit skips a helper that was internal before the change unless the spec asks to export it', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'index.js': 'export { Parser } from "./lib/parser.js";',
+    'lib/parser.js': 'export class PairHelper {}\nexport class Parser {}',
+  });
+  write('lib/parser.js', 'export class PairHelper {}\nexport class Parser { plan() {} }\nexport class PlanError {}');
+  execFileSync('git', ['commit', '-qam', 'edit during the build'], { cwd });
+  const audit = specText => analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: ['lib/parser.js'], baseRef: 'HEAD~1', specText,
+  }).unexportedPublicSymbols.map(({ symbol }) => symbol);
+  assert.deepEqual(audit('Add `Parser.plan` using `PairHelper`. It throws `PlanError`.'), ['PlanError']);
+  assert.deepEqual(audit('Publicly export `PairHelper`.'), ['PairHelper']);
+});
+
 test('Django T79 -> T84 replay: computeCertificationRetractionAudit surfaces retracted concurrent ASGI isolation claims and unenumerated spec signals at zero builder turns', (t) => {
   const { cwd } = makeGitRepo(t, {
     'tests/policies_tests.py': [
