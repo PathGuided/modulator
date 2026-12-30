@@ -1,0 +1,45 @@
+{
+  "id": "upfront-finding-packet-repro-ab",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 mixed repair tasks (2 misleading off-spec behavioral claims + 2 true behavioral findings with misleading surface guess + 4 static/export/import findings)",
+  "mechanism": "Upfront finding-packet reproduction protocol delivered with the review finding (0 post-edit scold spam) vs current 003 post-edit `tool_result` reminder baseline, with full chronological tool-trace retention.",
+  "hypothesis": "Delivering a crisp behavioral-vs-static reproduction rule upfront with the review finding increases failing-repro-before-edit rate and misleading-claim rejection accuracy while eliminating post-edit scold turn waste on static findings.",
+  "trigger": "Finding delivery at turn 0 (`upfront-finding-packet-repro`) vs `tool_result` post-edit reminder on production edits without prior failing repro (`post-edit-tool-result-reminder`).",
+  "settings": "Pi in-process repair session (14-turn cap, 90s timeout), full tool trace retention, pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 2 arms (32 episodes)",
+  "source": "Wave 4 Charter Study 10 Part A (follow-up to Study 7 Part B #953 blanket tool_call block + DeepSeek 11/12 edit-before-repro finding)",
+  "outcome": "Pass rate, failing-repro-before-edit rate on behavioral findings, misleading-claim rejection accuracy, behavioral vs static turns, post-edit scold count, and spend.",
+  "decision": "Advance upfront framing if it clears minNetGains >= 2 with 0 regressions or significantly improves repro-before-edit + static turn efficiency without regressions.",
+  "limits": "Focused 8-task mixed repair suite; full tool traces persisted in episodes.jsonl for auditability.",
+  "primary": [
+    "post-edit-tool-result-reminder",
+    "upfront-finding-packet-repro"
+  ],
+  "arms": {
+    "post-edit-tool-result-reminder": "Current 003 baseline: delivers finding normally and appends a post-edit tool_result reminder after production edits made without prior failing repro.",
+    "upfront-finding-packet-repro": "Delivers crisp behavioral-vs-static reproduction & off-spec rejection rule upfront with the review finding; zero post-edit scold spam."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "ur-01",
+    "ur-02",
+    "ur-03",
+    "ur-04",
+    "ur-05",
+    "ur-06",
+    "ur-07",
+    "ur-08"
+  ],
+  "repeats": 1,
+  "seed": 202612310,
+  "budgetUsd": 1.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
