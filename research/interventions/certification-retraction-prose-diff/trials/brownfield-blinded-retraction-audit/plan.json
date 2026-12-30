@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-retraction-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "12-requirement isolated code reviews across 6 retracted/unenumerated defect scenarios and 2 complete baseline implementations",
+  "mechanism": "Persist rejected certification drafts, diff retracted claims and unenumerated high-signal spec prose against acceptedCert, and priority-rank them inside formatObligationEvidenceAuditBlock's 8-slot reviewer budget (strictly 0 builder turns).",
+  "hypothesis": "Surfacing retracted draft claims and unenumerated high-signal spec clauses at priority 1-2 inside the reviewer's 8-slot obligation audit block increases defect detection without raising false alarms on benign duplicate cleanups.",
+  "trigger": "Isolated reviewer packet generation when acceptedCert exists or rejectedDrafts were recorded (0 builder holds).",
+  "settings": "Isolated Pi read-only reviewer subsession (tools: read/grep/find, 2-tool-call spot-check budget, 6-turn hard cap, maxItems=8 audit slots across both arms), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash",
+  "source": "Microbenchmark 002 (Django T79/81 ASGI isolation retraction & OXC TextEditError public API re-export omission) and src/junior-protocol.mjs:1101 FIFO .slice(0, 8) cap",
+  "outcome": "Exact verdict match (REQUEST_CHANGES naming the missing R10-R12 ID on defect scenarios; APPROVE on complete baseline scenarios); invalid JSON or transport errors marked I",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.0",
+  "limits": "Single-turn isolated reviewer harness with synthetic 12-requirement snapshots; real multi-file diffs may have higher noise and require verification on full review loops.",
+  "primary": [
+    "stock-obligation-audit",
+    "retraction-prose-audit"
+  ],
+  "arms": {
+    "stock-obligation-audit": "Linear FIFO .slice(0, 8) excerpt of acceptedCert.cases (mirroring src/junior-protocol.mjs:1101).",
+    "retraction-prose-audit": "Priority-ranked 8-slot audit surfacing RETRACTED_FROM_DRAFT claims and UNENUMERATED_SPEC_SIGNAL clauses (0 builder turns)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "crpd-01",
+    "crpd-02",
+    "crpd-03",
+    "crpd-04",
+    "crpd-05",
+    "crpd-06",
+    "crpd-07",
+    "crpd-08"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 0.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.0
+  }
+}
