@@ -412,6 +412,39 @@ test('immutable obligation ledger blocks silent deletion and N-to-1 obligation c
   assert.equal(evolved.reconciliations.length, 2);
 });
 
+// node --test --test-name-pattern='inline Rust tests' test/immutable-obligations-and-evidence.test.mjs
+test('the ledger checks inline Rust tests without crediting adjacent production code', t => {
+  const cwd = makeTempDir();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'));
+  writeFileSync(join(cwd, 'src/lib.rs'), `
+    fn sum(a: u8, b: u8) -> u8 { a.saturating_add(b) }
+    // #[test] fn overflow_protection() {}
+    const EXAMPLE: &str = r#"#[test] fn overflow_protection() {}"#;
+    #[cfg(test)]
+    mod checks {
+        use super::*;
+        #[test]
+        fn zero_identity() {
+            if sum(0, 0) == 0 { assert_eq!("}", "}"); }
+            assert_eq!(sum(0, 3), 3, "left neutral operand");
+        }
+        #[tokio::test]
+        async fn swapped_arguments() { assert_eq!(sum(1, 2), sum(2, 1)); }
+    }
+    fn overflow_protection() {}
+  `);
+  const ledger = reconstructVerificationLedger({
+    cwd, editedPaths: ['src/lib.rs'], passingCommandsSinceLastEdit: ['cargo test'],
+    initialMatrixRows: [{
+      id: 'arithmetic', edge_or_fault_cases: ['zero identity', 'neutral operand', 'swapped arguments', 'overflow protection'],
+    }],
+  });
+  assert.deepEqual(ledger.uncoveredObligations.map(entry => entry.caseLabel), ['overflow protection']);
+  assert.deepEqual(ledger.editedTestFiles[0].declaredTests, ['zero_identity', 'swapped_arguments']);
+  assert.doesNotMatch(formatObligationEvidenceAuditBlock(ledger), /saturating_add|const EXAMPLE/);
+});
+
 test('reconstructVerificationLedger reconstructs categorized evidence and holds finish when only workbench or static checks ran', (t) => {
   const cwd = makeTempDir();
   const workbenchDir = makeTempDir();
