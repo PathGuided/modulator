@@ -126,6 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The headless harness now records zero injected bytes when it withholds the builder's report from an independent repair review.
 - Pi now excludes withheld build reports from injected byte counts for independent repair reviews. Custom instructions still count when the reviewer receives them.
 - Pi now identifies the first accepted requirements matrix in isolated reviews and coverage warnings without assuming it preceded code edits.
+- Pi checks public interfaces and type aliases against the package's type declarations. It no longer flags them as missing from the JavaScript entry point when the declarations export them.
 - Pi no longer reports that unit tests passed after `mix compile` alone.
 - Certification no longer accepts `node --check` or `node -c` as proof that a named test ran.
 - The headless harness now reports rejected findings and their evidence when the builder fixes other findings and the follow-up review passes.
