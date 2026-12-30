@@ -538,7 +538,7 @@ export function parseModelId(rawModelId) {
 
   return {
     raw,
-    canonical: lastSegment,
+    canonical: lastSegment.replace(/^hy4p1(?=-flash)/, 'hy4.1'),
     segments,
     router,
     provider,
