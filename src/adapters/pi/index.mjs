@@ -88,8 +88,16 @@ export {
 export {
   createProbeRatchet,
   extractProbeAssertionLines,
+  extractProbeSetupLines,
   formatProbeRatchetAuditBlock,
 } from './probe-ratchet.mjs';
+
+export {
+  createWorkbenchSoftFailureTracker,
+  extractProbeSoftFailureLines,
+  formatWorkbenchSoftFailureAuditBlock,
+  identifyScratchProbeCommand,
+} from './workbench-soft-failure.mjs';
 
 export {
   createSiblingSearchTracker,

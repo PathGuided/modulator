@@ -278,14 +278,77 @@ function pytestPath(arg, prefix) {
   return rel === '..' || rel.startsWith('../') ? null : rel;
 }
 
+function resolveUnittestTarget(arg, prefix, cwd) {
+  if (!cwd || !arg || arg.startsWith('-')) return null;
+  // Ignore ClassName or test_method suffixes when dotted target names a module/file; if a method/class
+  // suffix narrows a module (e.g. tests.test_alpha.TestAlpha), we cannot credit the whole file.
+  const clean = arg.replace(/\/+$/, '');
+  if (/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(clean)) {
+    const parts = clean.split('.');
+    if (parts.length >= 2 && parts.at(-1) === '__main__') {
+      const pkgRel = parts.slice(0, -1).join('/');
+      const mainRes = resolveInsideCheckout(cwd, posix.join(prefix, `${pkgRel}/__main__.py`));
+      if (mainRes.ok && lstatSync(mainRes.absPath, { throwIfNoEntry: false })?.isFile()) {
+        const directory = pytestPath(pkgRel, prefix);
+        return directory ? { directory, ignored: [] } : null;
+      }
+    }
+    const relCandidate = parts.join('/');
+    const pyRes = resolveInsideCheckout(cwd, posix.join(prefix, `${relCandidate}.py`));
+    if (pyRes.ok && lstatSync(pyRes.absPath, { throwIfNoEntry: false })?.isFile()) {
+      return pytestPath(`${relCandidate}.py`, prefix);
+    }
+    const dirRes = resolveInsideCheckout(cwd, posix.join(prefix, relCandidate));
+    if (dirRes.ok && lstatSync(dirRes.absPath, { throwIfNoEntry: false })?.isDirectory()) {
+      const directory = pytestPath(relCandidate, prefix);
+      return directory ? { directory, ignored: [] } : null;
+    }
+    return null;
+  }
+  const dirCandidate = pytestPath(clean, prefix);
+  if (dirCandidate) {
+    const dirRes = resolveInsideCheckout(cwd, dirCandidate);
+    if (dirRes.ok && lstatSync(dirRes.absPath, { throwIfNoEntry: false })?.isDirectory()) {
+      return { directory: dirCandidate, ignored: [] };
+    }
+  }
+  return null;
+}
+
 // Keep each directory paired with its own exclusions. A later unfiltered
 // invocation can cover a test that an earlier invocation skipped.
-function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix) {
+function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, cwd = null) {
   if (prefix === null) return true;
   const pytest = tool === 'pytest';
   // Discovery takes a start directory and a pattern, never explicit test files.
   if (!pytest && args[0] === 'discover') {
-    return Boolean(prefix) || project.length > 0 || args.slice(1).some(arg => !UNITTEST_RUN_OPTION.test(arg));
+    const isScoped = Boolean(prefix) || project.length > 0 || args.slice(1).some(arg => !UNITTEST_RUN_OPTION.test(arg));
+    if (cwd && project.length === 0) {
+      let startDir = null;
+      let narrowed = false;
+      for (let i = 1; i < args.length; i++) {
+        const a = args[i];
+        if (UNITTEST_RUN_OPTION.test(a)) continue;
+        if ((a === '-s' || a === '--start-directory') && args[i + 1]) {
+          startDir = args[++i];
+        } else if (a.startsWith('--start-directory=')) {
+          startDir = a.slice('--start-directory='.length);
+        } else if ((a === '-t' || a === '--top-level-directory') && args[i + 1]) {
+          i++;
+        } else if (a.startsWith('--top-level-directory=')) {
+          continue;
+        } else if (!a.startsWith('-') && startDir === null) {
+          startDir = a;
+        } else {
+          narrowed = true;
+        }
+      }
+      if (!narrowed && startDir) {
+        const resolved = resolveUnittestTarget(startDir, prefix, cwd);
+        if (resolved) testPaths.add(resolved);
+      }
+    }
+    return isScoped;
   }
   for (let i = 0; i < project.length; i += 2) {
     if (project[i] === '--project' && launcher === 'uv') continue;
@@ -320,9 +383,10 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix) {
       if (arg.startsWith('-')) continue;
     } else {
       if (UNITTEST_RUN_OPTION.test(arg)) continue;
-      if (arg === '-k') {
+      if (arg === '-k' || arg.startsWith('-k')) {
+        filtered = true;
         scoped = true;
-        i++;
+        if (arg === '-k') i++;
         continue;
       }
     }
@@ -332,6 +396,9 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix) {
     else if (pytest) {
       const directory = pytestPath(arg, prefix);
       if (directory) targets.push({ directory, ignored });
+    } else if (cwd) {
+      const resolved = resolveUnittestTarget(arg, prefix, cwd);
+      if (resolved) targets.push(resolved);
     }
   }
   // A marker, keyword or other selection can skip every test in a target.
@@ -376,7 +443,7 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
     const node = tool === 'node';
     const vitest = tool === 'vitest';
     if (tool === 'pytest' || tool === 'unittest') {
-      if (!pythonTestScope(run, testPaths, pythonDir)) fullSuites.add(tool);
+      if (!pythonTestScope(run, testPaths, pythonDir, cwd)) fullSuites.add(tool);
       continue;
     }
     let scoped = false;

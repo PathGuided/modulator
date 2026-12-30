@@ -1436,6 +1436,34 @@ function findFileCheck({ accepts, directory, projectFiles, projects, projectOwne
 const RE_TOOL_MISSING = /^(?:\S*python[\d.]*(?:\.exe)?: No module named \S+|error: no such command: .+|error: Failed to spawn: .+|Command not found: .+)$/m;
 const RE_NO_TESTS = /^(?:=+ )?no tests ran in /m; // pytest, with exit code 5
 
+function isMissingThirdPartyPytestCollection(outputText, exitCode, cwd, folder = '.') {
+  if (exitCode !== 2 || typeof outputText !== 'string' || !outputText) return false;
+  if (/^FAILED\s|\b[1-9]\d*\s+failed\b/m.test(outputText)) return false;
+  if (/\b(?:SyntaxError|IndentationError|TabError|NameError|TypeError|AttributeError)\s*:|\bcannot import name\b/m.test(outputText)) {
+    return false;
+  }
+  const missingMods = [...outputText.matchAll(/\bModuleNotFoundError:\s+No module named ['"]([^'"]+)['"]/g)]
+    .map((m) => m[1]?.trim())
+    .filter(Boolean);
+  if (missingMods.length === 0) return false;
+  const root = cwd ? canonicalPath(checkoutRoot(cwd)) : null;
+  if (!root) return false;
+  const bases = [root, join(root, 'src')];
+  if (folder && folder !== '.') {
+    bases.push(join(root, folder), join(root, folder, 'src'));
+  }
+  for (const mod of missingMods) {
+    const top = mod.replace(/^\.+/, '').split('.')[0];
+    if (!top) return false;
+    for (const base of bases) {
+      if (existsSync(join(base, top)) || existsSync(join(base, `${top}.py`))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 const RUNS_ANOTHER = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'uv', 'poetry', 'pdm', 'pipenv', 'python', 'python3', 'make', 'run', 'exec']);
 const RE_BUILD_OR_LINT = /^(?:(?:build|lint|typecheck|type-check|format)(?:$|[:_-])|(?:tsc|vue-tsc|eslint|biome|prettier|mypy|pyright|ruff|flake8|pylint|black)$)/;
 const CARGO_BUILDS = new Set(['build', 'b', 'check', 'c', 'clippy', 'doc', 'fmt']);
@@ -1485,8 +1513,11 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   if (found.some(({ selection }) => selection)) {
-    // A missing launcher or empty selection cannot excuse the project's check.
+    // A missing launcher, uninstalled third-party optional collection dependency, or empty selection cannot excuse the project's check.
     if (RE_TOOL_MISSING.test(outputText)) return {};
+    if (check.tool === 'pytest' && isMissingThirdPartyPytestCollection(outputText, exitCode, cwd, found[0]?.folder)) {
+      return {};
+    }
     // Quiet pytest can omit totals. Exit 1 means failed tests, unlike a usage error or empty selection.
     if ((masked || exitCode !== 1) && !/^FAILED\s|\b[1-9]\d* (?:failed|errors?)\b/m.test(outputText)) return {};
   }

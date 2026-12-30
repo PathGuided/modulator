@@ -202,6 +202,7 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
     scratchDir,
     workbenchDir,
     stateDir,
+    model: 'deepseek/deepseek-flash',
     reviewRunner: async () => {
       reviewCount += 1;
       if (reviewCount === 1) {
@@ -223,7 +224,7 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   });
   controllerRef = controller;
   await controller.onSessionStart(
-    { session_id: 'prsi-session', role: 'build', mode: 'active', model: 'meta/muse-ember-1.1', allowReviewCalls: true },
+    { session_id: 'prsi-session', role: 'build', mode: 'active', model: 'deepseek/deepseek-flash', allowReviewCalls: true },
     { cwd },
   );
 
@@ -277,11 +278,11 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   write('tests/explain.test.mjs', `${origRepoTest}\nassert.equal(explainMount('sub'), '/sub/inner');\n`);
   assert.equal(controller.evaluateProbeRatchet().unreconciledProbes.length, 0);
 
-  // Standalone shell rewrite on marathoners still needs the reproduction reminder (sprinter Ember excludes mid-repair repro nagging).
+  // Standalone shell rewrite on marathoners triggers the reproduction reminder.
   const shellEdit = { toolName: 'bash', toolCallId: 'sed', input: { command: "sed -i 's/inner/nested/' src/mux.mjs" } };
   await controller.onToolCall(shellEdit);
   const note = await controller.onToolResult({ ...shellEdit, exitCode: 0, content: [] });
-  assert.equal(Boolean(note?.content.some(c => c.text.includes('[repair-repro-before-edit]'))), false);
+  assert.ok(note?.content.some(c => c.text.includes('[repair-repro-before-edit]')));
 
   // Now simulate Ember deferring to Review-1 and rewriting BOTH passing pre-review assertions (`"/legacy/*"` -> `"/legacy/x"`)!
   const e2 = { toolName: 'edit', toolCallId: 'c4', input: { path: 'src/mux.mjs', oldText: '"/legacy/*"', newText: '"/legacy/x"' } };
@@ -317,7 +318,7 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   const fin2 = await controller.onFinishAttempt({ finish_kind: 'completion_tool', fixed_findings: [1] }, { cwd });
   assert.equal(fin2.refused, true);
   assert.equal(fin2.hold, 'probe_ratchet');
-  assert.equal(controller.getState().repairReproGate.active, false);
+  assert.equal(controller.getState().repairReproGate.active, true);
   assert.equal(controller.getBuildLifecycleSummary().reviewRounds[0].postRepairRevision, undefined);
   assert.equal(reviewCount, 1);
   const [restore, keep] = fin2.reason.split('\n2. ');
@@ -336,6 +337,94 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   assert.match(review2Audit, /tests\/explain\.test\.mjs.*\/legacy\/\*/);
   assert.match(review2Audit, /workbench\/probe\.mjs: 1 pre-repair probe assertion/);
   assert.doesNotMatch(review2Audit, /PRIVATE_WB_SECRET/);
+});
+
+test('probe-drift-review-audit on sprinters reports probe setup/input drift (OXC SourceType pattern) to Review-2 without holding builder finish', async (t) => {
+  const { cwd, scratchDir, workbenchDir, stateDir, write } = makeGitProject(t, {
+    'src/parser.rs': 'pub fn parse_mode(mode: &str) -> bool { mode == "unambiguous" }\n',
+  });
+  let reviewCount = 0;
+  let review2Audit = '';
+  let controllerRef = null;
+  const { controller } = makeBuildController({
+    cwd,
+    scratchDir,
+    workbenchDir,
+    stateDir,
+    model: 'meta/muse-ember-1.1',
+    reviewRunner: async () => {
+      reviewCount += 1;
+      if (reviewCount === 1) {
+        return {
+          verdict: 'needs-fix',
+          findings: [{ severity: 'blocking', path: 'src/parser.rs', line: 1, summary: 'Handle default mode' }],
+        };
+      }
+      review2Audit = formatProbeRatchetAuditBlock(controllerRef.evaluateProbeRatchet(), {
+        includeSetupChanges: true,
+      });
+      return { verdict: 'pass', findings: [] };
+    },
+  });
+  controllerRef = controller;
+  await controller.onSessionStart(
+    { session_id: 'prsi-sprinter', role: 'build', mode: 'active', model: 'meta/muse-ember-1.1', allowReviewCalls: true },
+    { cwd },
+  );
+
+  const testRel = 'tests/mode_test.rs';
+  const origTest = [
+    '#[test]',
+    'fn checks_mode() {',
+    '    let source_type = SourceType::default();',
+    '    assert_eq!(parse_with(source_type), true);',
+    '}',
+    '',
+  ].join('\n');
+  const w1 = { toolName: 'write', toolCallId: 'w1', input: { path: testRel, content: origTest } };
+  await controller.onToolCall(w1);
+  write(testRel, origTest);
+  await controller.onToolResult({ ...w1, isError: false, content: [{ type: 'text', text: 'ok' }] });
+
+  const wbPath = join(workbenchDir, 'probe_mode.py');
+  writeFileSync(
+    wbPath,
+    'SECRET_KEY = "WB_PRIVATE_KEY"\nmode_arg = "SourceType::default()"\nassert check(mode_arg) is True\n',
+    'utf8',
+  );
+
+  const b1 = { toolName: 'bash', toolCallId: 'b1', input: { command: 'cargo test' } };
+  await controller.onToolCall(b1);
+  await controller.onToolResult({ ...b1, isError: false, exitCode: 0, content: [{ type: 'text', text: 'test result: ok. 1 passed; 0 failed' }] });
+
+  const f1 = await controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+  assert.equal(f1.refused, true);
+  assert.equal(reviewCount, 1);
+
+  // Builder keeps the assertion identical (`assert_eq!(parse_with(source_type), true);`) while mutating setup input!
+  const updatedTest = origTest.replace('SourceType::default()', 'SourceType::unambiguous()');
+  const e1 = { toolName: 'edit', toolCallId: 'e1', input: { path: testRel, oldText: 'SourceType::default()', newText: 'SourceType::unambiguous()' } };
+  await controller.onToolCall(e1);
+  write(testRel, updatedTest);
+  await controller.onToolResult({ ...e1, isError: false, content: [{ type: 'text', text: 'ok' }] });
+
+  writeFileSync(
+    wbPath,
+    'SECRET_KEY = "WB_PRIVATE_KEY"\nmode_arg = "SourceType::unambiguous()"\nassert check(mode_arg) is True\n',
+    'utf8',
+  );
+
+  const b2 = { toolName: 'bash', toolCallId: 'b2', input: { command: 'cargo test' } };
+  await controller.onToolCall(b2);
+  await controller.onToolResult({ ...b2, isError: false, exitCode: 0, content: [{ type: 'text', text: 'test result: ok. 1 passed; 0 failed' }] });
+
+  // Sprinter is NOT held on probe_ratchet; Review-2 runs immediately and sees setup/input drift!
+  const f2 = await controller.onFinishAttempt({ finish_kind: 'completion_tool', fixed_findings: [1] }, { cwd });
+  assert.equal(f2.accepted, true);
+  assert.equal(reviewCount, 2);
+  assert.match(review2Audit, /SourceType::default\(\).*SourceType::unambiguous\(\)/);
+  assert.match(review2Audit, /workbench\/probe_mode\.py: 1 pre-repair probe input\/setup line/);
+  assert.doesNotMatch(review2Audit, /WB_PRIVATE_KEY/);
 });
 
 test('sibling-search-tracker flags unread sibling search hits when one matched production file is edited (OPA pattern)', () => {

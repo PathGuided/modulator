@@ -30,6 +30,9 @@ const RE_PROBE_ASSERTION_LINE =
 const RE_COMMENT_OR_TRIVIAL =
   /^(?:\/\/|#|\/\*|\*|\*\/|--|<!--|;|\s*$|[{}()[\],;]+$)/;
 
+const RE_IMPORT_OR_DECL_HEADER =
+  /^\s*(?:import\b|from\s+\S+\s+import\b|export\b|use\s+\S|package\s+\w|mod\s+\w|#\[|(?:async\s+)?function\b|def\s+\w+|fn\s+\w+|func\s+\w+|(?:it|test|describe)\s*\()/;
+
 function stripControlChars(text) {
   return String(text ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
 }
@@ -54,6 +57,20 @@ export function extractProbeAssertionLines(sourceText) {
     if (trimmed.length < 6) continue;
     if (RE_COMMENT_OR_TRIVIAL.test(trimmed)) continue;
     if (!RE_PROBE_ASSERTION_LINE.test(trimmed)) continue;
+    out.push(trimmed.slice(0, 240));
+  }
+  return out;
+}
+
+export function extractProbeSetupLines(sourceText) {
+  if (typeof sourceText !== 'string' || !sourceText.trim()) return [];
+  const out = [];
+  for (const rawLine of sourceText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length < 8) continue;
+    if (RE_COMMENT_OR_TRIVIAL.test(trimmed)) continue;
+    if (RE_IMPORT_OR_DECL_HEADER.test(trimmed)) continue;
+    if (RE_PROBE_ASSERTION_LINE.test(trimmed)) continue;
     out.push(trimmed.slice(0, 240));
   }
   return out;
@@ -147,6 +164,12 @@ function repoAssertions(path, text) {
   return [];
 }
 
+function repoSetupLines(path, text) {
+  if (isDedicatedProbeFile(path)) return extractProbeSetupLines(text);
+  if (path.endsWith('.rs')) return rustProbeBodies(text).flatMap(extractProbeSetupLines);
+  return [];
+}
+
 export function createProbeRatchet() {
   // Keyed by normalized display path (`tests/foo.test.mjs` or `workbench/probe/main.go`).
   const snapshottedProbes = new Map();
@@ -195,6 +218,7 @@ export function createProbeRatchet() {
         if (!text) continue;
         const assertions = repoAssertions(rel, text);
         if (assertions.length === 0) continue;
+        const setupLines = repoSetupLines(rel, text);
         repoCount += 1;
         // Preserve the earliest assertion baseline unless this file is newly added in a later round,
         // and union in any newly added assertions from later pre-review snapshots.
@@ -206,11 +230,16 @@ export function createProbeRatchet() {
             absPath: resolved.absPath,
             round: snapshotRound,
             assertions,
+            setupLines,
           });
         } else {
           const extra = multisetSubtract(assertions, prev.assertions);
           if (extra.length > 0) {
             prev.assertions = [...prev.assertions, ...extra];
+          }
+          const extraSetup = multisetSubtract(setupLines, prev.setupLines ?? []);
+          if (extraSetup.length > 0) {
+            prev.setupLines = [...(prev.setupLines ?? []), ...extraSetup];
           }
         }
       }
@@ -223,6 +252,7 @@ export function createProbeRatchet() {
         if (!text) continue;
         const assertions = extractProbeAssertionLines(text);
         if (assertions.length === 0) continue;
+        const setupLines = extractProbeSetupLines(text);
         const prev = snapshottedProbes.get(wf.relPath);
         if (!prev) {
           snapshottedProbes.set(wf.relPath, {
@@ -231,11 +261,16 @@ export function createProbeRatchet() {
             absPath: wf.absPath,
             round: snapshotRound,
             assertions,
+            setupLines,
           });
         } else {
           const extra = multisetSubtract(assertions, prev.assertions);
           if (extra.length > 0) {
             prev.assertions = [...prev.assertions, ...extra];
+          }
+          const extraSetup = multisetSubtract(setupLines, prev.setupLines ?? []);
+          if (extraSetup.length > 0) {
+            prev.setupLines = [...(prev.setupLines ?? []), ...extraSetup];
           }
         }
       }
@@ -258,6 +293,7 @@ export function createProbeRatchet() {
         snapshotRound,
         trackedCount: 0,
         mutatedProbes: [],
+        setupChangedProbes: [],
         unreconciledProbes: [],
         reconciledProbes: [],
       };
@@ -272,6 +308,7 @@ export function createProbeRatchet() {
     }
 
     const mutatedProbes = [];
+    const setupChangedProbes = [];
     const unreconciled = [];
     const reconciled = [];
 
@@ -290,7 +327,25 @@ export function createProbeRatchet() {
       const currentAssertions = deleted ? [] : item.zone === 'repo'
         ? repoAssertions(item.path, currentText)
         : extractProbeAssertionLines(currentText);
+      const currentSetup = deleted ? [] : item.zone === 'repo'
+        ? repoSetupLines(item.path, currentText)
+        : extractProbeSetupLines(currentText);
       const removedAssertions = multisetSubtract(item.assertions, currentAssertions);
+      const removedSetupLines = multisetSubtract(item.setupLines ?? [], currentSetup);
+      const addedSetupLines = deleted ? [] : multisetSubtract(currentSetup, item.setupLines ?? []);
+
+      if (removedSetupLines.length > 0 && !deleted) {
+        setupChangedProbes.push({
+          path: item.path,
+          zone: item.zone,
+          round: item.round,
+          removedSetupCount: removedSetupLines.length,
+          removedSetupLines: removedSetupLines.slice(0, 4),
+          addedSetupLines: addedSetupLines.slice(0, 4),
+          assertionsUnchanged: removedAssertions.length === 0,
+        });
+      }
+
       if (removedAssertions.length === 0) continue;
 
       const addedAssertions = deleted ? [] : multisetSubtract(currentAssertions, item.assertions);
@@ -306,6 +361,8 @@ export function createProbeRatchet() {
         removedCount: removedAssertions.length,
         removedAssertions: removedAssertions.slice(0, 5),
         addedAssertions: addedAssertions.slice(0, 5),
+        removedSetupLines: removedSetupLines.slice(0, 4),
+        addedSetupLines: addedSetupLines.slice(0, 4),
       };
       mutatedProbes.push(record);
 
@@ -321,6 +378,7 @@ export function createProbeRatchet() {
       snapshotRound,
       trackedCount: snapshottedProbes.size,
       mutatedProbes,
+      setupChangedProbes,
       unreconciledProbes: unreconciled,
       reconciledProbes: reconciled,
     };
@@ -385,26 +443,51 @@ export function createProbeRatchet() {
  * Repository test lines are already inside the reviewed diff and are shown bounded;
  * out-of-checkout `workbench/*` probes omit raw lines to preserve workspace privacy boundaries.
  */
-export function formatProbeRatchetAuditBlock(snapshot) {
-  if (!snapshot || !Array.isArray(snapshot.mutatedProbes) || snapshot.mutatedProbes.length === 0) {
+export function formatProbeRatchetAuditBlock(snapshot, { includeSetupChanges = false } = {}) {
+  const hasAssertionChanges = Boolean(snapshot && Array.isArray(snapshot.mutatedProbes) && snapshot.mutatedProbes.length > 0);
+  const setupOnly = includeSetupChanges && Array.isArray(snapshot?.setupChangedProbes)
+    ? snapshot.setupChangedProbes
+    : [];
+  if (!hasAssertionChanges && setupOnly.length === 0) {
     return '';
   }
-  const lines = [
-    'Pre-review probe assertions modified during repair (independently compare the pre-repair expectation against <spec> before approving — builders sometimes overwrite passing spec-accurate checks to appease an earlier review suggestion):',
-  ];
-  for (const p of snapshot.mutatedProbes.slice(0, 5)) {
-    if (p.zone === 'repo') {
-      const before = p.removedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ');
-      const after = p.deleted
-        ? 'file deleted'
-        : p.addedAssertions.length > 0
-          ? p.addedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ')
-          : 'assertion deleted';
-      lines.push(`- ${p.path}: pre-repair ${before} -> post-repair ${after}`);
-    } else {
-      lines.push(
-        `- ${p.path}: ${p.removedCount} pre-repair probe assertion(s) ${p.deleted ? 'deleted' : 'modified'} during repair (verify the affected edge case directly against <spec>)`,
-      );
+  const lines = [];
+  if (hasAssertionChanges) {
+    lines.push(
+      'Pre-review probe assertions modified during repair (independently compare the pre-repair expectation against <spec> before approving — builders sometimes overwrite passing spec-accurate checks to appease an earlier review suggestion):',
+    );
+    for (const p of snapshot.mutatedProbes.slice(0, 5)) {
+      if (p.zone === 'repo') {
+        const before = p.removedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ');
+        const after = p.deleted
+          ? 'file deleted'
+          : p.addedAssertions.length > 0
+            ? p.addedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ')
+            : 'assertion deleted';
+        lines.push(`- ${p.path}: pre-repair ${before} -> post-repair ${after}`);
+      } else {
+        lines.push(
+          `- ${p.path}: ${p.removedCount} pre-repair probe assertion(s) ${p.deleted ? 'deleted' : 'modified'} during repair (verify the affected edge case directly against <spec>)`,
+        );
+      }
+    }
+  }
+  if (setupOnly.length > 0) {
+    lines.push(
+      'Pre-review probe setup or inputs modified during repair (verify whether production code now handles the ORIGINAL pre-repair input as <spec> requires, or if changing the probe setup bypassed the failing input):',
+    );
+    for (const s of setupOnly.slice(0, 4)) {
+      if (s.zone === 'repo') {
+        const before = s.removedSetupLines.slice(0, 2).map((x) => JSON.stringify(stripControlChars(x))).join('; ');
+        const after = s.addedSetupLines.length > 0
+          ? s.addedSetupLines.slice(0, 2).map((x) => JSON.stringify(stripControlChars(x))).join('; ')
+          : 'setup line removed';
+        lines.push(`- ${s.path}: pre-repair input/setup ${before} -> post-repair ${after}`);
+      } else {
+        lines.push(
+          `- ${s.path}: ${s.removedSetupCount} pre-repair probe input/setup line(s) modified during repair while rerunning (verify the original default/unmodified input against <spec>)`,
+        );
+      }
     }
   }
   return lines.join('\n');

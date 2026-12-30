@@ -112,6 +112,7 @@ import {
   createContextVariationTracker,
 } from './context-variation-audit.mjs';
 import { createSetupWeakeningTracker } from './setup-weakening-audit.mjs';
+import { createWorkbenchSoftFailureTracker } from './workbench-soft-failure.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -550,6 +551,7 @@ export function createPiHookController({
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
   const setupWeakening = createSetupWeakeningTracker();
+  const workbenchSoftFailure = createWorkbenchSoftFailureTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -1035,6 +1037,7 @@ export function createPiHookController({
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
+    workbenchSoftFailure.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -1845,6 +1848,16 @@ export function createPiHookController({
         testPassed: observations.test_runs?.findLast(run => run.command === shellCommand)?.passed,
         outputText: rawText,
       });
+      if (guardOn('workbench-soft-failure-guard')) {
+        workbenchSoftFailure.observeCommandResult({
+          command: checked.command ?? rawCommand ?? '',
+          exitCode: checked.exitCode ?? exitCode ?? (isError ? 1 : 0),
+          isError,
+          outputText: rawText,
+          workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+          turn,
+        });
+      }
       if (!withholdPass && guardOn('discovered-path-radar')) {
         discoveredPathRadar.observeTestCommand({
           cwd: sessionCwd,
@@ -2551,12 +2564,27 @@ export function createPiHookController({
       contradictoryEvidenceReason = contradictoryEvidence.evaluateFinishHold(ceSnapshot, { preview: true });
     }
 
+    let workbenchSoftFailureReason;
+    if (
+      !rothermelReason &&
+      !verificationIntegrityReason &&
+      !lateSpecRecallReason &&
+      !contradictoryEvidenceReason &&
+      guardOn('workbench-soft-failure-guard') &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict'
+    ) {
+      workbenchSoftFailureReason = workbenchSoftFailure.peekFinishHold();
+    }
+
     let probeRatchetReason, prSnapshot;
     if (
       !rothermelReason &&
       !verificationIntegrityReason &&
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
+      !workbenchSoftFailureReason &&
       guardOn('pre-review-probe-ratchet') &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -2577,6 +2605,7 @@ export function createPiHookController({
       !verificationIntegrityReason &&
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
+      !workbenchSoftFailureReason &&
       !probeRatchetReason &&
       !preReviewHoldDelivered &&
       role === 'build' &&
@@ -2651,6 +2680,7 @@ export function createPiHookController({
       verificationIntegrityReason ||
       lateSpecRecallReason ||
       contradictoryEvidenceReason ||
+      workbenchSoftFailureReason ||
       probeRatchetReason ||
       consolidatedPreReviewParts.length > 0,
     );
@@ -2894,6 +2924,19 @@ export function createPiHookController({
       };
     }
 
+    if (workbenchSoftFailureReason) {
+      workbenchSoftFailure.markFinishHoldDelivered();
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'workbench_soft_failure',
+        reason: workbenchSoftFailureReason,
+        ruleIds: ['workbench-soft-failure-guard'],
+        decision,
+        outcomes,
+      };
+    }
+
     if (probeRatchetReason) {
       probeRatchet.markFinishHoldDelivered();
       return {
@@ -3052,7 +3095,7 @@ export function createPiHookController({
           if (guardOn('repair-repro-before-edit')) {
             repairReproGate.beginRepairRound(reviewRound);
           }
-          if (guardOn('pre-review-probe-ratchet')) {
+          if (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit')) {
             probeRatchet.snapshotBeforeRepair({
               cwd: sessionCwd,
               workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
@@ -3936,6 +3979,9 @@ export function createPiHookController({
         baseRef: buildStart?.head || 'HEAD',
       });
     },
+    evaluateWorkbenchSoftFailures() {
+      return workbenchSoftFailure.evaluate();
+    },
     getBuildLifecycleSummary() {
       const git = sessionCwd
         ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
@@ -3994,6 +4040,7 @@ export function createPiHookController({
         representationConsumers: representationConsumers.getState(),
         contextVariation: contextVariation.getState(),
         setupWeakening: setupWeakening.getState(),
+        workbenchSoftFailure: workbenchSoftFailure.getState(),
         buildLifecycle: {
           f0: f0LifecycleSnapshot,
           reviewRounds: structuredClone(reviewRoundTelemetry),

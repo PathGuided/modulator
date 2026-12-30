@@ -96,19 +96,40 @@ export const BUILTIN_GUARDS = Object.freeze([
       selfTestDiscipline: ['happy_path_prolific', 'vacuous_runner'],
     },
   }),
-  // Phase 2 promotion: Fagan disk-grounded review filtering & suggestion de-anchoring (protects sprinters against phantom findings and untested prescriptions; retired on marathoner DeepSeek).
-  guard('fagan-grounded-review', 'Drop contradicted phantom prose review findings and strip untested code prescriptions on sprinters', ['pi', 'harness'], {
+  // Phase 2 promotion: Fagan disk-grounded review filtering & suggestion de-anchoring (protects deferential builders against phantom findings and untested prescriptions; kept off on skeptical sprinters so live-probed evidence and concrete fixes are preserved).
+  guard('fagan-grounded-review', 'Drop contradicted phantom prose review findings and strip untested code prescriptions on deferential sprinters', ['pi', 'harness'], {
     traits: {
+      feedbackStance: ['deferential'],
       buildTempo: ['sprinter'],
     },
   }),
-  guard('sprinter-direct-spec-build',
-    'Omit manual matrix and certification artifact tools on sprinters so builds implement directly against the specification and workbench',
+  guard('sprinter-auto-certification',
+    'Keep pre-edit Requirements-to-Test matrix decomposition on sprinters while reconstructing verification evidence automatically without manual certification rejections',
     ['pi'], {
       traits: { buildTempo: ['sprinter'] },
     }),
   guard('sprinter-closeout-spec-recall',
     'Hold pre-review finish once on long or compacted sprinter builds when the specification was not re-read since early exploration',
+    HOOK_HOSTS, {
+      traits: { buildTempo: ['sprinter'] },
+    }),
+  guard('sprinter-review-shell',
+    'Enable disposable copy-on-write review shell command execution by default on sprinter isolated reviews for live counterexample probes',
+    ['pi'], {
+      traits: { buildTempo: ['sprinter'] },
+    }),
+  guard('claim-scope-counterexample-review',
+    'Order specification and diff ahead of builder claims in sprinter reviews, challenge caller/scope/entry-point/observable test gaps with live counterexamples, and require reproduced evidence on the final unreviewed pass',
+    ['pi', 'harness'], {
+      traits: { buildTempo: ['sprinter'] },
+    }),
+  guard('probe-drift-review-audit',
+    'Snapshot builder tests and workbench probes before repair on sprinters and report assertion and setup/input changes to isolated review at zero builder hold turns',
+    ['pi', 'harness'], {
+      traits: { buildTempo: ['sprinter'] },
+    }),
+  guard('workbench-soft-failure-guard',
+    'Track workbench and inline scratch probe runs that exit 0 while printing explicit failure markers, holding finish once if left unresolved',
     HOOK_HOSTS, {
       traits: { buildTempo: ['sprinter'] },
     }),
@@ -148,12 +169,10 @@ export const BUILTIN_GUARDS = Object.freeze([
       contextDecayProfile: ['stale_code_cache', 'constraint_dropper'],
     },
   }),
-  // Establish expected behavior from the specification fresh on marathoners; sprinters receive focused follow-up repair checks to prevent unanchored multi-round churn.
+  // Establish expected behavior from the specification fresh on follow-up review rounds so prior review conclusions cannot reinforce misinterpretations.
   guard('independent-followup-review',
     'Run follow-up reviews as a fresh independent specification audit without exposing earlier review conclusions',
-    ['pi', 'harness'], {
-      excludeTraits: { buildTempo: ['sprinter'] },
-    }),
+    ['pi', 'harness']),
   guard('review-correction-counter-derivation',
     'Require builders to independently derive expected behavior from the specification before accepting review corrections',
     ['pi', 'harness']),
@@ -179,7 +198,9 @@ export const BUILTIN_GUARDS = Object.freeze([
     HOOK_HOSTS),
   guard('pre-review-probe-ratchet',
     'Snapshot builder tests and workbench probes before review and require specification arbitration before overwriting pre-review assertions during repair',
-    ['pi', 'harness']),
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   guard('sibling-search-tracker',
     'Track multi-file production search hits when one matched file is edited and flag uninspected or unaddressed sibling locations',
     ['pi', 'harness'], {

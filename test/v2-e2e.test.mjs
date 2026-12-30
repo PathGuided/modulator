@@ -4512,10 +4512,23 @@ test('Pi --modulator-config loads YAML user settings and inline behavioral_profi
   assert.equal(out.tools[0].function.strict, true);
 });
 
-// node --test --test-name-pattern='sprinter-direct-spec-build omits modulator_artifact' test/v2-e2e.test.mjs
-test('sprinter-direct-spec-build omits modulator_artifact on sprinter Ember builds while retaining modulator_complete_build', async t => {
+// node --test --test-name-pattern='sprinter-auto-certification' test/v2-e2e.test.mjs
+test('sprinter-auto-certification retains pre-edit matrix on sprinter Ember builds and accepts certification without manual schema rejection', async t => {
   const workspace = makeTempGitRepo();
   t.after(workspace.cleanup);
+  const matrixPayload = JSON.stringify({
+    requirements: [
+      {
+        id: 'REQ-1',
+        clause: 'Compute deterministic grammar diff without mutating input',
+        edge_or_fault_cases: ['shadowing terminal unless exemption preserved'],
+        planned_test_file: 'test/diff.test.mjs',
+        verification_command: 'node --test',
+      },
+    ],
+  });
+  let matrixResultText = '';
+  let certResultText = '';
   const run = await runV2PiSession({
     workspace,
     provider: 'openrouter-meta',
@@ -4525,15 +4538,32 @@ test('sprinter-direct-spec-build omits modulator_artifact on sprinter Ember buil
     prompts: ['Implement feature'],
     responses: [
       () => piAi.fauxAssistantMessage(
-        [piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+        [piAi.fauxToolCall('modulator_artifact', { kind: 'matrix', payload: matrixPayload })],
         { stopReason: 'toolUse' },
       ),
+      (context) => {
+        const lastTool = context.messages.findLast((m) => m.role === 'toolResult');
+        matrixResultText = JSON.stringify(lastTool?.content ?? '');
+        return piAi.fauxAssistantMessage(
+          [piAi.fauxToolCall('modulator_artifact', { kind: 'certification', payload: '{"verified_requirements":[]}' })],
+          { stopReason: 'toolUse' },
+        );
+      },
+      (context) => {
+        const lastTool = context.messages.findLast((m) => m.role === 'toolResult');
+        certResultText = JSON.stringify(lastTool?.content ?? '');
+        return piAi.fauxAssistantMessage(
+          [piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+          { stopReason: 'toolUse' },
+        );
+      },
       () => piAi.fauxAssistantMessage('Done.'),
     ],
   });
   const activeNames = run.session.getActiveToolNames();
   assert.ok(activeNames.includes('modulator_complete_build'));
-  assert.ok(!activeNames.includes('modulator_artifact'));
-  const promptText = JSON.stringify(run.contexts[0]);
-  assert.doesNotMatch(promptText, /modulator_artifact/);
+  assert.ok(activeNames.includes('modulator_artifact'));
+  assert.match(matrixResultText, /Recorded matrix artifact \(1 requirements\)/);
+  assert.match(matrixResultText, /skip manual certification artifacts/i);
+  assert.match(certResultText, /automatically reconstructed/i);
 });

@@ -10,6 +10,7 @@ import { clipFindingText, clipText, effectiveReviewVerdict, findingDetails } fro
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import {
+  CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE,
   FOLLOW_UP_AUDIT_GUIDE,
   formatFollowUpReviewGuidance,
   INITIAL_REVIEW_BOUNDARY_GUIDE,
@@ -499,12 +500,21 @@ async function reviewOnce(params) {
       model: reviewerId,
       disabledRules: params.disabledRules ?? [],
     });
+    const claimScopeCounterexample = isGuardEnabled('claim-scope-counterexample-review', {
+      model: reviewerId,
+      disabledRules: params.disabledRules ?? [],
+    });
     const guidance = hasPriorFindings
-      ? formatFollowUpReviewGuidance({ ...params, independent: independentFollowUp })
+      ? formatFollowUpReviewGuidance({
+          ...params,
+          independent: independentFollowUp,
+          claimScopeCounterexample,
+        })
       : '';
     // A repair report can repeat earlier conclusions even when the findings are hidden.
     // Custom review rules can also embed a bounded copy of {review_brief} in their prompt.
-    const hideReport = independentFollowUp && (params.hasRepairs || hasPriorFindings);
+    const hideReport = (independentFollowUp && (params.hasRepairs || hasPriorFindings)) ||
+      (claimScopeCounterexample && Boolean(task));
     const renderedBrief = hideReport && reviewBrief && request &&
       interpolateFacts('{review_brief}', { review_brief: reviewBrief }).text;
     const retainedRequest = renderedBrief ? request.replaceAll(renderedBrief, '') : request;
@@ -517,6 +527,7 @@ async function reviewOnce(params) {
       (!guidance || independentFollowUp) && task &&
         'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
       guidance && !independentFollowUp ? LEGACY_FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
+      (!guidance || independentFollowUp) && claimScopeCounterexample && CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE,
       (!guidance || independentFollowUp) && siblingSweep && SIBLING_ASSUMPTION_REVIEW_GUIDE,
       (!guidance || independentFollowUp) && interactionGate && INTERACTION_REVIEW_GUIDE,
       params.shell && [
