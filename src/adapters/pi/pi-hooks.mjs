@@ -2837,7 +2837,15 @@ export function createPiHookController({
 
     if (rothermelReason) {
       rothermelRefusals += 1;
-      return { accepted: false, refused: true, hold: 'verify', reason: rothermelReason, decision, outcomes };
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'verify',
+        reason: rothermelReason,
+        ruleIds: ['rothermel-verify'],
+        decision,
+        outcomes,
+      };
     }
 
     if (verificationIntegrityReason) {

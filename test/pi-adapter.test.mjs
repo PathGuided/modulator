@@ -2162,7 +2162,10 @@ test('Snapshots and review copies leave out nested checkouts and ignored files',
 
       const finish = await controller.onFinishAttempt();
       assert.equal(finish.accepted, accepted, finish.reason);
-      if (!accepted) assert.equal(finish.hold, 'verify');
+      if (!accepted) {
+        assert.equal(finish.hold, 'verify');
+        assert.deepEqual(finish.ruleIds, ['rothermel-verify']);
+      }
     });
   }
 }

@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi summaries now count post-edit verification refusals and their guidance bytes even when other rules also intervene.
 - Certification now counts existing Go tests run by a passing command such as `go vet ./... && go test ./...`.
 - Pi event summaries now count the intervention and guidance bytes when build completion pauses for a specification reread.
 - Pi event metrics now count each delivered reminder once, including its UTF-8 bytes, even when it covers several tool calls.
