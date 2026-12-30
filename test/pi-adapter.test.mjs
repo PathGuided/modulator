@@ -6,6 +6,7 @@ import { basename, delimiter, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { summarizeSession } from '../src/cli/session-summary.mjs';
+import { metricsFromEvents, reconcileRunMetrics } from '../src/run-metrics.mjs';
 import { replayTrace } from '../src/replay/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -2162,10 +2163,49 @@ test('Snapshots and review copies leave out nested checkouts and ignored files',
 
       const finish = await controller.onFinishAttempt();
       assert.equal(finish.accepted, accepted, finish.reason);
-      if (!accepted) assert.equal(finish.hold, 'verify');
+      if (!accepted) {
+        assert.equal(finish.hold, 'verify');
+        assert.deepEqual(finish.ruleIds, ['rothermel-verify']);
+      }
     });
   }
 }
+
+// node --test --test-name-pattern='Pi counts a post-edit hold at settle' test/pi-adapter.test.mjs
+test('Pi counts a post-edit hold at settle once across both event forms', async t => {
+  const path = 'src/limit.ts';
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo({
+    [path]: 'export const limit = 1\n',
+    'src/limit.test.ts': "import { limit } from './limit.ts';\nif (limit < 1) throw Error();\n",
+  });
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, scratchDir, allowReviewCalls: false });
+  const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+  await controller.onSessionStart();
+  writeFileSync(join(cwd, path), 'export const limit = 2\n');
+  await controller.onToolResult({ toolName: 'edit', input: { path } });
+
+  const settle = await controller.onAgentBeforeSettle({ outcome: 'completed' });
+  assert.equal(settle.continue, true);
+  const entry = settle.entries.at(-1);
+  const append = { type: 'entry_appended', entry };
+  const end = { type: 'message_end', message: { role: 'custom', ...entry } };
+  const records = [{
+    mode: 'active',
+    opportunity: { rule_id: 'start-rule' },
+    delivery: { status: 'delivered', injected_bytes: 7, prompt_position: 'start_prefix' },
+  }];
+  const bytes = Buffer.byteLength(entry.content);
+  for (const events of [[append], [end], [append, end], [end, append]]) {
+    const metrics = metricsFromEvents(events);
+    assert.deepEqual(metrics.acted, { 'rothermel-verify': 1 });
+    const result = reconcileRunMetrics({}, metrics, records);
+    assert.deepEqual(result.acted, { 'start-rule': 1, 'rothermel-verify': 1 });
+    assert.equal(result.midSessionMessages, 1);
+    assert.equal(result.midSessionInjectedBytes, bytes);
+    assert.equal(result.injectedBytes, bytes + 7);
+  }
+});
 
 // node --test --test-name-pattern='Pi affected tests credit' test/pi-adapter.test.mjs
 test('Pi affected tests credit a logged Node suite that returns its saved status', async t => {
@@ -3110,6 +3150,47 @@ for (const { name, command, text, exitCode = 0, failures, passes, reminder } of 
     assert.equal(stats.blocksDelivered, reminder ? 1 : 0);
   });
 }
+
+// node --test --test-name-pattern='runtests.py repair probe' test/pi-adapter.test.mjs
+test('a filtered runtests.py repair probe reproduces only the affected module', async t => {
+  const { controller } = await buildWithOpenFindings(t);
+  const command = 'cd tests && python3 runtests.py 2>&1 | tail -20';
+  const text = [
+    '  File "../cart/price.py", line 3, in total',
+    'AssertionError: negative price',
+    'Ran 1 test in 0.001s',
+    '',
+    'FAILED (failures=1)',
+  ].join('\n');
+  await controller.onToolResult({
+    toolName: 'bash', input: { command }, exitCode: 0, content: [{ type: 'text', text }],
+  });
+  const stats = () => controller.getState().repairReproGate.currentRoundStats;
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'cart/price.py' } });
+  assert.equal(stats().failingProbes, 1);
+  assert.equal(stats().passingProbes, 0);
+  assert.equal(stats().blocksDelivered, 0);
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'sale/price.py' } });
+  assert.equal(stats().blocksDelivered, 1);
+});
+
+test('a runtests.py repair probe needs a test failure summary from the launcher', async t => {
+  const { controller } = await buildWithOpenFindings(t);
+  for (const [command, text, exitCode = 0] of [
+    ['python runtests.py', 'Error loading cart/price.py', 1],
+    ['python runtests.py | tail', 'starting tests'],
+    ['echo python runtests.py', 'Ran 1 test in 0.001s\nFAILED (failures=1)'],
+  ]) {
+    await controller.onToolResult({
+      toolName: 'bash', input: { command }, exitCode, isError: exitCode !== 0, content: [{ type: 'text', text }],
+    });
+  }
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'cart/price.py' } });
+  const stats = controller.getState().repairReproGate.currentRoundStats;
+  assert.equal(stats.failingProbes, 0);
+  assert.equal(stats.passingProbes, 0);
+  assert.equal(stats.blocksDelivered, 1);
+});
 
 // node --test --test-name-pattern='repair numbers' test/pi-adapter.test.mjs
 test('repair numbers stay stable when reviewer IDs are out of order', async t => {

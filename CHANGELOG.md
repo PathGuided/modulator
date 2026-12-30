@@ -117,12 +117,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi now recognizes unittest failures from `runtests.py` during repair, so editing the affected module no longer prompts you to reproduce the same failure.
+- Pi follows imports through JavaScript and TypeScript fixtures to find affected tests without asking you to run the fixture helpers themselves.
+- Pi summaries now count post-edit verification refusals and their guidance bytes even when other rules also intervene.
+- Certification now counts existing Go tests run by a passing command such as `go vet ./... && go test ./...`.
 - Pi event summaries now count the intervention and guidance bytes when build completion pauses for a specification reread.
 - Pi event metrics now count each delivered reminder once, including its UTF-8 bytes, even when it covers several tool calls.
 - Pi now recognizes failed tests during repair even when an output filter such as `tail` exits successfully. Editing the affected package no longer triggers a reminder to reproduce the same failure.
 - The headless harness now records zero injected bytes when it withholds the builder's report from an independent repair review.
 - Pi now excludes withheld build reports from injected byte counts for independent repair reviews. Custom instructions still count when the reviewer receives them.
 - Pi now identifies the first accepted requirements matrix in isolated reviews and coverage warnings without assuming it preceded code edits.
+- Pi checks public interfaces and type aliases against the package's type declarations. It no longer flags them as missing from the JavaScript entry point when the declarations export them.
 - Pi no longer reports that unit tests passed after `mix compile` alone.
 - Certification no longer accepts `node --check` or `node -c` as proof that a named test ran.
 - The headless harness now reports rejected findings and their evidence when the builder fixes other findings and the follow-up review passes.

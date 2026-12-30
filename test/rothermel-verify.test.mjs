@@ -226,6 +226,38 @@ describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () =>
     assert.doesNotMatch(issue, /readFile|expectType|Options|Queue/);
   });
 
+  // node --test --test-name-pattern='fixture imports' test/rothermel-verify.test.mjs
+  it('follows fixture imports without asking to run the fixture itself', t => {
+    const cwd = mkdtempSync(join(tmpdir(), 'modulator-imports-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    mkdirSync(join(cwd, 'test/fixtures'), { recursive: true });
+    writeFileSync(join(cwd, 'scale.mjs'), 'export const double = x => x * 2;');
+    writeFileSync(join(cwd, 'test/fixtures/sample.mjs'), [
+      "import { double } from '../../scale.mjs';",
+      'export const sample = double(4);',
+    ].join('\n'));
+    writeFileSync(join(cwd, 'test/fixtures/sample.test.mjs'), [
+      "import { sample } from './sample.mjs';",
+      "import assert from 'node:assert/strict';",
+      'assert.equal(sample, 8);',
+    ].join('\n'));
+    writeFileSync(join(cwd, 'test/zero.mjs'), [
+      "import { double } from '../scale.mjs';",
+      "import test from 'node:test';",
+      "import assert from 'node:assert/strict';",
+      "test('zero', () => assert.equal(double(0), 0));",
+    ].join('\n'));
+
+    const check = (...verified) => evaluateRothermelVerifyGate({
+      cwd, editedSinceCheck: new Set(), lastCheckedContent: new Map(),
+      allEditedSources: new Set(['scale.mjs']), verifiedTestFiles: new Set(verified),
+    });
+    const reason = check();
+    assert.match(reason, /test\/fixtures\/sample\.test\.mjs/);
+    assert.match(reason, /test\/zero\.mjs/);
+    assert.equal(check('test/fixtures/sample.test.mjs', 'test/zero.mjs'), null);
+  });
+
   it('flags broken ESM named imports and unrun downstream RDEPS tests, and stays silent on comment-only edits', () => {
     const dir = mkdtempSync(join(tmpdir(), 'modulator-rothermel-'));
     try {

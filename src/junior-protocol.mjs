@@ -13,7 +13,7 @@ import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } fr
 import { splitIntoTestBlocks } from './test-blocks.mjs';
 import { inlineRustTests } from './adapters/lang-decls.mjs';
 import { resolveNpmScriptTestCommand } from './adapters/pi/discovered-path-radar.mjs';
-import { classifyVerifiedTestsFromCommand } from './adapters/pi/rothermel-verify.mjs';
+import { classifyVerifiedTestsFromCommand, testDirectoryAfterChange } from './adapters/pi/rothermel-verify.mjs';
 import {
   exitCodeProves,
   isCurrentDirectoryTool,
@@ -1372,6 +1372,8 @@ export function commandExecutedPreExistingTests(command, cwd, headTestFiles) {
   // command is not evidence, even when it matches a tracked path verbatim.
   for (const target of cls.testPaths) {
     if (typeof target === 'string') {
+      // Go file lists also depend on the invocation's directory and -run filter.
+      if (target.endsWith('_test.go')) continue;
       if (headTestFiles.has(target) && (!cwd || existsSync(join(cwd, target)))) return true;
     } else if (target?.directory) {
       const within = (file, dir) => dir === '.' || file === dir || file.startsWith(dir + '/');
@@ -1386,21 +1388,42 @@ export function commandExecutedPreExistingTests(command, cwd, headTestFiles) {
     if (tool === 'mix' && matches(file => /_test\.exs$/.test(file))) return true;
     if (tool === 'cargo' && matches(file => file.endsWith('.rs'))) return true;
   }
-  const go = goTestSelection(cmd, cwd);
-  if (go && (go.run || !/\s-run(?:=|\s)/.test(cmd))) {
+  // Preserve leading GOFLAGS assignments. They can supply additional test selectors.
+  const goCommand = /\bGOFLAGS=/.test(command) ? command : cmd;
+  const segments = goCommand.includes('go') ? parseShellCommand(goCommand, cwd)?.segments : null;
+  let prefix = '';
+  for (const segment of segments ?? []) {
+    const { tokens } = segment;
+    const start = tokens.findIndex(word => !/^[A-Za-z_]\w*=/.test(word));
+    // An indirect shell builtin can change directory or end the list early.
+    if (['!', 'builtin', 'command', 'chdir'].includes(tokens[start]) || segment.expands || segment.dynamicPath) break;
+    // A standalone assignment or export can affect every subsequent invocation.
+    if (tokens.some((word, i) => i >= start && word.startsWith('GOFLAGS='))) break;
+    if (['cd', 'pushd', 'popd'].includes(tokens[start])) {
+      prefix = testDirectoryAfterChange(prefix, cwd, segment, start);
+      continue;
+    }
+    if (prefix === null) continue;
+    const flags = tokens.slice(0, start).findLast(word => word.startsWith('GOFLAGS='))?.slice(8).trim();
+    const go = goTestSegmentSelection(segment, flags);
+    if (!go?.runsTests) continue;
     const packages = go.packages ?? (go.defaultPackage ? ['.'] : []);
-    return matches(file => {
-      if (!file.endsWith('_test.go')) return false;
+    if (matches(file => {
+      if (!file.endsWith('_test.go') || /^[._]/.test(posix.basename(file))) return false;
       const dir = posix.dirname(file);
-      const selected = packages.some(pkg => {
-        const root = posix.normalize(pkg.replace(/\/\.\.\.\/?$/, '')).replace(/\/$/, '');
-        return dir === root || (pkg.endsWith('/...') && (root === '.' || dir.startsWith(root + '/')));
+      const selected = go.files.some(path => posix.join(prefix, path) === file) || packages.some(pkg => {
+        const root = posix.join(prefix, pkg.replace(/\/\.\.\.\/?$/, '')).replace(/\/$/, '');
+        if (dir === root) return true;
+        if (!pkg.endsWith('/...') || (root !== '.' && !dir.startsWith(root + '/'))) return false;
+        // Go's recursive wildcard skips hidden directories, testdata and vendored packages.
+        const subdir = root === '.' ? dir : dir.slice(root.length + 1);
+        return !/(?:^|\/)(?:[._]|testdata(?:\/|$)|vendor\/)/.test(subdir);
       });
       if (!selected || !go.run) return selected;
       const path = cwd && resolveCheckoutFile(cwd, file);
       return path && extractDeclaredTestLabels(readBoundedFileText(path), Infinity)
         .some(name => name.startsWith('Test') && !goRunExcludes(go.run, name));
-    });
+    })) return true;
   }
   return /^(?:python3?\s+)?(?:\S*\/)?runtests\.py(?:\s|$)/.test(cmd) && matches(pythonTest);
 }
@@ -1804,41 +1827,55 @@ function onlyChecksNodeSyntax(command, cwd) {
   return checked;
 }
 
-// Only infer exclusions for one static invocation. Unknown flags can consume
-// the next word or change the arguments forwarded to the test binary.
+// Only infer named-test exclusions for a single invocation. Another one may run the test.
 function goTestSelection(command, cwd, observedCommands) {
   if (typeof command !== 'string' || !command.includes('go')) return null;
   const segments = parseShellCommand(command, cwd)?.segments;
   if (segments?.length !== 1) return null;
-  const [{ tokens, expands, dynamicPath, filters, masked }] = segments;
+  const go = goTestSegmentSelection(segments[0]);
+  // A cited segment can follow a directory change, e.g. cd app && go test .
+  // Its -run filter still applies, but the checkout root may not be its cwd.
+  if (go?.packages && Array.isArray(observedCommands) &&
+      commandMatchesObserved(command, observedCommands, { fromSegment: 1 })) return { ...go, packages: null };
+  return go;
+}
+
+// Unknown flags can consume the next word or change the arguments forwarded to the test binary.
+function goTestSegmentSelection({ tokens, expands, dynamicPath, filters, masked }, flags) {
   if (expands || dynamicPath || filters.length || masked) return null;
   const start = tokens.findIndex(word => !/^[A-Za-z_]\w*=/.test(word));
   if (tokens[start] !== 'go' || tokens[start + 1] !== 'test') return null;
+  if (flags) {
+    const options = flags.split(/\s+/);
+    if (!options.every(option => option.startsWith('-'))) return null;
+    tokens = tokens.toSpliced(start + 2, 0, ...options);
+  }
   const packages = [];
   let filter;
+  let count = 1;
   for (let i = start + 2; i < tokens.length; i++) {
     const arg = tokens[i];
     if (!arg.startsWith('-')) {
       packages.push(arg);
       continue;
     }
-    if (/^-(?:race|v|json|short|failfast)$/.test(arg)) continue;
+    if (/^-(?:race|cover|v|json|short|failfast)$/.test(arg)) continue;
     if (/^-(?:count|timeout|mod|tags|p|parallel|vet)(?:=|$)/.test(arg)) {
-      if (!arg.includes('=')) i++;
+      const value = arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : tokens[++i];
+      if (/^-count(?:=|$)/.test(arg)) count = Number(value);
       continue;
     }
     if (filter !== undefined || !/^-run(?:=|$)/.test(arg)) return null;
     filter = arg === '-run' ? tokens[++i] : arg.slice(5);
+    if (filter === undefined) return null;
   }
   const parts = filter?.split('/');
   const run = parts?.every(part => /^\^?[\w-]+\$?$/.test(part) || part === '^$') ? parts : null;
-  // Import paths, file lists and other patterns need Go's own resolution.
+  const runsTests = count > 0 && (filter === undefined || run !== null);
+  const files = packages.every(p => p.endsWith('.go') && !isExternalOrTraversalPath(p)) ? packages : [];
+  // Import paths and other patterns need Go's own resolution.
   const local = packages.length > 0 && packages.every(p => /^\.(?:\/[\w-]+)*(?:\/\.\.\.)?\/?$/.test(p));
-  // A cited segment can follow a directory change, e.g. cd app && go test .
-  // Its -run filter still applies, but the checkout root may not be its cwd.
-  const afterPrefix = local && Array.isArray(observedCommands) &&
-    commandMatchesObserved(command, observedCommands, { fromSegment: 1 });
-  return { run, packages: local && !afterPrefix ? packages : null, defaultPackage: packages.length === 0 };
+  return { run, runsTests, files, packages: local ? packages : null, defaultPackage: packages.length === 0 };
 }
 
 function goPackagesExclude(packages, cwd, testFile) {

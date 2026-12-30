@@ -2844,7 +2844,15 @@ export function createPiHookController({
 
     if (rothermelReason) {
       rothermelRefusals += 1;
-      return { accepted: false, refused: true, hold: 'verify', reason: rothermelReason, decision, outcomes };
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'verify',
+        reason: rothermelReason,
+        ruleIds: ['rothermel-verify'],
+        decision,
+        outcomes,
+      };
     }
 
     if (verificationIntegrityReason) {
@@ -3645,12 +3653,15 @@ export function createPiHookController({
     if (role !== 'chat' && finalMessage?.stopReason === 'length') return continueCutOffReply(event, ctx);
 
     const entries = Array.isArray(event.entries) ? event.entries : [];
-    const continueWith = content => {
+    const continueWith = (content, ruleIds) => {
       settleContinued = true;
       return {
         entries: [
           ...entries,
-          { type: 'custom_message', customType: 'modulator-finish-refusal', content, display: false },
+          {
+            type: 'custom_message', customType: 'modulator-finish-refusal', content, display: false,
+            ...(ruleIds?.length ? { details: { ruleIds } } : {}),
+          },
         ],
         continue: true,
       };
@@ -3692,9 +3703,10 @@ export function createPiHookController({
         }],
       };
     }
-    return continueWith(review
+    const content = review
       ? `${result.reason}\nThen give your complete verdict again: call modulator_complete_review, or reply with only the JSON.`
-      : result.reason);
+      : result.reason;
+    return continueWith(content, result.ruleIds);
   }
 
   /**

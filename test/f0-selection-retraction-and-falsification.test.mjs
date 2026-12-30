@@ -381,6 +381,7 @@ test('a clean manifest cannot satisfy a separate existing-suite case in the same
     'package.json': '{"scripts":{"test":"node --test test/new.test.mjs"}}',
     'tests/test_old.py': 'def test_old(): pass',
     'pkg/old_test.go': 'package pkg\nimport "testing"\nfunc TestOld(t *testing.T) {}',
+    'tests/testdata/sample_test.go': 'package sample\nimport "testing"\nfunc TestSample(t *testing.T) {}',
     'test/old.test.mjs': 'import test from "node:test"; test("old", () => {});',
   });
   write('tests/test_new.py', 'def test_new(): pass');
@@ -400,6 +401,21 @@ test('a clean manifest cannot satisfy a separate existing-suite case in the same
   assert.equal(gate(['go test ./pkg -run TestNew']).ok, false);
   assert.equal(gate(['go test ./pkg -run TestOld']).ok, true);
   assert.equal(gate(['go test ./...']).ok, true);
+  const chain = 'go vet ./... && go test ./pkg -run TestOld';
+  assert.equal(gate([chain]).ok, true);
+  assert.equal(gate([], { passingCommands: [chain] }).ok, false);
+  assert.equal(gate(['cd pkg && go test .']).ok, true);
+  assert.equal(gate(['cd tests && go test ./...']).ok, false);
+  assert.equal(gate(['command cd tests && go test ./...']).ok, false);
+  assert.equal(gate(['go test ./pkg -run TestNew && go test . -run TestOld']).ok, false);
+  assert.equal(gate(['go vet ./... && go test ./pkg -run "TestOther.*"']).ok, false);
+  assert.equal(gate(['go vet ./... && GOFLAGS=-run=TestNew go test ./pkg']).ok, false);
+  assert.equal(gate(['GOFLAGS=-run=TestNew go test ./pkg && go test ./pkg']).ok, true);
+  assert.equal(gate(['export GOFLAGS=-run=TestNew && go test ./pkg']).ok, false);
+  assert.equal(gate(['go vet ./... && go test -count=0 ./pkg']).ok, false);
+  assert.equal(gate(['cd pkg && go test -cover old_test.go -run TestOld']).ok, true);
+  assert.equal(gate(['go vet ./... && go test ./pkg/old_test.go -run TestNew']).ok, false);
+  assert.equal(gate(['go test ./pkg; go test .']).ok, false);
   assert.equal(gate(['timeout 60 pytest tests']).ok, true);
   assert.equal(gate(['node --test']).ok, true);
   const missingBase = gate(['pytest'], { baseRef: 'missing-revision' });
@@ -414,6 +430,47 @@ test('generated filenames still require runtime coverage and later matrix cases 
   assert.equal(ledger.uncoveredObligations.length, 2);
   const audit = computeCertificationRetractionAudit({ matrixRows, specText: 'Verify generated filenames' });
   assert.deepEqual(audit.unenumeratedSpecSignals, []);
+});
+
+// node --test --test-name-pattern='public symbol audit' test/f0-selection-retraction-and-falsification.test.mjs
+function auditPackageSymbol(t, symbol, file) {
+  const { cwd } = makeGitRepo(t, {
+    'package.json': '{"types":"public.d.ts"}',
+    'index.js': 'exports.version = 1;',
+    'public.d.ts': 'export interface PaintOptions { color: string }\nexport declare class Painter {}',
+    'internal.d.ts': 'export interface BrushOptions { size: number }',
+  });
+  return analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: [file], specText: 'Publicly export ' + symbol,
+  }).unexportedPublicSymbols;
+}
+
+test('the public symbol audit accepts an interface exported by the package types entry', t => {
+  assert.deepEqual(auditPackageSymbol(t, 'PaintOptions', 'public.d.ts'), []);
+});
+
+test('the public symbol audit reports an inaccessible interface against the declaration entry', t => {
+  assert.deepEqual(auditPackageSymbol(t, 'BrushOptions', 'internal.d.ts'), [
+    { symbol: 'BrushOptions', definedIn: 'internal.d.ts', missingFromRoot: 'public.d.ts' },
+  ]);
+});
+
+test('the public symbol audit still requires a runtime export for a declared class', t => {
+  assert.deepEqual(auditPackageSymbol(t, 'Painter', 'public.d.ts'), [
+    { symbol: 'Painter', definedIn: 'public.d.ts', missingFromRoot: 'index.js' },
+  ]);
+});
+
+test('the public symbol audit follows wildcard re-exports in the root types condition', t => {
+  const { cwd } = makeGitRepo(t, {
+    'package.json': JSON.stringify({ exports: { '.': { types: './public.d.ts', default: './index.js' } } }),
+    'index.js': 'export const version = 1;',
+    'public.d.ts': 'export * from "./colors";',
+    'colors.d.ts': 'export type Color = string;',
+  });
+  assert.deepEqual(analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: ['colors.d.ts'], specText: 'Publicly export Color',
+  }).unexportedPublicSymbols, []);
 });
 
 test('the public symbol audit follows a package root export before a conventional barrel', t => {

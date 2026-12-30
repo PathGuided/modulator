@@ -39,6 +39,14 @@ function readBounded(cwd, relPath) {
   }
 }
 
+function isRunnableJsTestFile(rel) {
+  if (!isTestFilePath(rel)) return false;
+  // A fixture doesn't inherit test status from its parent suite. Keep explicit
+  // test filenames and test directories within the fixture.
+  const localPath = rel.split(/(?:^|\/)(?:fixtures?|__fixtures__)\//i).at(-1);
+  return localPath === rel || isTestFilePath(localPath);
+}
+
 function collectJsFiles(cwd) {
   const files = new Map();
   const stack = [''];
@@ -335,7 +343,7 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix) {
 
 // An empty prefix means the checkout root. A masked cd may have failed,
 // so keep the directory unknown until the command returns to that root.
-function pythonDirectoryAfterChange(prefix, cwd, { tokens, masked, expands, dynamicPath, filters }, start) {
+export function testDirectoryAfterChange(prefix, cwd, { tokens, masked, expands, dynamicPath, filters }, start) {
   if (tokens[start] !== 'cd' || masked || expands || dynamicPath || filters.length || tokens.length !== start + 2) {
     return null;
   }
@@ -357,7 +365,7 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
     const start = tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
     if (start < 0) continue;
     if (['cd', 'pushd', 'popd'].includes(tokens[start])) {
-      pythonDir = pythonDirectoryAfterChange(pythonDir, cwd, segment, start);
+      pythonDir = testDirectoryAfterChange(pythonDir, cwd, segment, start);
       continue;
     }
     if (masked || expands || dynamicPath) continue;
@@ -1006,7 +1014,7 @@ export function evaluateRothermelVerifyGate({
   const affectedTests = new Set();
   while (queue.length > 0) {
     const cur = queue.shift();
-    if (isTestFilePath(cur)) affectedTests.add(cur);
+    if (isRunnableJsTestFile(cur)) affectedTests.add(cur);
     const parents = reverseImporters.get(cur);
     if (!parents) continue;
     for (const p of parents) {

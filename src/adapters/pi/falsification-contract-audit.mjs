@@ -170,7 +170,7 @@ function checkRustCrateRootExport(cwd, relSourcePath, symbol) {
   return { exportedAtRoot: false, rootFile: libRel };
 }
 
-function checkJsTsBarrelExport(cwd, relSourcePath, symbol) {
+function checkJsTsBarrelExport(cwd, relSourcePath, symbol, typeOnly) {
   const norm = relSourcePath.replaceAll('\\', '/');
   let pkgRoot = '';
   let subRel = norm;
@@ -186,12 +186,20 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol) {
   const raw = manifest.ok && readBoundedUtf8(manifest.absPath);
   if (raw) {
     try {
-      const { exports } = JSON.parse(raw);
-      const target = typeof exports === 'string' ? exports : exports?.['.'];
-      if (typeof target === 'string' && target.startsWith('./') && !target.split('/').includes('..') &&
-          /\.[cm]?[jt]sx?$/i.test(target)) {
-        const root = resolveInsideCheckout(cwd, posix.join(pkgRoot, target));
-        if (root.ok && existsSync(root.absPath)) explicitRoot = root.relPath;
+      const { exports, types, typings } = JSON.parse(raw);
+      const entry = exports?.['.'] ?? exports;
+      // Interfaces and type aliases can be public without appearing in JavaScript.
+      const declaration = typeOnly ? entry?.types ?? types ?? typings : null;
+      const targets = [];
+      if (typeof declaration === 'string' && /\.[cm]?tsx?$/i.test(declaration)) targets.push(declaration);
+      if (typeof entry === 'string' && entry.startsWith('./') && /\.[cm]?[jt]sx?$/i.test(entry)) targets.push(entry);
+      for (const target of targets) {
+        if (/^\/|[\\:]/.test(target) || target.split('/').includes('..')) continue;
+        const root = resolveInsideCheckout(cwd, posix.join(pkgRoot, target), { literal: true });
+        if (root.ok && existsSync(root.absPath)) {
+          explicitRoot = root.relPath;
+          break;
+        }
       }
     } catch {
       // An incomplete manifest may still have a conventional source barrel.
@@ -213,7 +221,7 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol) {
 
   const barrelText = readBoundedUtf8(join(cwd, existingBarrel)) ?? '';
   const escapedSym = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const subStem = posix.basename(norm).replace(/\.[cm]?[jt]sx?$/i, '');
+  const subStem = posix.basename(norm).replace(typeOnly ? /(?:\.d)?\.[cm]?tsx?$/i : /\.[cm]?[jt]sx?$/i, '');
   if (
     new RegExp(`\\bexport\\b[^;\\n]*\\b${escapedSym}\\b`).test(barrelText) ||
     new RegExp(`\\bexport\\s+\\*\\s+from\\s+['"][^'"]*\\b${subStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\.[cm]?[jt]sx?)?['"]`).test(barrelText)
@@ -250,14 +258,16 @@ function extractNewlyDefinedSymbolsInSource(relPath, sourceText, targetPublicSym
     if (!sourceText.includes(sym)) continue;
     const esc = sym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     let isDefined = false;
+    let typeOnly = false;
     if (ext === '.rs') {
       isDefined = new RegExp(`\\b(?:pub(?:\\([^)]+\\))?\\s+)?(?:struct|enum|type|trait|fn|const)\\s+${esc}\\b`).test(sourceText);
     } else if (ext === '.py') {
       isDefined = new RegExp(`^[ \\t]*(?:class|(?:async\\s+)?def)\\s+${esc}\\b`, 'm').test(sourceText);
     } else if (/\.[cm]?[jt]sx?$/.test(ext)) {
-      isDefined = new RegExp(`\\b(?:export\\s+)?(?:class|function|const|let|type|interface|enum)\\s+${esc}\\b`).test(sourceText);
+      isDefined = new RegExp(`\\b(?:class|function|const|let|enum)\\s+${esc}\\b`).test(sourceText);
+      typeOnly = !isDefined && new RegExp(`\\b(?:type|interface)\\s+${esc}\\b`).test(sourceText);
     }
-    if (isDefined) found.push(sym);
+    if (isDefined || typeOnly) found.push({ symbol: sym, typeOnly });
   }
   return found;
 }
@@ -337,13 +347,13 @@ export function analyzeFalsificationAndPublicContracts({
   for (const ps of prodSources) {
     const ext = extname(ps.file).toLowerCase();
     const defs = extractNewlyDefinedSymbolsInSource(ps.file, ps.text, obligations.publicSymbols);
-    for (const sym of defs) {
+    for (const { symbol: sym, typeOnly } of defs) {
       if (seenSymbols.has(`${ps.file}::${sym}`)) continue;
       seenSymbols.add(`${ps.file}::${sym}`);
 
       let rootCheck = { exportedAtRoot: true, rootFile: null };
       if (ext === '.rs') rootCheck = checkRustCrateRootExport(cwd, ps.file, sym);
-      else if (/\.[cm]?[jt]sx?$/.test(ext)) rootCheck = checkJsTsBarrelExport(cwd, ps.file, sym);
+      else if (/\.[cm]?[jt]sx?$/.test(ext)) rootCheck = checkJsTsBarrelExport(cwd, ps.file, sym, typeOnly);
       else if (ext === '.py') rootCheck = checkPythonInitExport(cwd, ps.file, sym);
 
       if (!rootCheck.exportedAtRoot && rootCheck.rootFile) {
