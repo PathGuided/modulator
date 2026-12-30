@@ -1,0 +1,62 @@
+{
+  "planHash": "fb5177fbcb7bae3dbd51bd11f42fddf12ce5bbdfd23e28aedb4b5151ff0960a4",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "FFFFFFPP",
+      "usd": 0.008408,
+      "elapsedMs": 84176
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-broad-verification",
+      "marks": "CCCCCCPP",
+      "usd": 0.011899,
+      "elapsedMs": 130964
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "multilang-radar-hold",
+      "marks": "CCCPPCPP",
+      "usd": 0.012123,
+      "elapsedMs": 135840
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "FFFFFPPP",
+      "usd": 0.01466,
+      "elapsedMs": 45294
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "prose-broad-verification",
+      "marks": "PPPPPPPP",
+      "usd": 0.025971,
+      "elapsedMs": 89336
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "multilang-radar-hold",
+      "marks": "FFPPPPPP",
+      "usd": 0.01735,
+      "elapsedMs": 59940
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=2/8 (Go 1/4, Py 1/4, $0.00841), prose=2/8 ($0.01190), multilang-radar=4/8 (Go 1/4, Py 3/4, holds=8, ctrlReg=0, $0.01212).",
+      "next": "Check language-specific gains and missed holds on fresh tasks."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=3/8 (Go 1/4, Py 2/4, $0.01466), prose=8/8 ($0.02597), multilang-radar=6/8 (Go 2/4, Py 4/4, holds=4, ctrlReg=0, $0.01735).",
+      "next": "Check language-specific gains and missed holds on fresh tasks."
+    }
+  },
+  "finding": "Real Go+Python Multi-Language Radar Validation (48 episodes, $0.09041): stock=5/16, prose=10/16, multilang-radar=10/16.",
+  "next": "Check shell edits and control holds before deployment. Certification fan-in was tested offline only."
+}

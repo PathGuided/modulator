@@ -1,0 +1,62 @@
+{
+  "planHash": "7d8f485d68455e1574945ce0e353c3fd5adf9b30a6a9c8e8fd7ad644c8287d30",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "FFFFPPPP",
+      "usd": 0.011674,
+      "elapsedMs": 104753
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "naive-stacked-holds",
+      "marks": "CCCFPFPP",
+      "usd": 0.014506,
+      "elapsedMs": 131436
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "unified-arbiter-hold",
+      "marks": "PCCFPPPP",
+      "usd": 0.013778,
+      "elapsedMs": 123435
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "FFFFPPPP",
+      "usd": 0.01511,
+      "elapsedMs": 44050
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "naive-stacked-holds",
+      "marks": "PPPFPPPP",
+      "usd": 0.02321,
+      "elapsedMs": 67193
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "unified-arbiter-hold",
+      "marks": "PPFFFPPP",
+      "usd": 0.019475,
+      "elapsedMs": 55977
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=4/8 ($0.01167), naive-stacked=3/8 (holds=3, caps=3, $0.01451), unified-arbiter=5/8 (holds=3, caps=2, ctrlHolds=0, ctrlReg=0, $0.01378).",
+      "next": "Tune bullet budget and priority order."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=4/8 ($0.01511), naive-stacked=7/8 (holds=2, caps=0, $0.02321), unified-arbiter=5/8 (holds=2, caps=0, ctrlHolds=0, ctrlReg=0, $0.01947).",
+      "next": "Tune bullet budget and priority order."
+    }
+  },
+  "finding": "Stacked Build-Hold Arbitration study (48 episodes, $0.09775): stock=8/16, naive-stacked=10/16, unified-arbiter=10/16.",
+  "next": "Retest arbitration on fresh tasks before adoption. Neither model gained the required two passes over stock."
+}

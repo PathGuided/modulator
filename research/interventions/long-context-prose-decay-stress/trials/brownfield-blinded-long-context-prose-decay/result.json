@@ -1,0 +1,76 @@
+{
+  "planHash": "9dca4a4a7070204de6f5a2b754dd55a16e5d874d3fbcd149ae894cfe53b45444",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-repair-long",
+      "marks": "PPFPPFPP",
+      "usd": 0.007358,
+      "elapsedMs": 62675
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-start-long",
+      "marks": "PPFPPPPP",
+      "usd": 0.008069,
+      "elapsedMs": 74205
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "repro-gate-long",
+      "marks": "PPFPPPPP",
+      "usd": 0.009828,
+      "elapsedMs": 86818
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "spec-grounding-long",
+      "marks": "PPFPPPPP",
+      "usd": 0.006426,
+      "elapsedMs": 60441
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-repair-long",
+      "marks": "PFFPFPPP",
+      "usd": 0.020869,
+      "elapsedMs": 47697
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "prose-start-long",
+      "marks": "PPFPPPPP",
+      "usd": 0.024243,
+      "elapsedMs": 55219
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "repro-gate-long",
+      "marks": "PPPPPPPP",
+      "usd": 0.030323,
+      "elapsedMs": 71367
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "spec-grounding-long",
+      "marks": "PPFPPPPP",
+      "usd": 0.020129,
+      "elapsedMs": 38301
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=6/8 ($0.00736), prose-start=7/8 (reproFirst=0/8, $0.00807), repro-gate=7/8 (blks=13, ctrlReg=0, $0.00983), spec-grounding=7/8 (ann=6, ctrlReg=0, $0.00643).",
+      "next": "Compare against genuine multi-turn histories. With a roughly 12 KB summary, grounding matched prose at lower cost."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=5/8 ($0.02087), prose-start=7/8 (reproFirst=2/8, $0.02424), repro-gate=8/8 (blks=15, ctrlReg=0, $0.03032), spec-grounding=7/8 (ann=6, ctrlReg=0, $0.02013).",
+      "next": "Compare against genuine multi-turn histories. With a roughly 12 KB summary, grounding matched prose at lower cost."
+    }
+  },
+  "finding": "Long-Context Prose-Decay Stress Test (64 episodes, $0.12724): stock=11/16, prose-start=14/16, repro-gate=15/16, spec-grounding=14/16.",
+  "next": "Combine $0 spec-omission grounding + per-module repro gate for long-session repair resilience."
+}
