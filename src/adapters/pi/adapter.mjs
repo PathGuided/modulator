@@ -1074,6 +1074,7 @@ export function createPiAdapter(options = {}) {
             reviewBrief,
             hasRepairs: ctx.hasRepairs,
             priorFindings: ctx.priorReviewFindings ?? [],
+            uncitedChangedFiles: ctx.uncitedChangedFiles ?? [],
             remainingGaps: Array.isArray(decision?.remaining_gaps) ? decision.remaining_gaps : [],
             baseSha: event.observations?.git?.review_base_sha ?? null,
             budgetLimits: budgets.parent_task_limits,

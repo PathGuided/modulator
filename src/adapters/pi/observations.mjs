@@ -1337,6 +1337,20 @@ export function digestBeforeFileCheck(cwd, checks, command, options) {
 
 const RE_PYTEST_PASSED = /^(?:=+ )?(?:\d+ [a-z]+, )*[1-9]\d* passed\b.* in \d+(?:\.\d+)?s\b/m;
 
+function isPytestQuietDotsPass(cleanText, succeededUnmasked) {
+  if (!succeededUnmasked || typeof cleanText !== 'string' || !cleanText.trim()) return false;
+  const lines = cleanText.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return false;
+  let sawPassedDot = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = /^([.sxpX]+)(?:\s+\[\s*(\d+)%\])?$/.exec(lines[i]);
+    if (!m) return false;
+    if (m[1].includes('.')) sawPassedDot = true;
+    if (i === lines.length - 1 && m[2] !== '100') return false;
+  }
+  return sawPassedDot;
+}
+
 // Inspect tool arguments after the launcher. In particular, Python's -m
 // starts a module, while pytest's -m selects tests. Only cluster switches
 // without values so report options such as pytest -rsm stay eligible.
@@ -1504,8 +1518,10 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   const run = testRuns.findLast(item => item.command === command.trim());
   const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
   // A chain shares its output. Only an isolated check can claim pytest's pass count.
+  const cleanOutput = outputText?.replace(/\x1b\[[0-9;]*m/g, '') ?? '';
   const testsPassed = check.tool === 'pytest' && onlyChecks && found.length === 1 &&
-    RE_PYTEST_PASSED.test(outputText?.replace(/\x1b\[[0-9;]*m/g, ''));
+    (RE_PYTEST_PASSED.test(cleanOutput) ||
+      isPytestQuietDotsPass(cleanOutput, Boolean(succeeded && !found[0]?.masked)));
   const passing = found.filter(({ raw, masked, selection }) =>
     (!selection || testsPassed) && ((succeeded && !masked) || (suite && raw === suite.raw)));
   if (check.tool === 'flutter' && passing.length && !flutterProof(passing[0].tokens, outputText)) return {};

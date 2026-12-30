@@ -57,14 +57,20 @@ export const FOLLOW_UP_AUDIT_GUIDE = [
 // completely so each pass audits the workspace directly against the original specification.
 export function formatFollowUpReviewGuidance({
   priorFindings = [],
+  uncitedChangedFiles = [],
   isFinalReviewPass = false,
   independent = true,
   claimScopeCounterexample = false,
 } = {}) {
   if (!priorFindings.length) return '';
   if (independent) {
+    const uncited = Array.isArray(uncitedChangedFiles) ? uncitedChangedFiles.filter(Boolean) : [];
+    const uncitedNote = uncited.length > 0
+      ? `Changed non-test files not yet cited in any earlier review pass (audit these files and their boundary/export/caller contracts in full during this pass so defects outside previously repaired modules are not overlooked): ${uncited.slice(0, 8).join(', ')}${uncited.length > 8 ? ` (+${uncited.length - 8} more)` : ''}.`
+      : '';
     return [
       INDEPENDENT_FOLLOW_UP_NOTE,
+      uncitedNote,
       isFinalReviewPass &&
         (claimScopeCounterexample
           ? `This is the final review pass for this build. ${FINAL_PASS_COUNTEREXAMPLE_DISCIPLINE}`

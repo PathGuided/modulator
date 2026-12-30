@@ -92,7 +92,7 @@ import {
   provisionWorkbenchDir,
 } from './workbench-falsifier.mjs';
 import { createLateSpecRecallTracker } from './late-spec-recall.mjs';
-import { createContradictoryEvidenceTracker } from './contradictory-evidence.mjs';
+import { createContradictoryEvidenceTracker, isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { createProbeRatchet } from './probe-ratchet.mjs';
 import { createSiblingSearchTracker } from './search-ledger.mjs';
 import { createVerificationIntegrityTracker } from './verification-integrity.mjs';
@@ -556,6 +556,7 @@ export function createPiHookController({
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
   const reviewRoundTelemetry = [];
+  const citedReviewPaths = new Set();
   const evidenceRevision = git => git?.diff_sha256 ??
     (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
 
@@ -1042,6 +1043,7 @@ export function createPiHookController({
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
     reviewRoundTelemetry.length = 0;
+    citedReviewPaths.clear();
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     hasEditedFile = false;
@@ -1264,6 +1266,10 @@ export function createPiHookController({
       }
       if (event.review_result) {
         reviewRound += 1;
+        for (const f of listFindings(event.review_result)) {
+          const fp = typeof f?.path === 'string' ? f.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+          if (fp) citedReviewPaths.add(fp);
+        }
         const { verdict } = event.review_result;
         if (verdict !== 'pass') repairRound += 1;
         if (verdict === 'pass' || verdict === 'needs-fix') {
@@ -2811,11 +2817,19 @@ export function createPiHookController({
     });
 
     const attemptSession = sessionId;
+    const uncitedChangedFiles =
+      role === 'build' && reviewRound >= 1
+        ? [...new Set([...(observations.git?.changed_files ?? []), ...(observations.git?.untracked_files ?? [])])]
+            .map((p) => String(p ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, ''))
+            .filter((p) => p && !isBaselineTestFilePath(p) && !citedReviewPaths.has(p))
+            .sort()
+        : [];
     const deliveryCtx = adapter.createDeliveryContext({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
       hasRepairs,
       priorReviewFindings: answer?.reportedFixes?.length ? priorRepairFindings(pendingReview.result, answer.reportedFixes) : [],
+      uncitedChangedFiles,
       disabledRules: roleDisabledRules(),
     });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
@@ -3085,6 +3099,10 @@ export function createPiHookController({
           if (passedRevision === activeRevision) passedRevision = null;
           openReview = unanswered(rr, currentChange(observations.git));
           const allFindings = listFindings(rr);
+          for (const f of allFindings) {
+            const fp = typeof f?.path === 'string' ? f.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+            if (fp) citedReviewPaths.add(fp);
+          }
           reviewRoundTelemetry.push({
             round: reviewRound,
             verdict: 'needs-fix',

@@ -295,16 +295,36 @@ test('python-pytest-before-finish ignores uninstalled third-party collection err
     engine.getOpenObligations('pytest-ext-dep').some((o) => o.rule_id === 'python-pytest-before-finish'),
     true,
   );
+
+  // 3) Quiet `-qq` dot-progress output (e.g. `addopts = "-q"` + `pytest ... -q` printing `....... [100%]`) settles python-pytest-before-finish!
+  const e3 = { toolName: 'edit', toolCallId: 'e3', input: { path: 'lark/parser.py', oldText: 'return 3', newText: 'return 4' } };
+  await controller.onToolCall(e3);
+  write('lark/parser.py', 'def run():\n    return 4\n');
+  await controller.onToolResult({ ...e3, isError: false, content: [{ type: 'text', text: 'ok' }] });
+  const cQuietPass = { toolName: 'bash', toolCallId: 'c-qq', input: { command: '.venv/bin/python -m pytest tests/test_parser.py -q' } };
+  await controller.onToolCall(cQuietPass);
+  await controller.onToolResult({
+    ...cQuietPass,
+    isError: false,
+    exitCode: 0,
+    content: [{ type: 'text', text: '...................................                                      [100%]\n' }],
+  });
+  assert.equal(
+    engine.getOpenObligations('pytest-ext-dep').some((o) => o.rule_id === 'python-pytest-before-finish'),
+    false,
+  );
 });
 
-test('claim-scope-counterexample-review orders spec/diff ahead of claims and enforces final-pass counterexample discipline', () => {
+test('claim-scope-counterexample-review orders spec/diff ahead of claims, highlights uncited changed non-test files, and enforces final-pass counterexample discipline', () => {
   const prompt = harnessReviewPrompt({ claimScopeCounterexample: true });
   assert.ok(prompt.includes(CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE));
   const finalGuidance = formatFollowUpReviewGuidance({
     priorFindings: [{ number: 1, path: 'src/analyzer.ts', line: 639, summary: 'Check inline HTML' }],
+    uncitedChangedFiles: ['lark/lark.py', 'lark/exceptions.py'],
     isFinalReviewPass: true,
     independent: true,
     claimScopeCounterexample: true,
   });
   assert.ok(finalGuidance.includes(FINAL_PASS_COUNTEREXAMPLE_DISCIPLINE));
+  assert.match(finalGuidance, /Changed non-test files not yet cited.*lark\/lark\.py, lark\/exceptions\.py/);
 });
