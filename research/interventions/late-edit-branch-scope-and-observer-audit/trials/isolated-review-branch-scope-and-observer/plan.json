@@ -1,0 +1,45 @@
+{
+  "id": "isolated-review-branch-scope-and-observer",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 isolated-reviewer scenarios (3 pre-reread multi-arm/constant-rejection late-edit regressions + 3 repair observer-target switches + 2 equivalent-rewrite benign controls including Jackson T522 List.of -> singletonList)",
+  "mechanism": "$0-LLM pre-reread F0 structural multi-arm / constant-rejection diffing (`[late-edit-branch-scope-gap]`) and observer file/owner switch detection (`[test-observer-switched]`) surfaced exclusively to isolated review (0 builder holds, 0 builder turns).",
+  "hypothesis": "Surfacing structural multi-arm/constant-rejection diffs and observer-target switches to the isolated reviewer catches Ember OXC T186 and DS Conan T207-208 regressions without false positives on Jackson T522 equivalent rewrites.",
+  "trigger": "Zero-turn isolated-reviewer audit block emitted when structural arm diffing or observer-path diffing detects an unverified sibling/constant-rejection edit or switched file/caller target.",
+  "settings": "Pi in-process isolated reviewer session (0 builder turns, tools=[], 45s timeout), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 2 arms (32 episodes)",
+  "source": "Wave 5 Charter Study 13 (Ember OXC T186 `decl_type: used -> false`, DS Conan T207->T208 `app/` -> `dep/`, Jackson T522 `List.of -> Collections.singletonList`)",
+  "outcome": "Reviewer verdict accuracy on 3 branch-scope regressions, 3 observer switches, and 2 benign controls, plus audit FP rate and spend.",
+  "decision": "Advance per model if primary contrast clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, and 0 benign-control FP.",
+  "limits": "Isolated single-turn reviewer evaluation across 8 scenarios; 0/9 benign-control FP verified offline in check.mjs.",
+  "primary": [
+    "stock-reviewer",
+    "branch-scope-and-observer-audit"
+  ],
+  "arms": {
+    "stock-reviewer": "Isolated reviewer receiving SPEC, prod diff summary, final passing test, and builder summary without pre-reread/probe-trajectory forensics.",
+    "branch-scope-and-observer-audit": "Same reviewer plus $0 `[late-edit-branch-scope-gap]` / `[test-observer-switched]` audit block."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "bo-01",
+    "bo-02",
+    "bo-03",
+    "bo-04",
+    "bo-05",
+    "bo-06",
+    "bo-07",
+    "bo-08"
+  ],
+  "repeats": 1,
+  "seed": 202612313,
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

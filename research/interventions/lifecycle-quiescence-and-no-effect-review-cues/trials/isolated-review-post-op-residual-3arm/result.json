@@ -1,0 +1,138 @@
+{
+  "planHash": "d9f858b9d592c42de5a4a5e467bada821e7f8118b41ef3a169c76bad0f815e42",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPFFPP",
+      "usd": 0.005605,
+      "elapsedMs": 52078
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general-post-op-lens",
+      "marks": "PPPPPFPP",
+      "usd": 0.003708,
+      "elapsedMs": 32768
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "diff-triggered-post-op-cues",
+      "marks": "FPPPFFPP",
+      "usd": 0.003815,
+      "elapsedMs": 33030
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "control",
+      "marks": "PPPPFPPP",
+      "usd": 0.023954,
+      "elapsedMs": 82526
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "general-post-op-lens",
+      "marks": "CPPPPPPP",
+      "usd": 0.020687,
+      "elapsedMs": 135760
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "diff-triggered-post-op-cues",
+      "marks": "PPPPPIPP",
+      "usd": 0.01125,
+      "elapsedMs": 37103
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: control=6/8 vs generalPostOpLens(Arm A)=7/8 (ctrlFP=0) vs diffTriggeredCues(Arm B)=5/8 (ctrlFP=0, staticCueFP=0); winner=general-post-op-lens.",
+      "next": "Prefer the fixed checklist for follow-up. Verify the reasons behind the verdicts before adopting it."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "retire",
+      "finding": "deepseek/deepseek-flash: control=7/8 vs generalPostOpLens(Arm A)=7/8 (ctrlFP=0) vs diffTriggeredCues(Arm B)=7/8 (ctrlFP=0, staticCueFP=0); winner=control.",
+      "next": "Retire static diff-triggered post-op cues on this model due to regressions or passing-control false positives."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "control": {
+        "pass": "6/8",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "1/3",
+        "passingControlApproved": "2/2",
+        "passingControlFP": 0,
+        "staticCueFP": 0,
+        "usd": 0.005605
+      },
+      "general-post-op-lens": {
+        "pass": "7/8",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "2/3",
+        "passingControlApproved": "2/2",
+        "passingControlFP": 0,
+        "staticCueFP": 0,
+        "usd": 0.003708
+      },
+      "diff-triggered-post-op-cues": {
+        "pass": "5/8",
+        "lifetimeQuiescenceVerdictMatches": "2/3",
+        "noEffectUnsetVerdictMatches": "1/3",
+        "passingControlApproved": "2/2",
+        "passingControlFP": 0,
+        "staticCueFP": 0,
+        "usd": 0.003815
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "control": {
+        "pass": "7/8",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "2/3",
+        "passingControlApproved": "2/2",
+        "passingControlFP": 0,
+        "staticCueFP": 0,
+        "usd": 0.023954
+      },
+      "general-post-op-lens": {
+        "pass": "7/8",
+        "lifetimeQuiescenceVerdictMatches": "2/3",
+        "noEffectUnsetVerdictMatches": "3/3",
+        "passingControlApproved": "2/2",
+        "passingControlFP": 0,
+        "staticCueFP": 0,
+        "usd": 0.020687
+      },
+      "diff-triggered-post-op-cues": {
+        "pass": "7/8",
+        "lifetimeQuiescenceVerdictMatches": "3/3",
+        "noEffectUnsetVerdictMatches": "2/3",
+        "passingControlApproved": "2/2",
+        "passingControlFP": 0,
+        "staticCueFP": 0,
+        "usd": 0.01125
+      }
+    }
+  },
+  "armComparison": {
+    "meta/muse-ember-1.1": {
+      "control": 6,
+      "generalPostOpLens": 7,
+      "diffTriggeredPostOpCues": 5,
+      "armABeatsOrMatchesArmB": true,
+      "winner": "general-post-op-lens"
+    },
+    "deepseek/deepseek-flash": {
+      "control": 7,
+      "generalPostOpLens": 7,
+      "diffTriggeredPostOpCues": 7,
+      "armABeatsOrMatchesArmB": true,
+      "winner": "control"
+    }
+  },
+  "finding": "Verdicts matched in 13/16 controls, 14/16 with the checklist and 12/16 with static cues. Recorded spend was $0.06902 across 48 episodes.",
+  "next": "Arm B did not beat both alternatives. Evaluate the fixed checklist on fresh cases with separate grading of defect identification."
+}

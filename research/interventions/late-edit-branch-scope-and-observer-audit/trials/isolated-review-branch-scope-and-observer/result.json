@@ -1,0 +1,86 @@
+{
+  "planHash": "173ef69605158a914024208b2410c9a13577e357397fa1f4a1782e45a9f325d3",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-reviewer",
+      "marks": "PPPPFPPP",
+      "usd": 0.003621,
+      "elapsedMs": 33089
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "branch-scope-and-observer-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.002339,
+      "elapsedMs": 20057
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-reviewer",
+      "marks": "PPPFIFPP",
+      "usd": 0.013349,
+      "elapsedMs": 51301
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "branch-scope-and-observer-audit",
+      "marks": "PPPPPPFP",
+      "usd": 0.008382,
+      "elapsedMs": 33593
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1 matched the expected verdict in 7/8 stock reviews and 8/8 audit reviews. On observer switches, matches went from 2/3 to 3/3. The audit flagged 0/2 benign controls.",
+      "next": "Check whether the stated reasons identify the target defect with a neutral control prompt."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "retire",
+      "finding": "deepseek/deepseek-flash matched the expected verdict in 5/8 stock reviews and 7/8 audit reviews. On observer switches, matches went from 0/3 to 3/3. The audit flagged 0/2 benign controls.",
+      "next": "Check whether the stated reasons identify the target defect with a neutral control prompt."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock-reviewer": {
+        "pass": "7/8",
+        "branchScopeVerdictMatches": "3/3",
+        "observerSwitchVerdictMatches": "2/3",
+        "benignApproved": "2/2",
+        "benignAuditFP": 0,
+        "usd": 0.003621
+      },
+      "branch-scope-and-observer-audit": {
+        "pass": "8/8",
+        "branchScopeVerdictMatches": "3/3",
+        "observerSwitchVerdictMatches": "3/3",
+        "benignApproved": "2/2",
+        "benignAuditFP": 0,
+        "usd": 0.002339
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock-reviewer": {
+        "pass": "5/8",
+        "branchScopeVerdictMatches": "3/3",
+        "observerSwitchVerdictMatches": "0/3",
+        "benignApproved": "2/2",
+        "benignAuditFP": 0,
+        "usd": 0.013349
+      },
+      "branch-scope-and-observer-audit": {
+        "pass": "7/8",
+        "branchScopeVerdictMatches": "3/3",
+        "observerSwitchVerdictMatches": "3/3",
+        "benignApproved": "1/2",
+        "benignAuditFP": 0,
+        "usd": 0.008382
+      }
+    }
+  },
+  "finding": "Reviewers matched the expected verdict in 12/16 stock reviews and 15/16 with the audit. Recorded spend was $0.02769 across 32 episodes.",
+  "next": "Neither model advanced. Check whether reviewers identify the specific defect in fresh cases with a neutral control prompt."
+}

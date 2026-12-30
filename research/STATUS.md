@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **453** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **455** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 214 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 188 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 190 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 15 | 2 with no trials yet, 13 retrospective notes |
-| **Total logged trials** | **668** | 146 offline · 214 decision · 276 build · 0 holdout · 32 notes |
-| **Recorded trial spend** | **$93.83** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **670** | 146 offline · 216 decision · 276 build · 0 holdout · 32 notes |
+| **Recorded trial spend** | **$93.93** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (214)
 
@@ -250,7 +250,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 | [casework-contract-checks](interventions/casework-contract-checks/README.md) | decision | 1 (0/0/0) | in progress | 2026-12-27 | The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember… |
 
-## Held / Mixed / Needs Follow-Up (188)
+## Held / Mixed / Needs Follow-Up (190)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -330,6 +330,8 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
 | [heterotic-fresh-context-repair](interventions/heterotic-fresh-context-repair/README.md) | build | 1 (0/1/0) | cross-family-hy41-ember: hold | 2026-12-25 | Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01,… |
 | [two-stage-review-witness](interventions/two-stage-review-witness/README.md) | build | 2 (0/1/1) | Ember 1.1: hold; HY4.1 Flash: retire | 2026-12-25 | harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991… |
+| [late-edit-branch-scope-and-observer-audit](interventions/late-edit-branch-scope-and-observer-audit/README.md) | decision | 1 (0/1/0) | deepseek-flash: retire; Ember 1.1: hold | 2026-12-30 | Reviewers matched the expected verdict in 12/16 stock reviews and 15/16 with the audit. |
+| [lifecycle-quiescence-and-no-effect-review-cues](interventions/lifecycle-quiescence-and-no-effect-review-cues/README.md) | decision | 1 (0/1/0) | deepseek-flash: retire; Ember 1.1: hold | 2026-12-30 | Verdicts matched in 13/16 controls, 14/16 with the checklist and 12/16 with static cues. |
 | [long-context-prose-decay-stress](interventions/long-context-prose-decay-stress/README.md) | decision | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-30 | Long-Context Prose-Decay Stress Test (64 episodes, $0.12724): stock=11/16, prose-start=14/16, repro-gate=15/16, spec-grounding=14/16. |
 | [obligation-constraint-verifier-dispatch](interventions/obligation-constraint-verifier-dispatch/README.md) | decision | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-30 | Blinded Obligation Constraint-to-Verifier Dispatch study (32 episodes, $0.06410): stock=12/16, dispatch=15/16. |
 | [stacked-build-hold-arbitration](interventions/stacked-build-hold-arbitration/README.md) | decision | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-30 | Stacked Build-Hold Arbitration study (48 episodes, $0.09775): stock=8/16, naive-stacked=10/16, unified-arbiter=10/16. |
@@ -531,4 +533,4 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-30 | [certification-fanin-semantic-challenge/brownfield-blinded-cert-fanin](interventions/certification-fanin-semantic-challenge/trials/brownfield-blinded-cert-fanin/result.json) | decision | Ember 1.1: advance (5→8/8); deepseek-flash: advance (1→7/8) | $0.08 | Blinded language-agnostic Certification Fan-In Semantic Challenge study (32 episodes, $0.08450): stock-cert-review=6/16… |
 | 2026-12-30 | [certification-retraction-prose-diff/brownfield-blinded-retraction-audit](interventions/certification-retraction-prose-diff/trials/brownfield-blinded-retraction-audit/result.json) | decision | Ember 1.1: hold (5→6/8); deepseek-flash: advance (2→7/8) | $0.05 | Blinded Certification Retraction & Spec-Prose Diff study (32 episodes, 0 builder turns, $0.04611): stock=7/16, retracti… |
 | 2026-12-30 | [discovered-path-verification-radar/brownfield-blinded-discovered-path-radar](interventions/discovered-path-verification-radar/trials/brownfield-blinded-discovered-path-radar/result.json) | decision | Ember 1.1: hold (2→3/8); deepseek-flash: advance (3→8/8) | $0.11 | Blinded language-agnostic Discovered-Path Verification Radar study (48 episodes, $0.10849): stock-build=5/16, prose-bro… |
-| 2026-12-30 | [lifecycle-stateful-interaction-seeding/brownfield-blinded-lifecycle-gaps](interventions/lifecycle-stateful-interaction-seeding/trials/brownfield-blinded-lifecycle-gaps/result.json) | decision | Ember 1.1: advance (2→4/8); deepseek-flash: advance (3→8/8) | $0.12 | Blinded language-agnostic Stateful Lifecycle & Repeated-Operation Gap Seeding study (48 episodes, $0.11740): stock-buil… |
+| 2026-12-30 | [late-edit-branch-scope-and-observer-audit/isolated-review-branch-scope-and-observer](interventions/late-edit-branch-scope-and-observer-audit/trials/isolated-review-branch-scope-and-observer/result.json) | decision | Ember 1.1: hold (7→8/8); deepseek-flash: retire (5→7/8) | $0.03 | Reviewers matched the expected verdict in 12/16 stock reviews and 15/16 with the audit. |
