@@ -11,6 +11,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { splitIntoTestBlocks } from '../../test-blocks.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
+import { formatF0FalsificationDesignGuidance } from './falsification-contract-audit.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
 export { splitIntoTestBlocks };
@@ -99,25 +100,33 @@ export function extractBalancedDestructuredKeys(sourceText) {
  * is accepted (`0` extra turns): highlights high-risk cross-requirement pairs and multi-step
  * lifecycle/rollback invariants before the builder writes initial production code.
  */
-export function formatF0MatrixInteractionChecklist(matrixRows = []) {
+export function formatF0MatrixInteractionChecklist(
+  matrixRows = [],
+  { specText = '', includeFalsification = true } = {},
+) {
   const sigs = buildDistinctiveRequirementSignatures(matrixRows);
-  if (sigs.length < 2) return '';
-
-  const pairs = [];
-  for (let i = 0; i < sigs.length && pairs.length < 3; i += 1) {
-    const nextIdx = (i + 1) % sigs.length;
-    if (nextIdx <= i && sigs.length === 2 && i > 0) break;
-    const a = sigs[i];
-    const b = sigs[nextIdx];
-    if (a.id === b.id) continue;
-    const aHint = a.terms.slice(0, 2).join('/') || a.id;
-    const bHint = b.terms.slice(0, 2).join('/') || b.id;
-    pairs.push(`${a.id} (${aHint}) × ${b.id} (${bHint})`);
+  const lines = [];
+  if (sigs.length >= 2) {
+    const pairs = [];
+    for (let i = 0; i < sigs.length && pairs.length < 3; i += 1) {
+      const nextIdx = (i + 1) % sigs.length;
+      if (nextIdx <= i && sigs.length === 2 && i > 0) break;
+      const a = sigs[i];
+      const b = sigs[nextIdx];
+      if (a.id === b.id) continue;
+      const aHint = a.terms.slice(0, 2).join('/') || a.id;
+      const bHint = b.terms.slice(0, 2).join('/') || b.id;
+      pairs.push(`${a.id} (${aHint}) × ${b.id} (${bHint})`);
+    }
+    const hasLifecycle = sigs.some((s) => RE_STATEFUL_LIFECYCLE_TERMS.test(s.clause));
+    lines.push(
+      `Cross-requirement design & verification focus for initial implementation: plan shared data structures and permanent tests so behaviors compose cleanly across [${pairs.join('; ')}]${hasLifecycle ? ', including multi-step ordering, partial-state rollback/abort cleanup, and repeated-call reuse without state drift' : ''}.`,
+    );
   }
-  const hasLifecycle = sigs.some((s) => RE_STATEFUL_LIFECYCLE_TERMS.test(s.clause));
-  const lines = [
-    `Cross-requirement design & verification focus for initial implementation: plan shared data structures and permanent tests so behaviors compose cleanly across [${pairs.join('; ')}]${hasLifecycle ? ', including multi-step ordering, partial-state rollback/abort cleanup, and repeated-call reuse without state drift' : ''}.`,
-  ];
+  if (includeFalsification) {
+    const falsification = formatF0FalsificationDesignGuidance({ specText, matrixRows });
+    if (falsification) lines.push(falsification);
+  }
   return lines.join('\n');
 }
 

@@ -21,8 +21,10 @@ const SOURCE_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.ex'
 // can attach a package's bindings to the next relative module.
 const LOCAL_FROM =
   /^[ \t]*(?:import|export)\s+((?:type\s+)?(?:[\p{ID_Continue}$]+\s*,\s*)?(?:[\p{ID_Continue}$]+|\*(?:\s+as\s+[\p{ID_Continue}$]+)?|\{[^{}]*\}))\s+from\s+['"](\.[^'"]+)['"]/gmu;
-const MAX_SCAN_FILES = 360;
+const MAX_SCAN_FILES = 900;
+const MAX_PY_SCAN_FILES = 2200;
 const MAX_FILE_BYTES = 256 * 1024;
+const MAX_PY_SCAN_SLICE_CHARS = 48 * 1024;
 
 function readBounded(cwd, relPath) {
   const res = resolveInsideCheckout(cwd, relPath);
@@ -438,7 +440,7 @@ function listRepositoryPythonFiles(cwd) {
 
   const found = [];
   const stack = [''];
-  while (stack.length > 0 && found.length < 600) {
+  while (stack.length > 0 && found.length < 2400) {
     const relDir = stack.pop();
     const absDir = relDir ? join(cwd, relDir) : cwd;
     let entries;
@@ -536,14 +538,168 @@ function isSlowPyIntegrationPath(rel) {
   return /(?:^|\/)(?:integration|functional|e2e|end_to_end|system|performance|benchmarks?)\//i.test(rel);
 }
 
-function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedTestFiles }) {
+const GENERIC_PY_SYMBOL_NAMES = new Set([
+  'main', 'init', 'setup', 'teardown', 'helper', 'helpers', 'parse', 'build', 'check',
+  'apply', 'format', 'create', 'update', 'delete', 'remove', 'resolve', 'render',
+  'values', 'items', 'keys', 'loads', 'dumps', 'write', 'read', 'close', 'validate',
+]);
+
+export function testSubsystemBucket(testRel) {
+  const dir = posix.dirname(String(testRel ?? '').replace(/\\/g, '/'));
+  if (!dir || dir === '.') return '.';
+  const parts = dir.split('/').filter(Boolean);
+  let start = 0;
+  while (
+    start < parts.length &&
+    /^(?:test|tests|unittest|unittests|unit|__tests__|spec|specs|src|packages)$/i.test(parts[start])
+  ) {
+    start += 1;
+  }
+  const rem = parts.slice(start);
+  if (rem.length === 0) return parts.join('/');
+  return rem.slice(0, 2).join('/').toLowerCase();
+}
+
+function extractModifiedPythonSymbols(cwd, seeds) {
+  const symbols = new Set();
+  const classSymbols = new Set();
+  if (!cwd || !seeds.length) return { symbols: [], classSymbols: [] };
+
+  const addSym = (raw, isClass = false) => {
+    const name = String(raw ?? '').trim();
+    if (!name || name.startsWith('_')) return;
+    if (name.length < (isClass ? 5 : 6)) return;
+    if (GENERIC_PY_SYMBOL_NAMES.has(name.toLowerCase())) return;
+    symbols.add(name);
+    if (isClass) classSymbols.add(name);
+  };
+
+  try {
+    const diffOut = execFileSync('git', ['diff', '-U1', 'HEAD', '--', ...seeds.slice(0, 40)], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1200,
+      maxBuffer: 2 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    for (const line of diffOut.split(/\r?\n/)) {
+      if (line.startsWith('@@')) {
+        const ctx = /^@@[^@]*@@\s*(?:class|def)\s+([A-Za-z_]\w*)/.exec(line);
+        if (ctx) addSym(ctx[1], /\bclass\s+/.test(line));
+        continue;
+      }
+      if ((!line.startsWith('+') && !line.startsWith('-')) || line.startsWith('+++') || line.startsWith('---')) {
+        continue;
+      }
+      for (const m of line.matchAll(/\bclass\s+([A-Z][A-Za-z0-9_]{4,})\b/g)) addSym(m[1], true);
+      for (const m of line.matchAll(/\bdef\s+([A-Za-z][A-Za-z0-9_]{5,})\s*\(/g)) addSym(m[1], false);
+      for (const m of line.matchAll(/\bgetattr\s*\([^,]+,\s*['"]([a-z][a-z0-9_]{5,})['"]/g)) addSym(m[1], false);
+    }
+  } catch {
+    // Non-git or initial unborn HEAD fallback below.
+  }
+
+  for (const seed of seeds.slice(0, 30)) {
+    const src = readBounded(cwd, seed);
+    if (!src) continue;
+    const head = src.slice(0, MAX_PY_SCAN_SLICE_CHARS);
+    for (const m of head.matchAll(/^[ \t]*class\s+([A-Z][A-Za-z0-9_]{4,})\b/gm)) {
+      addSym(m[1], true);
+      if (classSymbols.size >= 24) break;
+    }
+    if (symbols.size < 24) {
+      for (const m of head.matchAll(/^def\s+([a-z][A-Za-z0-9_]{5,})\s*\(/gm)) {
+        addSym(m[1], false);
+        if (symbols.size >= 32) break;
+      }
+    }
+  }
+
+  return {
+    symbols: [...symbols].slice(0, 32),
+    classSymbols: [...classSymbols].slice(0, 20),
+  };
+}
+
+function selectSubsystemDiverseCandidates(sortedEntries, { maxFast = 8, maxSlow = 5 } = {}) {
+  if (sortedEntries.length === 0) return { selected: [], evicted: [] };
+  const hasFast = sortedEntries.some((e) => !e.isSlow);
+  const limit = hasFast ? maxFast : maxSlow;
+  const maxSlowInMixedBatch = 2;
+
+  const buckets = new Map();
+  for (const entry of sortedEntries) {
+    const b = entry.bucket || '.';
+    if (!buckets.has(b)) buckets.set(b, []);
+    buckets.get(b).push(entry);
+  }
+
+  const bucketKeys = [...buckets.keys()];
+  const selected = [];
+  const selectedSet = new Set();
+  let slowChosen = 0;
+  let round = 0;
+  let progressed = true;
+
+  while (selected.length < limit && progressed) {
+    progressed = false;
+    for (const bk of bucketKeys) {
+      if (selected.length >= limit) break;
+      const list = buckets.get(bk);
+      if (round >= list.length) continue;
+      progressed = true;
+      const cand = list[round];
+      if (cand.isSlow && hasFast && slowChosen >= maxSlowInMixedBatch) continue;
+      if (cand.isSlow) slowChosen += 1;
+      selected.push(cand);
+      selectedSet.add(cand.testFile);
+    }
+    round += 1;
+  }
+
+  // If slow-in-mixed cap skipped slots while fast candidates remain in deeper rounds, top up cleanly.
+  if (selected.length < limit) {
+    for (const cand of sortedEntries) {
+      if (selected.length >= limit) break;
+      if (selectedSet.has(cand.testFile)) continue;
+      if (cand.isSlow && hasFast && slowChosen >= maxSlowInMixedBatch) continue;
+      if (cand.isSlow) slowChosen += 1;
+      selected.push(cand);
+      selectedSet.add(cand.testFile);
+    }
+  }
+
+  const evicted = sortedEntries.filter((e) => !selectedSet.has(e.testFile));
+  return { selected, evicted };
+}
+
+export function explainAffectedPythonTestSelection({
+  cwd,
+  uncheckedPy = [],
+  allModifiedPy = [],
+  verifiedTestFiles = new Set(),
+  maxFastResults = 8,
+  maxSlowResults = 5,
+} = {}) {
   const seeds = uncheckedPy.length > 0 ? uncheckedPy : allModifiedPy;
-  if (seeds.length === 0) return [];
+  const empty = {
+    seeds,
+    totalPySources: 0,
+    totalPyTests: 0,
+    scannedFilesCount: 0,
+    truncatedFromScanCount: 0,
+    modifiedSymbols: [],
+    candidates: [],
+    selected: [],
+    evictedByCap: [],
+  };
+  if (!cwd || seeds.length === 0) return empty;
   const hasUncheckedPy = uncheckedPy.length > 0;
-  if (!hasUncheckedPy && verifiedTestFiles.has('__PYTHON_FULL__')) return [];
+  if (!hasUncheckedPy && verifiedTestFiles.has('__PYTHON_FULL__')) return empty;
 
   const allPy = listRepositoryPythonFiles(cwd);
-  if (allPy.length === 0) return [];
+  if (allPy.length === 0) return empty;
 
   const pyTests = [];
   const pySources = [];
@@ -551,12 +707,26 @@ function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedT
     if (isRunnablePythonTestFile(rel)) pyTests.push(rel);
     else if (!isTestFilePath(rel)) pySources.push(rel);
   }
-  if (pyTests.length === 0) return [];
+  if (pyTests.length === 0) {
+    return { ...empty, totalPySources: pySources.length };
+  }
 
-  const candidateScores = new Map();
-  const recordHit = (testRel, score) => {
-    const prev = candidateScores.get(testRel);
-    if (prev === undefined || score < prev) candidateScores.set(testRel, score);
+  const candidateMap = new Map();
+  const recordHit = (testRel, { score, depth = score, reason, rootSeed, hopPath }) => {
+    const prev = candidateMap.get(testRel);
+    if (!prev || score < prev.score) {
+      candidateMap.set(testRel, {
+        testFile: testRel,
+        score,
+        depth,
+        reason,
+        rootSeed,
+        hopPath,
+        bucket: testSubsystemBucket(testRel),
+        symbolCallerHits: prev?.symbolCallerHits ?? 0,
+        isSlow: isSlowPyIntegrationPath(testRel),
+      });
+    }
   };
 
   for (const seed of seeds) {
@@ -578,11 +748,11 @@ function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedT
 
       if (matchesStemName) {
         if (specificStem) {
-          recordHit(testRel, 0);
+          recordHit(testRel, { score: 0, depth: 0, reason: 'stem_match', rootSeed: seed, hopPath: [seed, testRel] });
           continue;
         }
         if (parentSeg && !GENERIC_PY_SEGMENTS.has(parentSeg) && testDirLower.split('/').includes(parentSeg)) {
-          recordHit(testRel, 0);
+          recordHit(testRel, { score: 0, depth: 0, reason: 'scoped_stem_match', rootSeed: seed, hopPath: [seed, testRel] });
           continue;
         }
       }
@@ -590,7 +760,7 @@ function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedT
       if (domainSegments.length >= 2) {
         const subSuffix = domainSegments.slice(0, 2).join('/').toLowerCase();
         if (testDirLower.endsWith(`/${subSuffix}`) || testDirLower.includes(`/${subSuffix}/`)) {
-          recordHit(testRel, 1);
+          recordHit(testRel, { score: 1, depth: 1, reason: 'domain_dir_match', rootSeed: seed, hopPath: [seed, testRel] });
         }
       }
     }
@@ -603,50 +773,144 @@ function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedT
     }
   }
 
+  // CRITICAL FIX (Conan T96 starvation fix): scan `prioritizedSources` and `fastUnitTests` BEFORE
+  // `slowIntegrationTests` across up to 2,200 files so intermediate consumer modules (`conan/tools/cmake/*`)
+  // and alphabetically late unit tests (`test/unittests/tools/cmake/test_cmaketoolchain.py`) are NEVER starved out!
   const seedTopPkgs = new Set(seeds.map((s) => s.split('/')[0]).filter(Boolean));
   const prioritizedSources = pySources.filter((s) => seedTopPkgs.has(s.split('/')[0]));
-  const orderedTests = [...pyTests].sort((a, b) => Number(isSlowPyIntegrationPath(a)) - Number(isSlowPyIntegrationPath(b)));
-  const scanList = [...new Set([...seeds, ...orderedTests, ...prioritizedSources])].slice(0, 450);
+  const otherSources = pySources.filter((s) => !seedTopPkgs.has(s.split('/')[0]));
+  const fastUnitTests = pyTests.filter((t) => !isSlowPyIntegrationPath(t));
+  const slowTests = pyTests.filter((t) => isSlowPyIntegrationPath(t));
+  const fullOrderedScan = [
+    ...new Set([...seeds, ...prioritizedSources, ...fastUnitTests, ...otherSources, ...slowTests]),
+  ];
+  const scanList = fullOrderedScan.slice(0, MAX_PY_SCAN_FILES);
+
+  const { symbols: modifiedSymbols, classSymbols } = extractModifiedPythonSymbols(cwd, seeds);
+  const fastUnitTestSet = new Set(fastUnitTests);
 
   const reverseImporters = new Map();
+  const symbolHitsByTest = new Map();
+  const mockCallerTests = new Set();
+
   for (const rel of scanList) {
-    const src = readBounded(cwd, rel);
-    if (!src) continue;
-    for (const target of extractPythonImports(src, rel, dottedToPath)) {
+    const raw = readBounded(cwd, rel);
+    if (!raw) continue;
+    const slice = raw.length > MAX_PY_SCAN_SLICE_CHARS ? raw.slice(0, MAX_PY_SCAN_SLICE_CHARS) : raw;
+    for (const target of extractPythonImports(slice, rel, dottedToPath)) {
       if (!reverseImporters.has(target)) reverseImporters.set(target, new Set());
       reverseImporters.get(target).add(rel);
+    }
+    if (fastUnitTestSet.has(rel)) {
+      if (/\b(?:Mock|MagicMock|SimpleNamespace)\b/.test(slice)) {
+        mockCallerTests.add(rel);
+      }
+      if (modifiedSymbols.length > 0) {
+        let symHits = 0;
+        let classHit = null;
+        for (const sym of modifiedSymbols) {
+          if (slice.includes(sym)) {
+            symHits += 1;
+            if (!classHit && classSymbols.includes(sym)) classHit = sym;
+          }
+        }
+        if (symHits > 0) {
+          symbolHitsByTest.set(rel, { symHits, classHit });
+        }
+      }
     }
   }
 
   const pyTestSet = new Set(pyTests);
-  const visited = new Map(seeds.map((s) => [s, 0]));
+  const visited = new Map(seeds.map((s) => [s, { depth: 0, rootSeed: s, path: [s] }]));
   const queue = [...seeds];
   while (queue.length > 0) {
     const cur = queue.shift();
-    const depth = visited.get(cur) ?? 0;
-    if (depth >= 2) continue;
+    const meta = visited.get(cur);
+    if (!meta || meta.depth >= 3) continue;
     const importers = reverseImporters.get(cur);
     if (!importers) continue;
     for (const imp of importers) {
-      const nextDepth = depth + 1;
-      if (pyTestSet.has(imp)) recordHit(imp, nextDepth);
-      if (!visited.has(imp) && !pyTestSet.has(imp)) {
-        visited.set(imp, nextDepth);
+      const nextDepth = meta.depth + 1;
+      const nextPath = [...meta.path, imp];
+      if (pyTestSet.has(imp)) {
+        // Allow up to 3-hop discovery for fast unit tests and 2-hop for slow integration suites.
+        if (nextDepth <= 2 || !isSlowPyIntegrationPath(imp)) {
+          recordHit(imp, {
+            score: nextDepth,
+            depth: nextDepth,
+            reason: `reverse_import_hop_${nextDepth}`,
+            rootSeed: meta.rootSeed,
+            hopPath: nextPath,
+          });
+        }
+      } else if (!visited.has(imp) && nextDepth < 3) {
+        visited.set(imp, { depth: nextDepth, rootSeed: meta.rootSeed, path: nextPath });
         queue.push(imp);
       }
     }
   }
 
-  return [...candidateScores.entries()]
-    .filter(([testRel]) => !isPyTestCoveredByVerified(testRel, verifiedTestFiles, hasUncheckedPy))
-    .sort(([a, scoreA], [b, scoreB]) => {
-      const slowDiff = Number(isSlowPyIntegrationPath(a)) - Number(isSlowPyIntegrationPath(b));
-      if (slowDiff !== 0) return slowDiff;
-      if (scoreA !== scoreB) return scoreA - scoreB;
-      return a.localeCompare(b);
-    })
-    .map(([testRel]) => testRel)
-    .slice(0, 5);
+  // Apply direct edited-symbol caller boost on fast unit tests (catches Mock/fixture callers of edited classes).
+  for (const [testRel, { symHits, classHit }] of symbolHitsByTest.entries()) {
+    const existing = candidateMap.get(testRel);
+    if (existing) {
+      existing.symbolCallerHits = symHits;
+    } else if (classHit || symHits >= 2) {
+      candidateMap.set(testRel, {
+        testFile: testRel,
+        score: 2.5,
+        depth: 3,
+        reason: 'edited_symbol_caller',
+        rootSeed: seeds[0],
+        hopPath: [seeds[0], `symbol:${classHit ?? modifiedSymbols[0]}`, testRel],
+        bucket: testSubsystemBucket(testRel),
+        symbolCallerHits: symHits,
+        isSlow: false,
+      });
+    }
+  }
+
+  const compareCandidates = (a, b) => {
+    const slowDiff = Number(a.isSlow) - Number(b.isSlow);
+    if (slowDiff !== 0) return slowDiff;
+    if (a.score !== b.score) return a.score - b.score;
+    if (a.symbolCallerHits !== b.symbolCallerHits) return b.symbolCallerHits - a.symbolCallerHits;
+    const aMock = Number(a.depth >= 2 && mockCallerTests.has(a.testFile));
+    const bMock = Number(b.depth >= 2 && mockCallerTests.has(b.testFile));
+    if (aMock !== bMock) return bMock - aMock;
+    return a.testFile.localeCompare(b.testFile);
+  };
+
+  const uncoveredCandidates = [...candidateMap.values()]
+    .filter((c) => !isPyTestCoveredByVerified(c.testFile, verifiedTestFiles, hasUncheckedPy))
+    .sort(compareCandidates);
+
+  const { selected, evicted } = selectSubsystemDiverseCandidates(uncoveredCandidates, {
+    maxFast: maxFastResults,
+    maxSlow: maxSlowResults,
+  });
+
+  return {
+    seeds,
+    totalPySources: pySources.length,
+    totalPyTests: pyTests.length,
+    scannedFilesCount: scanList.length,
+    truncatedFromScanCount: Math.max(0, fullOrderedScan.length - scanList.length),
+    modifiedSymbols,
+    candidates: uncoveredCandidates,
+    selected: selected.map((c) => c.testFile),
+    evictedByCap: evicted.map((c) => c.testFile),
+  };
+}
+
+function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedTestFiles }) {
+  return explainAffectedPythonTestSelection({
+    cwd,
+    uncheckedPy,
+    allModifiedPy,
+    verifiedTestFiles,
+  }).selected;
 }
 
 export function sourceChangedSinceCheck(cwd, rel, previous) {
@@ -753,13 +1017,21 @@ export function evaluateRothermelVerifyGate({
     }
   }
 
-  const unrunJsAffected =
+  const jsCandidates =
     verifiedTestFiles.has('__FULL__') && uncheckedSemantic.length === 0
       ? []
       : [...affectedTests]
           .filter((t) => uncheckedSemantic.length > 0 || !verifiedTestFiles.has(t))
           .sort()
-          .slice(0, 5);
+          .map((t) => ({
+            testFile: t,
+            score: 1,
+            symbolCallerHits: 0,
+            isSlow: false,
+            bucket: testSubsystemBucket(t),
+          }));
+  const unrunJsAffected = selectSubsystemDiverseCandidates(jsCandidates, { maxFast: 8, maxSlow: 5 })
+    .selected.map((c) => c.testFile);
 
   const unrunPyAffected = collectPythonAffectedTests({
     cwd,

@@ -7,10 +7,12 @@
 // Artifacts are stored strictly under <scratchDir>/junior-protocol/ (outside git checkout).
 // Pure Node.js ESM, stdlib-only.
 
+import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { splitIntoTestBlocks } from './test-blocks.mjs';
 import { inlineRustTests } from './adapters/lang-decls.mjs';
+import { classifyVerifiedTestsFromCommand } from './adapters/pi/rothermel-verify.mjs';
 import {
   exitCodeProves,
   isCurrentDirectoryTool,
@@ -557,16 +559,175 @@ function formatFanOutChallengeLines(fanOut, shownExcerpts) {
   return out;
 }
 
+const HIGH_SIGNAL_SPEC_PATTERNS = [
+  { id: 'concurrent_isolation', label: 'concurrent / ASGI request isolation', re: /\b(?:concurrent(?:ly)?|concurrency|asgi)\b[\s\S]{0,120}\b(?:isolat\w*|independent|per-request|contextvar)\b|\b(?:isolat\w*)\b[\s\S]{0,100}\b(?:concurrent\w*|asgi|requests?)\b/i, checkTerms: ['concurrent', 'concurrency', 'isolation', 'isolated', 'parallel', 'contextvar'] },
+  { id: 'public_reexport', label: 'public API / package-root re-export', re: /\b(?:public(?:ly)?\s+(?:re-?export\w*|export\w*|expos\w*|api)|pub\s+use\b|re-?export\w*\s+from)\b/i, checkTerms: ['export', 'exported', 'reexport', 'public', 'import'] },
+  { id: 'savepoint_rollback', label: 'nested transaction / savepoint rollback', re: /\b(?:savepoint|nested\s+(?:transaction|atomic|flush))\b[\s\S]{0,120}\b(?:rollback|revert|restore)\b/i, checkTerms: ['savepoint', 'rollback', 'nested', 'atomic'] },
+  { id: 'generated_consumer_files', label: 'consumer-visible generated artifact filenames/contents', re: /\b(?:generat(?:ed|or)\s+(?:file\w*|filename\w*|target\w*|cmake\w*)|emitted\s+file\w*)\b/i, checkTerms: ['generated', 'filename', 'generator', 'emitted', 'cmake'] },
+];
+
+export function computeCertificationRetractionAudit({
+  rejectedDrafts = [],
+  acceptedCertification = null,
+  matrixRows = [],
+  specText = null,
+} = {}) {
+  const acceptedEntries = Array.isArray(acceptedCertification?.verified_requirements)
+    ? acceptedCertification.verified_requirements
+    : [];
+  const acceptedCases = [];
+  const acceptedNormSet = new Set();
+  const acceptedTestPairs = new Set();
+
+  for (const entry of acceptedEntries) {
+    const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
+    for (const vc of Array.isArray(entry?.verified_cases) ? entry.verified_cases : []) {
+      const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
+      const tf = typeof vc?.test_file === 'string' ? vc.test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+      const tn = typeof vc?.test_name === 'string' ? vc.test_name.trim() : '';
+      if (label) {
+        const norm = normalizeCaseLabel(label);
+        acceptedNormSet.add(norm);
+        acceptedCases.push({ reqId, label, norm, tokens: tokenizeIdentifierAware(label), tf, tn });
+      }
+      if (tf && tn) acceptedTestPairs.add(`${tf}::${tn}`);
+    }
+  }
+  for (const row of Array.isArray(matrixRows) ? matrixRows : []) {
+    const reqId = typeof row?.id === 'string' ? row.id.trim() : '';
+    for (const ec of Array.isArray(row?.edge_or_fault_cases) ? row.edge_or_fault_cases : []) {
+      if (typeof ec === 'string' && ec.trim() && acceptedCases.length === 0) {
+        const label = ec.trim();
+        acceptedCases.push({ reqId, label, norm: normalizeCaseLabel(label), tokens: tokenizeIdentifierAware(label), tf: '', tn: '' });
+      }
+    }
+  }
+
+  const retractedMap = new Map();
+  if (acceptedEntries.length > 0 && Array.isArray(rejectedDrafts) && rejectedDrafts.length > 0) {
+    for (const draft of rejectedDrafts) {
+      const draftEntries = Array.isArray(draft?.verified_requirements) ? draft.verified_requirements : [];
+      for (const entry of draftEntries) {
+        const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
+        for (const vc of Array.isArray(entry?.verified_cases) ? entry.verified_cases : []) {
+          const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
+          if (!label || label.length < 4) continue;
+          const norm = normalizeCaseLabel(label);
+          if (acceptedNormSet.has(norm)) continue;
+          const tf = typeof vc?.test_file === 'string' ? vc.test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+          const tn = typeof vc?.test_name === 'string' ? vc.test_name.trim() : '';
+          const dTokens = tokenizeIdentifierAware(label);
+          // Consider covered only if an accepted case shares >= 65% of distinctive tokens (not merely a generic shared word like `ASGI`).
+          const coveredBySemanticOverlap =
+            dTokens.length > 0 &&
+            acceptedCases.some((ac) => {
+              if (!ac.tokens.length) return false;
+              const acSet = new Set(ac.tokens);
+              const shared = dTokens.filter((tok) => corpusMatchesToken(acSet, ac.norm, tok));
+              return shared.length >= Math.max(2, Math.ceil(dTokens.length * 0.65)) ||
+                (dTokens.length === 1 && shared.length === 1);
+            });
+          if (coveredBySemanticOverlap) continue;
+          if (!retractedMap.has(norm)) {
+            retractedMap.set(norm, {
+              reqId,
+              caseLabel: label,
+              testFile: tf,
+              testName: tn,
+              testStillCitedElsewhere: Boolean(tf && tn && acceptedTestPairs.has(`${tf}::${tn}`)),
+            });
+          }
+        }
+      }
+    }
+  }
+
+  const unenumeratedSpecSignals = [];
+  if (typeof specText === 'string' && specText.trim()) {
+    const allCoveredText = acceptedCases.map((c) => c.norm).join(' \n ');
+    const allCoveredTokens = new Set(acceptedCases.flatMap((c) => c.tokens));
+    for (const sig of HIGH_SIGNAL_SPEC_PATTERNS) {
+      const m = sig.re.exec(specText);
+      if (!m) continue;
+      const covered = sig.checkTerms.some((t) => corpusMatchesToken(allCoveredTokens, allCoveredText, t));
+      if (!covered) {
+        const excerpt = m[0].replace(/\s+/g, ' ').trim().slice(0, 160);
+        unenumeratedSpecSignals.push({
+          id: sig.id,
+          label: sig.label,
+          specExcerpt: excerpt,
+        });
+      }
+    }
+  }
+
+  return {
+    retractedClaims: [...retractedMap.values()],
+    unenumeratedSpecSignals,
+  };
+}
+
+function formatRetractionAuditLines(retractionAudit) {
+  if (!retractionAudit) return [];
+  const lines = [];
+  if (retractionAudit.retractedClaims?.length > 0) {
+    lines.push(
+      'Certification claims dropped between an earlier rejected certification draft and the accepted submission (audit production code and tests directly — builders sometimes delete valid behavioral claims on retry instead of fixing or properly citing them):',
+    );
+    for (const rc of retractionAudit.retractedClaims.slice(0, 8)) {
+      const cite = rc.testFile && rc.testName ? ` (originally cited ${rc.testFile} :: ${rc.testName})` : '';
+      lines.push(`- [${rc.reqId || 'spec'}] Retracted claim ${JSON.stringify(rc.caseLabel)}${cite}`);
+    }
+  }
+  if (retractionAudit.unenumeratedSpecSignals?.length > 0) {
+    lines.push(
+      'High-risk specification obligations with zero explicit mention in enumerated certification cases (verify implementation & tests directly against <spec>):',
+    );
+    for (const sig of retractionAudit.unenumeratedSpecSignals.slice(0, 5)) {
+      lines.push(`- ${sig.label}: <spec> mentions ${JSON.stringify(sig.specExcerpt)}`);
+    }
+  }
+  return lines;
+}
+
+function prioritizeVerifiedEntries(verifiedEntries, retractedReqIds = new Set()) {
+  const RISK_RE = /\b(?:concurren|isolat|asgi|async|rollback|savepoint|export|public|error|fault|invalid|override|transitive|race|limit|budget)\b/i;
+  return [...verifiedEntries]
+    .map((entry, idx) => {
+      const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
+      const cases = Array.isArray(entry?.verified_cases) ? entry.verified_cases : [];
+      let priority = 0;
+      if (retractedReqIds.has(reqId)) priority += 30;
+      if (cases.some((vc) => RISK_RE.test(String(vc?.case ?? '')))) priority += 12;
+      if (idx >= 5) priority += 5; // Ensure later requirements (REQ-6, REQ-7) are not starved by FIFO!
+      return { entry, idx, priority };
+    })
+    .sort((a, b) => b.priority - a.priority || a.idx - b.idx)
+    .map((x) => x.entry);
+}
+
 /**
  * Format recorded `certification` (`verified_requirements` + `verified_cases`) and optional
  * on-disk test excerpts for isolated review so hollow or single-case tests claiming broader
  * scenarios (e.g. single-prefix tests certifying nested multi-prefix accumulation) are exposed.
  */
-export function formatCertificationAuditBlock(certification, matrixRows = [], cwd = null, { fanOutChallenge = true } = {}) {
+export function formatCertificationAuditBlock(
+  certification,
+  matrixRows = [],
+  cwd = null,
+  { fanOutChallenge = true, rejectedDrafts = [], specText = null } = {},
+) {
   const verified = Array.isArray(certification?.verified_requirements)
     ? certification.verified_requirements
     : [];
-  if (verified.length === 0) return '';
+  const retractionAudit = computeCertificationRetractionAudit({
+    rejectedDrafts,
+    acceptedCertification: certification,
+    matrixRows,
+    specText,
+  });
+  const retractionLines = formatRetractionAuditLines(retractionAudit);
+  if (verified.length === 0) return retractionLines.join('\n');
 
   const clauseById = new Map();
   for (const row of Array.isArray(matrixRows) ? matrixRows : []) {
@@ -592,8 +753,10 @@ export function formatCertificationAuditBlock(certification, matrixRows = [], cw
     fanOutChallenge && cwd
       ? formatFanOutChallengeLines(analyzeCertificationFanOut(certification, cwd, { matrixRows }), shownExcerpts)
       : [];
-  let charBudget = 5500;
-  for (const entry of verified.slice(0, 10)) {
+  let charBudget = 5800;
+  const retractedReqIds = new Set((retractionAudit.retractedClaims ?? []).map((r) => r.reqId).filter(Boolean));
+  const orderedEntries = prioritizeVerifiedEntries(verified, retractedReqIds);
+  for (const entry of orderedEntries) {
     const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
     const cases = Array.isArray(entry?.verified_cases) ? entry.verified_cases : [];
     if (!reqId || cases.length === 0) continue;
@@ -623,11 +786,16 @@ export function formatCertificationAuditBlock(certification, matrixRows = [], cw
     if (charBudget <= 0) break;
   }
 
-  if (rows.length === 0 && fanOutLines.length === 0) return '';
+  if (rows.length === 0 && fanOutLines.length === 0 && retractionLines.length === 0) return '';
   return [
+    ...retractionLines,
     ...fanOutLines,
-    'The builder submitted these requirement-to-test certification claims (unverified — inspect each cited test body and its production implementation to verify semantically that the test actually sets up the claimed scenario, such as nested/accumulated, compositional, or fault inputs rather than a single flat happy case, and asserts the required outcome value rather than merely executing without error; report any over-claimed test or unimplemented requirement case as blocking):',
-    ...rows,
+    ...(rows.length > 0
+      ? [
+          'The builder submitted these requirement-to-test certification claims (unverified — inspect each cited test body and its production implementation to verify semantically that the test actually sets up the claimed scenario, such as nested/accumulated, compositional, or fault inputs rather than a single flat happy case, and asserts the required outcome value rather than merely executing without error; report any over-claimed test or unimplemented requirement case as blocking):',
+          ...rows,
+        ]
+      : []),
   ].join('\n');
 }
 
@@ -1047,6 +1215,187 @@ function corpusMatchesToken(corpusTokens, corpusText, tok) {
   return false;
 }
 
+const CANONICAL_IMMUTABLE_MANIFESTS = new Set([
+  'go.mod', 'go.sum', 'cargo.toml', 'cargo.lock', 'package.json', 'package-lock.json',
+  'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'pyproject.toml', 'poetry.lock', 'uv.lock',
+  'requirements.txt', 'gemfile', 'gemfile.lock', 'mix.exs', 'mix.lock', 'makefile',
+]);
+
+const RE_IMMUTABILITY_PHRASE =
+  /(?:\b(?:never|do\s+not|don't|must\s+not|shall\s+not|cannot)\s+(?:modify|edit|change|touch|alter|update|add\s+(?:[\w-]+\s+){0,3}to)\b|\bleave\s+`?[\w./-]+`?\s+unchanged\b|\bkeep\s+`?[\w./-]+`?\s+unchanged\b|\bno\s+(?:changes?|modifications?|edits?)\s+to\s+`?[\w./-]+`?|\bunchanged\s+`?(?:go\.mod|go\.sum|Cargo\.toml|Cargo\.lock|package\.json|pyproject\.toml|vendor\/?[\w./-]*)`?)/i;
+
+const RE_EXISTING_SUITE_PHRASE =
+  /(?:^(?:all\s+)?(?:existing|pre-?existing|baseline|upstream)\s+(?:[\w/-]+\s+){0,4}(?:tests?|suites?|subsets?|regressions?)\b[\s\S]*\b(?:pass|passing|green|intact|succeed|continue\s+to\s+pass)\b|\b(?:existing|pre-?existing|baseline)\s+(?:[\w/-]+\s+){0,3}(?:test\s+subsets?|regression\s+tests?|test\s+suites?)\s+(?:still\s+)?(?:pass|green|intact)\b|\bno\s+regressions?\s+in\s+(?:existing|pre-?existing|baseline)\s+(?:[\w/-]+\s+){0,3}(?:tests?|suites?)\b)/i;
+
+export function classifyObligationConstraint(unitOrText, trackedFiles = null) {
+  const caseText = typeof unitOrText === 'string' ? unitOrText : String(unitOrText?.caseLabel ?? '');
+  const clauseText = typeof unitOrText === 'object' && unitOrText ? String(unitOrText?.clause ?? '') : '';
+  const combined = `${caseText} ${clauseText}`.trim();
+
+  if (RE_IMMUTABILITY_PHRASE.test(caseText) || (caseText.length < 48 && RE_IMMUTABILITY_PHRASE.test(combined))) {
+    const scopeText = RE_IMMUTABILITY_PHRASE.test(caseText) ? caseText : combined;
+    const candidates = new Set();
+    for (const m of scopeText.matchAll(/`([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8}|vendor(?:\/[A-Za-z0-9_./-]*)?)`/g)) {
+      candidates.add(m[1].replace(/^\.\//, ''));
+    }
+    for (const m of scopeText.matchAll(/\b([A-Za-z0-9_./-]+\.(?:mod|sum|toml|lock|json|yaml|yml|exs|txt|py|go|rs|mjs|js|ts)|vendor(?:\/[A-Za-z0-9_./-]*)?)\b/g)) {
+      candidates.add(m[1].replace(/^\.\//, ''));
+    }
+    const targetPaths = [...candidates].filter((p) => {
+      const lowerBase = basename(p).toLowerCase();
+      if (p === 'vendor' || p.startsWith('vendor/')) return true;
+      if (CANONICAL_IMMUTABLE_MANIFESTS.has(lowerBase)) return true;
+      if (trackedFiles instanceof Set && trackedFiles.size > 0) return trackedFiles.has(p);
+      return p.includes('/');
+    });
+    if (targetPaths.length > 0) {
+      return { kind: 'immutability_invariant', targetPaths };
+    }
+  }
+
+  if (
+    RE_EXISTING_SUITE_PHRASE.test(caseText.trim()) ||
+    (/^(?:existing|pre-?existing|baseline)\s+(?:[\w-]+\s+){0,2}(?:tests?|suites?|subsets?)$/i.test(caseText.trim()) &&
+      RE_EXISTING_SUITE_PHRASE.test(combined))
+  ) {
+    return { kind: 'existing_suite_obligation', targetPaths: [] };
+  }
+
+  return { kind: 'runtime_behavior_obligation', targetPaths: [] };
+}
+
+function inspectGitBaselineFiles(cwd, baseRef = 'HEAD') {
+  const trackedFiles = new Set();
+  const headTestFiles = new Set();
+  const dirtyRepoPaths = new Set();
+  if (!cwd) return { trackedFiles, headTestFiles, dirtyRepoPaths: [] };
+
+  try {
+    const lsOut = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-tree', '-r', '--name-only', baseRef || 'HEAD'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1500,
+      maxBuffer: 8 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    for (const raw of lsOut.split(/\r?\n/)) {
+      const rel = raw.trim().replaceAll('\\', '/');
+      if (!rel) continue;
+      trackedFiles.add(rel);
+      if (RE_LIKELY_TEST_PATH.test(rel)) headTestFiles.add(rel);
+    }
+  } catch {
+    // Non-git directory fallback
+  }
+
+  try {
+    const stOut = execFileSync('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '-uall'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1500,
+      maxBuffer: 4 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    for (const raw of stOut.split(/\r?\n/)) {
+      if (raw.length < 4) continue;
+      const body = raw.slice(3).trim();
+      const target = body.includes(' -> ') ? body.split(' -> ').at(-1).trim() : body;
+      const clean = target.replace(/^"|"$/g, '').replaceAll('\\', '/');
+      if (clean) dirtyRepoPaths.add(clean);
+    }
+  } catch {
+    // Non-git directory fallback
+  }
+
+  return { trackedFiles, headTestFiles, dirtyRepoPaths: [...dirtyRepoPaths] };
+}
+
+export function verifyImmutabilityTargets(cwd, targetPaths = [], baseRef = 'HEAD') {
+  if (!cwd || !Array.isArray(targetPaths) || targetPaths.length === 0) {
+    return { ok: true, dirtyPaths: [] };
+  }
+  const dirty = new Set();
+  try {
+    const diffOut = execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--name-only', baseRef || 'HEAD', '--', ...targetPaths], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1500,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    for (const ln of diffOut.split(/\r?\n/)) {
+      const rel = ln.trim().replaceAll('\\', '/');
+      if (rel) dirty.add(rel);
+    }
+    const stOut = execFileSync('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '--', ...targetPaths], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1500,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    for (const ln of stOut.split(/\r?\n/)) {
+      if (ln.length < 4) continue;
+      const rel = ln.slice(3).trim().replace(/^"|"$/g, '').replaceAll('\\', '/');
+      if (rel) dirty.add(rel);
+    }
+  } catch {
+    return { ok: true, dirtyPaths: [] };
+  }
+  return { ok: dirty.size === 0, dirtyPaths: [...dirty].sort() };
+}
+
+export function commandExecutedPreExistingTests(command, cwd, headTestFiles) {
+  if (!command || !(headTestFiles instanceof Set) || headTestFiles.size === 0) return false;
+  const cls = classifyVerifiedTestsFromCommand(command, cwd);
+  if (cls.isTestRun && cls.isFullSuite) return true;
+  if (cls.isTestRun) {
+    for (const tp of cls.testPaths ?? []) {
+      if (typeof tp === 'string') {
+        const norm = tp.replaceAll('\\', '/').replace(/^\.\//, '');
+        if (headTestFiles.has(norm)) return true;
+      } else if (tp && typeof tp === 'object' && typeof tp.directory === 'string') {
+        const dir = tp.directory.replace(/\/+$/, '');
+        const ignored = Array.isArray(tp.ignored) ? tp.ignored : [];
+        const matchesDir = (p) => dir === '.' || dir === '' || p === dir || p.startsWith(`${dir}/`);
+        const isIgnored = (p) => ignored.some((ig) => p === ig || p.startsWith(`${ig}/`));
+        for (const ht of headTestFiles) {
+          if (matchesDir(ht) && !isIgnored(ht)) return true;
+        }
+      }
+    }
+  }
+  // Handle Go package targets (`go test ./...`, `go test ./cmd`), Rust crate tests (`cargo test`),
+  // Elixir (`mix test`), and custom test runners (`runtests.py <app>`) referencing existing HEAD tests.
+  const normCmd = stripExecutionWrappersAndEnv(String(command).trim());
+  if (/\bgo\s+test\b/.test(normCmd)) {
+    if (normCmd.includes('./...')) return true;
+    const goDirs = normCmd.split(/\s+/).filter((a) => a.startsWith('./')).map((a) => a.slice(2).replace(/\/+$/, ''));
+    if (goDirs.length === 0 && !/_test\.go\b/.test(normCmd)) return true;
+    for (const gd of goDirs) {
+      const prefix = gd.endsWith('/...') ? gd.slice(0, -4) : gd;
+      for (const ht of headTestFiles) {
+        if (!prefix || ht.startsWith(`${prefix}/`) || posix.dirname(ht) === prefix) return true;
+      }
+    }
+  }
+  if (/\bcargo\s+(?:\+\S+\s+)?test\b/.test(normCmd) && !/--test\s+\S+/.test(normCmd)) {
+    return true;
+  }
+  if (/\bmix\s+test\b/.test(normCmd) && !/\btest\/\S+_test\.exs\b/.test(normCmd)) {
+    return true;
+  }
+  if (/\bruntests\.py\b/.test(normCmd)) {
+    return true;
+  }
+  for (const ht of headTestFiles) {
+    if (normCmd.includes(ht)) return true;
+  }
+  return false;
+}
+
 function findUncoveredInitialObligations(initialObligations, editedTestFiles) {
   if (!initialObligations.length) return [];
   if (!editedTestFiles.length) return [...initialObligations];
@@ -1078,6 +1427,8 @@ export function reconstructVerificationLedger({
   currentMatrixRows = [],
   reconciledObligations = [],
   cwd = null,
+  baseRef = 'HEAD',
+  certification = null,
   workbenchDir = null,
   passingCommands = [],
   passingCommandsSinceLastEdit = [],
@@ -1105,10 +1456,29 @@ export function reconstructVerificationLedger({
 
   const all = categorizeList(passingCommands);
   const fresh = categorizeList(passingCommandsSinceLastEdit);
+  const baseline = inspectGitBaselineFiles(cwd, baseRef);
+
+  const certifiedCaseKeys = new Set();
+  const certifiedTestPaths = [];
+  for (const entry of Array.isArray(certification?.verified_requirements) ? certification.verified_requirements : []) {
+    const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
+    for (const vc of Array.isArray(entry?.verified_cases) ? entry.verified_cases : []) {
+      const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
+      const tf = typeof vc?.test_file === 'string' ? vc.test_file.trim() : '';
+      if (reqId && label) certifiedCaseKeys.add(`${reqId}::${normalizeCaseLabel(label)}`);
+      if (tf) certifiedTestPaths.push(tf);
+    }
+  }
+
+  const candidateTestPaths = new Set([
+    ...(Array.isArray(editedPaths) ? editedPaths : []),
+    ...baseline.dirtyRepoPaths,
+    ...certifiedTestPaths,
+  ]);
 
   const editedTestFiles = [];
   if (cwd) {
-    for (const rawPath of Array.isArray(editedPaths) ? editedPaths : []) {
+    for (const rawPath of candidateTestPaths) {
       const rel = String(rawPath ?? '').trim().replaceAll('\\', '/');
       if (!rel || isNonTestArtifactFile(rel)) continue;
       const inline = !RE_LIKELY_TEST_PATH.test(rel);
@@ -1147,7 +1517,42 @@ export function reconstructVerificationLedger({
     }
   }
 
-  const uncoveredObligations = findUncoveredInitialObligations(initialObligations, editedTestFiles);
+  // Dispatch obligations by kind rather than forcing immutability (`never modify go.mod`) or
+  // existing-suite (`existing relevant test subsets pass`) obligations into `editedTestFiles`!
+  const immutabilityChecks = [];
+  const violatedImmutabilityObligations = [];
+  const existingSuiteObligations = [];
+  const unsatisfiedExistingSuiteObligations = [];
+  const runtimeObligations = [];
+
+  const ranAnyPreExistingSuite =
+    baseline.headTestFiles.size === 0 ||
+    all.permanent.some((cmd) => commandExecutedPreExistingTests(cmd, cwd, baseline.headTestFiles));
+
+  for (const unit of initialObligations) {
+    const cls = classifyObligationConstraint(unit, baseline.trackedFiles);
+    if (cls.kind === 'immutability_invariant') {
+      const check = verifyImmutabilityTargets(cwd, cls.targetPaths, baseRef);
+      immutabilityChecks.push({ unit, targetPaths: cls.targetPaths, ok: check.ok, dirtyPaths: check.dirtyPaths });
+      if (!check.ok) {
+        violatedImmutabilityObligations.push({ ...unit, targetPaths: cls.targetPaths, dirtyPaths: check.dirtyPaths });
+      }
+      continue;
+    }
+    if (cls.kind === 'existing_suite_obligation') {
+      existingSuiteObligations.push({ unit, satisfied: ranAnyPreExistingSuite });
+      if (!ranAnyPreExistingSuite) {
+        unsatisfiedExistingSuiteObligations.push(unit);
+      }
+      continue;
+    }
+    if (certifiedCaseKeys.has(`${unit.id}::${unit.normCase}`)) {
+      continue;
+    }
+    runtimeObligations.push(unit);
+  }
+
+  const uncoveredObligations = findUncoveredInitialObligations(runtimeObligations, editedTestFiles);
   const hasFreshPermanentTestRun = fresh.permanent.length > 0;
   const onlyStaticOrWorkbenchSinceEdit =
     !hasFreshPermanentTestRun && (fresh.workbench.length > 0 || fresh.staticChecks.length > 0);
@@ -1156,6 +1561,11 @@ export function reconstructVerificationLedger({
     initialMatrixRows: baseRows,
     initialObligations,
     activeObligations,
+    runtimeObligations,
+    immutabilityChecks,
+    violatedImmutabilityObligations,
+    existingSuiteObligations,
+    unsatisfiedExistingSuiteObligations,
     uncoveredObligations,
     reconciledObligations: Array.isArray(reconciledObligations) ? reconciledObligations : [],
     permanentTests: {
@@ -1196,7 +1606,29 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
   if (!hasEditedFile || !ledger || ledger.initialObligations.length === 0) {
     return { ok: true, reason: null };
   }
-  if (!ledger.hasFreshPermanentTestRun) {
+  if (Array.isArray(ledger.violatedImmutabilityObligations) && ledger.violatedImmutabilityObligations.length > 0) {
+    const desc = ledger.violatedImmutabilityObligations
+      .slice(0, 4)
+      .map((v) => `${v.id} (${JSON.stringify(v.caseLabel)} -> modified: ${v.dirtyPaths.join(', ')})`)
+      .join('; ');
+    return {
+      ok: false,
+      reason: `[obligation-verification] Immutability obligation violated by working-tree modifications: ${desc}. Restore the protected file(s) to their starting revision (e.g. git checkout -- <path>) rather than writing a unit test.`,
+    };
+  }
+  if (Array.isArray(ledger.unsatisfiedExistingSuiteObligations) && ledger.unsatisfiedExistingSuiteObligations.length > 0) {
+    const desc = ledger.unsatisfiedExistingSuiteObligations
+      .slice(0, 4)
+      .map((u) => `${u.id} (${JSON.stringify(u.caseLabel)})`)
+      .join('; ');
+    return {
+      ok: false,
+      reason: `[obligation-verification] Existing-suite obligation ${desc} cannot be satisfied by newly created test files alone. Run relevant pre-existing repository regression tests and confirm they pass before completing.`,
+    };
+  }
+  const needsRuntimeTest =
+    !Array.isArray(ledger.runtimeObligations) || ledger.runtimeObligations.length > 0 || (ledger.uncoveredObligations?.length ?? 0) > 0;
+  if (needsRuntimeTest && !ledger.hasFreshPermanentTestRun) {
     const ranOnly = [];
     if (ledger.workbenchProbes.sinceLastEdit.length > 0) {
       ranOnly.push(`exploratory workbench probe(s): ${ledger.workbenchProbes.sinceLastEdit.slice(0, 2).map(auditCommand).join('; ')}`);
@@ -1226,13 +1658,26 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
  * evidence (`permanent_test`, `workbench_probe`, `static_check`) and on-disk test excerpts
  * for isolated review.
  */
-export function formatObligationEvidenceAuditBlock(ledger, { certification = null, cwd = null, fanOutChallenge = true } = {}) {
+export function formatObligationEvidenceAuditBlock(
+  ledger,
+  { certification = null, cwd = null, fanOutChallenge = true, rejectedDrafts = [], specText = null } = {},
+) {
   if (!ledger) return '';
   const hasObligations = ledger.initialObligations.length > 0;
   const hasCert = Array.isArray(certification?.verified_requirements) && certification.verified_requirements.length > 0;
-  if (!hasObligations && !hasCert) return '';
+  const retractionAudit = computeCertificationRetractionAudit({
+    rejectedDrafts,
+    acceptedCertification: certification,
+    matrixRows: ledger.initialMatrixRows,
+    specText,
+  });
+  const retractionLines = formatRetractionAuditLines(retractionAudit);
+  if (!hasObligations && !hasCert && retractionLines.length === 0) return '';
 
   const sections = [];
+  if (retractionLines.length > 0) {
+    sections.push(retractionLines.join('\n'));
+  }
 
   if (hasObligations) {
     const byId = new Map();
@@ -1264,6 +1709,11 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
     `- Permanent repository runtime test commands (since last edit): ${ledger.permanentTests.sinceLastEdit.length ? ledger.permanentTests.sinceLastEdit.slice(0, 6).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'NONE'}`,
     `- Exploratory workbench probes (outside repo — NOT permanent regression tests): ${ledger.workbenchProbes.all.length ? ledger.workbenchProbes.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
     `- Static / compile / type checks (do NOT prove runtime behavior): ${ledger.staticChecks.all.length ? ledger.staticChecks.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
+    ...(Array.isArray(ledger.immutabilityChecks) && ledger.immutabilityChecks.length > 0
+      ? [
+          `- Immutability constraints verified against git diff: ${ledger.immutabilityChecks.map((ic) => `${ic.unit.id} (${JSON.stringify(ic.unit.caseLabel)}) -> ${ic.ok ? 'CLEAN' : `MODIFIED (${ic.dirtyPaths.join(', ')})`}`).join('; ')}`,
+        ]
+      : []),
     ...(Array.isArray(ledger.uncoveredObligations) && ledger.uncoveredObligations.length > 0
       ? [
           `- POTENTIALLY UNTESTED INITIAL OBLIGATIONS (zero matching terms detected in tests in edited files — inspect production code and tests carefully!): ${ledger.uncoveredObligations.map((u) => `${u.id}: ${JSON.stringify(u.caseLabel)}`).join(', ')}`,
@@ -1271,7 +1721,7 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
       : []),
   ];
 
-  let excerptBudget = 4200;
+  let excerptBudget = 4500;
   if (hasCert && cwd) {
     const shownExcerpts = new Set();
     if (fanOutChallenge) {
@@ -1281,7 +1731,9 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
       );
       if (fanOutLines.length > 0) evLines.push(...fanOutLines);
     }
-    for (const entry of certification.verified_requirements.slice(0, 8)) {
+    const retractedReqIds = new Set((retractionAudit.retractedClaims ?? []).map((r) => r.reqId).filter(Boolean));
+    const orderedEntries = prioritizeVerifiedEntries(certification.verified_requirements, retractedReqIds);
+    for (const entry of orderedEntries) {
       const reqId = typeof entry?.req_id === 'string' ? entry.req_id.trim() : '';
       const cases = Array.isArray(entry?.verified_cases) ? entry.verified_cases : [];
       for (const vc of cases.slice(0, 3)) {
@@ -1406,12 +1858,43 @@ function goRunExcludes(parts, name) {
   });
 }
 
-function stripLeadingEnvAssignments(segment) {
-  return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
+function stripExecutionWrappersAndEnv(segment) {
+  let s = String(segment ?? '').trim();
+  let changed = true;
+  while (changed && s) {
+    changed = false;
+    const afterEnv = s.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
+    if (afterEnv !== s) {
+      s = afterEnv;
+      changed = true;
+    }
+    // Strip benign process wrappers (`timeout 900`, `timeout -k 10 900s`, `time`, `nice -n 10`, `env`)
+    // that do not alter test target selection or exit-code success semantics.
+    const afterWrap = s
+      .replace(
+        /^(?:g?timeout(?:\s+(?:--preserve-status|--foreground|-v|--verbose|-k\s+\S+|-s\s+\S+|--kill-after=\S+|--signal=\S+))*\s+\d+(?:\.\d+)?[smhd]?|time(?:\s+-[plv]+)?|nice(?:\s+-n\s+-?\d+)?|env)\s+/i,
+        '',
+      )
+      .trim();
+    if (afterWrap !== s) {
+      s = afterWrap;
+      changed = true;
+    }
+  }
+  return s;
+}
+
+function normalizeChainForCommandMatch(commandText) {
+  const list = splitShellCommand(String(commandText ?? '').trim());
+  if (!list || list.nested || list.commands.some(({ operator }) => ['||', '|', '&', ';', '\n'].includes(operator))) {
+    return stripExecutionWrappersAndEnv(commandText);
+  }
+  return list.commands.map(({ text }) => stripExecutionWrappersAndEnv(text)).join(' && ');
 }
 
 function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0, cwd, workbenchDir } = {}) {
-  const claimed = stripLeadingEnvAssignments(claimedCmd.trim());
+  const claimed = stripExecutionWrappersAndEnv(claimedCmd.trim());
+  const claimedChain = normalizeChainForCommandMatch(claimedCmd.trim());
   if (!claimed) return false;
   for (const observed of observedCommands) {
     if (typeof observed !== 'string') continue;
@@ -1422,8 +1905,11 @@ function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0,
     if (!list || list.nested || list.commands.some(({ operator }) => ['||', '|', '&'].includes(operator))) continue;
     const lastChain = list.commands.findLastIndex(({ operator }) => operator === ';' || operator === '\n') + 1;
     const start = Math.max(fromSegment, lastChain);
-    const whole = start === 0 && stripLeadingEnvAssignments(command) === claimed;
-    if (!whole && !list.commands.slice(start).some(({ text }) => stripLeadingEnvAssignments(text) === claimed)) continue;
+    const activeSliceText = list.commands.slice(start).map(({ text }) => stripExecutionWrappersAndEnv(text)).join(' && ');
+    const whole =
+      (start === 0 && stripExecutionWrappersAndEnv(command) === claimed) ||
+      activeSliceText === claimedChain;
+    if (!whole && !list.commands.slice(start).some(({ text }) => stripExecutionWrappersAndEnv(text) === claimed)) continue;
     // A successful exit or exec can also stop the list before the check.
     if (!exitCodeProves(command, command)) continue;
     if (whole || !workbenchDir || !cwd) return true;
@@ -1432,7 +1918,7 @@ function commandMatchesObserved(claimedCmd, observedCommands, { fromSegment = 0,
     const kind = classifyVerificationCommandEvidence(claimed, { cwd, workbenchDir });
     let dir = cwd;
     for (const [i, { text }] of list.commands.entries()) {
-      if (i >= start && stripLeadingEnvAssignments(text) === claimed &&
+      if (i >= start && stripExecutionWrappersAndEnv(text) === claimed &&
           classifyVerificationCommandEvidence(text, { cwd: dir, workbenchDir }) === kind) return true;
       const tokens = parseShellCommand(text, dir)?.segments[0]?.tokens;
       if (tokens?.[0] === 'cd' && tokens[1]) dir = resolve(dir, tokens[1]);
@@ -1470,6 +1956,7 @@ export function checkProtocolArtifact(
     enforceImmutableObligations = true,
     enforceTypedEvidence = true,
     enforceFanOutChallenge = false,
+    baseRef = 'HEAD',
     modifiedHeadTestFiles = null,
   } = {},
 ) {
@@ -1589,6 +2076,7 @@ export function checkProtocolArtifact(
 
     // Deterministic $0-LLM on-disk verification of edge-case-to-test evidence.
     if (typeof cwd === 'string' && cwd.trim()) {
+      const baseline = inspectGitBaselineFiles(cwd, baseRef);
       const fileCache = new Map();
       const loadFile = (relPath) => {
         const key = String(relPath ?? '').trim();
@@ -1606,12 +2094,34 @@ export function checkProtocolArtifact(
         }
       }
 
-      const validateCasesForEntry = (entry, requiredEdges) => {
+      const validateCasesForEntry = (entry, requiredEdges, rowClause = '') => {
         const claimed = Array.isArray(entry.verified_cases) ? entry.verified_cases : [];
-        if (requiredEdges.length > 0 && claimed.length === 0) {
+        // Pre-verify any immutability obligations (`never modify go.mod`) directly against `git diff`
+        // so builders are never forced to write bogus runtime unit tests for unchanged-file constraints!
+        const immutabilityEdgesSatisfied = new Set();
+        for (const edgeCase of requiredEdges) {
+          const edgeCls = classifyObligationConstraint({ caseLabel: edgeCase, clause: rowClause }, baseline.trackedFiles);
+          if (edgeCls.kind === 'immutability_invariant') {
+            const immCheck = verifyImmutabilityTargets(cwd, edgeCls.targetPaths, baseRef);
+            if (!immCheck.ok) {
+              issues.push(
+                `requirement ${entry.req_id} immutability obligation (${JSON.stringify(edgeCase)}) is violated by modifications to ${immCheck.dirtyPaths.join(', ')}; revert those file(s) before certifying`,
+              );
+            } else {
+              immutabilityEdgesSatisfied.add(normalizeCaseLabel(edgeCase));
+            }
+          }
+        }
+        const remainingRequiredEdges = requiredEdges.filter(
+          (ec) => !immutabilityEdgesSatisfied.has(normalizeCaseLabel(ec)),
+        );
+        if (remainingRequiredEdges.length > 0 && claimed.length === 0) {
           issues.push(
             `requirement ${entry.req_id} must list verified_cases mapping each matrix edge_or_fault_cases entry to { case, test_file, test_name }`,
           );
+          return;
+        }
+        if (remainingRequiredEdges.length === 0 && claimed.length === 0) {
           return;
         }
         if (claimed.length && onlyChecksNodeSyntax(entry.last_run_command, cwd) &&
@@ -1622,11 +2132,37 @@ export function checkProtocolArtifact(
         const cmdEvidenceKind = enforceTypedEvidence
           ? classifyVerificationCommandEvidence(entry.last_run_command, { cwd, workbenchDir })
           : 'permanent_test';
-        const validCases = new Set();
+        const validCases = new Set(immutabilityEdgesSatisfied);
         const selection = goTestSelection(entry.last_run_command, cwd, observedPassingCommands);
         for (let j = 0; j < claimed.length; j += 1) {
           const vc = claimed[j];
           const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
+          const caseCls = classifyObligationConstraint({ caseLabel: label, clause: rowClause }, baseline.trackedFiles);
+          if (caseCls.kind === 'immutability_invariant') {
+            const immCheck = verifyImmutabilityTargets(cwd, caseCls.targetPaths, baseRef);
+            if (!immCheck.ok) {
+              issues.push(
+                `requirement ${entry.req_id} verified_cases[${j}] immutability constraint (${JSON.stringify(label)}) is violated by modifications to ${immCheck.dirtyPaths.join(', ')}`,
+              );
+            } else {
+              validCases.add(normalizeCaseLabel(label));
+            }
+            continue;
+          }
+          if (
+            enforceTypedEvidence &&
+            caseCls.kind === 'existing_suite_obligation' &&
+            baseline.headTestFiles.size > 0
+          ) {
+            const rawTf = typeof vc?.test_file === 'string' ? vc.test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+            const ranHeadSuite = commandExecutedPreExistingTests(entry.last_run_command, cwd, baseline.headTestFiles);
+            if ((rawTf && !baseline.headTestFiles.has(rawTf)) && !ranHeadSuite) {
+              issues.push(
+                `requirement ${entry.req_id} verified_cases[${j}] claims existing baseline tests pass (${JSON.stringify(label)}), but cited test_file (${rawTf}) is newly created and last_run_command did not execute pre-existing repository tests; run and cite pre-existing baseline tests`,
+              );
+              continue;
+            }
+          }
           const evidenceKind =
             enforceTypedEvidence && typeof vc?.evidence_kind === 'string' && vc.evidence_kind.trim()
               ? vc.evidence_kind.trim()
@@ -1741,7 +2277,7 @@ export function checkProtocolArtifact(
           ? row.edge_or_fault_cases.filter(c => typeof c === 'string' && c.trim())
           : [];
         if (requiredEdges.length > 0 || Array.isArray(entry.verified_cases)) {
-          validateCasesForEntry(entry, requiredEdges);
+          validateCasesForEntry(entry, requiredEdges, typeof row?.clause === 'string' ? row.clause : '');
         }
       }
 
@@ -1776,6 +2312,9 @@ export function checkProtocolArtifact(
   return {
     ok: false,
     issues,
+    ...(parsed.ok && kind === 'certification' && parsed.value && typeof parsed.value === 'object'
+      ? { parsedDraft: parsed.value }
+      : {}),
     summary: `The ${kind} was not recorded: ${listed}.${advice} Expected payload: ${EXPECTED_PAYLOADS[kind]}`,
   };
 }

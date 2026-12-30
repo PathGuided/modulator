@@ -221,14 +221,12 @@ export function createSiblingSearchTracker() {
       }
 
       if (editedInCluster.length === 0) continue;
-      // Focus builder hold on uninspected siblings (never even read around the matched line!)
-      // OR tight 2..6-file clusters where parallel entrypoints remain unedited & unruled-out.
-      const actionable =
-        uninspectedInCluster.length > 0
-          ? uninspectedInCluster
-          : cluster.hits.size <= 6
-            ? uneditedInCluster
-            : [];
+      // Keep all unedited & unruled-out siblings actionable for tight <= 6-file clusters AND
+      // multi-edit clusters (`editedInCluster.length >= 2`, up to 10 files — e.g. OPA T73's 10-file
+      // `ParsedModules` cluster where 4 entrypoints were migrated and `cmd/deps.go:145` was read
+      // without being migrated or ruled out). Single-edit 7..10-file clusters focus on unread hits.
+      const keepReadSiblings = cluster.hits.size <= 6 || editedInCluster.length >= 2;
+      const actionable = keepReadSiblings ? uneditedInCluster : uninspectedInCluster;
 
       if (actionable.length > 0) {
         unresolvedClusters.push({
@@ -241,6 +239,13 @@ export function createSiblingSearchTracker() {
         });
       }
     }
+
+    // Rank multi-edited representation/entrypoint clusters ahead of single-edit early exploration!
+    unresolvedClusters.sort((a, b) => {
+      if (b.editedFiles.length !== a.editedFiles.length) return b.editedFiles.length - a.editedFiles.length;
+      if (b.uninspectedCount !== a.uninspectedCount) return b.uninspectedCount - a.uninspectedCount;
+      return b.turn - a.turn;
+    });
 
     return {
       totalClusters: clusters.length,

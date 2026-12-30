@@ -1,0 +1,99 @@
+{
+  "planHash": "e9e7bf6b3d4228d9c42a57a95b3757e4362e32b4e1fd21e71f80e0a4e0d1fc95",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "main-post-pr946",
+      "marks": "PPPPPPPF",
+      "usd": 0.18375095,
+      "elapsedMs": 1427892
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "f0-selection-retraction-and-falsification",
+      "marks": "FFPCPPFF",
+      "usd": 0.22048465200000003,
+      "elapsedMs": 1736014
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "main-post-pr946": {
+        "passes": 7,
+        "cutoffs": 0,
+        "total": 8,
+        "f0Passes": 7,
+        "baselinePasses": 8,
+        "reviewRescues": 0,
+        "reviewSpoils": 0,
+        "f0ClauseScore": "39/40",
+        "finalClauseScore": "39/40",
+        "certRejectionsTotal": 8,
+        "wrapperMismatchRejectionsTotal": 0,
+        "retractedClaimsTotal": 0,
+        "rothermelHoldsFired": 4,
+        "obligationGateRefusals": 6,
+        "falsificationHoldsFired": 0,
+        "unexportedPublicSymbolsTotal": 0,
+        "singlePolarityTestsTotal": 4,
+        "episodesWithHeadTestRuns": 8,
+        "totalTurns": 270,
+        "meanTurns": 33.75,
+        "usd": 0.18375095,
+        "perPass": 0.026250135714285715,
+        "meanElapsedMs": 178486.5
+      },
+      "f0-selection-retraction-and-falsification": {
+        "passes": 3,
+        "cutoffs": 1,
+        "total": 8,
+        "f0Passes": 5,
+        "baselinePasses": 7,
+        "reviewRescues": 0,
+        "reviewSpoils": 2,
+        "f0ClauseScore": "37/40",
+        "finalClauseScore": "31/40",
+        "certRejectionsTotal": 10,
+        "wrapperMismatchRejectionsTotal": 0,
+        "retractedClaimsTotal": 0,
+        "rothermelHoldsFired": 2,
+        "obligationGateRefusals": 2,
+        "falsificationHoldsFired": 0,
+        "unexportedPublicSymbolsTotal": 0,
+        "singlePolarityTestsTotal": 5,
+        "episodesWithHeadTestRuns": 8,
+        "totalTurns": 287,
+        "meanTurns": 35.875,
+        "usd": 0.22048465200000003,
+        "perPass": 0.07349488400000001,
+        "meanElapsedMs": 217001.75
+      },
+      "contrasts": {
+        "f0-selection-retraction-and-falsification": {
+          "gains": 0,
+          "losses": 4,
+          "netGains": -4,
+          "f0ClauseDelta": -2,
+          "clauseDelta": -8,
+          "turnDelta": 17,
+          "extraUsdPerAttempt": 0.004591712750000004,
+          "extraMeanMs": 38515.25
+        }
+      },
+      "primaryGains": 0,
+      "primaryLosses": 4,
+      "primaryNetGains": -4,
+      "f0ClauseDelta": -2,
+      "clauseDelta": -8,
+      "turnDelta": 17,
+      "extraUsdPerAttempt": 0.004591712750000004,
+      "extraMeanMs": 38515.25,
+      "decision": "retire",
+      "finding": "Passes: 7/8 [F0 7/8 (39/40), final 39/40, cutoffs 0, turns 270, rescues +0/-0] (main-post-pr946), 3/8 [F0 5/8 (37/40), final 31/40, cutoffs 1, turns 287, rescues +0/-2] (f0-selection-retraction-and-falsification). Primary (f0-selection-retraction-and-falsification vs main-post-pr946): +0/-4 (net -4, F0 clauses -2, final clauses -8, turns +17), +$0.0046/attempt.",
+      "next": "Exclude sprinter profiles (excludeTraits: { buildTempo: [\"sprinter\"] }) from certification-retraction-audit, falsification-contract-audit, and falsification-contract-gate while retaining zero-noise downstream selector diversity and 4-way obligation dispatch."
+    }
+  },
+  "finding": "meta/muse-ember-1.1: Passes: 7/8 [F0 7/8 (39/40), final 39/40, cutoffs 0, turns 270, rescues +0/-0] (main-post-pr946), 3/8 [F0 5/8 (37/40), final 31/40, cutoffs 1, turns 287, rescues +0/-2] (f0-selection-retraction-and-falsification). Primary (f0-selection-retraction-and-falsification vs main-post-pr946): +0/-4 (net -4, F0 clauses -2, final clauses -8, turns +17), +$0.0046/attempt.",
+  "next": "Retain zero-regression deterministic selector and obligation-dispatch upgrades for Microbenchmark 003."
+}

@@ -98,6 +98,10 @@ import { createVerificationIntegrityTracker } from './verification-integrity.mjs
 import { analyzeRequirementInteractions, createInteractionCoverageTracker } from './interaction-coverage.mjs';
 import { createRepairReproGate, extractBashWrittenProductionPaths } from './repair-repro-gate.mjs';
 import { createDiscoveredPathRadar } from './discovered-path-radar.mjs';
+import {
+  analyzeFalsificationAndPublicContracts,
+  createFalsificationContractTracker,
+} from './falsification-contract-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -519,6 +523,7 @@ export function createPiHookController({
   const interactionCoverage = createInteractionCoverageTracker();
   const repairReproGate = createRepairReproGate({ maxBlocksPerRound: 1 });
   const discoveredPathRadar = createDiscoveredPathRadar();
+  const falsificationContract = createFalsificationContractTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -977,6 +982,7 @@ export function createPiHookController({
     interactionCoverage.reset();
     repairReproGate.reset();
     discoveredPathRadar.reset();
+    falsificationContract.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -2115,6 +2121,22 @@ export function createPiHookController({
         );
         if (radarNote) allNotes.push(radarNote);
       }
+      if (guardOn('falsification-contract-audit') && allSessionEditedPaths.size > 0) {
+        const cls = classifyVerifiedTestsFromCommand(commandVal, sessionCwd);
+        if (cls.isTestRun && !reportsZeroTests(rawText)) {
+          const fallbackSpec =
+            typeof adapter.getAttachedSpecText === 'function' ? adapter.getAttachedSpecText() : '';
+          const fcNote = falsificationContract.maybeBuildFirstGreenNote(
+            analyzeFalsificationAndPublicContracts({
+              cwd: sessionCwd,
+              specText: fallbackSpec ?? '',
+              matrixRows: lastKnownMatrixRows,
+              editedPaths: [...allSessionEditedPaths],
+            }),
+          );
+          if (fcNote) allNotes.push(fcNote);
+        }
+      }
     }
 
     if (guardOn('rothermel-verify') && role === 'build' && currentMode === 'active') {
@@ -2410,7 +2432,7 @@ export function createPiHookController({
       probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot, { rejectionHelp, fixHelp });
     }
 
-    let siblingSearchReason, discoveredPathReason, breadthHoldReason, interactionHoldReason;
+    let siblingSearchReason, discoveredPathReason, breadthHoldReason, falsificationHoldReason, interactionHoldReason;
     if (
       !rothermelReason &&
       !verificationIntegrityReason &&
@@ -2456,6 +2478,19 @@ export function createPiHookController({
       if (guardOn('repetitive-new-test-breadth') && viSnapshot) {
         breadthHoldReason = verificationIntegrity.peekBreadthFinishHold(viSnapshot);
       }
+      if (guardOn('falsification-contract-gate')) {
+        const specMarkdown =
+          typeof adapter.getAttachedSpecText === 'function' ? adapter.getAttachedSpecText() : '';
+        const fcSnap = analyzeFalsificationAndPublicContracts({
+          cwd: sessionCwd,
+          specText: specMarkdown ?? '',
+          matrixRows: lastKnownMatrixRows,
+          editedPaths: [...allSessionEditedPaths],
+          changedFiles: preFinishGit?.changed_files ?? [],
+          untrackedFiles: preFinishGit?.untracked_files ?? [],
+        });
+        falsificationHoldReason = falsificationContract.peekFinishHold(fcSnap);
+      }
       if (guardOn('requirement-interaction-gate') && lastKnownMatrixRows.length >= 3) {
         const icSnap = analyzeRequirementInteractions({
           cwd: sessionCwd,
@@ -2471,6 +2506,7 @@ export function createPiHookController({
       siblingSearchReason && { id: 'sibling-search-tracker', text: siblingSearchReason, mark: () => siblingSearch.markFinishHoldDelivered() },
       discoveredPathReason && { id: 'discovered-path-radar', text: discoveredPathReason, mark: () => discoveredPathRadar.markFinishHoldDelivered() },
       breadthHoldReason && { id: 'repetitive-new-test-breadth', text: breadthHoldReason, mark: () => verificationIntegrity.markBreadthFinishHoldDelivered() },
+      falsificationHoldReason && { id: 'falsification-contract-gate', text: falsificationHoldReason, mark: () => falsificationContract.markFinishHoldDelivered() },
       interactionHoldReason && { id: 'requirement-interaction-gate', text: interactionHoldReason, mark: () => interactionCoverage.markFinishHoldDelivered() },
     ].filter(Boolean);
     const hasPreReviewHold = Boolean(
@@ -3716,6 +3752,21 @@ export function createPiHookController({
           ...(git?.untracked_files ?? []),
         ],
         ruledOutPaths,
+      });
+    },
+    evaluateFalsificationContracts({ specText = null, matrixRows = null } = {}) {
+      const git = sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+      const fallbackSpec =
+        typeof adapter.getAttachedSpecText === 'function' ? adapter.getAttachedSpecText() : '';
+      return analyzeFalsificationAndPublicContracts({
+        cwd: sessionCwd,
+        specText: specText ?? fallbackSpec ?? '',
+        matrixRows: matrixRows ?? lastKnownMatrixRows,
+        editedPaths: [...allSessionEditedPaths],
+        changedFiles: git?.changed_files ?? [],
+        untrackedFiles: git?.untracked_files ?? [],
       });
     },
     getBuildLifecycleSummary() {

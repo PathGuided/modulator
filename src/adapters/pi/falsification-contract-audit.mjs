@@ -1,0 +1,515 @@
+// Discriminating Falsification & Public Package-Root Contract Audit
+// (`falsification-contract-audit` & `falsification-contract-gate`).
+//
+// Targets three recurring F0 failure classes observed in Microbenchmark 002 (`run-2026-12-30`):
+// 1. Single-Polarity / Blanket-Rejection Tests (`Django T65` `[503, 503]` vs `[200, 200, 503]`):
+//    Isolation, budget, quota, rate-limit, and permission tests that assert ONLY rejection outcomes
+//    (`503`/`429`/`403`/`Err`/`throws`/`False`) pass even when a bug rejects EVERY request. Requires
+//    mixed-polarity `[allow, deny]` outcomes + surviving committed-state checks, and overlapping
+//    concurrent execution (`asyncio.gather` / `Promise.all` / `WaitGroup` / `tokio`) on async/ASGI scopes.
+// 2. Missing Public Package-Root Re-Exports & Internal-Only Contract Tests (`OXC T22/T79/T89/T144` `TextEditError`):
+//    New spec-named public API types/errors/functions defined in internal submodules (`src/edit.rs`,
+//    `pkg/sub.py`, `src/sub.ts`) and tested only via private internal imports (`super::*`, `crate::...`),
+//    leaving external consumers unable to import from the public crate/package root (`lib.rs` `pub use`,
+//    `__init__.py`, package root barrel).
+// 3. Consumer-Visible Generated Artifact Readback (`Conan` generated filenames & target names):
+//    Generator tasks verified only on in-memory model dicts without asserting emitted filenames/contents.
+//
+// QuickJS / embedded-bundle safe: uses only `existsSync`, `lstatSync`, `readFileSync`, `node:path`.
+
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { extname, join, posix } from 'node:path';
+import { inlineRustTests } from '../lang-decls.mjs';
+import { splitIntoTestBlocks } from '../../test-blocks.mjs';
+import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
+import { resolveInsideCheckout } from './observations.mjs';
+
+const MAX_READ_BYTES = 160 * 1024;
+
+const BUILTIN_OR_GENERIC_SYMBOLS = new Set([
+  'Error', 'TypeError', 'RangeError', 'ValueError', 'RuntimeError', 'KeyError', 'IndexError',
+  'SyntaxError', 'AssertionError', 'Exception', 'Object', 'Array', 'String', 'Number', 'Boolean',
+  'Promise', 'Map', 'Set', 'WeakMap', 'WeakSet', 'RegExp', 'Date', 'Buffer', 'Option', 'Result',
+  'Vec', 'Box', 'Arc', 'Mutex', 'RwLock', 'HashMap', 'HashSet', 'BTreeMap', 'BTreeSet', 'Cow',
+  'Context', 'Request', 'Response', 'Router', 'Handler', 'Middleware', 'Client', 'Server',
+  'True', 'False', 'None', 'Null', 'Undefined', 'JSON', 'YAML', 'TOML', 'HTTP', 'ASGI', 'WSGI',
+]);
+
+const RE_ISOLATION_OR_GATE_SCOPE =
+  /\b(?:isolat(?:e|ed|ion)|concurren(?:t|tly|cy)|budget\w*|quota\w*|rate[-_]?limit\w*|throttle\w*|policy[-_]?deni\w*|allow[-_]?deny|503|429|403)\b/i;
+
+const RE_CONCURRENCY_SCOPE =
+  /\b(?:concurren(?:t|tly|cy)|asgi|asyncio|contextvar\w*|goroutine\w*|waitgroup|errgroup|tokio|thread[-_]?safe|parallel\s+requests?|overlapping\s+requests?|race\s+detector)\b/i;
+
+const RE_GENERATED_ARTIFACT_SCOPE =
+  /\b(?:generated\s+(?:file\w*|filename\w*|target\w*|cmake\w*|manifest\w*)|emitted\s+file\w*|cmaketoolchain|cmakedeps|pkg_config)\b/i;
+
+const RE_REJECTION_ASSERTION =
+  /(?:\b(?:503|429|403|401)\b|\b(?:throws|rejects|assertRaises|pytest\.raises|expect_err|\.is_err\(\)|should_panic|BudgetExceeded|PolicyDenied|RateLimit|PermissionDenied)\b|(?:status(?:_code|Code)?|code)\s*(?:===?|==)\s*(?:503|429|403|401)|(?:allowed|ok|permitted)\s*(?:===?|==|:)\s*false\b)/i;
+
+const RE_ALLOW_OR_SURVIVAL_ASSERTION =
+  /(?:(?:status(?:_code|Code)?|code)\s*(?:===?|==)\s*(?:200|201|204)|\bassert\w*[^\n]*(?:\b200\b|\b201\b|status_code\s*,\s*200|,\s*200\s*\))|\.is_ok\(\)|(?:allowed|ok|permitted)\s*(?:===?|==|:)\s*true\b|\.(?:count|objects\.count)\s*\(\s*\)\s*(?:===?|==|>|>=)\s*[1-9])/i;
+
+const RE_CONCURRENT_EXECUTION_IN_TEST =
+  /\b(?:asyncio\.gather|asyncio\.create_task|ThreadPoolExecutor|threading\.Thread|Promise\.all|Promise\.allSettled|sync\.WaitGroup|errgroup\.|go\s+func\s*\(|tokio::(?:spawn|join!)|std::thread::spawn)\b/;
+
+function readBoundedUtf8(absPath) {
+  try {
+    const st = lstatSync(absPath, { throwIfNoEntry: false });
+    if (!st || !st.isFile() || st.isSymbolicLink() || st.size > MAX_READ_BYTES) return null;
+    const raw = readFileSync(absPath, 'utf8');
+    return raw.includes('\u0000') ? null : raw;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extract backticked public API type/error/function/class symbols named in `<spec>` or `matrixRows`.
+ */
+export function extractSpecFalsificationObligations({ specText = '', matrixRows = [] } = {}) {
+  const matrixText = (Array.isArray(matrixRows) ? matrixRows : [])
+    .map((r) => `${r?.clause ?? ''} ${(Array.isArray(r?.edge_or_fault_cases) ? r.edge_or_fault_cases : []).join(' ')}`)
+    .join('\n');
+  const combined = `${specText ?? ''}\n${matrixText}`;
+
+  const publicSymbols = new Set();
+  // 1. Backticked PascalCase types / errors / structs / enums / classes (`TextEditError`, `RequestExplanation`)
+  for (const m of combined.matchAll(/`(?:[A-Za-z0-9_]+(?:::\s*|\.))?([A-Z][A-Za-z0-9]{3,48})`/g)) {
+    const sym = m[1];
+    if (!BUILTIN_OR_GENERIC_SYMBOLS.has(sym) && !/^[A-Z0-9_]+$/.test(sym)) {
+      publicSymbols.add(sym);
+    }
+  }
+  // 2. Explicitly phrased public exports: `pub use ... Symbol`, `export function fooBar`, `publicly export foo_bar`
+  for (const m of combined.matchAll(/\b(?:public(?:ly)?\s+(?:re-?export\w*|export\w*|expos\w*)|re-?export\w*|pub\s+use)\s+`?([A-Za-z_][A-Za-z0-9_]{3,48})`?/gi)) {
+    const sym = m[1];
+    if (!BUILTIN_OR_GENERIC_SYMBOLS.has(sym) && !/^(?:from|crate|root|module|package|types|errors)$/i.test(sym)) {
+      publicSymbols.add(sym);
+    }
+  }
+
+  const needsMixedPolarityGate = RE_ISOLATION_OR_GATE_SCOPE.test(combined);
+  const needsMixedPolarityConcurrency =
+    needsMixedPolarityGate && RE_CONCURRENCY_SCOPE.test(combined);
+  const needsGeneratedConsumerReadback = RE_GENERATED_ARTIFACT_SCOPE.test(combined);
+
+  return {
+    publicSymbols: [...publicSymbols].slice(0, 24),
+    needsMixedPolarityGate,
+    needsMixedPolarityConcurrency,
+    needsGeneratedConsumerReadback,
+  };
+}
+
+/**
+ * `$0`, `0`-turn F0 design guidance appended when `modulator_artifact(matrix)` is accepted.
+ */
+export function formatF0FalsificationDesignGuidance({ specText = '', matrixRows = [] } = {}) {
+  const ob = extractSpecFalsificationObligations({ specText, matrixRows });
+  const parts = [];
+
+  if (ob.publicSymbols.length > 0) {
+    parts.push(
+      `Public API boundary check: ensure required symbols [${ob.publicSymbols.slice(0, 6).join(', ')}] are re-exported at the public package/crate entrypoint (e.g. \`lib.rs\` \`pub use\`, \`__init__.py\`, or package root barrel) and imported from outside their defining submodule in tests.`,
+    );
+  }
+  if (ob.needsMixedPolarityConcurrency) {
+    parts.push(
+      'Concurrent mixed-polarity falsification check: test overlapping concurrent execution with mixed outcomes (at least one allowed request/call succeeding + committed state preserved alongside one over-budget/denied request failing) — never test `[deny, deny]` alone, which a blanket-rejection bug passes.',
+    );
+  } else if (ob.needsMixedPolarityGate) {
+    parts.push(
+      'Mixed-polarity falsification check: pair every budget/policy/isolation rejection assertion with a co-occurring allowed case and state-preservation check so blanket-rejection bugs cannot pass.',
+    );
+  }
+  if (ob.needsGeneratedConsumerReadback) {
+    parts.push(
+      'Generated artifact consumer check: verify the actual emitted filenames and rendered file contents on disk from a downstream consumer perspective rather than internal data structures alone.',
+    );
+  }
+
+  return parts.join('\n');
+}
+
+function checkRustCrateRootExport(cwd, relSourcePath, symbol) {
+  // Match `crates/<crate>/src/<subpath>.rs` or `src/<subpath>.rs`
+  const norm = relSourcePath.replaceAll('\\', '/');
+  let crateSrcDir = null;
+  const crateMatch = /^((?:crates|packages)\/[^/]+\/src)\/(.+)\.rs$/.exec(norm);
+  if (crateMatch) {
+    crateSrcDir = crateMatch[1];
+    if (crateMatch[2] === 'lib' || crateMatch[2] === 'main') return { exportedAtRoot: true, rootFile: norm };
+  } else {
+    const rootMatch = /^(src)\/(.+)\.rs$/.exec(norm);
+    if (rootMatch) {
+      crateSrcDir = 'src';
+      if (rootMatch[2] === 'lib' || rootMatch[2] === 'main') return { exportedAtRoot: true, rootFile: norm };
+    }
+  }
+  if (!crateSrcDir) return { exportedAtRoot: true, rootFile: null };
+
+  const libRel = `${crateSrcDir}/lib.rs`;
+  const libAbs = join(cwd, libRel);
+  if (!existsSync(libAbs)) return { exportedAtRoot: true, rootFile: null };
+  const libText = readBoundedUtf8(libAbs) ?? '';
+
+  // Check if `lib.rs` defines or publicly re-exports `symbol` (`pub use ... Symbol` or `pub use ...::*` on the defining module)
+  const escapedSym = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const directPubExport = new RegExp(
+    `\\bpub\\s+(?!\\(crate\\)|\\(super\\))(?:use\\b[^;]*\\b${escapedSym}\\b|(?:struct|enum|type|trait|fn|const)\\s+${escapedSym}\\b)`,
+  ).test(libText);
+  if (directPubExport) return { exportedAtRoot: true, rootFile: libRel };
+
+  const subStem = posix.basename(norm, '.rs');
+  const globReExport =
+    subStem !== 'mod' &&
+    new RegExp(`\\bpub\\s+(?!\\(crate\\)|\\(super\\))use\\s+(?:crate::|self::)?${subStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}::\\*`).test(libText);
+  if (globReExport) return { exportedAtRoot: true, rootFile: libRel };
+
+  return { exportedAtRoot: false, rootFile: libRel };
+}
+
+function checkJsTsBarrelExport(cwd, relSourcePath, symbol) {
+  const norm = relSourcePath.replaceAll('\\', '/');
+  let pkgRoot = '';
+  let subRel = norm;
+  const monoMatch = /^(packages\/[^/]+)\/(.+)$/.exec(norm);
+  if (monoMatch) {
+    pkgRoot = monoMatch[1];
+    subRel = monoMatch[2];
+  }
+  if (/^(?:src\/)?index\.[cm]?[jt]sx?$/i.test(subRel)) {
+    return { exportedAtRoot: true, rootFile: norm };
+  }
+  const barrelCandidates = [
+    pkgRoot ? `${pkgRoot}/src/index.ts` : 'src/index.ts',
+    pkgRoot ? `${pkgRoot}/src/index.mjs` : 'src/index.mjs',
+    pkgRoot ? `${pkgRoot}/src/index.js` : 'src/index.js',
+    pkgRoot ? `${pkgRoot}/index.ts` : 'index.ts',
+    pkgRoot ? `${pkgRoot}/index.mjs` : 'index.mjs',
+    pkgRoot ? `${pkgRoot}/index.js` : 'index.js',
+  ];
+  const existingBarrel = barrelCandidates.find((rel) => existsSync(join(cwd, rel)));
+  if (!existingBarrel) return { exportedAtRoot: true, rootFile: null };
+
+  const barrelText = readBoundedUtf8(join(cwd, existingBarrel)) ?? '';
+  const escapedSym = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const subStem = posix.basename(norm).replace(/\.[cm]?[jt]sx?$/i, '');
+  if (
+    new RegExp(`\\bexport\\b[^;\\n]*\\b${escapedSym}\\b`).test(barrelText) ||
+    new RegExp(`\\bexport\\s+\\*\\s+from\\s+['"][^'"]*\\b${subStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\.[cm]?[jt]sx?)?['"]`).test(barrelText)
+  ) {
+    return { exportedAtRoot: true, rootFile: existingBarrel };
+  }
+  return { exportedAtRoot: false, rootFile: existingBarrel };
+}
+
+function checkPythonInitExport(cwd, relSourcePath, symbol) {
+  const norm = relSourcePath.replaceAll('\\', '/');
+  if (posix.basename(norm) === '__init__.py') return { exportedAtRoot: true, rootFile: norm };
+  const dir = posix.dirname(norm);
+  if (!dir || dir === '.') return { exportedAtRoot: true, rootFile: null };
+  const initRel = `${dir}/__init__.py`;
+  if (!existsSync(join(cwd, initRel))) return { exportedAtRoot: true, rootFile: null };
+  const initText = readBoundedUtf8(join(cwd, initRel)) ?? '';
+  // Only enforce `__init__.py` re-export when `__init__.py` already acts as a non-empty public facade (`__all__` or `from . import`)
+  if (!initText.trim() || (!/\b__all__\b/.test(initText) && !/^[ \t]*from\s+\./m.test(initText))) {
+    return { exportedAtRoot: true, rootFile: null };
+  }
+  const escapedSym = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(`\\b${escapedSym}\\b`).test(initText)) {
+    return { exportedAtRoot: true, rootFile: initRel };
+  }
+  return { exportedAtRoot: false, rootFile: initRel };
+}
+
+function extractNewlyDefinedSymbolsInSource(relPath, sourceText, targetPublicSymbols) {
+  if (!sourceText || targetPublicSymbols.length === 0) return [];
+  const ext = extname(relPath).toLowerCase();
+  const found = [];
+  for (const sym of targetPublicSymbols) {
+    if (!sourceText.includes(sym)) continue;
+    const esc = sym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let isDefined = false;
+    if (ext === '.rs') {
+      isDefined = new RegExp(`\\b(?:pub(?:\\([^)]+\\))?\\s+)?(?:struct|enum|type|trait|fn|const)\\s+${esc}\\b`).test(sourceText);
+    } else if (ext === '.py') {
+      isDefined = new RegExp(`^[ \\t]*(?:class|(?:async\\s+)?def)\\s+${esc}\\b`, 'm').test(sourceText);
+    } else if (/\.[cm]?[jt]sx?$/.test(ext)) {
+      isDefined = new RegExp(`\\b(?:export\\s+)?(?:class|function|const|let|type|interface|enum)\\s+${esc}\\b`).test(sourceText);
+    }
+    if (isDefined) found.push(sym);
+  }
+  return found;
+}
+
+/**
+ * Inspect modified production & test files for:
+ *  - single-polarity `[deny, deny]` isolation/budget tests lacking co-occurring allow + state checks;
+ *  - missing concurrent overlapping mixed-outcome tests when `<spec>` requires concurrent/ASGI isolation;
+ *  - spec-named public API symbols defined in submodules without public package/crate root re-export.
+ */
+export function analyzeFalsificationAndPublicContracts({
+  cwd = null,
+  specText = '',
+  matrixRows = [],
+  editedPaths = [],
+  changedFiles = [],
+  untrackedFiles = [],
+} = {}) {
+  const obligations = extractSpecFalsificationObligations({ specText, matrixRows });
+  const empty = {
+    obligations,
+    unexportedPublicSymbols: [],
+    internalOnlyTestedSymbols: [],
+    singlePolarityTests: [],
+    hasMixedPolarityGateTest: false,
+    hasConcurrentMixedTest: false,
+    missingConcurrentMixedTest: false,
+    allGateTestsSinglePolarity: false,
+  };
+  if (!cwd) return empty;
+
+  const candidatePaths = new Set([
+    ...(editedPaths || []),
+    ...(changedFiles || []),
+    ...(untrackedFiles || []),
+  ]);
+
+  const prodSources = [];
+  const testBlocks = [];
+  const dedicatedTestTexts = [];
+
+  for (const rawPath of candidatePaths) {
+    if (!rawPath) continue;
+    const res = resolveInsideCheckout(cwd, String(rawPath));
+    if (!res.ok || !res.relPath) continue;
+    const rel = res.relPath.replaceAll('\\', '/');
+    const text = readBoundedUtf8(res.absPath);
+    if (!text) continue;
+
+    if (isBaselineTestFilePath(rel)) {
+      dedicatedTestTexts.push({ file: rel, text });
+      for (const blk of splitIntoTestBlocks(text, rel)) {
+        testBlocks.push({ file: rel, name: blk.name, body: blk.body, inlineInternal: false });
+      }
+    } else if (rel.endsWith('.rs')) {
+      const inlineTests = inlineRustTests(text);
+      const inlineSpans = inlineTests.map((t) => t.text).join('\n');
+      // Strip inline test module text when scanning production symbol definitions
+      const prodOnly = inlineTests.length > 0 ? text.replace(inlineTests[0].text, '') : text;
+      prodSources.push({ file: rel, text: prodOnly });
+      for (const it of inlineTests) {
+        for (const blk of splitIntoTestBlocks(it.text, rel)) {
+          testBlocks.push({ file: rel, name: blk.name, body: blk.body, inlineInternal: true });
+        }
+      }
+      void inlineSpans;
+    } else {
+      prodSources.push({ file: rel, text });
+    }
+  }
+
+  // 1. Public API package/crate root reachability & external consumer test check
+  const unexportedPublicSymbols = [];
+  const internalOnlyTestedSymbols = [];
+  const seenSymbols = new Set();
+
+  for (const ps of prodSources) {
+    const ext = extname(ps.file).toLowerCase();
+    const defs = extractNewlyDefinedSymbolsInSource(ps.file, ps.text, obligations.publicSymbols);
+    for (const sym of defs) {
+      if (seenSymbols.has(`${ps.file}::${sym}`)) continue;
+      seenSymbols.add(`${ps.file}::${sym}`);
+
+      let rootCheck = { exportedAtRoot: true, rootFile: null };
+      if (ext === '.rs') rootCheck = checkRustCrateRootExport(cwd, ps.file, sym);
+      else if (/\.[cm]?[jt]sx?$/.test(ext)) rootCheck = checkJsTsBarrelExport(cwd, ps.file, sym);
+      else if (ext === '.py') rootCheck = checkPythonInitExport(cwd, ps.file, sym);
+
+      if (!rootCheck.exportedAtRoot && rootCheck.rootFile) {
+        unexportedPublicSymbols.push({
+          symbol: sym,
+          definedIn: ps.file,
+          missingFromRoot: rootCheck.rootFile,
+        });
+      }
+
+      // Check if only tested inside inline private `super::*` Rust module with 0 external test imports
+      if (ext === '.rs') {
+        const testedExternally = dedicatedTestTexts.some((dt) => dt.text.includes(sym));
+        const testedInternally = testBlocks.some((tb) => tb.inlineInternal && tb.file === ps.file && tb.body.includes(sym));
+        if (testedInternally && !testedExternally && !rootCheck.exportedAtRoot) {
+          internalOnlyTestedSymbols.push({
+            symbol: sym,
+            definedIn: ps.file,
+            rootFile: rootCheck.rootFile,
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Mixed-polarity `[allow, deny]` vs single-polarity `[deny, deny]` blanket-rejection check
+  let gateTestCount = 0;
+  let hasMixedPolarityGateTest = false;
+  let hasConcurrentMixedTest = false;
+  const singlePolarityCandidates = [];
+
+  for (const blk of testBlocks) {
+    const headerAndBody = `${blk.name}\n${blk.body}`;
+    if (!RE_ISOLATION_OR_GATE_SCOPE.test(headerAndBody)) continue;
+    const hasReject = RE_REJECTION_ASSERTION.test(blk.body);
+    const hasAllow = RE_ALLOW_OR_SURVIVAL_ASSERTION.test(blk.body);
+    const hasConcurrency = RE_CONCURRENT_EXECUTION_IN_TEST.test(blk.body);
+
+    if (hasReject || hasAllow) {
+      gateTestCount += 1;
+      if (hasReject && hasAllow) {
+        hasMixedPolarityGateTest = true;
+        if (hasConcurrency) hasConcurrentMixedTest = true;
+      } else if (hasReject && !hasAllow) {
+        singlePolarityCandidates.push({
+          file: blk.file,
+          testName: blk.name,
+          hasConcurrency,
+        });
+      }
+    }
+  }
+
+  // Only flag single-polarity rejection tests on concurrent/multi-request isolation tasks
+  // (Django T65 `[503, 503]` pattern), avoiding false alarms on synchronous parser/ORM `budget` unit tests
+  // where positive and negative `assert.throws` cases legitimately sit in separate test functions.
+  const allGateTestsSinglePolarity =
+    obligations.needsMixedPolarityConcurrency &&
+    gateTestCount > 0 &&
+    !hasMixedPolarityGateTest &&
+    singlePolarityCandidates.length > 0;
+
+  const missingConcurrentMixedTest =
+    obligations.needsMixedPolarityConcurrency &&
+    prodSources.length > 0 &&
+    testBlocks.length >= 2 &&
+    !hasConcurrentMixedTest;
+
+  return {
+    obligations,
+    unexportedPublicSymbols,
+    internalOnlyTestedSymbols,
+    singlePolarityTests: allGateTestsSinglePolarity ? singlePolarityCandidates.slice(0, 4) : [],
+    hasMixedPolarityGateTest,
+    hasConcurrentMixedTest,
+    missingConcurrentMixedTest,
+    allGateTestsSinglePolarity,
+  };
+}
+
+export function createFalsificationContractTracker() {
+  let holdsDelivered = 0;
+  let firstGreenNotesDelivered = 0;
+
+  function reset() {
+    holdsDelivered = 0;
+    firstGreenNotesDelivered = 0;
+  }
+
+  function buildGapBullets(analysis) {
+    if (!analysis) return [];
+    const hasExportGap = (analysis.unexportedPublicSymbols?.length ?? 0) > 0;
+    const hasPolarityGap = analysis.allGateTestsSinglePolarity || analysis.missingConcurrentMixedTest;
+    if (!hasExportGap && !hasPolarityGap) return [];
+
+    const bullets = [];
+    if (hasExportGap) {
+      const desc = analysis.unexportedPublicSymbols
+        .slice(0, 3)
+        .map((u) => `\`${u.symbol}\` (defined in \`${u.definedIn}\`, missing public re-export in \`${u.missingFromRoot}\`)`)
+        .join(', ');
+      bullets.push(`- Missing public package/crate root export: ${desc}. Expose it at the public root and import it from outside the defining submodule in a test.`);
+    }
+    if (analysis.missingConcurrentMixedTest) {
+      bullets.push(
+        '- Missing concurrent mixed-outcome isolation test: exercise overlapping concurrent requests/operations where at least one allowed operation succeeds (and its committed state survives) alongside one denied/over-budget operation failing.',
+      );
+    } else if (analysis.allGateTestsSinglePolarity) {
+      const sample = analysis.singlePolarityTests[0];
+      bullets.push(
+        `- Single-polarity rejection test (\`${sample.file} :: ${sample.testName}\`): asserts only rejection outcomes, which a blanket-rejection bug passes. Add a mixed-outcome test asserting both an allowed call (` + '`200`/success + surviving state) and a denied call (`503`/error).',
+      );
+    }
+    return bullets.slice(0, 2);
+  }
+
+  // Zero-hold 1-shot first-green `tool_result` guidance (PR #950 Study 4 Arm A: fixes missing root
+  // exports and `[503, 503]` single-polarity concurrency tests BEFORE F0 without a finish refusal).
+  function maybeBuildFirstGreenNote(analysis) {
+    if (firstGreenNotesDelivered >= 1) return null;
+    const bullets = buildGapBullets(analysis);
+    if (bullets.length === 0) return null;
+    firstGreenNotesDelivered += 1;
+    return [
+      '[falsification-contract-audit] Before wrapping up verification, address remaining public contract or concurrent falsification coverage:',
+      ...bullets,
+    ].join('\n');
+  }
+
+  function peekFinishHold(analysis) {
+    if (holdsDelivered >= 1) return null;
+    const bullets = buildGapBullets(analysis);
+    if (bullets.length === 0) return null;
+    return [
+      '[falsification-contract-gate] Public contract or falsification gap detected before review:',
+      ...bullets,
+    ].join('\n');
+  }
+
+  function markFinishHoldDelivered() {
+    holdsDelivered += 1;
+  }
+
+  function getState() {
+    return { holdsDelivered, firstGreenNotesDelivered };
+  }
+
+  return {
+    reset,
+    maybeBuildFirstGreenNote,
+    peekFinishHold,
+    markFinishHoldDelivered,
+    getState,
+  };
+}
+
+/**
+ * `$0`, `0`-builder-turn reviewer audit block surfacing missing public root re-exports and
+ * single-polarity `[deny, deny]` / non-concurrent isolation tests to isolated review.
+ */
+export function formatFalsificationContractAuditBlock(analysis) {
+  if (!analysis) return '';
+  const lines = [];
+  if (analysis.unexportedPublicSymbols?.length > 0) {
+    const desc = analysis.unexportedPublicSymbols
+      .slice(0, 4)
+      .map((u) => `\`${u.symbol}\` defined in \`${u.definedIn}\` is not publicly re-exported from \`${u.missingFromRoot}\``)
+      .join('; ');
+    lines.push(
+      `Public API boundary warning: ${desc}. Check <spec> to confirm whether external consumers import this symbol from the package/crate root.`,
+    );
+  }
+  if (analysis.missingConcurrentMixedTest) {
+    lines.push(
+      'Concurrent isolation falsification gap: <spec> requires concurrent/ASGI isolation, but no builder test exercises overlapping concurrent execution with mixed outcomes (one allowed operation succeeding + committed state preserved alongside one over-budget/denied operation failing). Audit shared connection/tracker state for cross-request leakage or blanket rejection.',
+    );
+  } else if (analysis.allGateTestsSinglePolarity && analysis.singlePolarityTests?.length > 0) {
+    const sample = analysis.singlePolarityTests
+      .slice(0, 3)
+      .map((s) => `${s.file} :: ${s.testName}`)
+      .join(', ');
+    lines.push(
+      `Single-polarity rejection test warning (${sample}): isolation/budget tests assert only rejection outcomes without co-occurring allowed outcomes; verify the implementation does not over-reject valid calls.`,
+    );
+  }
+  return lines.join('\n');
+}

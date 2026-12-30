@@ -37,6 +37,7 @@ import {
 	formatContradictoryEvidenceAuditBlock,
 	formatDiscoveredPathAuditBlock,
 	formatF0MatrixInteractionChecklist,
+	formatFalsificationContractAuditBlock,
 	formatInteractionCoverageAuditBlock,
 	formatProbeRatchetAuditBlock,
 	formatSiblingSearchAuditBlock,
@@ -623,6 +624,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2ReconciledObligations: any[] = [];
 		let v2ReconciledBaselineTests: { test_file: string; spec_quote: string; diffDigest: string }[] = [];
 		let v2LastCertification: any = null;
+		let v2RejectedCertificationDrafts: any[] = [];
 		let v2ReconstructedGateRefused = false;
 		const resetV2ObligationLedger = () => {
 			v2MatrixIds = [];
@@ -631,6 +633,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2ReconciledObligations = [];
 			v2ReconciledBaselineTests = [];
 			v2LastCertification = null;
+			v2RejectedCertificationDrafts = [];
 			v2ReconstructedGateRefused = false;
 		};
 		let previousReviewPasses = 0;
@@ -1106,16 +1109,23 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const currentReviewAuditBlock = (reviewParams?: any) => {
 				const currentModelLabel = formatModelLabel(ctx.model);
 				const blocks: string[] = [];
+				const retractionAuditOn = isGuardEnabled("certification-retraction-audit", {
+					model: currentModelLabel,
+					disabledRules: effectiveDisabledRules,
+				});
 				if (isGuardEnabled("immutable-obligation-ledger", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
 				})) {
-					const evidence = v2Controller?.getState?.()?.verificationEvidence;
+					const controllerState = v2Controller?.getState?.();
+					const evidence = controllerState?.verificationEvidence;
 					const ledger = reconstructVerificationLedger({
 						initialMatrixRows: v2InitialMatrixRows,
 						currentMatrixRows: v2MatrixRows,
 						reconciledObligations: v2ReconciledObligations,
 						cwd: ctx.cwd,
+						baseRef: controllerState?.reviewBaseSha ?? "HEAD",
+						certification: v2LastCertification,
 						workbenchDir: evidence?.workbenchDir ?? null,
 						passingCommands: evidence?.passingCommands ?? [],
 						passingCommandsSinceLastEdit: evidence?.passingCommandsSinceLastEdit ?? [],
@@ -1128,6 +1138,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							model: currentModelLabel,
 							disabledRules: effectiveDisabledRules,
 						}),
+						rejectedDrafts: retractionAuditOn ? v2RejectedCertificationDrafts : [],
+						specText: retractionAuditOn ? (activeSpec?.markdown ?? null) : null,
 					});
 					if (obBlock) blocks.push(obBlock);
 				} else if (isGuardEnabled("certification-semantic-audit", {
@@ -1139,6 +1151,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							model: currentModelLabel,
 							disabledRules: effectiveDisabledRules,
 						}),
+						rejectedDrafts: retractionAuditOn ? v2RejectedCertificationDrafts : [],
+						specText: retractionAuditOn ? (activeSpec?.markdown ?? null) : null,
 					});
 					if (certBlock) blocks.push(certBlock);
 				}
@@ -1182,6 +1196,16 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				})) {
 					const dpBlock = formatDiscoveredPathAuditBlock(v2Controller?.evaluateDiscoveredPathRadar?.());
 					if (dpBlock) blocks.push(dpBlock);
+				}
+				if (isGuardEnabled("falsification-contract-audit", guardOptions)) {
+					const activeRows = v2MatrixRows.length > 0 ? v2MatrixRows : v2InitialMatrixRows;
+					const fcBlock = formatFalsificationContractAuditBlock(
+						v2Controller?.evaluateFalsificationContracts?.({
+							specText: activeSpec?.markdown ?? null,
+							matrixRows: activeRows,
+						}),
+					);
+					if (fcBlock) blocks.push(fcBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
@@ -1802,6 +1826,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 									initialMatrixRows: v2InitialMatrixRows,
 									specText: activeSpec?.markdown ?? null,
 									cwd: lastCtx.cwd,
+									baseRef: controllerState?.reviewBaseSha ?? "HEAD",
 									workbenchDir: evidence?.workbenchDir ?? null,
 									observedPassingCommands: evidence?.passingCommands ?? [],
 									observedPassingCommandsSinceLastEdit: evidence?.passingCommandsSinceLastEdit ?? [],
@@ -1826,6 +1851,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								},
 						);
 						if (!check.ok) {
+							if (
+								params.kind === "certification" &&
+								check.parsedDraft &&
+								v2RejectedCertificationDrafts.length < 8
+							) {
+								v2RejectedCertificationDrafts.push(structuredClone(check.parsedDraft));
+							}
 							return {
 								content: [{ type: "text", text: check.summary }],
 								details: { ok: false, kind: params.kind, issues: check.issues },
@@ -1862,13 +1894,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2ReconciledObligations = reconciliations;
 					v2ReconciledBaselineTests = baselineTestRecs;
 					v2LastCertification = certification;
+					const interactionGateOn = isGuardEnabled("requirement-interaction-gate", {
+						model: modelLabel,
+						disabledRules,
+					});
+					const falsificationAuditOn = isGuardEnabled("falsification-contract-audit", {
+						model: modelLabel,
+						disabledRules,
+					});
 					const f0Checklist =
-						params.kind === "matrix" &&
-						isGuardEnabled("requirement-interaction-gate", {
-							model: modelLabel,
-							disabledRules,
-						})
-							? formatF0MatrixInteractionChecklist(matrixRows)
+						params.kind === "matrix" && (interactionGateOn || falsificationAuditOn)
+							? formatF0MatrixInteractionChecklist(interactionGateOn ? matrixRows : [], {
+								specText: activeSpec?.markdown ?? "",
+								includeFalsification: falsificationAuditOn,
+							})
 							: "";
 					return {
 						content: [
@@ -1944,12 +1983,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						const modelLabel = formatModelLabel(lastCtx.model);
 						const disabledRules = v2BuildDisabledRules ?? v2Settings?.disabledRules ?? options.disabledRules ?? [];
 						if (isGuardEnabled("reconstructed-verification-evidence", { model: modelLabel, disabledRules })) {
-							const evidence = v2Controller?.getState?.()?.verificationEvidence;
+							const controllerState = v2Controller?.getState?.();
+							const evidence = controllerState?.verificationEvidence;
 							const ledger = reconstructVerificationLedger({
 								initialMatrixRows: v2InitialMatrixRows,
 								currentMatrixRows: v2MatrixRows,
 								reconciledObligations: v2ReconciledObligations,
 								cwd: lastCtx.cwd,
+								baseRef: controllerState?.reviewBaseSha ?? "HEAD",
+								certification: v2LastCertification,
 								workbenchDir: evidence?.workbenchDir ?? null,
 								passingCommands: evidence?.passingCommands ?? [],
 								passingCommandsSinceLastEdit: evidence?.passingCommandsSinceLastEdit ?? [],

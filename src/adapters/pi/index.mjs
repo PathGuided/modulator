@@ -124,11 +124,27 @@ export {
 } from './repair-repro-gate.mjs';
 
 export {
+  classifyVerifiedTestsFromCommand,
+  evaluateRothermelVerifyGate,
+  explainAffectedPythonTestSelection,
+  sourceChangedSinceCheck,
+  testSubsystemBucket,
+} from './rothermel-verify.mjs';
+
+export {
   createDiscoveredPathRadar,
   formatDiscoveredPathAuditBlock,
   packageOfRepoPath,
   parseTestCommandScope,
 } from './discovered-path-radar.mjs';
+
+export {
+  analyzeFalsificationAndPublicContracts,
+  createFalsificationContractTracker,
+  extractSpecFalsificationObligations,
+  formatF0FalsificationDesignGuidance,
+  formatFalsificationContractAuditBlock,
+} from './falsification-contract-audit.mjs';
 
 export {
   buildFindingSpecOmissionAnnotations,
