@@ -6,6 +6,7 @@ import { basename, delimiter, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { summarizeSession } from '../src/cli/session-summary.mjs';
+import { metricsFromEvents, reconcileRunMetrics } from '../src/run-metrics.mjs';
 import { replayTrace } from '../src/replay/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -2162,10 +2163,49 @@ test('Snapshots and review copies leave out nested checkouts and ignored files',
 
       const finish = await controller.onFinishAttempt();
       assert.equal(finish.accepted, accepted, finish.reason);
-      if (!accepted) assert.equal(finish.hold, 'verify');
+      if (!accepted) {
+        assert.equal(finish.hold, 'verify');
+        assert.deepEqual(finish.ruleIds, ['rothermel-verify']);
+      }
     });
   }
 }
+
+// node --test --test-name-pattern='Pi counts a post-edit hold at settle' test/pi-adapter.test.mjs
+test('Pi counts a post-edit hold at settle once across both event forms', async t => {
+  const path = 'src/limit.ts';
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo({
+    [path]: 'export const limit = 1\n',
+    'src/limit.test.ts': "import { limit } from './limit.ts';\nif (limit < 1) throw Error();\n",
+  });
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, scratchDir, allowReviewCalls: false });
+  const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+  await controller.onSessionStart();
+  writeFileSync(join(cwd, path), 'export const limit = 2\n');
+  await controller.onToolResult({ toolName: 'edit', input: { path } });
+
+  const settle = await controller.onAgentBeforeSettle({ outcome: 'completed' });
+  assert.equal(settle.continue, true);
+  const entry = settle.entries.at(-1);
+  const append = { type: 'entry_appended', entry };
+  const end = { type: 'message_end', message: { role: 'custom', ...entry } };
+  const records = [{
+    mode: 'active',
+    opportunity: { rule_id: 'start-rule' },
+    delivery: { status: 'delivered', injected_bytes: 7, prompt_position: 'start_prefix' },
+  }];
+  const bytes = Buffer.byteLength(entry.content);
+  for (const events of [[append], [end], [append, end], [end, append]]) {
+    const metrics = metricsFromEvents(events);
+    assert.deepEqual(metrics.acted, { 'rothermel-verify': 1 });
+    const result = reconcileRunMetrics({}, metrics, records);
+    assert.deepEqual(result.acted, { 'start-rule': 1, 'rothermel-verify': 1 });
+    assert.equal(result.midSessionMessages, 1);
+    assert.equal(result.midSessionInjectedBytes, bytes);
+    assert.equal(result.injectedBytes, bytes + 7);
+  }
+});
 
 // node --test --test-name-pattern='Pi affected tests credit' test/pi-adapter.test.mjs
 test('Pi affected tests credit a logged Node suite that returns its saved status', async t => {
