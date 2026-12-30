@@ -196,6 +196,10 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
       onFinishResult(result) {
         log({
           type: 'finish', turn: lastTurn, accepted: result.accepted,
+          ...(result.stopped ? { stopped: true } : {}),
+          ...(Array.isArray(result.openFindings) && result.openFindings.length > 0
+            ? { open_findings: result.openFindings }
+            : {}),
           repair_after: result.enteredRepairPhase ? result.reviewResult?.reviewer_session_id ?? null : null,
           skip_reason: result.reviewSkipReason ?? null,
           blocked_reason: result.reviewBlocked ? result.reason : null,

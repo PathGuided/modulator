@@ -73,7 +73,13 @@ const IGNORE_ACCESSORS = new Set([
   'IsNotFound', 'TrimSpace', 'TrimPrefix', 'TrimSuffix', 'HasPrefix', 'HasSuffix', 'Contains',
   'Lock', 'Unlock', 'RLock', 'RUnlock', 'Done', 'Wait', 'Background', 'Context', 'Bytes', 'Reset',
   'error', 'Since', 'WriteHeader', 'GetEnv', 'Getenv', 'LookupEnv', 'stringify', 'parse',
+  'span', 'Span', 'loc', 'Loc', 'start', 'end', 'cur_start', 'end_span', 'kind', 'Kind', 'node',
+  'len', 'is_empty', 'as_str', 'as_bytes', 'as_slice', 'as_mut', 'cloned', 'copied',
+  'insert', 'remove', 'entry', 'or_insert', 'or_insert_with', 'push_str', 'extend_from_slice',
+  'fatal_error', 'error_at', 'advance', 'bump', 'bump_any', 'eat', 'at', 'peek', 'put',
 ]);
+
+const SELF_RECEIVER_RE = /^(?:self|this|cls|super)$/i;
 
 const CALL_KEYWORDS = new Set([
   'if', 'else', 'for', 'while', 'switch', 'case', 'return', 'func', 'function', 'def', 'fn', 'catch', 'new', 'typeof', 'len', 'make', 'append', 'copy',
@@ -210,10 +216,29 @@ function rawAccessorsFeedingTransform(source, argVars) {
   return accessors;
 }
 
+function extractExternalAccessorsOnLine(body) {
+  const results = [];
+  const assignMatch = /^\s*(?:(?:const|let|var|val|mut)\s+)?([A-Za-z_$][\w$]*)\s*(?::?=|\+=)\s*/.exec(body);
+  const isReturn = /^\s*return\b/.test(body);
+  const lhsSlot = assignMatch ? `var:${assignMatch[1]}` : isReturn ? 'return' : null;
+
+  for (const m of body.matchAll(/([A-Za-z_$][\w$]*)?\s*(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})(\s*\()?/g)) {
+    const recv = m[1] ?? null;
+    const name = m[2];
+    const isCall = Boolean(m[3]);
+    if (IGNORE_ACCESSORS.has(name)) continue;
+    if (recv && SELF_RECEIVER_RE.test(recv)) continue;
+    results.push({ name, recv, lhsSlot, isCall });
+  }
+  return results;
+}
+
 function extractDomainOrMethodCalls(expr, definedSet) {
   const calls = [];
-  for (const m of String(expr ?? '').matchAll(/(?:(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
-    const fn = m[1];
+  for (const m of String(expr ?? '').matchAll(/([A-Za-z_$][\w$]*)?\s*(?:(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+    const recv = m[1] ?? null;
+    const fn = m[2];
+    if (recv && SELF_RECEIVER_RE.test(recv)) continue;
     if (CALL_KEYWORDS.has(fn) || IGNORE_ACCESSORS.has(fn) || definedSet.has(fn)) continue;
     calls.push(fn);
   }
@@ -305,15 +330,14 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
         }
       }
     }
-    for (const m of body.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\b/g)) {
-      if (IGNORE_ACCESSORS.has(m[1])) continue;
-      if (tag === '-') info.removed.add(m[1]);
-      else if (tag === '+') info.added.add(m[1]);
+    for (const { name } of extractExternalAccessorsOnLine(body)) {
+      if (tag === '-') info.removed.add(name);
+      else if (tag === '+') info.added.add(name);
     }
     if (tag === '+') {
       if (PURE_DEBUG_LOG_LINE_RE.test(body)) continue;
-      for (const cm of body.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
-        if (!IGNORE_ACCESSORS.has(cm[1])) info.addedMethodCalls.add(cm[1]);
+      for (const { name, isCall } of extractExternalAccessorsOnLine(body)) {
+        if (isCall) info.addedMethodCalls.add(name);
       }
       for (const um of body.matchAll(/(?<![.\w])([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
         const fn = um[1];
@@ -321,7 +345,7 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
           info.addedUnqualifiedDomainCalls.add(fn);
         }
       }
-      info.addedTransformCalls.push(...transformCalls(body, newlyDefinedFuncs).filter((c) => !info.defined.has(c.fn)));
+      info.addedTransformCalls.push(...transformCalls(body).filter((c) => !info.defined.has(c.fn)));
     }
   }
   flushHunk();
@@ -348,19 +372,73 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
   };
 
   for (const [file, info] of perFile.entries()) {
-    const replacements = [...info.added].filter((name) => !info.removed.has(name));
     const methodReplacements = [
       ...[...info.addedMethodCalls].filter((name) => !info.removed.has(name)),
       ...[...info.addedUnqualifiedDomainCalls].filter((name) => !info.removed.has(name)),
     ];
-    const preferredReplacements = methodReplacements.length > 0 ? methodReplacements : replacements;
 
-    // Shape 1: Direct replacement
-    if (preferredReplacements.length > 0) {
-      for (const acc of info.removed) {
-        if (info.added.has(acc) || info.defined.has(acc)) continue;
-        recordMigrationSite(acc, file, preferredReplacements);
+    // Shape 1: Local hunk edit-cluster direct replacement (never pairing file-wide sets across functions)
+    for (const h of info.hunks) {
+      let clusterRemoved = [];
+      let clusterAdded = [];
+      let clusterAddedUnqualCalls = [];
+      let contextGap = 0;
+
+      const flushCluster = () => {
+        if (clusterRemoved.length > 0 && (clusterAdded.length > 0 || clusterAddedUnqualCalls.length > 0)) {
+          for (const rem of clusterRemoved) {
+            if (info.added.has(rem.name) || info.defined.has(rem.name)) continue;
+            const localReps = [];
+            for (const add of clusterAdded) {
+              if (add.name === rem.name || info.removed.has(add.name) || info.defined.has(add.name)) continue;
+              const sameRecv = Boolean(rem.recv && add.recv && rem.recv === add.recv);
+              const sameSlot = Boolean(rem.lhsSlot && add.lhsSlot && rem.lhsSlot === add.lhsSlot);
+              const bothCalls = rem.isCall && add.isCall;
+              if (sameRecv || sameSlot || (bothCalls && DOMAIN_REPLACEMENT_CALL_RE.test(add.name))) {
+                localReps.push(add.name);
+              }
+            }
+            for (const uq of clusterAddedUnqualCalls) {
+              if (uq.fn === rem.name || info.removed.has(uq.fn) || info.defined.has(uq.fn)) continue;
+              const passesRecv = Boolean(rem.recv && uq.argsText.includes(rem.recv));
+              const sameSlot = Boolean(rem.lhsSlot && uq.lhsSlot && rem.lhsSlot === uq.lhsSlot);
+              if (passesRecv || sameSlot || DOMAIN_REPLACEMENT_CALL_RE.test(uq.fn)) {
+                localReps.push(uq.fn);
+              }
+            }
+            if (localReps.length > 0) {
+              recordMigrationSite(rem.name, file, [...new Set(localReps)]);
+            }
+          }
+        }
+        clusterRemoved = [];
+        clusterAdded = [];
+        clusterAddedUnqualCalls = [];
+        contextGap = 0;
+      };
+
+      for (const l of h.lines) {
+        if (l.tag === ' ') {
+          contextGap += 1;
+          if (contextGap >= 2) flushCluster();
+          continue;
+        }
+        contextGap = 0;
+        if (l.tag === '-') {
+          clusterRemoved.push(...extractExternalAccessorsOnLine(l.body));
+        } else if (l.tag === '+' && !PURE_DEBUG_LOG_LINE_RE.test(l.body)) {
+          clusterAdded.push(...extractExternalAccessorsOnLine(l.body));
+          const assignMatch = /^\s*(?:(?:const|let|var|val|mut)\s+)?([A-Za-z_$][\w$]*)\s*(?::?=|\+=)\s*/.exec(l.body);
+          const lhsSlot = assignMatch ? `var:${assignMatch[1]}` : /^\s*return\b/.test(l.body) ? 'return' : null;
+          for (const um of l.body.matchAll(/(?<![.\w])([A-Za-z_][A-Za-z0-9_]{3,})\s*\(([^)]*)\)/g)) {
+            const fn = um[1];
+            if (!CALL_KEYWORDS.has(fn) && !IGNORE_ACCESSORS.has(fn) && !info.defined.has(fn) && DOMAIN_REPLACEMENT_CALL_RE.test(fn)) {
+              clusterAddedUnqualCalls.push({ fn, argsText: um[2] ?? '', lhsSlot });
+            }
+          }
+        }
       }
+      flushCluster();
     }
 
     // Shape 2: Conditional fallback retention (multi-line `if / else` OR single-line ternary)
@@ -381,6 +459,7 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
         const contextCallsInsideModifiedGuard = new Set();
 
         let inElseOrFallbackIf = false;
+        let fallbackBraceDepth = 0;
         let inBenignIf = false;
         let sawRemovedIfHeader = false;
         let openModifiedGuardDepth = 0;
@@ -390,8 +469,8 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
           if (!t) continue;
           if (l.tag === '-') {
             if (/^if\b.*\{\s*$/.test(t)) sawRemovedIfHeader = true;
-            for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
-              if (!IGNORE_ACCESSORS.has(m[1]) && !info.defined.has(m[1])) removedMethodCalls.add(m[1]);
+            for (const { name, isCall } of extractExternalAccessorsOnLine(t)) {
+              if (isCall && !info.defined.has(name)) removedMethodCalls.add(name);
             }
           } else if (l.tag === '+') {
             if (PURE_DEBUG_LOG_LINE_RE.test(t)) continue;
@@ -416,8 +495,10 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
               }
             }
 
-            if (/^if\b/.test(t) && BENIGN_FALLBACK_CONDITION_RE.test(t)) {
+            if (/^(?:\}\s*)?catch\b|^if\b/.test(t) && (/^(?:\}\s*)?catch\b/.test(t) || BENIGN_FALLBACK_CONDITION_RE.test(t))) {
               inBenignIf = true;
+              inElseOrFallbackIf = false;
+              fallbackBraceDepth = 0;
             }
             if (inBenignIf) {
               if (/^\}/.test(t)) inBenignIf = false;
@@ -429,11 +510,24 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
                 hunkDomainReps.push(fn);
               }
             }
-            if (
-              /^(?:\}\s*)?else\b|\belse\s*\{/.test(t) ||
-              /^if\b.*(?:\blen\(\w+\)\s*==\s*0|!\s*layered|!\s*has[A-Z]|==\s*0\b|==\s*nil\b|===\s*0\b)/.test(t)
-            ) {
+            const startsElseOrFallback =
+              (/^(?:\}\s*)?else\b|\belse\s*\{/.test(t) && !/\belse\s+if\s*\([^)]*(?:==|===)\s*(?:null|nil)\b/.test(t)) ||
+              /^if\b.*(?:\blen\(\w+\)\s*==\s*0|!\s*(?:is[A-Z]|has[A-Z]|layered|active|visible|filtered|scoped)|(?:layers?|bundles?|overrides?|overlays?)\s*==\s*(?:nil|null|0)\b)/.test(t);
+            if (startsElseOrFallback) {
               inElseOrFallbackIf = true;
+              fallbackBraceDepth = 0;
+              for (const ch of t.replace(/^\s*\}/, '')) {
+                if (ch === '{') fallbackBraceDepth += 1;
+                else if (ch === '}') fallbackBraceDepth = Math.max(0, fallbackBraceDepth - 1);
+              }
+            } else if (inElseOrFallbackIf) {
+              for (const ch of t) {
+                if (ch === '{') fallbackBraceDepth += 1;
+                else if (ch === '}') {
+                  fallbackBraceDepth = Math.max(0, fallbackBraceDepth - 1);
+                  if (fallbackBraceDepth === 0) inElseOrFallbackIf = false;
+                }
+              }
             }
             if (sawRemovedIfHeader && /^if\b.*\{\s*$/.test(t)) {
               openModifiedGuardDepth = 1;
@@ -444,18 +538,18 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
                 else if (ch === '}') openModifiedGuardDepth = Math.max(0, openModifiedGuardDepth - 1);
               }
             }
-            for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
-              if (IGNORE_ACCESSORS.has(m[1]) || info.defined.has(m[1])) continue;
-              if (inElseOrFallbackIf) addedFallbackBranchCalls.add(m[1]);
-              else addedIfBranchCalls.add(m[1]);
+            for (const { name, isCall } of extractExternalAccessorsOnLine(t)) {
+              if (!isCall || info.defined.has(name)) continue;
+              if (inElseOrFallbackIf) addedFallbackBranchCalls.add(name);
+              else addedIfBranchCalls.add(name);
             }
           } else if (l.tag === ' ') {
             inElseOrFallbackIf = false;
             inBenignIf = false;
             if (openModifiedGuardDepth > 0) {
-              for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
-                if (!IGNORE_ACCESSORS.has(m[1]) && !info.defined.has(m[1])) {
-                  contextCallsInsideModifiedGuard.add(m[1]);
+              for (const { name, isCall } of extractExternalAccessorsOnLine(t)) {
+                if (isCall && !info.defined.has(name)) {
+                  contextCallsInsideModifiedGuard.add(name);
                 }
               }
               for (const ch of t) {
@@ -482,13 +576,16 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
 
     // Shape 3: Lexical operation-scoped post-read transformation wrap
     if (info.addedTransformCalls.length > 0) {
+      const domainTransformHelpers = new Set(
+        [...newlyDefinedFuncs.keys()].filter((fn) => POST_READ_TRANSFORM_CALL_RE.test(fn)),
+      );
       const sourceWindow =
         (cwd ? readAuditSource(cwd, file) : null) ??
         info.hunks.map((h) => h.lines.filter((l) => l.tag !== '-').map((l) => l.body).join('\n')).join('\n');
       if (sourceWindow) {
         for (const { lines } of consumerScopes(sourceWindow)) {
           const source = lines.join('\n');
-          for (const { fn, argVars, offset } of transformCalls(source, newlyDefinedFuncs)) {
+          for (const { fn, argVars, offset } of transformCalls(source, domainTransformHelpers)) {
             if (
               !info.addedTransformCalls.some(
                 (call) => call.fn === fn && argVars.some((variable) => call.argVars.includes(variable)),
@@ -498,7 +595,8 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
             }
             for (const acc of rawAccessorsFeedingTransform(source.slice(0, offset), argVars)) {
               if (!IGNORE_ACCESSORS.has(acc) && !info.defined.has(acc) && acc !== fn) {
-                recordMigrationSite(acc, file, domainReps.length > 0 ? domainReps : [fn], { transformFn: fn });
+                const nonSelfReps = domainReps.filter((r) => r !== acc);
+                recordMigrationSite(acc, file, nonSelfReps.length > 0 ? nonSelfReps : [fn], { transformFn: fn });
               }
             }
           }
@@ -509,12 +607,15 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
 
   const migrated = [];
   for (const [rawAccessor, files] of sitesByAccessor.entries()) {
-    const reps = [...(replacementByAccessor.get(rawAccessor)?.entries() || [])].sort(
-      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
-    );
+    const reps = [...(replacementByAccessor.get(rawAccessor)?.entries() || [])]
+      .filter(([rep]) => rep !== rawAccessor)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const transformList = [...(transformsByAccessor.get(rawAccessor) || [])].sort();
+    if (reps.length === 0 && transformList.length === 0) continue;
     const helperDefinedElsewhere =
       hasStrictElseBranchFallback.has(rawAccessor) &&
       reps.some(([rep]) => {
+        if (!DOMAIN_REPLACEMENT_CALL_RE.test(rep)) return false;
         const defFiles = newlyDefinedFuncs.get(rep);
         return defFiles && [...defFiles].some((df) => !files.has(df));
       });
@@ -523,7 +624,7 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
     migrated.push({
       rawAccessor,
       replacementAccessor: reps[0]?.[0] ?? null,
-      transformAccessors: [...(transformsByAccessor.get(rawAccessor) || [])].sort(),
+      transformAccessors: transformList,
       migratedFiles: [...files].sort(),
     });
   }

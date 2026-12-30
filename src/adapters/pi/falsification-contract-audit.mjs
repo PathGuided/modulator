@@ -76,11 +76,27 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
 
   const publicSymbols = new Set();
   const requestedExports = new Set();
-  // 1. Backticked PascalCase types / errors / structs / enums / classes (`TextEditError`, `RequestExplanation`)
-  for (const m of combined.matchAll(/`(?:[A-Za-z0-9_]+(?:::\s*|\.))?([A-Z][A-Za-z0-9]{3,48})`/g)) {
-    const sym = m[1];
+  const symbolQualifiers = new Map();
+  const publicSubmodules = new Set();
+  const addQualifier = (sym, qual) => {
+    if (!qual) return;
+    if (!symbolQualifiers.has(sym)) symbolQualifiers.set(sym, new Set());
+    symbolQualifiers.get(sym).add(qual.replace(/\s+/g, ''));
+  };
+
+  // Detect explicit public submodule directives (`pub mod policy`, `public policy module`)
+  for (const m of combined.matchAll(/\b(?:pub\s+mod\s+`?([a-z_][a-z0-9_]*)`?|public\s+`?([a-z_][a-z0-9_]*)`?\s+(?:sub)?module)\b/gi)) {
+    const modName = (m[1] ?? m[2] ?? '').toLowerCase();
+    if (modName) publicSubmodules.add(modName);
+  }
+
+  // 1. Backticked PascalCase types / errors / structs / enums / classes (`TextEditError`, `oxc_semantic::policy::PolicyConfig`)
+  for (const m of combined.matchAll(/`((?:[A-Za-z0-9_]+(?:::\s*|\.))*)([A-Z][A-Za-z0-9]{3,48})`/g)) {
+    const rawQual = (m[1] ?? '').replace(/(?:::\s*|\.)$/, '');
+    const sym = m[2];
     if (!BUILTIN_OR_GENERIC_SYMBOLS.has(sym) && !/^[A-Z0-9_]+$/.test(sym)) {
       publicSymbols.add(sym);
+      if (rawQual) addQualifier(sym, rawQual);
     }
   }
   // 2. Match qualified export phrases first so negation applies to the whole phrase.
@@ -110,6 +126,8 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
   return {
     publicSymbols: [...publicSymbols].slice(0, 24),
     requestedExports: [...requestedExports],
+    symbolQualifiers: Object.fromEntries([...symbolQualifiers.entries()].map(([k, v]) => [k, [...v]])),
+    publicSubmodules: [...publicSubmodules],
     needsMixedPolarityGate,
     needsMixedPolarityConcurrency,
     needsGeneratedConsumerReadback,
@@ -146,14 +164,16 @@ export function formatF0FalsificationDesignGuidance({ specText = '', matrixRows 
   return parts.join('\n');
 }
 
-function checkRustCrateRootExport(files, relSourcePath, symbol) {
+function checkRustCrateRootExport(files, relSourcePath, symbol, obligations = null) {
   // Match `crates/<crate>/src/<subpath>.rs` or `src/<subpath>.rs`
   const norm = relSourcePath.replaceAll('\\', '/');
   let crateSrcDir = null;
-  const crateMatch = /^((?:crates|packages)\/[^/]+\/src)\/(.+)\.rs$/.exec(norm);
+  let crateName = null;
+  const crateMatch = /^((?:crates|packages)\/([^/]+)\/src)\/(.+)\.rs$/.exec(norm);
   if (crateMatch) {
     crateSrcDir = crateMatch[1];
-    if (crateMatch[2] === 'lib' || crateMatch[2] === 'main') return { exportedAtRoot: true, rootFile: norm };
+    crateName = crateMatch[2].replaceAll('-', '_');
+    if (crateMatch[3] === 'lib' || crateMatch[3] === 'main') return { exportedAtRoot: true, rootFile: norm };
   } else {
     const rootMatch = /^(src)\/(.+)\.rs$/.exec(norm);
     if (rootMatch) {
@@ -175,10 +195,49 @@ function checkRustCrateRootExport(files, relSourcePath, symbol) {
   if (directPubExport) return { exportedAtRoot: true, rootFile: libRel };
 
   const subStem = posix.basename(norm, '.rs');
+  const escapedStem = subStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const globReExport =
     subStem !== 'mod' &&
-    new RegExp(`\\bpub\\s+(?!\\(crate\\)|\\(super\\))use\\s+(?:crate::|self::)?${subStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}::\\*`).test(libText);
+    new RegExp(`\\bpub\\s+(?!\\(crate\\)|\\(super\\))use\\s+(?:crate::|self::)?${escapedStem}::\\*`).test(libText);
   if (globReExport) return { exportedAtRoot: true, rootFile: libRel };
+
+  // Respect crate & public-submodule scoping from `<spec>`:
+  // 1. If `<spec>` qualifies `symbol` under a submodule (`policy::PolicyConfig` / `oxc_semantic::policy::PolicyConfig`)
+  //    or calls for a public submodule (`pub mod policy`) AND `lib.rs` exposes `pub mod <subStem>;`, external callers
+  //    already reach `<crate>::<subStem>::<symbol>` without crate-root bloat.
+  // 2. If `<spec>` only qualifies `symbol` under a DIFFERENT crate (`oxc_diagnostics::Symbol`), skip `<crateName>`.
+  const quals = obligations?.symbolQualifiers?.[symbol] ?? [];
+  const pubMods = new Set(obligations?.publicSubmodules ?? []);
+  const requestedAtRoot = Boolean(obligations?.requestedExports?.includes(symbol));
+  const explicitlyAtThisCrateRoot =
+    crateName && quals.some((q) => q.replaceAll('-', '_') === crateName);
+  const qualifiedUnderSubmodule = quals.some((q) => {
+    const parts = q.split('::').map((s) => s.replaceAll('-', '_'));
+    return parts.includes(subStem) && (!crateName || parts.length === 1 || parts[0] === crateName);
+  });
+  const qualifiedOnlyUnderOtherCrate =
+    crateName &&
+    quals.length > 0 &&
+    !explicitlyAtThisCrateRoot &&
+    !qualifiedUnderSubmodule &&
+    quals.every((q) => {
+      const head = q.split('::')[0]?.replaceAll('-', '_');
+      return Boolean(head) && head !== crateName && head !== subStem && head !== 'crate' && head !== 'self';
+    });
+  if (qualifiedOnlyUnderOtherCrate) {
+    return { exportedAtRoot: true, rootFile: libRel };
+  }
+
+  const hasPublicSubmoduleDecl =
+    subStem !== 'mod' &&
+    new RegExp(`\\bpub\\s+(?!\\(crate\\)|\\(super\\))mod\\s+${escapedStem}\\s*;`).test(libText);
+  if (
+    hasPublicSubmoduleDecl &&
+    !explicitlyAtThisCrateRoot &&
+    (qualifiedUnderSubmodule || (!requestedAtRoot && pubMods.has(subStem.toLowerCase())) || !requestedAtRoot)
+  ) {
+    return { exportedAtRoot: true, rootFile: libRel };
+  }
 
   return { exportedAtRoot: false, rootFile: libRel };
 }
@@ -259,9 +318,9 @@ function checkPythonInitExport(files, relSourcePath, symbol) {
   return { exportedAtRoot: false, rootFile: initRel };
 }
 
-function checkRootExport(files, path, { symbol, typeOnly }) {
+function checkRootExport(files, path, { symbol, typeOnly }, obligations = null) {
   const ext = extname(path).toLowerCase();
-  if (ext === '.rs') return checkRustCrateRootExport(files, path, symbol);
+  if (ext === '.rs') return checkRustCrateRootExport(files, path, symbol, obligations);
   if (ext === '.py') return checkPythonInitExport(files, path, symbol);
   return checkJsTsBarrelExport(files, path, symbol, typeOnly);
 }
@@ -400,7 +459,7 @@ export function analyzeFalsificationAndPublicContracts({
       if (seenSymbols.has(`${ps.file}::${sym}`)) continue;
       seenSymbols.add(`${ps.file}::${sym}`);
 
-      const rootCheck = checkRootExport(currentFiles, ps.file, definition);
+      const rootCheck = checkRootExport(currentFiles, ps.file, definition, obligations);
 
       // A symbol that was already internal stays internal unless the specification asks to export it.
       if (!rootCheck.exportedAtRoot && !obligations.requestedExports.includes(sym)) {
@@ -414,7 +473,7 @@ export function analyzeFalsificationAndPublicContracts({
             .map(item => [item.symbol, item]));
         }
         const baseDefinition = baseSymbols.get(sym);
-        if (baseDefinition && !checkRootExport(baseFiles, ps.file, baseDefinition).exportedAtRoot) continue;
+        if (baseDefinition && !checkRootExport(baseFiles, ps.file, baseDefinition, obligations).exportedAtRoot) continue;
       }
 
       if (!rootCheck.exportedAtRoot && rootCheck.rootFile) {

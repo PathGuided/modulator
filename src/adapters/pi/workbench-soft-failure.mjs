@@ -11,8 +11,15 @@
 
 import { createHash } from 'node:crypto';
 import { basename, posix, resolve } from 'node:path';
+import { shellCommandTexts } from '../../shell-command.mjs';
 
 const MAX_TRACKED_SOFT_PROBES = 32;
+
+const RE_PASSIVE_SEGMENT =
+  /^\s*(?:(?:[A-Za-z_]\w*=\S+\s+)*)(?:cd|cat|head|tail|sed|awk|grep|rg|ls|stat|wc|rm|mv|cp|mkdir|rmdir|touch|chmod|echo|printf|true|false|set|export|unset|pwd|which|type)\b/;
+
+const RE_PURE_FILE_PATCHER_HEREDOC =
+  /\b(?:open\s*\([^)]*['"][wa]['"][^)]*\)\s*\.\s*write|write_text\s*\(|fs\.writeFileSync\s*\()/;
 
 const RE_ZERO_FAILURE_LINE =
   /\b(?:0\s+(?:fail(?:ed|ures?)?|errors?)|fail(?:ed|ures?)?\s*[:=]\s*0|errors?\s*[:=]\s*0|FAIL(?:URE)?S?\s*[:=]?\s*\[\s*\])\b/i;
@@ -58,26 +65,33 @@ export function extractProbeSoftFailureLines(outputText) {
   return hits;
 }
 
-/**
- * Identify whether a successful shell command ran a workbench probe script or inline scratch probe.
- * Returns `{ key, label, isWorkbenchFile }` or `null`.
- */
-export function identifyScratchProbeCommand(command, workbenchDir = null) {
-  const cmd = String(command ?? '').trim();
-  if (!cmd) return null;
-  // Passive file inspection commands (`cat`, `head`, `tail`, `grep`, `ls`, `rm`) are not probe executions;
-  // otherwise printing source code that contains `print("FAIL", ...)` would look like a failed run.
-  if (/^\s*(?:cat|head|tail|sed|awk|grep|rg|ls|stat|wc|rm|mv|cp|chmod|echo|printf)\b/.test(cmd)) {
-    return null;
-  }
+function normalizeProbeSegmentForKey(segmentText) {
+  const trimmed = String(segmentText ?? '').trim();
+  const nl = trimmed.indexOf('\n');
+  const header = (nl === -1 ? trimmed : trimmed.slice(0, nl))
+    .replace(/\s+(?:[12]>&[12]|[12]?>\s*\/dev\/null)\s*$/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+  const body = nl === -1 ? '' : trimmed.slice(nl);
+  return `${header}${body}`;
+}
 
-  // Command identity includes argument and setup differences and distinguishes
-  // inline probes and same-named files without retaining raw command text.
-  const key = `probe:${createHash('sha256').update(cmd).digest('hex')}`;
-  if (workbenchDir) {
-    const wbNorm = resolve(workbenchDir).replaceAll('\\', '/').replace(/\/+$/, '');
-    const escaped = wbNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const wbMatch = new RegExp(`${escaped}/([A-Za-z0-9_./-]+\\.[A-Za-z0-9]+)`).exec(cmd.replaceAll('\\', '/'));
+function classifySingleProbeSegment(segmentText, wbEscaped) {
+  const seg = String(segmentText ?? '').trim();
+  if (!seg || RE_PASSIVE_SEGMENT.test(seg)) return null;
+
+  const nl = seg.indexOf('\n');
+  const headerLine = nl === -1 ? seg : seg.slice(0, nl);
+  const heredocBody = nl === -1 ? '' : seg.slice(nl + 1);
+  const normalized = normalizeProbeSegmentForKey(seg);
+  const key = `probe:${createHash('sha256').update(normalized).digest('hex')}`;
+
+  if (wbEscaped) {
+    // Only match workbench script paths appearing on the executable invocation header line
+    // (never inside an inline file-patcher heredoc string or passive `rm`/`cat >`/`sed` command).
+    const wbMatch = new RegExp(`${wbEscaped}/([A-Za-z0-9_./-]+\\.[A-Za-z0-9]+)`).exec(
+      headerLine.replaceAll('\\', '/'),
+    );
     if (wbMatch?.[1]) {
       const rel = posix.normalize(wbMatch[1]).replace(/^\/+/, '');
       if (rel && !rel.startsWith('..')) {
@@ -85,21 +99,66 @@ export function identifyScratchProbeCommand(command, workbenchDir = null) {
           key,
           label: `workbench/${rel}`,
           isWorkbenchFile: true,
+          isPureFilePatcher: false,
         };
       }
     }
   }
 
-  if (RE_STANDARD_TEST_RUNNER_CMD.test(cmd)) return null;
-  if (RE_INLINE_SCRATCH_PROBE_CMD.test(cmd) && (/(?:-[a-z]*[ce]\s|<<)/.test(cmd) || /\bprobe[\w.-]*\b/i.test(cmd))) {
-    const probeFile = /\b([A-Za-z0-9_./-]*probe[A-Za-z0-9_.-]*\.[A-Za-z0-9]+)\b/i.exec(cmd)?.[1];
+  if (RE_STANDARD_TEST_RUNNER_CMD.test(headerLine)) return null;
+  if (
+    RE_INLINE_SCRATCH_PROBE_CMD.test(headerLine) &&
+    (/(?:-[a-z]*[ce]\s|<<)/.test(headerLine) || /\bprobe[\w.-]*\b/i.test(headerLine))
+  ) {
+    const probeFile = /\b([A-Za-z0-9_./-]*probe[A-Za-z0-9_.-]*\.[A-Za-z0-9]+)\b/i.exec(headerLine)?.[1];
+    const isPureFilePatcher =
+      Boolean(heredocBody) &&
+      RE_PURE_FILE_PATCHER_HEREDOC.test(heredocBody) &&
+      !/\b(?:assert|print|TestClient|FAIL|panic)\b/.test(heredocBody);
     return {
       key,
       label: probeFile ? posix.basename(probeFile) : 'inline scratch probe',
       isWorkbenchFile: false,
+      isPureFilePatcher,
     };
   }
   return null;
+}
+
+/**
+ * Identify all executed workbench or inline scratch probe segments inside a shell command
+ * (splitting compound commands while preserving argument identity on each executed probe).
+ */
+export function identifyScratchProbeCommands(command, workbenchDir = null) {
+  const cmd = String(command ?? '').trim();
+  if (!cmd) return [];
+
+  let wbEscaped = null;
+  if (workbenchDir) {
+    const wbNorm = resolve(workbenchDir).replaceAll('\\', '/').replace(/\/+$/, '');
+    wbEscaped = wbNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  const rawSegments = shellCommandTexts(cmd) ?? [cmd];
+  const classified = [];
+  for (const seg of rawSegments) {
+    const hit = classifySingleProbeSegment(seg, wbEscaped);
+    if (hit) classified.push(hit);
+  }
+  if (classified.length === 0) return [];
+
+  const nonPatchers = classified.filter((c) => !c.isPureFilePatcher);
+  const chosen = nonPatchers.length > 0 ? nonPatchers : [];
+  return chosen.map(({ key, label, isWorkbenchFile }) => ({ key, label, isWorkbenchFile }));
+}
+
+/**
+ * Identify whether a successful shell command ran a workbench probe script or inline scratch probe.
+ * Returns `{ key, label, isWorkbenchFile }` or `null`.
+ */
+export function identifyScratchProbeCommand(command, workbenchDir = null) {
+  const hits = identifyScratchProbeCommands(command, workbenchDir);
+  return hits.length > 0 ? hits.at(-1) : null;
 }
 
 export function createWorkbenchSoftFailureTracker() {
@@ -119,8 +178,8 @@ export function createWorkbenchSoftFailureTracker() {
     workbenchDir = null,
     turn = 0,
   } = {}) {
-    const target = identifyScratchProbeCommand(command, workbenchDir);
-    if (!target) return null;
+    const targets = identifyScratchProbeCommands(command, workbenchDir);
+    if (targets.length === 0) return null;
 
     // A non-zero exit is already tracked by normal error/test-failure channels;
     // a clean exit (0) either records soft-failure output or clears an earlier soft-failure on that probe.
@@ -130,10 +189,11 @@ export function createWorkbenchSoftFailureTracker() {
 
     const failureLines = extractProbeSoftFailureLines(outputText);
     if (failureLines.length === 0) {
-      unresolved.delete(target.key);
-      return { cleared: true, key: target.key };
+      for (const t of targets) unresolved.delete(t.key);
+      return { cleared: true, key: targets.at(-1).key, keys: targets.map((t) => t.key) };
     }
 
+    const target = targets.at(-1);
     if (!unresolved.has(target.key) && unresolved.size >= MAX_TRACKED_SOFT_PROBES) {
       unresolved.delete(unresolved.keys().next().value);
     }

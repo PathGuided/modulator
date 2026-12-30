@@ -3675,15 +3675,20 @@ export function createPiHookController({
     review.open = open;
     if (changed) review.lastDiff = diffSha256;
     const list = open.map(number => describeFinding(review.result, number)).join('\n');
+    const missingDispositionsAfterEdit = repaired && fixes.length === 0 && rejections.length === 0;
     if (!review.refused) {
       review.refused = true;
+      const dispositionLead = missingDispositionsAfterEdit
+        ? `Dispositions missing after edits — explicitly map open finding ID(s) [${open.join(', ')}] when calling modulator_complete_build (e.g. fixed_findings: [${open.join(', ')}] for findings you fixed, or rejected_findings for any you reject; edits never auto-close findings).`
+        : null;
       return {
-        accepted: false, refused: true, hold: 'findings',
+        accepted: false, refused: true, hold: 'findings', openFindings: [...open],
         reason: [
+          dispositionLead,
           'Cannot finish yet. These review findings are neither fixed nor rejected:', list, ...problems,
           ['Fix each correct finding.', fixHelp, rejectionHelp].filter(Boolean).join(' '),
           'If you finish again without doing either, the build stops and the user is told that these findings are open.',
-        ].join('\n'),
+        ].filter(Boolean).join('\n'),
       };
     }
     if (!review.stopped) {
@@ -3691,7 +3696,7 @@ export function createPiHookController({
       notify(`modulator: the build stopped and was not accepted. These review findings are still open:\n${list}\nTell the agent to fix them, or which ones to skip.`);
     }
     return {
-      accepted: false, refused: true, stopped: true,
+      accepted: false, refused: true, stopped: true, hold: 'findings_stopped', openFindings: [...open],
       reason: ['Build stopped, not accepted. These review findings are still open:', list, ...problems].join('\n'),
     };
   }
@@ -4030,6 +4035,18 @@ export function createPiHookController({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
       });
+      if (
+        res?.triggered &&
+        res.reason === 'nested_binding_mode_myopia' &&
+        reviewerAuditTelemetry.contextVariationDelivered >= 2
+      ) {
+        return {
+          ...res,
+          triggered: false,
+          reason: 'nested_binding_mode_myopia_advisory_cap_reached',
+          bullets: [],
+        };
+      }
       if (res?.triggered) reviewerAuditTelemetry.contextVariationDelivered += 1;
       return res;
     },
