@@ -1,0 +1,48 @@
+{
+  "id": "brownfield-blinded-smart-head-witness",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Language-agnostic differential clean-HEAD witness replay validation",
+  "mechanism": "Replay every confirmed witness probe on a clean HEAD worktree (copyCleanBaseProject) at $0 LLM cost (zero V8 or Node-only hooks). Drop probes that fail identically on clean HEAD UNLESS the probe exercises a newly introduced identifier from git diff HEAD, eliminating pre-existing HEAD false alarms while preserving 100% recall on newly added features.",
+  "hypothesis": "Language-agnostic Smart Clean-HEAD differential gating eliminates pre-existing HEAD false alarms on clean brownfield builds while avoiding the recall loss that naive clean-HEAD gating suffers on newly added features.",
+  "trigger": "Applied deterministically at $0 LLM cost to every confirmed witness probe produced by findWitnesses.",
+  "arms": {
+    "stock-witness": "Stock Modulator findWitnesses without clean-HEAD differential replay gating.",
+    "naive-head-witness": "findWitnesses + naive clean-HEAD worktree replay (drops any probe that fails behaviorally on clean HEAD, without new-diff-identifier exemption).",
+    "smart-head-witness": "findWitnesses + language-agnostic Smart Clean-HEAD worktree replay (drops pre-existing HEAD failures unless the probe exercises a newly added diff identifier)."
+  },
+  "primary": [
+    "stock-witness",
+    "smart-head-witness"
+  ],
+  "tasks": [
+    "wvg-01",
+    "wvg-02",
+    "wvg-03",
+    "wvg-04",
+    "wvg-05",
+    "wvg-06",
+    "wvg-07",
+    "wvg-08",
+    "wvg-09",
+    "wvg-10"
+  ],
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 20261253,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, Modulator real findWitnesses + searchInSession on direct deepseek/deepseek-flash and pinned openrouter-meta/meta/muse-ember-1.1, thinking=low, remainingMs=90000, allow_fallbacks=false.",
+  "source": "10 10-file brownfield saved-build witness contracts (2 refactor regressions, 2 new-feature defects, 6 exhaustive-oracle clean controls with pre-existing HEAD quirks) audited offline in check.mjs.",
+  "outcome": "Equal-weight specificity-graded verdict: P on failing builds iff flagged AND probe passes on clean build; P on clean builds iff 0 flags; C on timeout; I on skipped/transport error. Also records zero-variance counterfactual precision/recall across all emitted live probes.",
+  "decision": "Advance per model when smart-head-witness meets plan.criteria against stock-witness and avoids naive-head recall loss on new features.",
+  "limits": "10 10-file brownfield contracts (60 blinded live witness episodes across direct deepseek/deepseek-flash and pinned meta/muse-ember-1.1)."
+}

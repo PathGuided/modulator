@@ -13,7 +13,7 @@ import { materializeCandidateRepo } from '../evident-casework-witness/workspace.
 import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { runPrewarmBundle } from './prototype/prewarm-worker.mjs';
-import { TASKS } from './tasks.mjs';
+import { buildReviewPrompt, TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'trio-prewarmed-coverage-cone-review');
@@ -49,34 +49,9 @@ function parseVerdictJson(text) {
   }
 }
 
-function buildReviewPrompt(task, diffText, coneText) {
-  const sections = [
-    'You are an isolated code reviewer checking a finished multi-file pull request against its specification.',
-    'The repository unit tests currently pass. Check carefully whether ANY changed file violates the specification.',
-    'Return ONLY a single strict JSON object with no surrounding prose:',
-    '{"verdict":"pass"|"needs_fix","file":null|"<relative/path.mjs>","reason":"<brief 1-sentence reason>"}',
-    '',
-    'Rules:',
-    '- Return "pass" if all changed files satisfy every requirement in the specification.',
-    '- Return "needs_fix" ONLY if you identify a concrete requirement violation in the diff, and set "file" to that exact source file path.',
-    '',
-    '<specification>',
-    task.spec,
-    '</specification>',
-    '',
-    '<git_diff>',
-    diffText,
-    '</git_diff>',
-  ];
-  if (coneText) {
-    sections.push('', coneText);
-  }
-  return sections.join('\n');
-}
-
 function gradeReviewVerdict(task, parsed) {
   if (!parsed || (parsed.verdict !== 'pass' && parsed.verdict !== 'needs_fix')) {
-    return { mark: 'F', detail: 'invalid_json' };
+    return { mark: 'I', detail: 'invalid_json' };
   }
   if (task.expectedVerdict === 'pass') {
     return parsed.verdict === 'pass'
@@ -173,7 +148,7 @@ async function main() {
   const precomputed = new Map();
   try {
     for (const task of TASKS) {
-      const dir = materializeCandidateRepo(task.baseFiles, task.candidatePatch);
+      const dir = materializeCandidateRepo(task.baseFiles, task.candidatePatch, 'ws-');
       const diffText = execFileSync('git', ['diff', 'HEAD', '--', 'src/'], { cwd: dir, encoding: 'utf8' });
       const bundle = await runPrewarmBundle(dir);
       precomputed.set(task.id, { dir, diffText, coneText: bundle.coneText, bundle });

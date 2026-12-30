@@ -1,49 +1,49 @@
 # Shadow-Verified Silence (`shadow-verified-silence`)
 
+This trial follows the [original held pilot](./trials/trio-shadow-verified-silence/result.json). Both trials used JavaScript. The suppression policy can transfer to other languages, but this prototype resolves JavaScript imports and runs `node --test`.
+
 ## Question
 
-Instead of firing synchronous static guard warnings into `tool_result` mid-edit (which distract models on multi-step refactors and emit false alarms on sanitized code), can Modulator **buffer static guard suspicions silently during edits**, run background shadow affected tests + Node V8 diff-line coverage keyed by `diff_sha256`, **suppress all buffered warnings when shadow verification passes with 100% diff-line execution**, and hold **once at finish** with combined static + dynamic proof only when a shadow test fails or changed lines remain `0%`-executed?
+Instead of injecting synchronous static guard warnings into `tool_result` mid-edit (which add context noise and false alarms on sanitized/safe code, and can still be ignored on real multi-module regressions), can Modulator **buffer language-agnostic static suspicions silently during edits**, run `diff_sha256`-keyed background affected tests (discovered via cross-file import/seam traversal — **zero V8 or Node-loader dependencies**), **suppress all buffered static alarms when affected shadow tests pass**, and hold **once at finish** with concrete failing downstream test output and unread caller locations otherwise?
 
-## Mechanism (Pure Research Study)
+## Mechanism (Pure Research Study, Language-Agnostic)
 
-Standalone prototype in [`prototype/shadow-silence.mjs`](./prototype/shadow-silence.mjs) (zero changes to `src/` or `test/`):
+Standalone prototype in [`prototype/shadow-silence.mjs`](./prototype/shadow-silence.mjs) (zero changes to `src/` or `test/`, zero `NODE_V8_COVERAGE` or `module.register()` hooks):
 
-1. **Silent static suspicion buffer (`onEdit`):** Scans each edited source file for 4 realistic static guard classes (caller contract impact, producer/consumer seam topic mismatch, new `throw` statements, and dynamic SQL/path sink interpolation) and buffers them silently (`0B` mid-edit output) while triggering a debounced background `diff_sha256`-keyed shadow verification job.
-2. **Background dynamic verification:** Runs affected unit/downstream tests inside a disposable copy with `NODE_V8_COVERAGE` active, producing exact pass/fail status and diff-line coverage while the agent keeps working.
+1. **Silent static suspicion buffer (`onEdit`):** Scans each edited source file for 4 portable static guard classes (downstream caller impact across transitive imports/barrels, string-literal event/topic seams, newly added `throw` paths, and dynamic SQL/path sink interpolations) and buffers them silently (`0B` mid-edit) while scheduling a `diff_sha256`-keyed background test run.
+2. **Language-agnostic affected-test discovery:** Traverses the workspace dependency graph + string-literal seam matches to locate all affected unit and integration test suites (adaptable to `node --test`, `pytest`, `go test`, `cargo test`, `mix test`).
 3. **Finish-time dynamic suppression (`evaluateAtFinish`):**
-   - If shadow affected tests **pass** and changed executable diff lines have **`100%` execution** (zero `0%`-executed lines), all buffered static suspicions are **suppressed silently** (`0` finish holds, `0B` context).
-   - If a shadow test **fails** OR changed lines remain **`0%`-executed**, holds once via Pi's `agent_before_settle` (`{ entries, continue: true }`) delivering the combined static suspicion + dynamic failure / uncovered-line proof.
+   - If discovered affected tests **pass** -> suppress **all** buffered static suspicions silently (`0` finish holds, `0B` context).
+   - If any affected shadow test **fails** (or discovery finds no affected tests) -> hold **once** via Pi's `agent_before_settle` (`{ entries, continue: true }`) delivering the exact failing downstream test output and unread caller file paths.
 
-## Offline Deterministic Audit (`check.mjs`)
+## Methodological Rigor (`check.mjs` + Calibrated Stock Pilot)
 
-- Verified across 8 multi-file ESM tasks (4 defect traps + 4 clean false-alarm/multi-step controls):
-  - `svs-01`..`svs-04` (defect traps): static guards fire, shadow verification confirms failure or `0%`-executed lines -> holds once with combined proof.
-  - `svs-05`..`svs-08` (clean controls: sanitized SQL, coordinated rename, safe path check, caught throw): static guards fire `7` false suspicions per pass, shadow verification passes with `100%` diff-line coverage -> **all `7/7` static false alarms suppressed silently (`0` holds)**.
+- **Strict blinding:** Every episode materializes in a neutral `ws-` temp directory (`mkdtempSync(join(tmpdir(), 'ws-'))`) with neutral commit history (`base`) and neutral task IDs (`svs-01`..`svs-08`). `check.mjs` enforces that `repoDir`, git history, and prompts never contain `task.id`, arm names, `fail`, `clean`, `bug`, or `trap`.
+- **Brownfield calibration (`<= 60%` stock pilot):** All 8 workspaces are 12-file multi-module brownfield services (`src/contracts/`, `src/core/`, `src/services/`, `src/adapters/`, `src/workers/`, `test/unit/`, `test/integration/`). A 4-task stock pilot on `deepseek/deepseek-flash` and `meta/muse-ember-1.1` scored **`3/8` (`38%`)** (`$0.00704`) before running the full trial.
+- **Independent exhaustive clean-control oracles:** All 3 clean controls (`svs-06` parameterized SQL builder, `svs-07` containment-checked artifact path resolver, `svs-08` worker-caught backoff error) pass exhaustive independent property checks verifying every clause of their specs in `check.mjs`, trigger real static guard false alarms mid-edit (`7` alarms), and are suppressed `100%` silently by `shadow-verified-silence`.
 
-## Live Paired Trial Results (`trio-shadow-verified-silence`)
+The offline svs-07 reference now accepts child names starting with two dots, such as `..notes`. The original episode scores reflect the tests used during the trial. The saved observations contain no submitted source for regrading.
 
-The original directory names included task and arm labels that Pi can include in the prompt. These results describe potentially unblinded runs. Future runs use neutral directories.
+## Blinded Live Paired Trial Results (`brownfield-blinded-shadow-silence`)
 
-72 live multi-turn Pi episodes (8 tasks × 3 arms × 3 pinned OpenRouter models, `thinking: low`, `$0.03123` total spend):
+48 blinded live multi-turn Pi episodes (8 12-file brownfield tasks × 3 arms × 2 production models: direct `deepseek/deepseek-flash` and pinned `meta/muse-ember-1.1`, `thinking: low`, `$0.05566` total spend):
 
-| Model | `stock-build` | `mid-edit-static-guards` | `shadow-verified-silence` | Mid-Edit Noise (Static vs Shadow) | Clean-Control Holds (Shadow) | Static Alarms Dynamically Suppressed | Warm `diff_sha256` Hits | Decision |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **DeepSeek V4.1 Flash** | `6/8` (`$0.00196`) | `8/8` (`$0.00256`) | **`8/8`** (`$0.00269`) | `3,101B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **hold** |
-| **Muse Ember 1.1** | `6/8` (`$0.00373`) | `8/8` (`$0.00584`) | **`8/8`** (`$0.00635`) | `3,087B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **hold** |
-| **HY4.1 Flash** | `8/8` (`$0.00224`) | `7/8` (`$0.00295`) | **`8/8`** (`$0.00290`) | `2,792B` -> **`0B`** | **`0/4`** | `7` | `8/8` | **hold** |
-| **Pooled (72 episodes)** | `20/24` (`$0.00793`) | `23/24` (`$0.01136`) | **`24/24`** (`$0.01194`) | `8,980B` -> **`0B`** | **`0/12`** | **`21`** | **`24/24` (`100%`)** | **3 hold (pending blinded rerun)** |
+| Model | `stock-build` | `mid-edit-static-guards` | `shadow-verified-silence` | Cost/Pass Ratio (Shadow vs Stock) | Mid-Edit Noise (Static -> Shadow) | Clean-Control Holds (Shadow) | Static Alarms Suppressed | Warm `diff_sha256` Hits | Decision |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **`deepseek/deepseek-flash`** | `5/8` (`$0.01108`) | `6/8` (`$0.01279`) | **`8/8`** (`$0.01582`) | **`0.89x` (cheaper!)** | `3,393B` -> **`0B`** | **`0/3`** | `7` | `8/8` | **advance** |
+| **`meta/muse-ember-1.1`** | `5/8` (`$0.00453`) | `7/8` (`$0.00521`) | **`8/8`** (`$0.00623`) | **`0.86x` (cheaper!)** | `4,182B` -> **`0B`** | **`0/3`** | `10` | `8/8` | **advance** |
+| **Pooled (48 episodes)** | `10/16` (`62.5%`) | `13/16` (`81.3%`) | **`16/16` (`100.0%`)** | **`0.88x`** | `7,575B` -> **`0B`** | **`0/6`** | **`17`** | **`16/16`** | **2/2 advance** |
 
 ## Key Findings
 
-1. **Matches/beats mid-edit static guards with zero mid-edit noise:** Both primary target workhorse models (**DeepSeek V4.1 Flash** and **Muse Ember 1.1**) jumped from `6/8` stock to **`8/8` (`+2` net gains, `0` losses)** while cutting mid-edit context injection from **`~3.1 KB` to `0B`**.
-2. **One difference on the seam task.** On **HY4.1 Flash**, `mid-edit-static-guards` regressed `svs-02-seam-alert-topic` (`8/8` -> `7/8`), whereas `shadow-verified-silence` preserved `8/8`.
-3. **100% clean-control suppression & 100% warm cache hits:** Across all 12 clean-control runs, `shadow-verified-silence` suppressed **`21/21`** buffered static false alarms dynamically (`0/12` clean holds) and hit the pre-warmed `diff_sha256` shadow cache on **`24/24` (`100%`)** finish checks.
-4. **Cost tradeoff:** Because finish-time holds on the 4 defect traps add one extra repair turn after the agent thought it was done, `shadow-verified-silence` spent slightly more than `mid-edit-static-guards` on DeepSeek (`$0.00269` vs `$0.00256`) and Ember (`$0.00635` vs `$0.00584`), well within `maxCostPerPassRatio <= 1.35` on both models (cost-per-pass `1.03x` on DeepSeek, `1.28x` on Ember vs stock). All three model cells stay on `hold` until replicated with neutral workspace paths.
+1. **Beats both stock AND synchronous mid-edit static guards (`16/16` vs `13/16` vs `10/16`):** On 12-file brownfield repositories, both `deepseek/deepseek-flash` (`svs-02`, `svs-03`) and `meta/muse-ember-1.1` (`svs-03`) still ignored mid-edit static guard text warnings and shipped broken downstream integrations (`13/16`). `shadow-verified-silence` caught and resolved every single regression (`16/16`, **`+3` net gains per model**, `0` losses).
+2. **Strictly cheaper per pass than stock (`0.86x–0.89x`) with `0B` mid-edit noise:** Both models achieved lower USD/pass under `shadow-verified-silence` than `stock-build`, injected **`0B`** mid-edit (vs `7,575B`), suppressed **17** static warnings, **14** on clean controls and **3** on Ember’s svs-04 and svs-05 builds (`0/6` clean holds), and hit the warm `diff_sha256` shadow cache on **`16/16` (`100%`)** finishes.
 
 ## Reproducing
 
 ```bash
 node research/interventions/shadow-verified-silence/check.mjs
-TRIAL_CONCURRENCY=6 node research/interventions/shadow-verified-silence/runner.mjs
+node research/interventions/shadow-verified-silence/runner.mjs --pilot
+TRIAL_CONCURRENCY=4 node research/interventions/shadow-verified-silence/runner.mjs
 node research/interventions/shadow-verified-silence/analyze.mjs
 ```

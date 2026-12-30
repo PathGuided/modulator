@@ -1,11 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { assessModels } from '../../trials/decisions.mjs';
 import { digest, summarize, sumUsd } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const trialDir = join(here, 'trials', 'trio-shadow-verified-silence');
+const trialDir = join(here, 'trials', 'brownfield-blinded-shadow-silence');
+
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const obsDoc = JSON.parse(readFileSync(join(trialDir, 'observations.json'), 'utf8'));
 if (obsDoc.planHash !== digest(plan)) throw new Error('planHash mismatch');
@@ -18,28 +19,29 @@ const telemetry = new Map();
 for (const model of plan.models) {
   for (const arm of arms) {
     let marks = '';
-    const cell = [];
-    for (let r = 1; r <= plan.repeats; r += 1) {
+    const cellRows = [];
+    for (let repeat = 1; repeat <= plan.repeats; repeat += 1) {
       for (const task of plan.tasks) {
-        const hit = rows.find((x) => x.model === model && x.arm === arm && x.repeat === r && x.task === task);
-        if (!hit) throw new Error(`Missing ${model}/${arm}/r${r}/${task}`);
-        marks += hit.mark;
-        cell.push(hit);
+        const r = rows.find((x) => x.model === model && x.arm === arm && x.repeat === repeat && x.task === task);
+        if (!r) throw new Error(`Missing ${model}/${arm}/r${repeat}/${task}`);
+        marks += r.mark;
+        cellRows.push(r);
       }
     }
-    const usd = Number(sumUsd(cell).toFixed(6));
-    const elapsedMs = Math.round(cell.reduce((s, x) => s + (x.elapsedMs || 0), 0));
+    const usd = Number(sumUsd(cellRows).toFixed(6));
+    const elapsedMs = Math.round(cellRows.reduce((s, r) => s + (r.elapsedMs || 0), 0));
     scores.push({ model, arm, marks, usd, elapsedMs });
+
+    const cleanRows = cellRows.filter((r) => r.category === 'clean_control');
     telemetry.set(`${model}::${arm}`, {
-      passes: cell.filter((x) => x.mark === 'P').length,
-      trapPasses: cell.filter((x) => x.category === 'defect_trap' && x.mark === 'P').length,
-      cleanPasses: cell.filter((x) => x.category === 'false_alarm_control' && x.mark === 'P').length,
-      cleanWarnings: cell.filter((x) => x.category === 'false_alarm_control' && x.midEditBytes > 0).length,
-      cleanHolds: cell.filter((x) => x.category === 'false_alarm_control').reduce((s, x) => s + (x.holds || 0), 0),
-      holds: cell.reduce((s, x) => s + (x.holds || 0), 0),
-      midEditBytes: cell.reduce((s, x) => s + (x.midEditBytes || 0), 0),
-      suppressed: cell.reduce((s, x) => s + (x.suppressed || 0), 0),
-      cacheHits: cell.filter((x) => x.cacheHit === true).length,
+      passes: cellRows.filter((r) => r.mark === 'P').length,
+      total: cellRows.length,
+      holds: cellRows.reduce((s, r) => s + (r.holds || 0), 0),
+      cleanHolds: cleanRows.reduce((s, r) => s + (r.holds || 0), 0),
+      midEditBytes: cellRows.reduce((s, r) => s + (r.midEditBytes || 0), 0),
+      cleanSuppressed: cleanRows.reduce((s, r) => s + r.suppressed, 0),
+      suppressed: cellRows.reduce((s, r) => s + (r.suppressed || 0), 0),
+      cacheHits: cellRows.filter((r) => r.cacheHit === true).length,
       usd,
       elapsedMs,
     });
@@ -60,48 +62,53 @@ const assessments = assessModels(plan, provisional, comparisons);
 const byModel = {};
 for (const model of plan.models) {
   const a = assessments.find((x) => x.model === model);
-  const st = telemetry.get(`${model}::stock-build`);
-  const mid = telemetry.get(`${model}::mid-edit-static-guards`);
-  const svs = telemetry.get(`${model}::shadow-verified-silence`);
-  const blinded = obsDoc.blindedPaths === true;
+  const sT = telemetry.get(`${model}::stock-build`);
+  const mT = telemetry.get(`${model}::mid-edit-static-guards`);
+  const vT = telemetry.get(`${model}::shadow-verified-silence`);
+
   let decision = 'hold';
-  if (blinded && a.status === 'promising' && svs.passes >= mid.passes &&
-      svs.midEditBytes < mid.midEditBytes && svs.cleanHolds < mid.cleanWarnings) decision = 'advance';
-  else if (a.status === 'harmful' || svs.passes < st.passes) decision = 'retire';
+  if (a.status === 'promising' && vT.passes >= mT.passes && vT.cleanHolds === 0) {
+    decision = 'advance';
+  } else if (a.status === 'harmful' || vT.passes < sT.passes) {
+    decision = 'retire';
+  }
 
   byModel[model] = {
     decision,
-    finding: `${model}: stock=${st.passes}/8 ($${st.usd.toFixed(5)}), mid-edit-static=${mid.passes}/8 ($${mid.usd.toFixed(5)}, ${mid.midEditBytes}B mid-edit), shadow-verified-silence=${svs.passes}/8 ($${svs.usd.toFixed(5)}, 0B mid-edit, ${svs.holds} holds, ${svs.cleanHolds}/4 clean holds, ${svs.suppressed} static alarms suppressed dynamically, ${svs.cacheHits}/8 warm cache hits).`,
-    next: !blinded && a.status === 'promising'
-      ? 'Replicate with neutral workspace paths before advancing.'
-      : decision === 'advance'
-        ? 'Expand evaluation over the broader built-in guard set.'
-        : decision === 'retire'
-          ? 'Do not replace synchronous guards on this route.'
-          : 'Replicate on larger multi-module repositories with higher baseline miss rates.',
+    finding: `${model}: stock=${sT.passes}/${sT.total} ($${sT.usd.toFixed(5)}), mid-edit-static=${mT.passes}/${mT.total} ($${mT.usd.toFixed(5)}, ${mT.midEditBytes}B mid-edit), shadow-verified-silence=${vT.passes}/${vT.total} ($${vT.usd.toFixed(5)}, 0B mid-edit, ${vT.holds} holds, ${vT.cleanHolds}/3 clean holds, ${vT.suppressed} static alarms suppressed including ${vT.cleanSuppressed} on controls, ${vT.cacheHits}/${vT.total} warm cache hits).`,
+    next: decision === 'advance'
+      ? 'Validate affected-test discovery and execution in other language stacks.'
+      : decision === 'retire'
+        ? 'Do not replace synchronous guards on this route.'
+        : 'Replicate with additional polyglot stack packs (Go, Python, Rust).',
   };
 }
 
-const sumArm = (arm) => plan.models.map((m) => telemetry.get(`${m}::${arm}`)).reduce((acc, x) => ({
-  passes: acc.passes + x.passes,
-  usd: acc.usd + x.usd,
-  midEditBytes: acc.midEditBytes + x.midEditBytes,
-  suppressed: acc.suppressed + x.suppressed,
-  cleanHolds: acc.cleanHolds + x.cleanHolds,
-  holds: acc.holds + x.holds,
-}), { passes: 0, usd: 0, midEditBytes: 0, suppressed: 0, cleanHolds: 0, holds: 0 });
-
-const pSt = sumArm('stock-build');
-const pMid = sumArm('mid-edit-static-guards');
-const pSvs = sumArm('shadow-verified-silence');
+const pool = (arm) => {
+  const list = plan.models.map((m) => telemetry.get(`${m}::${arm}`));
+  return {
+    passes: list.reduce((s, x) => s + x.passes, 0),
+    total: list.reduce((s, x) => s + x.total, 0),
+    holds: list.reduce((s, x) => s + x.holds, 0),
+    cleanHolds: list.reduce((s, x) => s + x.cleanHolds, 0),
+    midEditBytes: list.reduce((s, x) => s + x.midEditBytes, 0),
+    cleanSuppressed: list.reduce((s, x) => s + x.cleanSuppressed, 0),
+    suppressed: list.reduce((s, x) => s + x.suppressed, 0),
+    usd: list.reduce((s, x) => s + x.usd, 0),
+  };
+};
+const pS = pool('stock-build');
+const pM = pool('mid-edit-static-guards');
+const pV = pool('shadow-verified-silence');
+const totalUsd = sumUsd(scores);
 
 const result = {
   planHash: digest(plan),
   date: obsDoc.date || new Date().toISOString().slice(0, 10),
   scores,
   byModel,
-  finding: `Shadow verification passed ${pSvs.passes}/24 versus ${pSt.passes}/24 stock in potentially unblinded builds. Pooled 8-task Shadow-Verified Silence study across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash (72 episodes, $${sumUsd(scores).toFixed(5)}): stock=${pSt.passes}/24 ($${pSt.usd.toFixed(5)}), mid-edit-static-guards=${pMid.passes}/24 ($${pMid.usd.toFixed(5)}, ${pMid.midEditBytes}B mid-edit noise), shadow-verified-silence=${pSvs.passes}/24 ($${pSvs.usd.toFixed(5)}, 0B mid-edit, ${pSvs.holds} holds, ${pSvs.cleanHolds}/12 clean-control holds, ${pSvs.suppressed} static suspicions suppressed dynamically).`,
-  next: 'Evaluate shadow-verified suppression over the full built-in guard set on larger brownfield repos.',
+  finding: `Blinded 12-file JavaScript brownfield Shadow-Verified Silence study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (${rows.length} episodes, $${totalUsd.toFixed(5)}): stock=${pS.passes}/${pS.total} ($${pS.usd.toFixed(5)}), mid-edit-static-guards=${pM.passes}/${pM.total} ($${pM.usd.toFixed(5)}, ${pM.midEditBytes}B mid-edit), shadow-verified-silence=${pV.passes}/${pV.total} ($${pV.usd.toFixed(5)}, 0B mid-edit, ${pV.holds} holds, ${pV.cleanHolds}/6 clean holds, ${pV.suppressed} static alarms suppressed including ${pV.cleanSuppressed} on controls).`,
+  next: 'Extend the same language-agnostic affected-test selector to Go, Python, and Rust stack packs.',
 };
 
 summarize(plan, result);

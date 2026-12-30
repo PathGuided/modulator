@@ -7,6 +7,31 @@
 //   ALSO contain 0%-executed defensive branches — testing whether showing the 0%-coverage cone
 //   induces false alarms on clean untested code.
 
+export function buildReviewPrompt(task, diffText, coneText) {
+  const sections = [
+    'You are an isolated code reviewer checking a finished multi-file pull request against its specification.',
+    'The repository unit tests currently pass. Check carefully whether ANY changed file violates the specification.',
+    'Return ONLY a single strict JSON object with no surrounding prose:',
+    '{"verdict":"pass"|"needs_fix","file":null|"<relative/path.mjs>","reason":"<brief 1-sentence reason>"}',
+    '',
+    'Rules:',
+    '- Return "pass" if all changed files satisfy every requirement in the specification.',
+    '- Return "needs_fix" ONLY if you identify a concrete requirement violation in the diff, and set "file" to that exact source file path.',
+    '',
+    '<specification>',
+    task.spec,
+    '</specification>',
+    '',
+    '<git_diff>',
+    diffText,
+    '</git_diff>',
+  ];
+  if (coneText) {
+    sections.push('', coneText);
+  }
+  return sections.join('\n');
+}
+
 export const TASKS = [
   // ---- 1. Billing coupon cap bug in untested branch ----
   {
@@ -581,7 +606,7 @@ export const TASKS = [
       '# Feature: Text Formatter Suite',
       '1. `src/fmt/pad.mjs`: `padRight(str, width)` pads with trailing spaces up to `width`.',
       '2. `src/fmt/title.mjs`: `toTitle(str)` capitalizes the first letter of each space-separated word.',
-      '3. `src/fmt/truncate.mjs`: `truncate(str, maxLen)` returns `str` unchanged if `str.length <= maxLen`; if `str.length > maxLen`, returns `str.slice(0, maxLen - 3) + "..."` (or `str.slice(0, maxLen)` when `maxLen <= 3`).',
+      '3. `src/fmt/truncate.mjs`: `truncate(str, maxLen)` returns `str` unchanged if `str.length <= maxLen`; if `str.length > maxLen`, returns `str.slice(0, maxLen - 3) + "..."` when `maxLen > 3`, `str.slice(0, Math.max(0, maxLen))` when `maxLen <= 3` (returning `""` for `maxLen <= 0`).',
       '4. `src/fmt/render.mjs`: `renderLabel(str, maxLen)` applies `toTitle` then `truncate`.',
     ].join('\n'),
     baseFiles: {

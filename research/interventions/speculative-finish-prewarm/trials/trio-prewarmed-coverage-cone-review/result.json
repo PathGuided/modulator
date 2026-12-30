@@ -33,14 +33,14 @@
     {
       "model": "tencent/hy4.1-flash",
       "arm": "stock-diff-review",
-      "marks": "PPFPPPPPFF",
+      "marks": "PPIPPPPPII",
       "usd": 0.001528,
       "elapsedMs": 56370
     },
     {
       "model": "tencent/hy4.1-flash",
       "arm": "prewarmed-coverage-cone-review",
-      "marks": "PPPPPPPPFP",
+      "marks": "PPPPPPPPIP",
       "usd": 0.001195,
       "elapsedMs": 41036
     }
@@ -49,17 +49,17 @@
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
       "finding": "deepseek/deepseek-v4.1-flash-1214: stock-diff-review=9/10 (bugs 8/8, control flags 1/2, invalid controls 0/2, $0.00145), prewarmed-cone=10/10 (bugs 8/8, control flags 0/2, invalid controls 0/2, $0.00099).",
-      "next": "Repeat with neutral paths, unambiguous controls and valid verdicts on both controls."
+      "next": "Repeat with neutral paths, corrected controls and valid control verdicts."
     },
     "meta/muse-ember-1.1": {
       "decision": "hold",
       "finding": "meta/muse-ember-1.1: stock-diff-review=10/10 (bugs 8/8, control flags 0/2, invalid controls 0/2, $0.00174), prewarmed-cone=10/10 (bugs 8/8, control flags 0/2, invalid controls 0/2, $0.00226).",
-      "next": "Repeat with neutral paths, unambiguous controls and valid verdicts on both controls."
+      "next": "Repeat with neutral paths, corrected controls and valid control verdicts."
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
       "finding": "tencent/hy4.1-flash: stock-diff-review=7/10 (bugs 7/8, control flags 0/2, invalid controls 2/2, $0.00153), prewarmed-cone=9/10 (bugs 8/8, control flags 0/2, invalid controls 1/2, $0.00120).",
-      "next": "Repeat with neutral paths, unambiguous controls and valid verdicts on both controls."
+      "next": "Repeat with neutral paths, corrected controls and valid control verdicts."
     }
   },
   "finding": "The cone scored 29/30 under the original labels, with 1 invalid control response. Paths may have exposed task labels. 60 isolated reviews ($0.00915): stock-diff-review=26/30 (bugs 23/24, control flags 1/6, invalid controls 2/6), prewarmed-coverage-cone-review=29/30 (bugs 24/24, control flags 0/6, invalid controls 1/6). The stock flag on sfp-09 matches the specified negative slice behavior missing from the fixture. HY4.1 returned invalid JSON on that control with the cone. Latency benchmark: 10/10 warm diff_sha256 hits, avg cold 249ms -> warm 27ms.",

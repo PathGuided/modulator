@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-shadow-silence",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Language-agnostic static-to-dynamic suppression and diff-keyed background verification",
+  "mechanism": "Buffer language-agnostic post-edit static guard suspicions silently during edits (0 mid-edit bytes) while running diff_sha256-keyed background affected tests discovered via cross-file import/seam traversal (zero V8 or Node-loader dependencies). Suppress all buffered static alarms silently when shadow affected tests pass; hold once at finish with failing downstream test output and unread caller locations otherwise.",
+  "hypothesis": "Language-agnostic Shadow-Verified Silence matches or beats immediate mid-edit static guards on calibrated 12-file brownfield defect traps while eliminating mid-edit noise and clean-control false alarms.",
+  "trigger": "Every source edit buffers static suspicions silently and schedules background affected tests; finish evaluates dynamic suppression once.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build loop with no static guards and no background shadow verification.",
+    "mid-edit-static-guards": "Synchronous post-edit static guard warnings injected immediately into every source edit tool_result.",
+    "shadow-verified-silence": "Buffers the exact same static suspicions silently during edits (0B mid-edit), runs language-agnostic diff_sha256 background affected tests, suppresses all alarms on pass, and holds once at finish with failing test + unread caller proof otherwise."
+  },
+  "primary": [
+    "stock-build",
+    "shadow-verified-silence"
+  ],
+  "tasks": [
+    "svs-01",
+    "svs-02",
+    "svs-03",
+    "svs-04",
+    "svs-05",
+    "svs-06",
+    "svs-07",
+    "svs-08"
+  ],
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 20261251,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, in-process Pi multi-turn sessions on direct deepseek/deepseek-flash and pinned openrouter-meta/meta/muse-ember-1.1, thinking=low, maxTurns=14, allow_fallbacks=false.",
+  "source": "8 12-file brownfield multi-module workspaces (5 cross-module defect traps + 3 exhaustive-oracle clean controls), audited offline in check.mjs and calibrated via 4-task stock pilot <= 60%.",
+  "outcome": "Per episode: P if immutable unit+integration+hidden tests pass; F on behavioral failure; C on timeout; I on transport/runtime error.",
+  "decision": "Advance per model when shadow-verified-silence meets plan.criteria against stock-build, matches or beats mid-edit-static-guards, and has 0 clean-control holds.",
+  "limits": "8 12-file brownfield repositories (48 blinded live episodes across the two primary production models)."
+}

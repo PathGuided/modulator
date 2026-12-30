@@ -1,196 +1,396 @@
-// Study 1 Prototype: Shadow-Verified Silence (Static-Suspect -> Dynamic-Suppress).
+// Language-Agnostic Shadow-Verified Silence prototype (v2).
 //
-// Compares immediate mid-edit static guard delivery against buffering static suspicions
-// silently while running background shadow affected tests + Node V8 diff coverage:
-// - If shadow affected tests PASS and every suspected edited line/seam is executed -> 0 bytes!
-// - If shadow tests FAIL or a suspected edited line has 0% V8 execution -> 1-shot finish hold
-//   combining the static suspicion with concrete dynamic evidence.
+// This JavaScript implementation uses no V8 coverage or loader hooks.
+// Other languages need their own import discovery and test command.
+// 1. `git diff` changed files & modified symbols
+// 2. Cross-file import / reference & string-seam sweep across the workspace
+// 3. `diff_sha256`-keyed background execution of discovered affected tests (unit + integration)
+// 4. Finish-time dynamic suppression:
+//    - If affected shadow tests exist and PASS -> suppress ALL buffered static suspicions (0B, 0 holds)
+//    - If ANY shadow affected test FAILS (or no affected tests are discovered)
+//      -> hold ONCE at finish with exact failing test + unread downstream caller proof.
 
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
-import {
-  buildWorkspaceProgramGraph,
-  captureChangedLinesFromGit,
-  createBackgroundFactsWorker,
-  findCrossFileImpacts,
-} from '../../background-trajectory-facts/prototype/background-facts.mjs';
+import { execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { createBackgroundJob } from '../../background-trajectory-facts/prototype/background-job.mjs';
 
-export const MID_EDIT_STATIC_MARK = '[modulator: mid-edit-static-guard]';
-export const SHADOW_SILENCE_MARK = '[modulator: shadow-verified-silence]';
+const execFileAsync = promisify(execFile);
 
-/**
- * Lightweight static-guard detector simulating Modulator's synchronous post-edit guards
- * (caller return/arity impact, zero-import HTTP/pub-sub seams, new throw/error contracts,
- * and dynamic SQL/shell/path template sinks).
- */
-export function detectStaticSuspicions(cwd, editedRelPath) {
-  const graph = buildWorkspaceProgramGraph(cwd);
-  const impacts = findCrossFileImpacts(graph, [editedRelPath], { maxDepth: 3 });
-  const abs = join(cwd, editedRelPath);
-  const src = existsSync(abs) ? readFileSync(abs, 'utf8') : '';
-  const suspicions = [];
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'target', '.venv', 'venv']);
+const CODE_EXTS = new Set(['.mjs', '.js', '.cjs', '.ts', '.tsx', '.py', '.go', '.rs', '.rb', '.ex', '.exs', '.java']);
 
-  for (const imp of impacts.slice(0, 6)) {
-    suspicions.push({
-      kind: imp.kind === 'symbol_caller' ? 'caller_contract' : imp.kind,
-      file: imp.file,
-      line: imp.line,
-      editedFile: editedRelPath,
-      symbol: imp.symbol,
-      detail: `${imp.file}:${imp.line} consumes ${imp.symbol} (${imp.hops}-hop): ${imp.excerpt}`,
-    });
-  }
+function toPosix(p) {
+  return String(p ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+}
 
-  // Static heuristic: newly present throw / Error or template literal SQL/path interpolation
-  const lines = src.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i += 1) {
-    const ln = lines[i];
-    if (/\bthrow\s+new\s+\w*Error\b/.test(ln)) {
-      suspicions.push({
-        kind: 'exception_contract',
-        file: editedRelPath,
-        line: i + 1,
-        editedFile: editedRelPath,
-        symbol: 'throw',
-        detail: `${editedRelPath}:${i + 1} throws an exception; verify callers handle it and error paths are tested.`,
-      });
+export function isTestFile(rel) {
+  const p = toPosix(rel);
+  return /(?:^|\/)(?:test|tests|__tests__)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$/i.test(p);
+}
+
+export function walkWorkspaceFiles(cwd) {
+  const out = [];
+  const walk = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      if (SKIP_DIRS.has(ent.name)) continue;
+      const abs = join(dir, ent.name);
+      if (ent.isDirectory()) walk(abs);
+      else if (CODE_EXTS.has(extname(ent.name).toLowerCase())) {
+        out.push(toPosix(relative(cwd, abs)));
+      }
     }
-    if (/(?:ORDER\s+BY|SELECT\s+.*FROM|path\.join|execSync)\s*[(`].*\$\{/.test(ln)) {
-      suspicions.push({
-        kind: 'sink_interpolation',
-        file: editedRelPath,
-        line: i + 1,
-        editedFile: editedRelPath,
-        symbol: 'interpolation',
-        detail: `${editedRelPath}:${i + 1} interpolates a value into a sensitive sink; verify allowlist/sanitization.`,
-      });
-    }
+  };
+  walk(cwd);
+  return out.sort();
+}
+
+export function computeDiffSha(cwd) {
+  const h = createHash('sha256');
+  try {
+    h.update(execFileSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    h.update('\0');
+    h.update(execFileSync('git', ['diff', 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  } catch {
+    h.update(String(Date.now()));
   }
-  return suspicions;
+  return h.digest('hex').slice(0, 16);
 }
 
 /**
- * Format immediate mid-edit static guard warning (active control mirroring synchronous guards).
+ * Build a language-agnostic reverse dependency graph over workspace source & test files
+ * using relative import/include resolution + exported symbol reference matching.
  */
+export function buildDependencyGraph(cwd) {
+  const files = walkWorkspaceFiles(cwd);
+  const fileSet = new Set(files);
+  const contents = new Map();
+  const exportsByFile = new Map();
+  const importsByFile = new Map();
+  const reverseDeps = new Map();
+
+  for (const rel of files) {
+    let text = '';
+    try { text = readFileSync(join(cwd, rel), 'utf8'); } catch { continue; }
+    contents.set(rel, text);
+    importsByFile.set(rel, new Set());
+    reverseDeps.set(rel, new Set());
+
+    const syms = new Set();
+    for (const m of text.matchAll(/\bexport\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/g)) {
+      syms.add(m[1]);
+    }
+    exportsByFile.set(rel, syms);
+  }
+
+  for (const rel of files) {
+    const text = contents.get(rel) ?? '';
+    const baseDir = dirname(rel);
+    const deps = importsByFile.get(rel);
+
+    // Relative import / require / from paths (portable across JS/TS/Python/etc.)
+    for (const m of text.matchAll(/(?:from|import|require\()\s*['"](\.[^'"]+)['"]/g)) {
+      const rawTarget = m[1];
+      const joined = toPosix(relative(cwd, resolve(cwd, baseDir, rawTarget)));
+      const candidates = [joined, `${joined}.mjs`, `${joined}.js`, `${joined}.ts`, `${joined}/index.mjs`, `${joined}/index.js`];
+      for (const c of candidates) {
+        if (fileSet.has(c)) {
+          deps.add(c);
+          reverseDeps.get(c)?.add(rel);
+          break;
+        }
+      }
+    }
+  }
+
+  return { files, contents, exportsByFile, importsByFile, reverseDeps };
+}
+
+/**
+ * Transitively find all downstream non-test callers AND all affected test files
+ * for one or more edited source files (handles barrel re-exports naturally).
+ */
+export function findTransitiveImpact(cwd, editedFiles) {
+  const g = buildDependencyGraph(cwd);
+  const visited = new Set(editedFiles.map(toPosix));
+  const queue = [...visited];
+  const downstreamSrc = new Set();
+  const affectedTests = new Set();
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    for (const dep of g.reverseDeps.get(cur) ?? []) {
+      if (visited.has(dep)) continue;
+      visited.add(dep);
+      if (isTestFile(dep)) {
+        affectedTests.add(dep);
+      } else {
+        downstreamSrc.add(dep);
+        queue.push(dep);
+      }
+    }
+  }
+
+  // Also include string-literal event/topic seam matches across non-test & test files
+  const editedSeams = new Set();
+  for (const f of editedFiles.map(toPosix)) {
+    const text = g.contents.get(f) ?? '';
+    for (const m of text.matchAll(/['"]([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)['"]/g)) {
+      editedSeams.add(m[1]);
+    }
+  }
+  if (editedSeams.size > 0) {
+    const prefixes = new Set([...editedSeams].map((s) => `${s.split('.')[0]}.`));
+    for (const rel of g.files) {
+      if (editedFiles.includes(rel)) continue;
+      const text = g.contents.get(rel) ?? '';
+      for (const pref of prefixes) {
+        if (text.includes(`"${pref}`) || text.includes(`'${pref}`)) {
+          if (isTestFile(rel)) affectedTests.add(rel);
+          else {
+            downstreamSrc.add(rel);
+            for (const t of g.reverseDeps.get(rel) ?? []) {
+              if (isTestFile(t)) affectedTests.add(t);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    downstreamSrc: [...downstreamSrc].sort(),
+    affectedTests: [...affectedTests].sort(),
+    graph: g,
+  };
+}
+
+/**
+ * Language-agnostic static suspicion scanner for an edited source file.
+ * Mirrors common post-edit static guard rules:
+ * 1. Downstream caller contract impact
+ * 2. String-literal event/topic seam change
+ * 3. Newly added throw / error path
+ * 4. Dynamic SQL / filesystem path sink interpolation
+ */
+export function detectStaticSuspicions(cwd, editedFile) {
+  const rel = toPosix(editedFile);
+  const abs = join(cwd, rel);
+  if (!existsSync(abs) || isTestFile(rel)) return [];
+  const src = readFileSync(abs, 'utf8');
+  const suspicions = [];
+
+  const impact = findTransitiveImpact(cwd, [rel]);
+  if (impact.downstreamSrc.length > 0) {
+    suspicions.push({
+      rule: 'caller-contract-guard',
+      file: rel,
+      detail: `${rel} has ${impact.downstreamSrc.length} downstream dependent(s): ${impact.downstreamSrc.slice(0, 4).join(', ')}`,
+      targets: impact.downstreamSrc.slice(0, 6),
+    });
+  }
+
+  const topics = [...src.matchAll(/['"]([a-z][a-z0-9_-]*\.[a-z][a-z0-9_.-]*)['"]/g)].map((m) => m[1]);
+  if (topics.length > 0) {
+    suspicions.push({
+      rule: 'seam-string-guard',
+      file: rel,
+      detail: `${rel} references cross-module topic/seam literal(s): ${[...new Set(topics)].slice(0, 3).join(', ')}`,
+      targets: impact.downstreamSrc.slice(0, 6),
+    });
+  }
+
+  if (/\bthrow\s+new\s+\w*Error\b/.test(src)) {
+    suspicions.push({
+      rule: 'exception-caller-guard',
+      file: rel,
+      detail: `${rel} throws an Error; verify callers handle thrown exceptions`,
+      targets: impact.downstreamSrc.slice(0, 6),
+    });
+  }
+
+  if (/\b(?:SELECT|INSERT|UPDATE|DELETE)\b[\s\S]{0,80}\$\{|\b(?:join|resolve)\s*\([^)]*\b(?:input|name|rel|file|path|key)\b/i.test(src)) {
+    suspicions.push({
+      rule: 'sink-safety-guard',
+      file: rel,
+      detail: `${rel} constructs a SQL or filesystem path expression; verify sanitization/containment`,
+      targets: [rel],
+    });
+  }
+
+  return suspicions;
+}
+
 export function formatMidEditStaticGuard(suspicions) {
-  if (!suspicions || suspicions.length === 0) return null;
-  const rows = suspicions.slice(0, 5).map((s) => `- [${s.kind}] ${s.detail}`);
+  if (!suspicions || suspicions.length === 0) return '';
   return [
-    `${MID_EDIT_STATIC_MARK} Static post-edit check flagged ${suspicions.length} potential contract/caller risk(s):`,
-    ...rows,
-    'Inspect affected callers/consumers and verify error/boundary handling.',
+    '[static-guard] Potential post-edit risks detected:',
+    ...suspicions.map((s) => `- [${s.rule}] ${s.detail}`),
+    'Check downstream callers, seams, error handling, and sinks before finishing.',
   ].join('\n');
 }
 
 /**
- * Create a Shadow-Verified Silence controller for a build session.
- * Buffers static suspicions silently on edit (0 mid-edit bytes), schedules shadow affected-test
- * execution + V8 diff coverage in the background, and suppresses all suspicions at finish when
- * shadow tests pass with 100% diff-line execution.
+ * Run the discovered JavaScript tests with the Node test runner.
  */
-export function createShadowVerifiedSilenceController({ cwd, debounceMs = 0 } = {}) {
-  const bufferedSuspicions = new Map(); // editedFile -> suspicion[]
-  const worker = createBackgroundFactsWorker({ cwd, debounceMs, shadowTests: true });
-  const editedFiles = new Set();
+export async function runShadowAffectedTests(cwd, editedFiles, { signal = null, timeoutMs = 15_000 } = {}) {
+  const start = Date.now();
+  const diffSha = computeDiffSha(cwd);
+  const { downstreamSrc, affectedTests } = findTransitiveImpact(cwd, editedFiles);
 
-  function onEdit(relPath, readDirectory = null, verifiedTestFiles = null) {
-    editedFiles.add(relPath);
-    const sus = detectStaticSuspicions(cwd, relPath);
-    bufferedSuspicions.set(relPath, sus);
-    worker.scheduleForEdit({
-      editedFiles: [...editedFiles],
-      readDirectory,
-      verifiedTestFiles,
-    });
-    return { midEditNote: null, bufferedCount: sus.length };
-  }
-
-  async function evaluateAtFinish({ readDirectory = null, verifiedTestFiles = null } = {}) {
-    if (editedFiles.size === 0) return { hold: false, reason: null, snapshot: null, suppressed: 0 };
-    const changedLines = captureChangedLinesFromGit(cwd);
-    const snapshot = await worker.consumeAtFinish({
-      editedFiles: [...editedFiles],
-      changedLinesByFile: changedLines,
-      readDirectory,
-      verifiedTestFiles,
-    });
-
-    const allSuspicions = [...bufferedSuspicions.values()].flat();
-    const shadow = snapshot?.shadow ?? { status: 'skipped', failedTests: [], unexecutedDiffLines: [], ranTests: [] };
-
-    // Dynamic Suppression Rule:
-    // If shadow affected tests ran and PASSED, and EVERY edited executable line was hit by V8 coverage,
-    // suppress all buffered static suspicions -> 0 bytes, 0 finish holds!
-    const shadowVerifiedClean =
-      shadow.status === 'passed' &&
-      (shadow.ranTests?.length ?? 0) > 0 &&
-      (shadow.unexecutedDiffLines?.length ?? 0) === 0;
-
-    if (shadowVerifiedClean) {
-      return {
-        hold: false,
-        reason: null,
-        snapshot,
-        suppressed: allSuspicions.length,
-        totalBuffered: allSuspicions.length,
-      };
-    }
-
-    const parts = [];
-    if (shadow.status === 'failed' && shadow.failedTests?.length > 0) {
-      parts.push(
-        'Dynamic shadow test failures (reproduced on current revision):',
-        ...shadow.failedTests.map((f) => `- ${f.tests.join(', ')} (exit ${f.exitCode}):\n  ${f.excerpt.replace(/\n/g, '\n  ')}`),
-      );
-      const relevantCallers = (snapshot?.unreadCallers ?? []).slice(0, 4);
-      if (relevantCallers.length > 0) {
-        parts.push(
-          'Related unread callers/seam consumers:',
-          ...relevantCallers.map((c) => `- ${c.file}:${c.line} (${c.symbol}): ${c.excerpt}`),
-        );
-      }
-    }
-
-    if (shadow.unexecutedDiffLines?.length > 0) {
-      parts.push(
-        'Edited executable lines with 0% V8 shadow execution (untested branch/guard):',
-        ...shadow.unexecutedDiffLines.slice(0, 4).map((e) =>
-          `- ${e.file} lines ${e.lines.slice(0, 6).join(', ')}: ${e.excerpts.slice(0, 2).map((x) => `L${x.line}: ${x.text}`).join(' | ')}`,
-        ),
-      );
-      // Attach any buffered static suspicion that sits on an unexecuted line!
-      const unexecByFile = new Map(shadow.unexecutedDiffLines.map((e) => [e.file, new Set(e.lines)]));
-      const unverifiedSus = allSuspicions.filter((s) => unexecByFile.get(s.file)?.has(s.line));
-      if (unverifiedSus.length > 0) {
-        parts.push(
-          'Buffered static suspicions on unexecuted lines:',
-          ...unverifiedSus.slice(0, 4).map((s) => `- [${s.kind}] ${s.detail}`),
-        );
-      }
-    }
-
-    if (parts.length === 0) {
-      return { hold: false, reason: null, snapshot, suppressed: allSuspicions.length, totalBuffered: allSuspicions.length };
-    }
-
-    const reason = [
-      `${SHADOW_SILENCE_MARK} Dynamic shadow verification confirmed unresolved issue(s) (${snapshot?.cacheHit ? 'warm cache' : 'fresh'}, ${snapshot?.finishWaitMs ?? 0}ms):`,
-      ...parts,
-      'Fix the failing/untested paths and re-verify before finishing.',
-    ].join('\n');
-
+  if (affectedTests.length === 0) {
     return {
-      hold: true,
-      reason,
-      snapshot,
-      suppressed: 0,
-      totalBuffered: allSuspicions.length,
+      diffSha,
+      affectedTests: [],
+      downstreamSrc,
+      passed: false,
+      reason: 'no_affected_tests',
+      failingOutput: '',
+      elapsedMs: Date.now() - start,
     };
   }
 
-  function dispose() {
-    worker.dispose();
+  try {
+    await execFileAsync(process.execPath, ['--test', ...affectedTests], {
+      cwd,
+      timeout: timeoutMs,
+      maxBuffer: 1024 * 1024,
+      signal: signal ?? undefined,
+      env: { PATH: process.env.PATH, NO_COLOR: '1', NODE_NO_WARNINGS: '1' },
+    });
+    return {
+      diffSha,
+      affectedTests,
+      downstreamSrc,
+      passed: true,
+      reason: 'all_affected_tests_passed',
+      failingOutput: '',
+      elapsedMs: Date.now() - start,
+    };
+  } catch (err) {
+    const out = `${err.stdout ?? ''}\n${err.stderr ?? ''}`.trim();
+    return {
+      diffSha,
+      affectedTests,
+      downstreamSrc,
+      passed: false,
+      reason: 'affected_test_failed',
+      failingOutput: out.slice(-1600),
+      elapsedMs: Date.now() - start,
+    };
   }
+}
 
-  return { onEdit, evaluateAtFinish, getStats: () => worker.getStats(), dispose };
+/**
+ * Language-agnostic Shadow-Verified Silence controller:
+ * - Buffers static suspicions silently during edits (0 mid-edit bytes).
+ * - Runs background `diff_sha256`-keyed affected tests while the LLM keeps working.
+ * - At finish: suppresses all buffered suspicions silently if affected tests PASS;
+ *   holds once with exact failing test + unread downstream caller proof if affected tests FAIL.
+ */
+export function createShadowVerifiedSilenceController({ cwd, debounceMs = 15 } = {}) {
+  const editedFiles = new Set();
+  const bufferedByFile = new Map();
+  const stats = { aborted: 0, errors: 0 };
+  const job = createBackgroundJob(stats);
+  let lastSnapshot = null;
+
+  const scheduleRun = () => {
+    const files = [...editedFiles];
+    if (files.length === 0) return;
+    const key = computeDiffSha(cwd);
+    if (lastSnapshot && lastSnapshot.diffSha === key) return;
+    job.start(key, debounceMs, async (sig) => {
+      const snap = await runShadowAffectedTests(cwd, files, { signal: sig });
+      lastSnapshot = snap;
+      return snap;
+    });
+  };
+
+  return {
+    onEdit(filePath) {
+      const rel = toPosix(filePath);
+      if (isTestFile(rel)) return;
+      editedFiles.add(rel);
+      const sus = detectStaticSuspicions(cwd, rel);
+      bufferedByFile.set(rel, sus);
+      scheduleRun();
+    },
+
+    async evaluateAtFinish({ readFiles = new Set(), waitMs = 15_000 } = {}) {
+      const files = [...editedFiles];
+      const allBuffered = [...bufferedByFile.values()].flat();
+      if (files.length === 0) {
+        return { hold: false, suppressed: 0, totalBuffered: 0, cacheHit: true, finishWaitMs: 0, reason: null, snapshot: null };
+      }
+
+      const waitStart = Date.now();
+      const currentSha = computeDiffSha(cwd);
+      let snap = null;
+      let cacheHit = false;
+      if (lastSnapshot && lastSnapshot.diffSha === currentSha) {
+        snap = lastSnapshot;
+        cacheHit = true;
+      } else {
+        snap = await job.finish(currentSha, waitMs, async (sig) => {
+          const res = await runShadowAffectedTests(cwd, files, { signal: sig });
+          lastSnapshot = res;
+          return res;
+        });
+        cacheHit = Boolean(snap && snap.diffSha === currentSha && Date.now() - waitStart < 25);
+      }
+      if (!snap || snap.diffSha !== currentSha) {
+        snap = await runShadowAffectedTests(cwd, files);
+        lastSnapshot = snap;
+        cacheHit = false;
+      }
+      const finishWaitMs = Date.now() - waitStart;
+
+      // Dynamic silence rule: affected tests exist and ALL pass -> suppress every static alarm silently!
+      if (snap.passed && snap.affectedTests.length > 0) {
+        return {
+          hold: false,
+          suppressed: allBuffered.length,
+          totalBuffered: allBuffered.length,
+          cacheHit,
+          finishWaitMs,
+          reason: null,
+          snapshot: snap,
+        };
+      }
+
+      // Otherwise hold once with exact dynamic failure + unread downstream caller locations
+      const unreadDownstream = snap.downstreamSrc.filter((f) => !readFiles.has(f));
+      const lines = [
+        '[modulator: shadow-verified-check] Background verification found an unresolved regression across affected modules:',
+        `- Affected test suite (${snap.affectedTests.join(', ') || 'none'}): ${snap.reason}`,
+      ];
+      if (unreadDownstream.length > 0) {
+        lines.push(`- Unread downstream caller(s): ${unreadDownstream.join(', ')}`);
+      }
+      if (allBuffered.length > 0) {
+        lines.push(`- Buffered static suspicion(s): ${allBuffered.map((s) => `[${s.rule}] ${s.detail}`).slice(0, 4).join('; ')}`);
+      }
+      if (snap.failingOutput) {
+        lines.push('- Failing test output:', '```', snap.failingOutput.slice(0, 900), '```');
+      }
+      lines.push('Inspect the failing downstream callers/tests, fix the integration regression, and re-run the affected tests.');
+
+      return {
+        hold: true,
+        suppressed: 0,
+        totalBuffered: allBuffered.length,
+        cacheHit,
+        finishWaitMs,
+        reason: lines.join('\n'),
+        snapshot: snap,
+      };
+    },
+
+    dispose() {
+      job.cancel();
+    },
+  };
 }

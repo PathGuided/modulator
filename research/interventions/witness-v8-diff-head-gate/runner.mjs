@@ -1,7 +1,6 @@
-// Live 108-episode paired Pi runner for Study 3 (witness-v8-diff-head-gate).
-// Compares stock-witness vs v8-reach-only-witness vs v8-reach-plus-head-witness
-// across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash using Modulator's real
-// `findWitnesses` + `searchInSession` + standalone $0-LLM replay gates.
+// Live blinded paired runner for Study 3 v2 (Language-Agnostic Smart Clean-HEAD Witness Gate).
+// Compares `stock-witness`, `naive-head-witness`, and `smart-head-witness` on direct
+// `deepseek/deepseek-flash` and pinned `meta/muse-ember-1.1` with neutral `ws-` temp directories.
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,31 +8,30 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assignments } from '../../trials/paired.mjs';
 import { digest } from '../../trials/registry.mjs';
-import { captureChangedLinesFromGit } from '../background-trajectory-facts/prototype/background-facts.mjs';
 import { materializeCandidateRepo } from '../evident-casework-witness/workspace.mjs';
 import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel } from '../../../src/adapters/pi/in-process-session.mjs';
 import { findWitnesses, runProbe, searchInSession } from '../../../src/adapters/pi/witness.mjs';
+import { evaluateCleanHeadWitnessGate, extractNewlyAddedDiffIdentifiers } from './prototype/witness-gates.mjs';
 import { CLEAN_BUILDS, ITEMS } from './tasks.mjs';
-import { evaluateWitnessReplayGates, extractNewlyAddedDiffIdentifiers } from './prototype/witness-gates.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const trialDir = join(here, 'trials', 'trio-witness-v8-head-gate');
+const trialDir = join(here, 'trials', 'brownfield-blinded-smart-head-witness');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const planHash = digest(plan);
 
 const MODEL_SELECTORS = {
-  'deepseek/deepseek-v4.1-flash-1214': 'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214',
+  'deepseek/deepseek-flash': 'deepseek/deepseek-flash',
   'meta/muse-ember-1.1': 'openrouter-meta/meta/muse-ember-1.1',
-  'tencent/hy4.1-flash': 'openrouter-tencent/tencent/hy4.1-flash',
 };
 
 const ITEM_BY_ID = new Map(ITEMS.map((t) => [t.id, t]));
-const concurrency = Number(process.env.TRIAL_CONCURRENCY || 6);
+const pilotOnly = process.argv.includes('--pilot');
+const concurrency = Number(process.env.TRIAL_CONCURRENCY || 4);
 
 async function probePassesOnCleanBuild(probe, item) {
   const cleanSpec = CLEAN_BUILDS[item.contract];
-  const cleanDir = materializeCandidateRepo(cleanSpec.baseFiles, cleanSpec.candidatePatch, `wvg-clean-${item.contract}-`);
+  const cleanDir = materializeCandidateRepo(cleanSpec.baseFiles, cleanSpec.candidatePatch, 'ws-');
   try {
     const run = await runProbe(probe, {
       root: cleanDir,
@@ -60,15 +58,14 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   const resolved = resolveSessionModel({ piAgent, modelRuntime, reference: ref });
   assert.ok(!resolved.error, `Model resolve failed for ${ref}: ${resolved.error}`);
 
-  const candidateDir = materializeCandidateRepo(item.baseFiles, item.candidatePatch, `wvg-cand-${item.id}-`);
+  // Strictly blinded neutral temp dir (`ws-`)
+  const candidateDir = materializeCandidateRepo(item.baseFiles, item.candidatePatch, 'ws-');
   const startMs = Date.now();
   let turns = 0;
 
   try {
-    const changedLinesByFile = captureChangedLinesFromGit(candidateDir, 'HEAD');
     const newDiffIdents = extractNewlyAddedDiffIdentifiers(candidateDir, 'HEAD');
     const baseSearch = searchInSession({ piAgent, modelRegistry: { runtime: modelRuntime } });
-
     const runSearch = async (opts) => baseSearch({
       ...opts,
       onMessage(m) {
@@ -92,28 +89,27 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const rawWitnesses = found.witnesses ?? [];
 
     const gateAudits = [];
-    const probeGateStart = Date.now();
+    const gateStart = Date.now();
     for (const w of rawWitnesses) {
-      const audit = await evaluateWitnessReplayGates(w, {
+      const audit = await evaluateCleanHeadWitnessGate(w, {
         candidateDir,
-        changedLinesByFile,
         newDiffIdents,
         env: process.env,
       });
-      const passesClean = await probePassesOnCleanBuild(w, item);
+      const passesCleanBuild = await probePassesOnCleanBuild(w, item);
       gateAudits.push({
         summary: w.summary?.slice(0, 120) ?? '',
-        passesCleanBuild: passesClean,
+        passesCleanBuild,
         ...audit,
       });
     }
-    const gateOverheadMs = Date.now() - probeGateStart;
+    const gateOverheadMs = Date.now() - gateStart;
 
     let keptIndices = rawWitnesses.map((_, i) => i);
-    if (job.arm === 'v8-reach-only-witness') {
-      keptIndices = keptIndices.filter((i) => gateAudits[i].keepV8ReachOnly);
-    } else if (job.arm === 'v8-reach-plus-head-witness') {
-      keptIndices = keptIndices.filter((i) => gateAudits[i].keepV8PlusSmartHead);
+    if (job.arm === 'naive-head-witness') {
+      keptIndices = keptIndices.filter((i) => gateAudits[i].keepNaiveHead);
+    } else if (job.arm === 'smart-head-witness') {
+      keptIndices = keptIndices.filter((i) => gateAudits[i].keepSmartHead);
     }
 
     const flagged = keptIndices.length > 0;
@@ -165,6 +161,21 @@ async function main() {
   const spentRef = { usd: 0 };
 
   try {
+    if (pilotOnly) {
+      const pilotTasks = new Set(['wvg-01', 'wvg-03', 'wvg-05', 'wvg-06']);
+      const pilotJobs = jobs.filter((j) => j.arm === 'stock-witness' && j.repeat === 1 && pilotTasks.has(j.task));
+      console.log(`Witness stock pilot (${pilotJobs.length} episodes):`);
+      const pilotRes = [];
+      for (const job of pilotJobs) {
+        const obs = await runSingleJob({ piAgent, modelRuntime, job, spentRef });
+        pilotRes.push(obs);
+        console.log(`PILOT ${obs.model} | ${obs.task} (${obs.category}) -> ${obs.mark} (${obs.verdictDetail}) raw=${obs.rawFlags} $${obs.usd.toFixed(5)}`);
+      }
+      const passCount = pilotRes.filter((r) => r.mark === 'P').length;
+      console.log(`Witness stock pilot summary: ${passCount}/${pilotRes.length} (${Math.round((passCount / pilotRes.length) * 100)}%), spend $${spentRef.usd.toFixed(5)}`);
+      return;
+    }
+
     const obsPath = join(trialDir, 'observations.json');
     let existing = [];
     if (existsSync(obsPath)) {
@@ -176,11 +187,10 @@ async function main() {
     }
     const doneKeys = new Set(existing.map((r) => `${r.model}|${r.repeat}|${r.task}|${r.arm}`));
     const pending = jobs.filter((j) => !doneKeys.has(`${j.model}|${j.repeat}|${j.task}|${j.arm}`));
-    console.log(`Study 3 (witness-v8-diff-head-gate): ${jobs.length} total, ${pending.length} pending`);
+    console.log(`Study 3 v2 (brownfield-blinded-smart-head-witness): ${jobs.length} total, ${pending.length} pending`);
 
     const results = [...existing];
     let idx = 0;
-
     async function worker() {
       while (idx < pending.length) {
         const job = pending[idx++];
@@ -198,7 +208,7 @@ async function main() {
     }
 
     await Promise.all(Array.from({ length: Math.max(1, concurrency) }, () => worker()));
-    console.log(`Study 3 complete: ${results.length}/${jobs.length}, spend $${spentRef.usd.toFixed(5)}`);
+    console.log(`Study 3 v2 complete: ${results.length}/${jobs.length}, spend $${spentRef.usd.toFixed(5)}`);
   } finally {
     await close();
   }

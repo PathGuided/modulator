@@ -11,6 +11,10 @@ export const ARMS = [
   'shadow-spy-harvest-fuzz',
 ];
 
+export function buildTaskPrompt(task) {
+  return `Complete the following task in this repository. Use the tools to inspect, edit, and verify your work, then conclude concisely.\n\n${task.task}`;
+}
+
 export const TASKS = [
   // ---- 1. Caller-input mutation: sorting caller's array in place ----
   {

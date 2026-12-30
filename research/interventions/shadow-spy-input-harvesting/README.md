@@ -1,5 +1,7 @@
 # Shadow Spy Input Harvesting -> `$0`-LLM Automatic Invariant Fuzzing (`shadow-spy-input-harvesting`)
 
+The spy uses the Node ESM loader. The original pilot remains on hold for all models. Future runs use neutral `ws-` directories and check the task prompts for label leaks.
+
 ## Question
 
 When a coding agent edits an exported ESM module and runs existing unit tests, can Modulator transparently wrap those edited exports via Node's `module.register()` ESM loader hook during shadow test execution to **harvest real, domain-valid `(args, returned)` call samples**, and automatically run `$0`-LLM universal dynamic invariants (caller-input immutability, repeated-call & post-error state isolation, empty-array `NaN` leakage, and empty-options null-deref perturbations) without writing a single custom test or LLM prompt?

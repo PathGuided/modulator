@@ -8,7 +8,7 @@ import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { gradeTaskDir, materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { formatShadowSpyHoldMessage, runShadowSpyHarvestAndFuzz } from './prototype/spy-harvester.mjs';
-import { TASKS } from './tasks.mjs';
+import { buildTaskPrompt, TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'trio-shadow-spy-harvest');
@@ -40,7 +40,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   const resolved = resolveSessionModel({ piAgent, modelRuntime, reference: ref });
   assert.ok(!resolved.error, resolved.error);
 
-  const dir = materializeGitWorkspace(task.files);
+  const dir = materializeGitWorkspace(task.files, 'ws-');
   const startMs = Date.now();
   let turns = 0;
   let holds = 0;
@@ -104,7 +104,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       thinking: 'low',
       tools: ['read', 'edit', 'write', 'bash', 'ls'],
       extensionFactories: [extensionFactory],
-      input: `Complete the following task in this repository. Use the tools to inspect, edit, and verify your work, then conclude concisely.\n\n${task.task}`,
+      input: buildTaskPrompt(task),
       signal: abort.signal,
     });
 

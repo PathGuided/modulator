@@ -1,0 +1,62 @@
+{
+  "planHash": "2e7040d46e72ab4794c16ccf320d20b94c65a5330c270095acbcb709171678b0",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "PFFFPPPP",
+      "usd": 0.011076,
+      "elapsedMs": 30953
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "mid-edit-static-guards",
+      "marks": "PFFPPPPP",
+      "usd": 0.012794,
+      "elapsedMs": 38404
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "shadow-verified-silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.015822,
+      "elapsedMs": 45749
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "PFFPFPPP",
+      "usd": 0.004534,
+      "elapsedMs": 52978
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "mid-edit-static-guards",
+      "marks": "PPFPPPPP",
+      "usd": 0.005211,
+      "elapsedMs": 61812
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shadow-verified-silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.006226,
+      "elapsedMs": 73696
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=5/8 ($0.01108), mid-edit-static=6/8 ($0.01279, 3393B mid-edit), shadow-verified-silence=8/8 ($0.01582, 0B mid-edit, 5 holds, 0/3 clean holds, 7 static alarms suppressed including 7 on controls, 8/8 warm cache hits).",
+      "next": "Validate affected-test discovery and execution in other language stacks."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=5/8 ($0.00453), mid-edit-static=7/8 ($0.00521, 4182B mid-edit), shadow-verified-silence=8/8 ($0.00623, 0B mid-edit, 3 holds, 0/3 clean holds, 10 static alarms suppressed including 7 on controls, 8/8 warm cache hits).",
+      "next": "Validate affected-test discovery and execution in other language stacks."
+    }
+  },
+  "finding": "Blinded 12-file JavaScript brownfield Shadow-Verified Silence study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (48 episodes, $0.05566): stock=10/16 ($0.01561), mid-edit-static-guards=13/16 ($0.01801, 7575B mid-edit), shadow-verified-silence=16/16 ($0.02205, 0B mid-edit, 8 holds, 0/6 clean holds, 17 static alarms suppressed including 14 on controls).",
+  "next": "Extend the same language-agnostic affected-test selector to Go, Python, and Rust stack packs."
+}
