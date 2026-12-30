@@ -176,6 +176,7 @@ describe('quiet build study preset and F0 pre-finish patch capture', () => {
     try {
       git(repo, 'init', '-q');
       writeFileSync(join(repo, 'index.js'), 'export const add = (a, b) => a;\n');
+      writeFileSync(join(repo, 'limit.js'), 'export const limit = 1;\n');
       git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '-A');
       git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base');
       const baseSha = git(repo, 'rev-parse', 'HEAD').toString().trim();
@@ -183,6 +184,8 @@ describe('quiet build study preset and F0 pre-finish patch capture', () => {
 
       // Builder edits tracked file and adds untracked file + ignored .modulator folder
       writeFileSync(join(repo, 'index.js'), 'export const add = (a, b) => a + b;\n');
+      // A same-size edit right after the commit has nearly the same file metadata.
+      writeFileSync(join(repo, 'limit.js'), 'export const limit = 2;\n');
       mkdirSync(join(repo, 'src'), { recursive: true });
       writeFileSync(join(repo, 'src', 'extra.js'), 'export const mul = (a, b) => a * b;\n');
       mkdirSync(join(repo, '.modulator'), { recursive: true });
@@ -211,6 +214,7 @@ describe('quiet build study preset and F0 pre-finish patch capture', () => {
       assert.equal(existsSync(f0PatchPath), true);
       execFileSync('git', ['apply', '--whitespace=nowarn', f0PatchPath], { cwd: cleanClone });
       assert.equal(readFileSync(join(cleanClone, 'index.js'), 'utf8'), 'export const add = (a, b) => a + b;\n');
+      assert.equal(readFileSync(join(cleanClone, 'limit.js'), 'utf8'), 'export const limit = 2;\n');
       assert.equal(readFileSync(join(cleanClone, 'src', 'extra.js'), 'utf8'), 'export const mul = (a, b) => a * b;\n');
       assert.equal(existsSync(join(cleanClone, '.modulator')), false);
 
