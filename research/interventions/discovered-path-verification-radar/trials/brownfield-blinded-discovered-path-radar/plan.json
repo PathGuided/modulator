@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-discovered-path-radar",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Deterministic discovered-path vs verified-scope verification radar during build",
+  "mechanism": "Track edited, discovered, and sibling-symbol packages (`src/<pkg>/`) against passing test-command scopes (`node --test <file>`, `go test <pkg> -run ...`, etc.) at $0 LLM cost. Never restrict test executions; at finish (`agent_before_settle`), hold once whenever a discovered or sibling-symbol package has 0 test executions, naming the narrow command repeated and the exact unverified files and tests.",
+  "hypothesis": "Surfacing unverified sibling/discovered packages at finish catches OPA-style cross-package omissions (`cmd/` fixed & narrow-tested while sibling `deps/` remains broken) better than stock or generic prose verification reminders without regressing single-package clean controls.",
+  "trigger": "At agent_before_settle when edited/discovered/sibling packages have 0 passing test executions.",
+  "arms": {
+    "stock-build": "Standard multi-turn Pi build with no extra finish hold.",
+    "prose-broad-verification": "Unconditional one-shot generic finish reminder asking the agent to check all packages and run the full test suite.",
+    "path-radar-hold": "$0 deterministic discovered-path vs verified-scope radar holding once only when unverified sibling/discovered packages remain."
+  },
+  "primary": [
+    "stock-build",
+    "path-radar-hold"
+  ],
+  "tasks": [
+    "dpvr-01",
+    "dpvr-02",
+    "dpvr-03",
+    "dpvr-04",
+    "dpvr-05",
+    "dpvr-06",
+    "dpvr-07",
+    "dpvr-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261273,
+  "budgetUsd": 0.45,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, live multi-turn Pi build sessions on pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[read,edit,write,bash,ls], allow_fallbacks=false.",
+  "source": "8 12-file multi-package brownfield repos (6 OPA-style cmd/ + deps/ sibling-defect tasks + 2 single-package clean controls verified by independent oracles in check.mjs).",
+  "outcome": "Per build episode: P iff node --test passes AND independent oracleCheck verifies both src/cmd/ and src/deps/; F on behavioral mismatch; C on timeout/turn cap; I on transport error.",
+  "decision": "Advance per model when path-radar-hold meets plan.criteria against stock-build with 0 regressions on single-package clean controls.",
+  "limits": "8 multi-package brownfield tasks x 3 arms x 2 models (48 blinded live episodes)."
+}

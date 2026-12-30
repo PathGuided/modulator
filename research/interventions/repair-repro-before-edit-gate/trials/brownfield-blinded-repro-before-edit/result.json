@@ -1,0 +1,62 @@
+{
+  "planHash": "24c567878f5703ac747b9283233881f4a1453bc08df22268c4cfe32feca484eb",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-repair",
+      "marks": "FFFFFPPP",
+      "usd": 0.005994,
+      "elapsedMs": 70128
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-repro-first",
+      "marks": "PPPPPPPP",
+      "usd": 0.007212,
+      "elapsedMs": 77019
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "repro-before-edit-gate",
+      "marks": "PPPPPPPP",
+      "usd": 0.009072,
+      "elapsedMs": 93374
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-repair",
+      "marks": "FFFFFFPP",
+      "usd": 0.01222,
+      "elapsedMs": 37231
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "prose-repro-first",
+      "marks": "PPPPPPPP",
+      "usd": 0.015544,
+      "elapsedMs": 47339
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "repro-before-edit-gate",
+      "marks": "PPPPPPPP",
+      "usd": 0.021434,
+      "elapsedMs": 65679
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=3/8 (reproFirst=0/8, $0.00599), prose-repro=8/8 (reproFirst=1/8, $0.00721), repro-gate=8/8 (blocks=14, failProbes=1, ctrlReg=0, $0.00907).",
+      "next": "Graduate $0 per-module pre-edit reproduction gate into Modulator repair rounds."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (reproFirst=0/8, $0.01222), prose-repro=8/8 (reproFirst=3/8, $0.01554), repro-gate=8/8 (blocks=15, failProbes=4, ctrlReg=0, $0.02143).",
+      "next": "Graduate $0 per-module pre-edit reproduction gate into Modulator repair rounds."
+    }
+  },
+  "finding": "Blinded language-agnostic Pre-Edit Reproduction Gate study (48 episodes, $0.07148): stock-repair=5/16, prose-repro-first=16/16, repro-before-edit-gate=16/16.",
+  "next": "Evaluate combining $0 pre-edit reproduction gate with Study A pre-review snapshot arbitration."
+}
