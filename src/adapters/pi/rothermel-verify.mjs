@@ -39,6 +39,14 @@ function readBounded(cwd, relPath) {
   }
 }
 
+function isRunnableJsTestFile(rel) {
+  if (!isTestFilePath(rel)) return false;
+  // A fixture doesn't inherit test status from its parent suite. Keep explicit
+  // test filenames and test directories within the fixture.
+  const localPath = rel.split(/(?:^|\/)(?:fixtures?|__fixtures__)\//i).at(-1);
+  return localPath === rel || isTestFilePath(localPath);
+}
+
 function collectJsFiles(cwd) {
   const files = new Map();
   const stack = [''];
@@ -1006,7 +1014,7 @@ export function evaluateRothermelVerifyGate({
   const affectedTests = new Set();
   while (queue.length > 0) {
     const cur = queue.shift();
-    if (isTestFilePath(cur)) affectedTests.add(cur);
+    if (isRunnableJsTestFile(cur)) affectedTests.add(cur);
     const parents = reverseImporters.get(cur);
     if (!parents) continue;
     for (const p of parents) {
