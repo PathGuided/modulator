@@ -493,7 +493,7 @@ const PEER_READER_FINDING_RE =
   /\b(?:raw|stale|unfiltered|unmerged|shadow\w*|layer\w*|overrid\w*|hidden|effective|visible|bypass\w*|unmigrated|overwrite\w*)\b/i;
 
 const PEER_CODE_EXT_RE = /\.(?:go|[cm]?[jt]sx?|py|rs|java|rb|ex|exs|cs|kt|php)$/i;
-const PEER_ENTRYPOINT_PATH_RE = /(?:^|\/)(?:cmd|cli|v1|handlers?|routes?|tools?|endpoints?|commands?|api|controllers?)\//i;
+const PEER_ENTRYPOINT_PATH_RE = /(?:^|\/)(?:cmd|cli|v1|handlers?|routes?|tools?|endpoints?|commands?|api|controllers?|runtime|services?)\//i;
 const PEER_SKIP_DIRS = new Set([
   '.git', 'node_modules', 'dist', 'build', 'out', 'target', '_build', 'deps', 'vendor', '__pycache__', '.venv', 'venv',
 ]);
@@ -538,11 +538,12 @@ function fileDeclaresMethod(sourceText, accessor) {
  * repository code files for narrow (`1..4` peers, `<= 8` total repo callers) peer callers of the
  * same external accessor so sibling entrypoints are checked in the same repair pass.
  */
-export function buildFindingPeerReaderAnnotations(findings, cwd) {
+export function buildFindingPeerReaderAnnotations(findings, cwd, baseSha = null) {
   const annotations = new Map();
   if (!cwd || !Array.isArray(findings) || findings.length === 0) return annotations;
 
   let repoFiles = null;
+  let edited;
   const fileTextCache = new Map();
   const readRepoFile = (rel) => {
     if (!fileTextCache.has(rel)) {
@@ -576,7 +577,15 @@ export function buildFindingPeerReaderAnnotations(findings, cwd) {
     }
     if (candidateAccessors.length === 0) continue;
 
-    if (repoFiles === null) repoFiles = listBoundedRepoCodeFiles(cwd);
+    if (repoFiles === null) {
+      repoFiles = listBoundedRepoCodeFiles(cwd);
+      const base = /^[a-f0-9]{40,64}$/i.test(baseSha) ? baseSha : 'HEAD';
+      try {
+        edited = new Set(runGit(cwd, ['diff', '--name-only', '-z', base, '--'], { timeoutMs: 1500 }).split('\0'));
+      } catch {
+        return annotations;
+      }
+    }
     if (repoFiles.length === 0) break;
 
     for (const acc of candidateAccessors.slice(0, 3)) {
@@ -605,20 +614,14 @@ export function buildFindingPeerReaderAnnotations(findings, cwd) {
         if (hitLine === 0) continue;
         totalCallerFiles += 1;
         if (totalCallerFiles > 8) break; // Ubiquitous utility method — suppress completely
-        if (rel === anchor.relPath) continue;
-        callers.push({
-          path: rel,
-          line: hitLine,
-          isEntrypoint: PEER_ENTRYPOINT_PATH_RE.test(rel),
-        });
+        if (rel === anchor.relPath || edited.has(rel) || !PEER_ENTRYPOINT_PATH_RE.test(rel)) continue;
+        callers.push({ path: rel, line: hitLine });
       }
 
-      if (totalCallerFiles > 8 || callers.length === 0) continue;
-      callers.sort((a, b) => Number(b.isEntrypoint) - Number(a.isEntrypoint) || a.path.localeCompare(b.path));
-      const topPeers = callers.slice(0, 4);
+      if (totalCallerFiles > 8 || callers.length === 0 || callers.length > 4) continue;
       annotations.set(
         idx,
-        `   > Peer callers of .${acc}() across workspace entrypoints (check <spec> whether the same issue applies — keep intentional raw/fallback readers intact): ${topPeers
+        `   > Peer callers of .${acc}() across workspace entrypoints (check <spec> whether the same issue applies — keep intentional raw/fallback readers intact): ${callers
           .map((p) => `${p.path}:${p.line}`)
           .join(', ')}`,
       );
@@ -818,6 +821,7 @@ export function formatReviewFindingsForBuilder(
     omitSuggestedCorrection = false,
     counterDerivation = false,
     siblingAssumptionSweep = false,
+    baseSha = null,
     reproduceBeforeEdit = false,
     specText = null,
     specOmissionGrounding = false,
@@ -832,7 +836,7 @@ export function formatReviewFindingsForBuilder(
       ? buildFindingSpecOmissionAnnotations(normalizedFindings, specText, { cwd })
       : null;
     const peerAnnotations = siblingAssumptionSweep
-      ? buildFindingPeerReaderAnnotations(normalizedFindings, cwd)
+      ? buildFindingPeerReaderAnnotations(normalizedFindings, cwd, baseSha)
       : null;
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,

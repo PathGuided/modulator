@@ -8,6 +8,7 @@ import test from 'node:test';
 
 import {
   analyzeRepresentationConsumerSweep,
+  buildFindingPeerReaderAnnotations,
   createPiAdapter,
   createPiHookController,
   createProbeRatchet,
@@ -522,4 +523,78 @@ test('Phase 3B DeepSeek Conan T207->T208 replay: diffFailingToPassingTestBlocks 
     }),
     [],
   );
+});
+
+// node --test --test-name-pattern='workspace main|local suites|refused driver' test/post-004-selection-and-scope-shields.test.mjs
+test('workspace main resolves a non-index source and follows helper imports to the runnable test', (t) => {
+  const { cwd } = makeRepo(t, {
+    'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+    'packages/cli/package.json': JSON.stringify({ name: '@demo/cli', main: './dist/api.js' }),
+    'packages/cli/src/api.ts': 'export const parseArgs = () => [];',
+    'tests/helpers-cli/setup.mjs': 'import { parseArgs } from "@demo/cli";',
+    'tests/cli.test.mjs': 'import * as setup from "./helpers-cli/setup.mjs";',
+  });
+  const result = explainAffectedJsTestSelection({ cwd, uncheckedJs: ['packages/cli/src/api.ts'] });
+  assert.deepEqual(result.selected, ['tests/cli.test.mjs']);
+});
+
+test('local suites take priority over Mongo symbol hits even after local verification', (t) => {
+  const files = {
+    'src/db.ts': 'export class Database {}',
+    'tests/data.mongo.test.ts': 'import { Database } from "../src/db";',
+  };
+  const local = Array.from({ length: 10 }, (_, i) => 'tests/case' + i + '.sqlite.test.ts');
+  for (const path of local) files[path] = 'import * as db from "../src/db";';
+  const { cwd } = makeRepo(t, files);
+  const opts = { cwd, allModifiedJs: ['src/db.ts'] };
+  assert.deepEqual(explainAffectedJsTestSelection(opts).selected, local.slice(0, 8));
+  assert.deepEqual(explainAffectedJsTestSelection({ ...opts, verifiedTestFiles: new Set(local) }).selected, []);
+});
+
+test('refused driver identification uses failing targets and ignores passing suites', () => {
+  assert.deepEqual(detectUnavailableTestDrivers('vitest run data.mongo.test.ts', 'connect ECONNREFUSED'), ['mongo']);
+  assert.deepEqual(detectUnavailableTestDrivers(
+    'vitest run data.mongo.test.ts data.mysql.test.ts',
+    'PASS data.mysql.test.ts\nPASS data.postgresql.test.ts\nFAIL data.mongo.test.ts\nconnect ECONNREFUSED',
+  ), ['mongo']);
+});
+
+// node --test --test-name-pattern='peer limits' test/post-004-selection-and-scope-shields.test.mjs
+test('peer limits count unedited entrypoints and skip internal callers near the finding', (t) => {
+  const files = {
+    'src/runtime/repl.mjs': 'b.readConfig();\nb.parsedModules();',
+    'lib/internal.mjs': 'b.readConfig();',
+  };
+  for (let i = 0; i < 5; i++) files['src/cli/task' + i + '.mjs'] = 'b.parsedModules();';
+  const { cwd, write } = makeRepo(t, files);
+  const findings = [{ path: 'src/runtime/repl.mjs', line: 2, summary: 'stale reader' }];
+  assert.equal(buildFindingPeerReaderAnnotations(findings, cwd).size, 0);
+  write('src/cli/task4.mjs', 'b.parsedModules(); // reviewed edit');
+  const peers = buildFindingPeerReaderAnnotations(findings, cwd).get(0);
+  assert.match(peers, /parsedModules.*task0.*task1.*task2.*task3/);
+  assert.doesNotMatch(peers, /task4|internal/);
+});
+
+// node --test --test-name-pattern='probe snapshots|probe comparisons' test/post-004-selection-and-scope-shields.test.mjs
+test('probe snapshots retain a single assertion across equivalent Java rewrites', (t) => {
+  const file = 'src/OutTest.java';
+  const { cwd, write } = makeRepo(t, { [file]: 'assertEquals(List.of("a"), actual);' });
+  const ratchet = createProbeRatchet();
+  const opts = { cwd, changedFiles: [file] };
+  ratchet.snapshotBeforeLateEdit(opts);
+  write(file, 'assertEquals(Collections.singletonList("a"), actual);');
+  ratchet.snapshotBeforeRepair(opts);
+  assert.deepEqual(ratchet.evaluate({ cwd }).mutatedProbes, []);
+  write(file, 'assertEquals(Collections.singletonList("b"), actual);');
+  assert.equal(ratchet.evaluate({ cwd }).mutatedProbes.length, 1);
+});
+
+test('probe comparisons retain strict equality and literal content', (t) => {
+  const file = 'test/output.test.js';
+  const before = ['assert.strictEqual(actual, 1);', 'assert.equal(value, "a  b");'];
+  const { cwd, write } = makeRepo(t, { [file]: before.join('\n') });
+  const ratchet = createProbeRatchet();
+  ratchet.snapshotBeforeRepair({ cwd, changedFiles: [file] });
+  write(file, 'assert.equal(actual, 1);\nassert.equal(value, "a b");');
+  assert.deepEqual(ratchet.evaluate({ cwd }).mutatedProbes[0]?.removedAssertions, before);
 });

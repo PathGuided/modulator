@@ -49,7 +49,7 @@ function isRunnableJsTestFile(rel) {
   // fixture/helper directories like `tests/fixtures-extensions/pm.js`). Keep explicit
   // test filenames and test directories within the fixture.
   const localPath = rel
-    .split(/(?:^|\/)(?:__(?:fixtures?|mocks?|stubs?)__|(?:fixtures?|mocks?|stubs?|testdata)(?:[-_][^/]*)?)\//i)
+    .split(/(?:^|\/)(?:__(?:fixtures?|helpers?|mocks?|stubs?)__|(?:fixtures?|helpers?|mocks?|stubs?|testdata)(?:[-_][^/]*)?)\//i)
     .at(-1);
   return localPath === rel || isTestFilePath(localPath);
 }
@@ -1068,7 +1068,7 @@ export function jsTestDriverTag(testRel) {
  * selection can demote unavailable external-service buckets while retaining local/SQLite suites.
  */
 export function detectUnavailableTestDrivers(command = '', outputText = '') {
-  const out = String(outputText ?? '');
+  const out = String(outputText ?? '').replace(/^\s*PASS\b.*$/gim, '');
   const cmd = String(command ?? '');
   const drivers = new Set();
   if (!out) return [];
@@ -1102,10 +1102,17 @@ export function detectUnavailableTestDrivers(command = '', outputText = '') {
     drivers.add('docker');
   }
 
-  // Also attribute explicit `<name>.<driver>.test.ts` targets from the failing command or FAIL lines
-  for (const m of `${cmd}\n${out}`.matchAll(/\b[\w./-]+\.(mongodb?|postgre|postgres|mysql|mariadb|mssql|oracle|redis)\.(?:test|spec)\.[cm]?[jt]sx?\b/gi)) {
-    const norm = normalizeDriverName(m[1]);
-    if (norm) drivers.add(norm);
+  // Fall back to failing targets, or a single explicit suite when no runner label is available.
+  if (drivers.size === 0) {
+    const suite = /[\w./-]+\.(?:test|spec)\.[cm]?[jt]sx?\b/gi;
+    const failed = out.split(/\r?\n/).filter((line) => /\bFAIL(?:ED)?\b/i.test(line)).join('\n').match(suite);
+    const targets = failed ?? cmd.match(suite) ?? [];
+    if (failed || targets.length === 1) {
+      for (const target of targets) {
+        const driver = jsTestDriverTag(target);
+        if (driver && driver !== 'sqlite') drivers.add(driver);
+      }
+    }
   }
   return [...drivers];
 }
@@ -1200,10 +1207,7 @@ function listRepositoryJsFiles(cwd) {
 function resolveCandidateEntryInSet(baseRel, fileSet) {
   const clean = posix.normalize(String(baseRel ?? '').replaceAll('\\', '/').replace(/^\.\//, ''));
   if (!clean || clean.startsWith('..')) return null;
-  const distMapped = clean.replace(/(?:^|\/)(?:dist|lib|build|esm|cjs)\/(.+?)\.(?:[cm]?js|d\.ts)$/i, (_, rest) => {
-    const prefix = clean.includes('/') ? clean.slice(0, clean.search(/(?:^|\/)(?:dist|lib|build|esm|cjs)\//i)) : '';
-    return prefix ? `${prefix}/src/${rest}.ts` : `src/${rest}.ts`;
-  });
+  const distMapped = clean.replace(/(^|\/)(?:dist|lib|build|esm|cjs)\/(.+?)\.(?:[cm]?js|d\.ts)$/i, '$1src/$2.ts');
   const candidates = [
     clean,
     distMapped,
@@ -1693,7 +1697,6 @@ export function explainAffectedJsTestSelection({
 
   const scored = [];
   for (const hit of rawHits.values()) {
-    if (!hasUncheckedJs && verifiedTestFiles.has(hit.testFile)) continue;
     const src = getText(hit.testFile) ?? '';
     const slice = src.length > MAX_JS_SCAN_SLICE_CHARS ? src.slice(0, MAX_JS_SCAN_SLICE_CHARS) : src;
 
@@ -1728,29 +1731,18 @@ export function explainAffectedJsTestSelection({
     });
   }
 
-  // Prune zero-signal broad-barrel bystanders when >= 1 alias candidate actually calls modified methods/symbols
-  const hasCorroboratedBroadCandidate = scored.some((c) => c.viaBroadBarrel && c.totalSignalHits > 0);
-  let filtered = hasCorroboratedBroadCandidate
-    ? scored.filter((c) => !c.viaBroadBarrel || c.totalSignalHits > 0)
-    : scored;
-
-  // If an external driver failed due to connectivity (`mongo`) and runnable non-unavailable candidates exist,
-  // exclude the unavailable external-driver bucket while retaining local/SQLite peer suites!
-  const hasRunnableDriverCandidate = filtered.some((c) => !c.isUnavailableDriver);
-  if (hasRunnableDriverCandidate && unavailableSet.size > 0) {
-    filtered = filtered.filter((c) => !c.isUnavailableDriver);
-  }
-
-  // Study 11 empirical finding (Ember 27-turn cutoff prevention): when runnable local/SQLite/driverless
-  // affected suites exist, exclude unverified external-daemon DB suites (`*.mongo.test.*`, `*.postgre.test.*`,
-  // `*.mysql.test.*`) from the automatic hold shortlist by default even before `ECONNREFUSED` is observed.
-  const hasLocalOrUnitCandidate = filtered.some((c) => !c.isExternalDbDriver && !c.isUnavailableDriver);
-  if (hasLocalOrUnitCandidate) {
-    filtered = filtered.filter((c) => !c.isExternalDbDriver && !c.isUnavailableDriver);
+  // Choose the driver pool before pruning or crediting passed tests. A verified
+  // local suite still provides coverage, and Mongo-only hits cannot displace it.
+  const local = scored.filter((c) => !c.isExternalDbDriver);
+  const available = scored.filter((c) => !c.isUnavailableDriver);
+  let filtered = local.length ? local : available.length ? available : scored;
+  if (filtered.some((c) => c.viaBroadBarrel && c.totalSignalHits > 0)) {
+    filtered = filtered.filter((c) => !c.viaBroadBarrel || c.totalSignalHits > 0);
   }
   const candidates = filtered
+    .filter((c) => hasUncheckedJs || !verifiedTestFiles.has(c.testFile))
     .map((c) => {
-      const isSlow = (hasLocalOrUnitCandidate && c.isExternalDbDriver) || c.isUnavailableDriver;
+      const isSlow = c.isUnavailableDriver;
       const baseScore = c.viaAlias ? 2 : 1;
       return {
         ...c,

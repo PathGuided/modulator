@@ -142,25 +142,29 @@ function collectCheckoutTestFiles(cwd, subDir = cwd, depth = 0, out = []) {
   return out;
 }
 
-function normalizeEquivalentAssertion(line) {
-  let s = String(line ?? '').trim().replace(/;+\s*$/, '');
-  // Normalize equivalent Java/JS/Python collection & assertion aliases that preserve identical expected values
-  // (e.g. Jackson T522 `List.of(x)` -> `Collections.singletonList(x)` for Java compatibility).
-  s = s
-    .replace(/\b(?:java\.util\.)?Collections\.emptyList\s*\(\s*\)/g, 'List.of()')
-    .replace(/\b(?:java\.util\.)?Collections\.emptySet\s*\(\s*\)/g, 'Set.of()')
-    .replace(/\b(?:java\.util\.)?Collections\.emptyMap\s*\(\s*\)/g, 'Map.of()')
-    .replace(/\b(?:java\.util\.)?(?:Collections\.singletonList|Arrays\.asList)\s*\(/g, 'List.of(')
-    .replace(/\b(?:java\.util\.)?Collections\.singleton\s*\(/g, 'Set.of(')
-    .replace(/\b(?:java\.util\.)?Collections\.singletonMap\s*\(/g, 'Map.of(')
-    .replace(/\bassert\.strictEqual\s*\(/g, 'assert.equal(')
-    .replace(/\bassert\.deepStrictEqual\s*\(/g, 'assert.deepEqual(')
-    .replace(/\s+/g, ' ');
-  return s;
+const JAVA_COLLECTION_ALIASES = new Map([
+  ['Collections.emptyList', 'List.of'],
+  ['Collections.singletonList', 'List.of'],
+  ['Arrays.asList', 'List.of'],
+  ['Collections.emptySet', 'Set.of'],
+  ['Collections.singleton', 'Set.of'],
+  ['Collections.emptyMap', 'Map.of'],
+  ['Collections.singletonMap', 'Map.of'],
+]);
+
+function normalizeJavaAssertion(line) {
+  // Consume literals intact so a change in the expected string remains visible.
+  return line.replace(
+    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:java\.util\.)?((?:Collections|Arrays)\.\w+)\s*\(/g,
+    (match, method) => JAVA_COLLECTION_ALIASES.has(method) ? JAVA_COLLECTION_ALIASES.get(method) + '(' : match,
+  );
 }
 
-function multisetSubtract(sourceLines, subtractLines, { normalizeEquivalent = false } = {}) {
-  const keyOf = normalizeEquivalent ? normalizeEquivalentAssertion : (ln) => ln;
+function subtractAssertions(path, source, subtract) {
+  return multisetSubtract(source, subtract, path.endsWith('.java') ? normalizeJavaAssertion : undefined);
+}
+
+function multisetSubtract(sourceLines, subtractLines, keyOf = (line) => line) {
   const counts = new Map();
   for (const ln of subtractLines) {
     const k = keyOf(ln);
@@ -451,7 +455,7 @@ export function createProbeRatchet() {
             setupLines,
           });
         } else {
-          const extra = multisetSubtract(assertions, prev.assertions);
+          const extra = subtractAssertions(prev.path, assertions, prev.assertions);
           if (extra.length > 0) {
             prev.assertions = [...prev.assertions, ...extra];
           }
@@ -482,7 +486,7 @@ export function createProbeRatchet() {
             setupLines,
           });
         } else {
-          const extra = multisetSubtract(assertions, prev.assertions);
+          const extra = subtractAssertions(prev.path, assertions, prev.assertions);
           if (extra.length > 0) {
             prev.assertions = [...prev.assertions, ...extra];
           }
@@ -550,12 +554,10 @@ export function createProbeRatchet() {
       const currentSetup = deleted ? [] : item.zone === 'repo'
         ? repoSetupLines(item.path, currentText)
         : extractProbeSetupLines(currentText);
-      const removedAssertions = multisetSubtract(item.assertions, currentAssertions, {
-        normalizeEquivalent: true,
-      });
+      const removedAssertions = subtractAssertions(item.path, item.assertions, currentAssertions);
       const addedAssertions = deleted
         ? []
-        : multisetSubtract(currentAssertions, item.assertions, { normalizeEquivalent: true });
+        : subtractAssertions(item.path, currentAssertions, item.assertions);
       totalAddedAssertions += addedAssertions.length;
       const removedSetupLines = multisetSubtract(item.setupLines ?? [], currentSetup);
       const addedSetupLines = deleted ? [] : multisetSubtract(currentSetup, item.setupLines ?? []);
@@ -642,8 +644,8 @@ export function createProbeRatchet() {
       const covered = assertionChanges.get(audited);
       const change = assertionChanges.get(probe);
       // Later repair snapshots can track assertions an earlier audit did not see.
-      return multisetSubtract(change.removed, covered.removed).length > 0 ||
-        multisetSubtract(covered.current, change.current).length > 0;
+      return subtractAssertions(probe.path, change.removed, covered.removed).length > 0 ||
+        subtractAssertions(probe.path, covered.current, change.current).length > 0;
     }) ?? false;
   }
 
