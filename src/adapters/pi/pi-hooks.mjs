@@ -550,6 +550,12 @@ export function createPiHookController({
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
   const setupWeakening = createSetupWeakeningTracker();
+  const reviewerAuditTelemetry = {
+    representationConsumersDelivered: 0,
+    contextVariationDelivered: 0,
+    setupWeakeningDelivered: 0,
+    falsificationContractsDelivered: 0,
+  };
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -1035,6 +1041,10 @@ export function createPiHookController({
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
+    reviewerAuditTelemetry.representationConsumersDelivered = 0;
+    reviewerAuditTelemetry.contextVariationDelivered = 0;
+    reviewerAuditTelemetry.setupWeakeningDelivered = 0;
+    reviewerAuditTelemetry.falsificationContractsDelivered = 0;
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -1768,17 +1778,23 @@ export function createPiHookController({
 
     let greenTestRun = false;
     const auditCommand = tail ?? shellCommand;
+    const isDetectedTestRun = Boolean(
+      auditCommand &&
+      (classifyVerifiedTestsFromCommand(auditCommand, sessionCwd).isTestRun || isJvmTestCommand(auditCommand, rawText)),
+    );
+    const observedTestFailure = Boolean(
+      observations.test_runs?.some((run) => run.passed === false) ||
+      (isDetectedTestRun && readTestSummary(rawText.split(/\r?\n/)) === false),
+    );
     if (role === 'build' && currentMode === 'active' && auditCommand &&
         !cancelled && !timedOut && !withholdPass &&
         (guardOn('test-setup-weakening-audit') || guardOn('falsification-contract-audit') ||
           guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification')) &&
-        (classifyVerifiedTestsFromCommand(auditCommand, sessionCwd).isTestRun || isJvmTestCommand(auditCommand, rawText)) &&
+        isDetectedTestRun &&
         !reportsZeroTests(rawText)) {
-      const observedFailure = observations.test_runs?.some(run => run.passed === false) ||
-        readTestSummary(rawText.split(/\r?\n/)) === false;
-      greenTestRun = shellPassed && !observedFailure;
+      greenTestRun = shellPassed && !observedTestFailure;
       if (guardOn('test-setup-weakening-audit') &&
-          (greenTestRun || observedFailure || isError || checked.exitCode > 0)) {
+          (greenTestRun || observedTestFailure || isError || checked.exitCode > 0)) {
         setupWeakening.observeTestRun({
           cwd: sessionCwd,
           command: auditCommand,
@@ -1797,7 +1813,7 @@ export function createPiHookController({
           toolName,
           pathVal,
           command: checked.command ?? rawCommand ?? '',
-          verifiedTail: Boolean(tail && shellPassed && !withholdPass &&
+          verifiedTail: Boolean(tail && shellPassed && !withholdPass && !observedTestFailure &&
             analyzeVerificationCommand(tail, { cwd: sessionCwd })?.testRunSegments.some(
               run => run.kind === 'test_run' && !run.isMixCompile && !['lint', 'typecheck'].includes(run.scriptName),
             )),
@@ -1815,7 +1831,7 @@ export function createPiHookController({
         turn,
         toolName,
         pathVal,
-        command: shellPassed ? (checked.command ?? rawCommand ?? null) : null,
+        command: shellPassed && !observedTestFailure ? (checked.command ?? rawCommand ?? null) : null,
         directEdit,
         shellEdited: tail !== null,
         workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? null,
@@ -1847,7 +1863,7 @@ export function createPiHookController({
         discoveredPathRadar.observeTestCommand({
           cwd: sessionCwd,
           command: checked.command ?? rawCommand ?? '',
-          passed: Boolean(shellPassed),
+          passed: Boolean(shellPassed && !observedTestFailure),
         });
       }
     }
@@ -1856,7 +1872,7 @@ export function createPiHookController({
       observedPassingCommandsSinceLastEdit.clear();
       if (directEdit && pathVal) allSessionEditedPaths.add(pathVal);
     }
-    if (shellPassed && !withholdPass) {
+    if (shellPassed && !withholdPass && !observedTestFailure) {
       for (const cmd of new Set([rawCommand, checked.command])) {
         if (typeof cmd !== 'string' || !cmd.trim()) continue;
         rememberPassingCommand(observedPassingCommands, cmd.trim());
@@ -3915,7 +3931,7 @@ export function createPiHookController({
       const git = sessionCwd
         ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
         : null;
-      return analyzeFalsificationAndPublicContracts({
+      const res = analyzeFalsificationAndPublicContracts({
         cwd: sessionCwd,
         specText: specText ?? resolveAttachedSpecText(),
         matrixRows: matrixRows ?? lastKnownMatrixRows,
@@ -3923,25 +3939,35 @@ export function createPiHookController({
         changedFiles: git?.changed_files ?? [],
         untrackedFiles: git?.untracked_files ?? [],
       });
+      if (res?.triggered) reviewerAuditTelemetry.falsificationContractsDelivered += 1;
+      return res;
     },
     evaluateRepresentationConsumers({ ruledOutPaths = [] } = {}) {
-      return analyzeRepresentationConsumerSweep({
+      const res = analyzeRepresentationConsumerSweep({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
         ruledOutPaths: [...siblingSearch.getState().ruledOutPaths, ...(ruledOutPaths || [])],
       });
+      if (res?.triggered) reviewerAuditTelemetry.representationConsumersDelivered += 1;
+      return res;
     },
     evaluateContextVariation() {
-      return analyzeContextVariationFalsification({
+      const res = analyzeContextVariationFalsification({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
       });
+      if (res?.triggered) reviewerAuditTelemetry.contextVariationDelivered += 1;
+      return res;
     },
     evaluateSetupWeakening() {
-      return setupWeakening.evaluate({
+      const res = setupWeakening.evaluate({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
       });
+      if (res?.weakenedTests?.length > 0 || res?.hasMaskingRisk) {
+        reviewerAuditTelemetry.setupWeakeningDelivered += 1;
+      }
+      return res;
     },
     getBuildLifecycleSummary() {
       const git = sessionCwd
@@ -3964,6 +3990,29 @@ export function createPiHookController({
         totalRejectedFindings: reviewRoundTelemetry.reduce((s, r) => s + (r.findingsRejectedCount ?? 0), 0),
         totalMutatedPreReviewProbes: reviewRoundTelemetry.reduce((s, r) => s + (r.preReviewProbesMutatedCount ?? 0), 0),
         totalReproGateBlocks: repairReproGate.getState().totalBlocks,
+        guardTelemetry: {
+          representationConsumers: {
+            ...representationConsumers.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.representationConsumersDelivered,
+          },
+          contextVariation: {
+            ...contextVariation.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.contextVariationDelivered,
+          },
+          setupWeakening: {
+            ...setupWeakening.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.setupWeakeningDelivered,
+          },
+          falsificationContracts: {
+            ...falsificationContract.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.falsificationContractsDelivered,
+          },
+          verificationIntegrity: verificationIntegrity.getState(),
+          repairReproGate: {
+            totalBlocks: repairReproGate.getState().totalBlocks,
+            rounds: repairReproGate.getState().rounds,
+          },
+        },
       };
     },
     getState() {

@@ -1,14 +1,21 @@
-// Language-agnostic $0-LLM Context-Variation Falsification Audit (`context-variation-falsification`).
+// Language-agnostic $0-LLM Context-Variation & Binding-Mode Falsification Audit
+// (`context-variation-falsification`).
 //
-// Targets Jackson Microbenchmark 002 (`3 -> 3`, outer prefix lost in `o_geo_lat -> geo_lat` despite
-// a passing 2-level static nested test `a_b_x_s`):
-// - Tight contextual diff trigger (`0` false triggers on flat utilities): activates ONLY when
-//   modified production hunks touch hierarchical prefix, namespace, scope, unwrapping, or
-//   transform-chaining/plan-caching code.
-// - Multi-language test-block audit (Java, Python, Go, Rust, JS/TS via `splitIntoTestBlocks`):
-//   checks whether edited/new tests reuse the same leaf/nested type under >= 2 distinct outer
-//   parents/prefixes, exercise a reused processor/serializer/mapper instance across calls, and
-//   compare direct execution against read -> update -> write when update/replay paths are touched.
+// Grounded in Jackson Microbenchmark 002 & 003 (`3 -> 3`, outer prefix lost in `o_geo_lat -> geo_lat`,
+// `emp_h_lat -> h_lat`, `s_from_t_tax_id -> t_tax_id` while non-final `a_b_value` and `emp_w_mail` passed):
+// 1. Tight contextual diff trigger (`0` false triggers on flat utilities): activates ONLY when
+//    modified production hunks touch hierarchical prefix, namespace, scope, unwrapping, or
+//    transform-chaining/plan-caching code.
+// 2. Single-scenario linkage (fixes cross-test pooling from 003): requires a SINGLE test block
+//    (`splitIntoTestBlocks`) to hold a leaf/nested structure fixed across >= 2 distinct outer
+//    parents/prefixes and assert both outer-prefixed outputs, rather than letting unrelated 1-level
+//    tests across 50+ blocks jointly satisfy coverage.
+// 3. Binding-mode / resolution-path variation (`PrefixProbe` discriminator): when modified production
+//    code touches pre-bound/cached property serializers, writers, or static-vs-dynamic handler lookup
+//    (`_serializer`, `UnwrappingBeanPropertyWriter`, `BeanPropertyWriter.rename`, `USE_STATIC_TYPING`,
+//    `planCache`, `compiledCache`), requires a 2-level nested (`outer -> branch -> leaf`) two-parent
+//    test AND early/static binding variation (`final` class, `record`, or static typing) on a 2-level
+//    nested leaf so pre-bound inner transforms cannot silently drop the outer prefix.
 //
 // QuickJS / embedded-engine safe: uses only basic `node:fs` helpers and `execFileSync`.
 
@@ -28,10 +35,15 @@ const HIERARCHICAL_PREFIX_PLUS_PROPAGATION_RE =
 const UPDATE_REPLAY_DIFF_RE =
   /\b(?:readerForUpdating|updateValue|readAndUpdate|applyPatch|replayChanges|deserializeAndUpdate|mergeUpdate)\b/i;
 
+const EARLY_OR_CACHED_BINDING_DIFF_RE =
+  /\b(?:UnwrappingBeanPropertyWriter|_serializer\b|_findAndAddDynamic|findValueSerializer|USE_STATIC_TYPING|planCache|compiledCache|cachedSerializer|staticSerializer|createContextual)\b|\bBeanPropertyWriter\b[\s\S]{0,200}\brename\s*\(/;
+
 function addedSource(diff) {
-  return diff.split(/\r?\n/)
-    .filter(line => line.startsWith('+') && !line.startsWith('+++ '))
-    .map(line => line.slice(1)).join('\n');
+  return diff
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('+') && !line.startsWith('+++ '))
+    .map((line) => line.slice(1))
+    .join('\n');
 }
 
 function toPosix(p) {
@@ -102,14 +114,18 @@ function collectChangedProdDiffAndTests(cwd, baseRef = 'HEAD') {
       const trackedPaths = prodPaths.filter((p) => !untrackedSet.has(p));
       const trackedDiff =
         trackedPaths.length > 0
-          ? execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '-U0', baseRef || 'HEAD', '--', ...trackedPaths], {
-              cwd,
-              encoding: 'utf8',
-              timeout: 1500,
-              maxBuffer: 4 * 1024 * 1024,
-              stdio: ['ignore', 'pipe', 'ignore'],
-              windowsHide: true,
-            })
+          ? execFileSync(
+              'git',
+              ['-c', 'core.quotepath=false', 'diff', '-U0', baseRef || 'HEAD', '--', ...trackedPaths],
+              {
+                cwd,
+                encoding: 'utf8',
+                timeout: 1500,
+                maxBuffer: 4 * 1024 * 1024,
+                stdio: ['ignore', 'pipe', 'ignore'],
+                windowsHide: true,
+              },
+            )
           : '';
       const untrackedText = prodPaths
         .filter((p) => untrackedSet.has(p))
@@ -165,88 +181,185 @@ function detectMultiLanguageInstanceReuse(blocks) {
   return false;
 }
 
-export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = {}) {
-  const allText = testFiles.map((f) => String(f?.text ?? '')).join('\n');
-  const blocks = testFiles.flatMap((f) => splitIntoTestBlocks(String(f?.text ?? ''), f?.path ?? ''));
+/**
+ * Inspect type declarations in a test file to check whether a 2+-level unwrapped/nested hierarchy
+ * (`Outer -> Branch -> Leaf`) exercises an early/statically-bound leaf (`final class`, `record`,
+ * `@JsonSerialize(typing = STATIC)`, or `USE_STATIC_TYPING` inside a 2-level nested test block).
+ */
+function inspectFileNestedBindingGraph(fileText, blocks) {
+  const earlyBoundTypes = new Set();
+  for (const m of fileText.matchAll(/\b(?:final\s+(?:static\s+)?class|(?:static\s+)?final\s+class|record)\s+([A-Z]\w*)\b/g)) {
+    earlyBoundTypes.add(m[1]);
+  }
+  for (const m of fileText.matchAll(/@JsonSerialize\s*\([^)]*Typing\.STATIC[^)]*\)[\s\S]{0,120}?\bclass\s+([A-Z]\w*)\b/g)) {
+    earlyBoundTypes.add(m[1]);
+  }
 
-  // 1. Multi-segment prefixed keys sharing a 2-segment or leaf tail across >= 2 distinct outer prefixes
-  // (e.g., `"o_geo_lat"` and `"emp_geo_lat"` or `"o_h_lat"` and `"emp_h_lat"`).
-  const outerPrefixesByTail = new Map();
-  for (const m of allText.matchAll(/["'`]([a-z][a-z0-9]*)_([a-z][a-z0-9]*_[a-z0-9_]+)["'`]/gi)) {
-    const outer = m[1].toLowerCase();
-    const fullTail = m[2].toLowerCase();
-    const leafTail = fullTail.split('_').slice(-1)[0];
-    for (const key of [fullTail, ...(leafTail.length >= 3 ? [`leaf:${leafTail}`] : [])]) {
-      if (!outerPrefixesByTail.has(key)) outerPrefixesByTail.set(key, new Set());
-      outerPrefixesByTail.get(key).add(outer);
+  // Parse enclosing class/record bodies and direct `@JsonUnwrapped` child edges: `Parent -> Child`.
+  const unwrapEdges = new Map(); // Parent -> Set<Child>
+  const typeHeaderRe = /\b(?:class|record)\s+([A-Z]\w*)\b[^{]*\{/g;
+  let hm;
+  while ((hm = typeHeaderRe.exec(fileText)) !== null) {
+    const parentType = hm[1];
+    const startIdx = hm.index + hm[0].length;
+    let depth = 1;
+    let endIdx = startIdx;
+    while (endIdx < fileText.length && depth > 0) {
+      const ch = fileText[endIdx];
+      if (ch === '{') depth += 1;
+      else if (ch === '}') depth -= 1;
+      endIdx += 1;
+    }
+    const classBody = fileText.slice(startIdx, Math.max(startIdx, endIdx - 1));
+    // Also detect record header components: `record Outer(@JsonUnwrapped(...) Child c)`
+    const headerSlice = fileText.slice(hm.index, startIdx);
+    const combined = `${headerSlice}\n${classBody}`;
+    for (const um of combined.matchAll(/@JsonUnwrapped(?:\s*\([^)]*\))?(?:\s*@[A-Za-z_]\w*(?:\s*\([^)]*\))?)*\s+(?:public\s+|private\s+|protected\s+|final\s+)*([A-Z]\w*)\s+[A-Za-z_]\w*/g)) {
+      if (!unwrapEdges.has(parentType)) unwrapEdges.set(parentType, new Set());
+      unwrapEdges.get(parentType).add(um[1]);
     }
   }
 
-  // Also recognize explicit prefix declarations across JS/TS, Python, Go, Rust, and Java `@JsonUnwrapped(prefix = "...")`!
-  const explicitPrefixes = new Set();
-  for (const m of allText.matchAll(/\b(?:prefix|outerPrefix|outer_prefix|namespace|ns)\s*[:=]\s*["'`]([A-Za-z0-9_.-]+)["'`]/g)) {
-    explicitPrefixes.add(m[1]);
-  }
-
-  let hasTwoParentsSameLeaf = false;
-  for (const outers of outerPrefixesByTail.values()) {
-    if (outers.size >= 2) {
-      hasTwoParentsSameLeaf = true;
-      break;
-    }
-  }
-  if (!hasTwoParentsSameLeaf && explicitPrefixes.size >= 2) {
-    // Check whether >= 2 declared prefixes (`prefix = "o_"`, `prefix = "emp_"`) attach to the same leaf key
-    // in assertions (e.g. `"o_lat"` and `"emp_lat"`), or annotate the same nested type (`@JsonUnwrapped(...) Coords`).
-    const suffixesToPrefixes = new Map();
-    for (const pfx of explicitPrefixes) {
-      const pfxRe = new RegExp(`["'\`]${escapeRegExp(pfx)}([A-Za-z0-9_.-]+)["'\`]`, 'g');
-      for (const m of allText.matchAll(pfxRe)) {
-        const suffix = m[1];
-        if (!suffixesToPrefixes.has(suffix)) suffixesToPrefixes.set(suffix, new Set());
-        suffixesToPrefixes.get(suffix).add(pfx);
-      }
-    }
-    for (const pfxSet of suffixesToPrefixes.values()) {
-      if (pfxSet.size >= 2) {
-        hasTwoParentsSameLeaf = true;
-        break;
-      }
-    }
-    if (!hasTwoParentsSameLeaf) {
-      const unwrappedTypes = new Map();
-      for (const m of allText.matchAll(/@JsonUnwrapped\s*\([^)]*prefix\s*=\s*"([^"]+)"[^)]*\)\s*(?:public\s+|private\s+|protected\s+)?([A-Z]\w*)/g)) {
-        if (!unwrappedTypes.has(m[2])) unwrappedTypes.set(m[2], new Set());
-        unwrappedTypes.get(m[2]).add(m[1]);
-      }
-      for (const pfxSet of unwrappedTypes.values()) {
-        if (pfxSet.size >= 2) {
-          hasTwoParentsSameLeaf = true;
+  // Check if there exists `Outer -> Branch -> Leaf` (depth >= 2) where `Branch` or `Leaf` is early-bound (`final` / `record`).
+  let hasDepth2EarlyBoundType = false;
+  for (const [, branches] of unwrapEdges.entries()) {
+    for (const branch of branches) {
+      const leaves = unwrapEdges.get(branch);
+      if (!leaves || leaves.size === 0) continue;
+      for (const leaf of leaves) {
+        if (earlyBoundTypes.has(leaf) || earlyBoundTypes.has(branch)) {
+          hasDepth2EarlyBoundType = true;
           break;
         }
       }
+      if (hasDepth2EarlyBoundType) break;
     }
+    if (hasDepth2EarlyBoundType) break;
+  }
+
+  // Also check if any single test block combines a 2-level prefixed key (`a_b_x`) with explicit static-typing / freeze / schema binding.
+  const STATIC_BINDING_MODE_IN_BLOCK_RE =
+    /\b(?:USE_STATIC_TYPING|Typing\.STATIC|staticTyping|static_typing|Object\.freeze|compileSchema|precompile)\b/;
+  let hasBlockStaticTypingOnNested = false;
+  for (const blk of blocks) {
+    const body = String(blk?.body ?? '');
     if (
-      !hasTwoParentsSameLeaf &&
-      /\b(?:reuse|shared|second|different\s+(?:outer|parent)|two\s+(?:outer|parent))\b/i.test(allText)
+      STATIC_BINDING_MODE_IN_BLOCK_RE.test(body) &&
+      /["'`](?:[a-z][a-z0-9]*_){2,}[a-z0-9_]+["'`]/i.test(body)
     ) {
-      hasTwoParentsSameLeaf = true;
+      hasBlockStaticTypingOnNested = true;
+      break;
     }
   }
 
-  const hasReusedInstance = detectMultiLanguageInstanceReuse(blocks);
+  return hasDepth2EarlyBoundType || hasBlockStaticTypingOnNested;
+}
+
+export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = {}) {
+  const allBlocks = [];
+  const allExplicitPrefixes = new Set();
+  let hasTwoParentsSameLeaf = false;
+  let hasTwoLevelMultiParentBlock = false;
+  let hasNestedEarlyBindingVariation = false;
+  let hasReadUpdateWrite = false;
+
+  for (const tf of testFiles) {
+    const fileText = String(tf?.text ?? '');
+    const blocks = splitIntoTestBlocks(fileText, tf?.path ?? '');
+    // Fallback when a tiny synthetic test snippet has no named test block wrapper
+    const effectiveBlocks = blocks.length > 0 ? blocks : [{ name: '<file>', body: fileText }];
+    allBlocks.push(...effectiveBlocks);
+
+    const filePrefixes = new Set();
+    for (const m of fileText.matchAll(/\b(?:prefix|outerPrefix|outer_prefix|namespace|ns)\s*[:=]\s*["'`]([A-Za-z0-9_.:/-]+)["'`]/g)) {
+      filePrefixes.add(m[1]);
+      allExplicitPrefixes.add(m[1]);
+    }
+
+    if (inspectFileNestedBindingGraph(fileText, effectiveBlocks)) {
+      hasNestedEarlyBindingVariation = true;
+    }
+
+    for (const blk of effectiveBlocks) {
+      const body = String(blk?.body ?? '');
+      if (!body) continue;
+
+      if (
+        /\b(?:readerForUpdating|updateValue|readAndUpdate|applyPatch|replayChanges|deserializeAndUpdate|mergeUpdate|roundTrip)\b/i.test(body) &&
+        /\b(?:writeValueAsString|writeValue|serialize|write|encode|dumps?)\b/i.test(body)
+      ) {
+        hasReadUpdateWrite = true;
+      }
+
+      // 1. Within-block 3+-segment prefixed keys sharing an identical 2+-segment inner tail
+      // across >= 2 distinct outer prefixes (e.g., `"north_inner_x"` AND `"west_inner_x"` in ONE scenario).
+      const outerByTwoSegTail = new Map();
+      for (const m of body.matchAll(/["'`]([a-z][a-z0-9]*)(_|[.:/-])([a-z][a-z0-9]*\2[a-z0-9_.:/-]+)["'`]/gi)) {
+        const outer = m[1].toLowerCase();
+        const fullTail = m[3].toLowerCase();
+        if (!outerByTwoSegTail.has(fullTail)) outerByTwoSegTail.set(fullTail, new Set());
+        outerByTwoSegTail.get(fullTail).add(outer);
+      }
+      for (const outers of outerByTwoSegTail.values()) {
+        if (outers.size >= 2) {
+          hasTwoParentsSameLeaf = true;
+          hasTwoLevelMultiParentBlock = true;
+          break;
+        }
+      }
+
+      // 2. Within-block explicit declared prefixes attaching to the exact same suffix in ONE test block
+      // (e.g. `prefix = "o_"` and `prefix = "emp_"` asserting `"o_lat"` and `"emp_lat"` in the same block).
+      if (filePrefixes.size >= 2 && (!hasTwoParentsSameLeaf || !hasTwoLevelMultiParentBlock)) {
+        const suffixesToPrefixes = new Map();
+        for (const pfx of filePrefixes) {
+          const pfxRe = new RegExp(`["'\`]${escapeRegExp(pfx)}([A-Za-z0-9_.:/-]+)["'\`]`, 'g');
+          for (const m of body.matchAll(pfxRe)) {
+            const suffix = m[1];
+            if (!suffixesToPrefixes.has(suffix)) suffixesToPrefixes.set(suffix, new Set());
+            suffixesToPrefixes.get(suffix).add(pfx);
+          }
+        }
+        for (const [suffix, pfxSet] of suffixesToPrefixes.entries()) {
+          if (pfxSet.size >= 2) {
+            hasTwoParentsSameLeaf = true;
+            const suffixHasInnerPrefix =
+              [...filePrefixes].some((inner) => !pfxSet.has(inner) && suffix.startsWith(inner) && suffix.length > inner.length) ||
+              /^[A-Za-z0-9]+[_.:/-][A-Za-z0-9]+/.test(suffix);
+            if (suffixHasInnerPrefix) {
+              hasTwoLevelMultiParentBlock = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback for `hasReadUpdateWrite` when helper method in test file wraps update+serialize
+  if (!hasReadUpdateWrite) {
+    const joined = testFiles.map((f) => String(f?.text ?? '')).join('\n');
+    if (
+      /\b(?:readerForUpdating|updateValue|readAndUpdate|applyPatch|replayChanges|deserializeAndUpdate|mergeUpdate)\b/i.test(joined) &&
+      /\b(?:writeValueAsString|writeValue|serialize|write|encode|dumps?)\b/i.test(joined)
+    ) {
+      hasReadUpdateWrite = true;
+    }
+  }
+
+  const hasReusedInstance = detectMultiLanguageInstanceReuse(allBlocks);
   const needsReadUpdateWrite = UPDATE_REPLAY_DIFF_RE.test(prodDiff);
-  const hasReadUpdateWrite =
-    /\b(?:readerForUpdating|updateValue|update|patch|replay|roundTrip)\b/i.test(allText) &&
-    /\b(?:writeValueAsString|writeValue|serialize|write|encode|dumps?)\b/i.test(allText);
+  const needsNestedBindingVariation = EARLY_OR_CACHED_BINDING_DIFF_RE.test(prodDiff);
 
   return {
-    blockCount: blocks.length,
+    blockCount: allBlocks.length,
     hasTwoParentsSameLeaf,
+    hasTwoLevelMultiParentBlock,
     hasReusedInstance,
     needsReadUpdateWrite,
     hasReadUpdateWrite,
-    explicitPrefixCount: explicitPrefixes.size,
+    needsNestedBindingVariation,
+    hasNestedEarlyBindingVariation,
+    explicitPrefixCount: allExplicitPrefixes.size,
   };
 }
 
@@ -266,7 +379,8 @@ export function analyzeContextVariationFalsification({
     prodDiffOverride !== null && testFilesOverride !== null
       ? {
           prodDiff: /^(?:diff --git |@@ |[+-])/m.test(prodDiffOverride)
-            ? addedSource(prodDiffOverride) : prodDiffOverride,
+            ? addedSource(prodDiffOverride)
+            : prodDiffOverride,
           changedTests: testFilesOverride,
         }
       : collectChangedProdDiffAndTests(cwd, baseRef);
@@ -279,9 +393,20 @@ export function analyzeContextVariationFalsification({
 
   const diversity = analyzeTestContextDiversity({ testFiles: changedTests, prodDiff });
   const missing = [];
-  if (!diversity.hasTwoParentsSameLeaf) {
+  if (diversity.needsNestedBindingVariation) {
+    if (!diversity.hasTwoLevelMultiParentBlock) {
+      missing.push(
+        'exercising the same 2-level nested path (`outer -> branch -> leaf`) under two different outer parents/prefixes in a single test scenario (holding the nested data fixed and asserting both composed `outer_inner_leaf` keys)',
+      );
+    }
+    if (!diversity.hasNestedEarlyBindingVariation) {
+      missing.push(
+        'varying how the 2-level nested leaf serializer/handler is selected while holding data fixed (e.g., marking the nested leaf `final` / `record` or enabling static typing alongside an ordinary non-final leaf) so pre-bound inner handlers cannot drop the outer prefix',
+      );
+    }
+  } else if (!diversity.hasTwoParentsSameLeaf) {
     missing.push(
-      'reusing the same leaf/nested type under two different outer parents/prefixes (holding the leaf input fixed and asserting the exact outer-key change)',
+      'reusing the same leaf/nested type under two different outer parents/prefixes in a single test scenario (holding the leaf input fixed and asserting the exact outer-key change)',
     );
   }
   if (!diversity.hasReusedInstance) {
@@ -302,22 +427,35 @@ export function analyzeContextVariationFalsification({
 
   return {
     triggered: true,
-    reason: 'single_context_myopia',
+    reason: diversity.needsNestedBindingVariation && !diversity.hasNestedEarlyBindingVariation
+      ? 'nested_binding_mode_myopia'
+      : 'single_context_myopia',
     diversity,
     bullets: [
-      `- Context-variation falsification gap: current nested/prefix tests exercise a single fixed outer parent or single-shot instance (missing: ${missing.join('; ')}).`,
+      `- Context-variation falsification gap: current nested/prefix tests leave outer-context composition under-verified across execution paths (missing: ${missing.join('; ')}).`,
     ],
   };
 }
 
 export function createContextVariationTracker() {
   let firstGreenNotesDelivered = 0;
+  let lastDecision = null;
 
   function reset() {
     firstGreenNotesDelivered = 0;
+    lastDecision = null;
   }
 
   function peekFirstGreenBullets(analysis) {
+    if (analysis) {
+      lastDecision = {
+        triggered: Boolean(analysis.triggered),
+        reason: analysis.reason ?? null,
+        needsNestedBindingVariation: Boolean(analysis.diversity?.needsNestedBindingVariation),
+        hasTwoLevelMultiParentBlock: Boolean(analysis.diversity?.hasTwoLevelMultiParentBlock),
+        hasNestedEarlyBindingVariation: Boolean(analysis.diversity?.hasNestedEarlyBindingVariation),
+      };
+    }
     if (firstGreenNotesDelivered >= 1 || !analysis?.triggered) return [];
     return analysis.bullets.slice(0, 1);
   }
@@ -337,7 +475,7 @@ export function createContextVariationTracker() {
   }
 
   function getState() {
-    return { firstGreenNotesDelivered };
+    return { firstGreenNotesDelivered, lastDecision };
   }
 
   return {
@@ -352,7 +490,7 @@ export function createContextVariationTracker() {
 export function formatContextVariationAuditBlock(analysis) {
   if (!analysis?.triggered) return '';
   return [
-    'Hierarchical context / prefix-chaining falsification warning: a single 2-level nested test on one fixed parent can pass while outer prefixes or context attributes are overwritten on dynamic, polymorphic, reused-serializer, or read->update->write paths.',
+    'Hierarchical context / prefix-chaining falsification warning: a passing 2-level nested test on non-final classes or separate 1-level tests can still drop outer prefixes when an inner handler/serializer is bound early (`final` class, `record`, static typing, or cached property writer) or replayed through read->update->write.',
     ...analysis.bullets,
   ].join('\n');
 }

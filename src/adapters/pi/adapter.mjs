@@ -1057,6 +1057,11 @@ export function createPiAdapter(options = {}) {
             model: event.model ?? sessionState.model,
             disabledRules: effectiveDisabled,
           });
+        const repairReproActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('repair-repro-before-edit', {
+            model: event.model ?? sessionState.model,
+            disabledRules: effectiveDisabled,
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1117,6 +1122,7 @@ export function createPiAdapter(options = {}) {
             omitSuggestedCorrection: faganActive,
             counterDerivation: counterDerivationActive,
             siblingAssumptionSweep: siblingSweepActive,
+            reproduceBeforeEdit: repairReproActive,
             specText: attachedSpec()?.markdown ?? null,
             specOmissionGrounding: specOmissionActive,
           }),

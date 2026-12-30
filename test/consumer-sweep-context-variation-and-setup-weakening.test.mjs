@@ -637,3 +637,282 @@ test('audit regression: path-only spec and direct JVM tests reach first-green gu
   await deliver('java', 'bash', { command: './mvnw -Dtest=ExampleTest test' }, 'Tests run: 1, Failures: 0');
   assert.equal(controller.getState().contextVariation.firstGreenNotesDelivered, 1);
 });
+
+test('Microbenchmark 003 Jackson replay: cross-test 1-level record + 2-level non-final tests do not hide early-bound nested prefix loss, and 2-level final/static two-parent test clears', (t) => {
+  const { cwd, write } = makeGitRepo(t, {
+    'src/main/java/databind/ser/impl/UnwrappingBeanPropertyWriter.java': 'public class UnwrappingBeanPropertyWriter {}\n',
+    'src/test/java/databind/RecordConsistentUnwrappingTest.java': 'public class RecordConsistentUnwrappingTest {}\n',
+    'src/test/java/databind/ConsistentUnwrappingTest.java': 'public class ConsistentUnwrappingTest {}\n',
+  });
+
+  // Production diff touches `UnwrappingBeanPropertyWriter` and `_serializer` (early-bound path!)
+  write(
+    'src/main/java/databind/ser/impl/UnwrappingBeanPropertyWriter.java',
+    [
+      'public class UnwrappingBeanPropertyWriter {',
+      '    protected JsonSerializer<Object> _serializer;',
+      '    public void serializeAsField(Object bean, JsonGenerator gen, SerializerProvider prov) {',
+      '        JsonSerializer<Object> ser = _serializer;',
+      '        if (prov.isEnabled(MapperFeature.CONSISTENT_UNWRAPPING)) {',
+      '            ser.serialize(bean, gen, prov);',
+      '        }',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  // Separate 1-level `record Address` tests (`to_city` and `a_city`) + separate 2-level non-final `a_b_value` test +
+  // 1-level sibling `p_x`/`q_x` + reused `MAPPER` + word `"shared"` in comments — must NOT falsely pass!
+  write(
+    'src/test/java/databind/RecordConsistentUnwrappingTest.java',
+    [
+      'import org.junit.jupiter.api.Test;',
+      'public class RecordConsistentUnwrappingTest {',
+      '    record Address(String city, Integer floor) {}',
+      '    static class Order { @JsonUnwrapped(prefix = "to_") public Address to; }',
+      '    record Holder(String name, @JsonUnwrapped(prefix = "a_") Address addr) {}',
+      '    private final JsonMapper MAPPER = JsonMapper.builder().build();',
+      '    @Test',
+      '    public void testOneLevelRecord() throws Exception {',
+      '        // shared mapper check across two 1-level holders',
+      '        String j1 = MAPPER.writeValueAsString(new Order());',
+      '        String j2 = MAPPER.writeValueAsString(new Holder("n", new Address("NYC", 2)));',
+      '        assertTrue(j1.contains("to_floor") && j2.contains("a_floor"));',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  write(
+    'src/test/java/databind/ConsistentUnwrappingTest.java',
+    [
+      'import org.junit.jupiter.api.Test;',
+      'public class ConsistentUnwrappingTest {',
+      '    static class InnerB { public int value = 1; }',
+      '    static class InnerA { @JsonUnwrapped(prefix = "b_") public InnerB b = new InnerB(); }',
+      '    static class Nested { @JsonUnwrapped(prefix = "a_") public InnerA a = new InnerA(); }',
+      '    static class Inner { public int x = 1; }',
+      '    static class Sibling { @JsonUnwrapped(prefix = "p_") Inner p; @JsonUnwrapped(prefix = "q_") Inner q; }',
+      '    @Test',
+      '    public void testNestedAndPrefixSuffix() throws Exception {',
+      '        ObjectMapper mapper = new ObjectMapper();',
+      '        String json = mapper.writeValueAsString(new Nested());',
+      '        assertTrue(json.contains("a_b_value"));',
+      '    }',
+      '    @Test',
+      '    public void testSiblingOneLevel() throws Exception {',
+      '        ObjectMapper mapper = new ObjectMapper();',
+      '        String s = mapper.writeValueAsString(new Sibling());',
+      '        assertTrue(s.contains("p_x") && s.contains("q_x"));',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  const missed = analyzeContextVariationFalsification({ cwd });
+  assert.equal(missed.triggered, true, 'must flag missing 2-level multi-parent + early-bound leaf coverage');
+  assert.equal(missed.reason, 'nested_binding_mode_myopia');
+  assert.equal(missed.diversity.hasTwoLevelMultiParentBlock, false);
+  assert.equal(missed.diversity.hasNestedEarlyBindingVariation, false);
+  assert.match(missed.bullets[0], /final.*record|static typing/i);
+
+  // Adding a PrefixProbe-style 2-level `static final class Cell` scenario under `north_` and `west_` clears the gap!
+  write(
+    'src/test/java/databind/ConsistentUnwrappingTest.java',
+    [
+      'import org.junit.jupiter.api.Test;',
+      'public class ConsistentUnwrappingTest {',
+      '    public static final class Cell { public int x = 17; }',
+      '    public static class Branch { @JsonUnwrapped(prefix = "inner_") public Cell leaf = new Cell(); }',
+      '    public static class North { @JsonUnwrapped(prefix = "north_") public Branch branch = new Branch(); }',
+      '    public static class West { @JsonUnwrapped(prefix = "west_") public Branch branch = new Branch(); }',
+      '    @Test',
+      '    public void testTwoParentsFinalLeaf() throws Exception {',
+      '        ObjectMapper mapper = new ObjectMapper();',
+      '        String n = mapper.writeValueAsString(new North());',
+      '        String w = mapper.writeValueAsString(new West());',
+      '        assertTrue(n.contains("north_inner_x") && w.contains("west_inner_x"));',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  const covered = analyzeContextVariationFalsification({ cwd });
+  assert.equal(covered.triggered, false);
+  assert.equal(covered.reason, 'context_variation_covered');
+});
+
+test('Microbenchmark 003 OPA replay: conditional else-fallback retention and post-read transform wrap surface cmd/deps.go while skipping transformed repl.go', (t) => {
+  const { cwd, write } = makeGitRepo(t, {
+    'v1/bundle/bundle.go': [
+      'package bundle',
+      'type Bundle struct{}',
+      'func (b *Bundle) ParsedModules(name string) map[string]string { return nil }',
+      '',
+    ].join('\n'),
+    'v1/tester/runner.go': [
+      'package tester',
+      'func setupTestRun(b *Bundle) {',
+      '    maps.Copy(modules, b.ParsedModules("test"))',
+      '}',
+      '',
+    ].join('\n'),
+    'v1/repl/repl.go': [
+      'package repl',
+      'func loadModules(b *Bundle) map[string]string {',
+      '    modules := map[string]string{}',
+      '    maps.Copy(modules, b.ParsedModules("repl"))',
+      '    return modules',
+      '}',
+      '',
+    ].join('\n'),
+    'cmd/deps.go': [
+      'package cmd',
+      'func runDeps(b *Bundle) {',
+      '    maps.Copy(modules, b.ParsedModules("deps"))',
+      '    compileModules(modules)',
+      '}',
+      '',
+    ].join('\n'),
+  });
+
+  // 1. Add store helpers in `v1/bundle/layers_store.go`
+  write(
+    'v1/bundle/layers_store.go',
+    [
+      'package bundle',
+      'func ReadModulesFromStore() map[string]string { return nil }',
+      'func RewriteHiddenRuleRefsInModules(mods map[string]string) error { return nil }',
+      '',
+    ].join('\n'),
+  );
+  // 2. `runner.go` keeps `b.ParsedModules("test")` in an `else` fallback!
+  write(
+    'v1/tester/runner.go',
+    [
+      'package tester',
+      'func setupTestRun(b *Bundle, layered bool) {',
+      '    if layered {',
+      '        visible := bundle.ReadModulesFromStore()',
+      '        maps.Copy(modules, visible)',
+      '    } else {',
+      '        maps.Copy(modules, b.ParsedModules("test"))',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  // 3. `repl.go` keeps `b.ParsedModules("repl")` and applies `bundle.RewriteHiddenRuleRefsInModules(modules)`!
+  write(
+    'v1/repl/repl.go',
+    [
+      'package repl',
+      'func loadModules(b *Bundle) map[string]string {',
+      '    modules := map[string]string{}',
+      '    maps.Copy(modules, b.ParsedModules("repl"))',
+      '    _ = bundle.RewriteHiddenRuleRefsInModules(modules)',
+      '    return modules',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  const sweep = analyzeRepresentationConsumerSweep({ cwd });
+  assert.equal(sweep.triggered, true);
+  assert.equal(sweep.migrated[0].rawAccessor, 'ParsedModules');
+  assert.deepEqual(
+    sweep.unmigratedConsumers.map((c) => c.path),
+    ['cmd/deps.go'],
+    'must surface untouched cmd/deps.go while skipping already-transformed repl.go and fallback-retaining runner.go',
+  );
+  assert.match(sweep.bullets[0], /keep legitimate non-layered fallbacks intact/);
+
+  // Also verify the handoff two-file `SourceItems -> SelectedItems` fallback control:
+  const { cwd: ctrlCwd, write: writeCtrl } = makeGitRepo(t, {
+    'pkg/a.go': 'package pkg\nfunc A(s *Src) { _ = s.SourceItems() }\n',
+    'pkg/b.go': 'package pkg\nfunc B(s *Src) { _ = s.SourceItems() }\n',
+    'cmd/query.go': 'package cmd\nfunc Q(s *Src) { _ = s.SourceItems() }\n',
+  });
+  writeCtrl('pkg/a.go', 'package pkg\nfunc A(s *Src) { _ = s.SelectedItems() }\n');
+  writeCtrl(
+    'pkg/b.go',
+    'package pkg\nfunc B(s *Src, filtered bool) {\n  if filtered {\n    _ = s.SelectedItems()\n  } else {\n    _ = s.SourceItems()\n  }\n}\n',
+  );
+  const ctrlSweep = analyzeRepresentationConsumerSweep({ cwd: ctrlCwd });
+  assert.equal(ctrlSweep.triggered, true);
+  assert.equal(ctrlSweep.migrated[0].rawAccessor, 'SourceItems');
+  assert.deepEqual(ctrlSweep.unmigratedConsumers.map((c) => c.path), ['cmd/query.go']);
+});
+
+test('Microbenchmark 003 MikroORM T159->T160 replay: setup-weakening flags FAIL->PASS fixture target substitution without production edits and stays silent when production changes', (t) => {
+  const { cwd, write } = makeGitRepo(t, {
+    'src/uow.ts': 'export class UnitOfWork { async flush() {} async rollback() {} }\n',
+    'tests/rollback.test.ts': 'import test from "node:test";\n',
+  });
+
+  write(
+    'tests/rollback.test.ts',
+    [
+      'import test from "node:test";',
+      'test("loading unloaded scalar fields after flush does not create pending updates", async () => {',
+      '  const date = new Date("2020-02-02T10:00:00Z");',
+      '  const author = em.create(Author, { name: "Partial", updatedAt: date });',
+      '  await em.flush();',
+      '  await em.rollback();',
+      '  expect(author.updatedAt).toEqual(date);',
+      '});',
+      '',
+    ].join('\n'),
+  );
+
+  const tracker = createSetupWeakeningTracker();
+  const cmd = 'npx vitest --run tests/rollback.test.ts';
+  tracker.observeTestRun({ cwd, command: cmd, passed: false });
+
+  // Switch `Author` + `Date` + `updatedAt` to `Book` + `note` with ZERO production edits!
+  write(
+    'tests/rollback.test.ts',
+    [
+      'import test from "node:test";',
+      'test("loading unloaded scalar fields after flush does not create pending updates", async () => {',
+      '  const book = em.create(Book, { title: "Partial", note: "memo" });',
+      '  await em.flush();',
+      '  await em.rollback();',
+      '  expect(book.note).toEqual("memo");',
+      '});',
+      '',
+    ].join('\n'),
+  );
+  tracker.observeTestRun({ cwd, command: cmd, passed: true });
+
+  const snap = tracker.evaluate({ cwd });
+  assert.equal(snap.weakenedTests.length, 1);
+  assert.equal(snap.weakenedTests[0].kind, 'fixture_target_substituted');
+  assert.match(
+    formatSetupWeakeningAndMaskingAuditBlock(snap),
+    /\[test-fixture-substituted\].*ZERO production edits.*Author.*Book/,
+  );
+
+  // If production code ALSO changed between FAIL and PASS, fixture refactoring does not trigger a false alarm:
+  tracker.reset();
+  tracker.observeTestRun({ cwd, command: cmd, passed: false });
+  write('src/uow.ts', 'export class UnitOfWork { async flush() { return 1; } async rollback() {} }\n');
+  write(
+    'tests/rollback.test.ts',
+    [
+      'import test from "node:test";',
+      'test("loading unloaded scalar fields after flush does not create pending updates", async () => {',
+      '  const tag = em.create(Tag, { label: "v1" });',
+      '  await em.flush();',
+      '  await em.rollback();',
+      '  expect(tag.label).toEqual("v1");',
+      '});',
+      '',
+    ].join('\n'),
+  );
+  tracker.observeTestRun({ cwd, command: cmd, passed: true });
+  assert.deepEqual(tracker.evaluate({ cwd }).weakenedTests, []);
+});

@@ -28,6 +28,52 @@ const ASSERTION_RE =
 const MASKING_RISK_DIFF_RE =
   /\b(?:rollback|cleanup|postCommit\w*|flush|cascade|pending\w*|retry|evict\w*|invalidat\w*|cache|snapshot|restore|savepoint|transaction)\b/i;
 
+const IGNORE_FIXTURE_PROPS = new Set([
+  'equal', 'strictEqual', 'deepEqual', 'deepStrictEqual', 'notEqual', 'notStrictEqual',
+  'ok', 'match', 'doesNotMatch', 'throws', 'rejects', 'doesNotThrow', 'doesNotReject',
+  'toBe', 'toEqual', 'toStrictEqual', 'toMatch', 'toContain', 'toThrow', 'toBeUndefined',
+  'toBeDefined', 'toBeNull', 'toBeTruthy', 'toBeFalsy', 'toHaveLength', 'toHaveProperty',
+  'not', 'resolves', 'length', 'size', 'count', 'id', 'name', 'title', 'status', 'message',
+  'push', 'pop', 'map', 'filter', 'slice', 'join', 'trim', 'log', 'error', 'warn',
+]);
+
+const IGNORE_FIXTURE_TYPES = new Set([
+  'Error', 'TypeError', 'RangeError', 'AssertionError', 'Promise', 'Object', 'Array',
+  'Map', 'Set', 'String', 'Number', 'Boolean', 'RegExp', 'JSON', 'Math',
+]);
+
+function stripStringsAndCommentsForFixtureDiff(body) {
+  return String(body ?? '')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/.*$/gm, ' ')
+    .replace(/(?:^|\s)#.*$/gm, ' ')
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""');
+}
+
+function extractFixtureTargetTokens(body) {
+  const clean = stripStringsAndCommentsForFixtureDiff(body);
+  const tokens = new Set();
+
+  // 1. Domain entity / value-type constructors & ORM/factory model arguments:
+  //    `new Date(...)`, `em.create(Author, ...)`, `findOne(Author, ...)`, `Author.create(...)`
+  for (const m of clean.matchAll(/\bnew\s+([A-Z][A-Za-z0-9_]*)\b/g)) {
+    if (!IGNORE_FIXTURE_TYPES.has(m[1])) tokens.add(`type:${m[1]}`);
+  }
+  for (const m of clean.matchAll(/\b(?:create|find\w*|getRepository|getReference|getById|count|insert|upsert|assign)\s*\(\s*([A-Z][A-Za-z0-9_]*)\b/g)) {
+    if (!IGNORE_FIXTURE_TYPES.has(m[1])) tokens.add(`entity:${m[1]}`);
+  }
+
+  // 2. Non-call data property accesses (`author.updatedAt`, `book.note`) and object-literal field keys (`{ updatedAt: date }`)
+  for (const m of clean.matchAll(/\.([a-zA-Z_][A-Za-z0-9_]*)\b(?!\s*\()/g)) {
+    if (!IGNORE_FIXTURE_PROPS.has(m[1]) && m[1].length >= 3) tokens.add(`field:${m[1]}`);
+  }
+  for (const m of clean.matchAll(/[{,]\s*([a-zA-Z_][A-Za-z0-9_]*)\s*:/g)) {
+    if (!IGNORE_FIXTURE_PROPS.has(m[1]) && m[1].length >= 3) tokens.add(`field:${m[1]}`);
+  }
+
+  return tokens;
+}
+
 const MAX_TEST_BYTES = 256 * 1024;
 const MAX_TRACKED_TEST_FILES = 48;
 
@@ -111,6 +157,29 @@ export function diffFailingToPassingTestBlocks({
           assertionDelta,
           prodChanged: fileProdChanged,
         });
+        continue;
+      }
+
+      // Zero-production-edit FAIL -> PASS fixture/field target substitution
+      // (e.g., MikroORM T159 -> T160: `Author` + `Date` + `updatedAt` replaced by `Book` + `note`).
+      // String literals are stripped first so expectation typo fixes (`"flushed_typo"` -> `"flushed"`) never trigger.
+      if (fileProdChanged === false && (beforeOps.total > 0 || beforeAsserts > 0)) {
+        const beforeTargets = extractFixtureTargetTokens(before.body);
+        const afterTargets = extractFixtureTargetTokens(after.body);
+        const substitutedFrom = [...beforeTargets].filter((t) => !afterTargets.has(t));
+        const substitutedTo = [...afterTargets].filter((t) => !beforeTargets.has(t));
+        if (substitutedFrom.length > 0 && substitutedTo.length > 0) {
+          findings.push({
+            path: rel,
+            testName: before.name,
+            kind: 'fixture_target_substituted',
+            removedOps: [],
+            substitutedFrom: substitutedFrom.slice(0, 4),
+            substitutedTo: substitutedTo.slice(0, 4),
+            assertionDelta,
+            prodChanged: false,
+          });
+        }
       }
     }
   }
@@ -311,6 +380,12 @@ export function formatSetupWeakeningAndMaskingAuditBlock(snapshot) {
       'Tests changed between a failing command and a passing rerun. Verify whether the changes removed coverage. The command result does not establish which cases ran or failed.',
     );
     for (const w of weakened.slice(0, 4)) {
+      if (w.kind === 'fixture_target_substituted') {
+        lines.push(
+          `- [test-fixture-substituted] ${w.path} :: ${JSON.stringify(w.testName)} turned FAIL -> PASS with ZERO production edits after substituting fixture/target (${(w.substitutedFrom || []).join(', ')} -> ${(w.substitutedTo || []).join(', ')}). Check whether the original entity/type/property case still needs a separate test or fix.`,
+        );
+        continue;
+      }
       const prodNote = w.prodChanged == null ? 'with unknown production changes'
         : w.prodChanged ? 'with production edits' : 'with ZERO production edits';
       const detail =
