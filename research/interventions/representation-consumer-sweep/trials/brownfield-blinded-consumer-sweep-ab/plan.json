@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-consumer-sweep-ab",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 multi-entrypoint Go 1.26 and Node ESM repositories (6 unmigrated raw-representation sibling consumer tasks + 2 raw-by-spec diagnostic exception controls)",
+  "mechanism": "$0-LLM diff-derived raw-accessor migration detector + multi-edit search-cluster ranker surfacing unmigrated sibling consumers even when existing package tests pass, A/B tested as 0-hold first-green guidance (Arm A) vs 1-shot pre-review arbiter hold (Arm B).",
+  "hypothesis": "Detecting unmigrated raw-representation consumers after >=2 sibling consumers migrate to a filtered accessor catches OPA cmd/deps.go-style omissions before F0 without breaking raw-by-spec diagnostic endpoints.",
+  "trigger": "Arm A: 1-shot non-blocking tool_result note on first green `go test`/`node --test` when an unmigrated consumer lacks a shadowed-input test. Arm B: 1-shot <=2-bullet hold in agent_before_settle.",
+  "settings": "Pi in-process build session (15-turn cap, 110s timeout), Go 1.26 + Node ESM, pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 3 arms (48 episodes)",
+  "source": "Microbenchmark 002 DeepSeek OPA T73/T119 (`cmd/deps.go:145` dropped by search-ledger.mjs:195-201,228 despite 5 passing `go test ./cmd` runs)",
+  "outcome": "Independent Go/Node executable oracle verifying shadowed-layer behavior across all entrypoints plus raw-by-spec preservation, f0Pass, turns, cutoffs, and spend",
+  "decision": "Advance per model if primary contrast (stock vs 0-hold Arm A) clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.5",
+  "limits": "Single-repo Go/JS fixtures with 3 entrypoints per repo; larger monorepos may have more than 2 unmigrated consumers requiring top-K prioritization.",
+  "primary": [
+    "stock-build",
+    "arm-a-first-green-consumer-note"
+  ],
+  "arms": {
+    "stock-build": "Baseline build without representation-consumer sweep.",
+    "arm-a-first-green-consumer-note": "0-hold non-blocking 1-shot tool_result note on first green test run naming unmigrated raw-representation consumers.",
+    "arm-b-consumer-disposition-hold": "1-shot <=2-bullet pre-review arbiter hold in agent_before_settle naming unmigrated raw-representation consumers."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "rcs-01",
+    "rcs-02",
+    "rcs-03",
+    "rcs-04",
+    "rcs-05",
+    "rcs-06",
+    "rcs-07",
+    "rcs-08"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 0.9,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

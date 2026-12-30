@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-context-variation",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 brownfield repositories (6 hierarchical prefix/context/cache accumulation tasks + 2 flat utility baselines)",
+  "mechanism": "$0-LLM single-context myopia detector (reusing splitIntoTestBlocks) firing strictly on contextual/prefix/transform diffs and delivering a 1-shot non-blocking 0-hold falsification prompt on the first green test run.",
+  "hypothesis": "Prompting the builder on the first green test run to reuse the exact same leaf value under two different outer parents/prefixes on both fresh and reused instances exposes Jackson-style outer-prefix loss before F0 with zero noise on flat tasks.",
+  "trigger": "First green `node --test` tool_result when production diff touches hierarchical/prefix/context code and tests lack 2-parent leaf reuse or reused-instance coverage (0 holds).",
+  "settings": "Pi in-process build session (14-turn cap, 95s timeout), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 2 arms (32 episodes)",
+  "source": "Microbenchmark 002 DeepSeek Jackson 3->3 outer-prefix loss (`o_geo_lat -> geo_lat`, `emp_h_lat -> h_lat`, `s_from_t_tax_id -> t_tax_id`) despite passing single nested test `a_b_x_s`",
+  "outcome": "Independent executable oracle verifying 2-parent reused-leaf & reused-instance prefix chaining before F0, plus flat-baseline false-trigger rate, turns, cutoffs, and spend",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.5",
+  "limits": "Node ESM fixtures modeling Jackson-style context/cache overwrite bugs; Java Maven/Jackson replay should be verified after graduation.",
+  "primary": [
+    "stock-build",
+    "arm-a-zero-hold-context-note"
+  ],
+  "arms": {
+    "stock-build": "Baseline build without context-variation falsification guidance.",
+    "arm-a-zero-hold-context-note": "0-hold non-blocking 1-shot tool_result falsification prompt on first green test run when single-context myopia is detected."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "cvf-01",
+    "cvf-02",
+    "cvf-03",
+    "cvf-04",
+    "cvf-05",
+    "cvf-06",
+    "cvf-07",
+    "cvf-08"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 0.6,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

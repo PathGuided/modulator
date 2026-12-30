@@ -1,0 +1,62 @@
+{
+  "planHash": "202db393c2543585d1f3c8fe1981e91d4099a5a55b239eadef0ad1945fbf58e2",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "FFFFFFPP",
+      "usd": 0.016135,
+      "elapsedMs": 160553
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-a-first-green-consumer-note",
+      "marks": "FFFFFFPP",
+      "usd": 0.020138,
+      "elapsedMs": 185787
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "arm-b-consumer-disposition-hold",
+      "marks": "CCCCPCCC",
+      "usd": 0.022521,
+      "elapsedMs": 210682
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-build",
+      "marks": "FFFFFPPP",
+      "usd": 0.028837,
+      "elapsedMs": 87939
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-a-first-green-consumer-note",
+      "marks": "PPPFPPPP",
+      "usd": 0.031051,
+      "elapsedMs": 101685
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "arm-b-consumer-disposition-hold",
+      "marks": "PPPPPPPP",
+      "usd": 0.037992,
+      "elapsedMs": 119573
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=2/8 (f0=2/8, turns=81, cutoffs=0, rawCtrl=2/2, $0.01614), armA-0hold=2/8 (f0=2/8, turns=94, notes=8, cutoffs=0, rawCtrl=2/2, $0.02014), armB-hold=1/8 (f0=2/8, rescued=1, turns=127, holds=7, cutoffs=7, rawCtrl=0/2, $0.02252).",
+      "next": "Review per-consumer disposition and raw-by-spec false-alarm rates before graduating."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=3/8 (f0=3/8, turns=47, cutoffs=0, rawCtrl=2/2, $0.02884), armA-0hold=7/8 (f0=7/8, turns=47, notes=5, cutoffs=0, rawCtrl=2/2, $0.03105), armB-hold=8/8 (f0=3/8, rescued=5, turns=67, holds=7, cutoffs=0, rawCtrl=2/2, $0.03799).",
+      "next": "Graduate multi-edit search-cluster ranker + raw-vs-filtered representation consumer sweep via 0-hold first-green guidance into src/adapters/pi/search-ledger.mjs."
+    }
+  },
+  "finding": "Blinded 3-Arm Representation-Consumer Sweep A/B (48 episodes, Go+JS, $0.15667): stock=5/16, armA-0hold=9/16, armB-hold=9/16.",
+  "next": "Promote multi-edit cluster ranking + diff-derived raw-accessor consumer sweep into src/adapters/pi/search-ledger.mjs."
+}
