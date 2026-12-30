@@ -3,6 +3,8 @@
 // modulator intervention vs artifact counts, injected byte breakdowns, and
 // build/review task-contract completion status.
 
+import { isGuardId } from './config/builtin-guards.mjs';
+
 export const INJECTED_BYTES_DEFINITION = Object.freeze({
   summary:
     'UTF-8 byte length of modulator guidance text captured in Pi JSONL events (and/or v2 InterventionRecord streams), split into startInjectedBytes and midSessionInjectedBytes.',
@@ -226,6 +228,9 @@ export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
     const phase = shadow ? 'shadow' : isArtifact ? 'artifact' : start ? 'start' : 'mid_session';
     add(shadow ? m.wouldHaveFired : isArtifact ? m.artifactRecords : m.acted, ruleId);
     const bytes = Buffer.byteLength(text, 'utf8');
+    if (action === 'refuse_completion' && isGuardId(ruleId)) {
+      (m.guardRefusals ??= []).push({ ruleId, bytes });
+    }
     m.injectedBytes += bytes;
     if (bytes) {
       m.injectedMessages += 1;
@@ -259,6 +264,18 @@ export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
       if (!seenSettleTextsInTurn.has(text)) {
         seenSettleTextsInTurn.add(text);
         record({ ruleId: 'before_settle_contract', action: 'settle_nudge', text });
+      }
+    }
+    if (custom?.customType === 'modulator-finish-refusal' && Array.isArray(custom.details?.ruleIds)) {
+      // Engine refusals have their own records. A built-in guard can also hold a plain stop.
+      const guards = custom.details.ruleIds.filter(isGuardId);
+      const text = textBlocks(custom.content).join('\n\n');
+      const key = JSON.stringify(['finish-refusal', guards, text]);
+      if (guards.length && !seenSettleTextsInTurn.has(key)) {
+        seenSettleTextsInTurn.add(key);
+        for (const [index, ruleId] of guards.entries()) {
+          record({ ruleId, action: 'refuse_completion', text: index === 0 ? text : '' });
+        }
       }
     }
     if (custom?.customType === 'modulator-reminder') {
@@ -523,7 +540,8 @@ export function normalizeContaminationAudit(audit) {
 export function reconcileRunMetrics(result, events, v2Records = null) {
   const v2 = Array.isArray(v2Records) && v2Records.length > 0 ? summarizeV2Records(v2Records) : null;
   const legacy = splitActedAndArtifacts(result.acted, result.artifactRecords);
-  const rawActedSource = v2 && sumCounterMap(v2.acted) > 0
+  const useRecordedActions = v2 && sumCounterMap(v2.acted) > 0;
+  const rawActedSource = useRecordedActions
     ? v2.acted
     : (events?.acted ?? legacy.acted);
   const split = splitActedAndArtifacts(
@@ -532,7 +550,7 @@ export function reconcileRunMetrics(result, events, v2Records = null) {
   );
   const normalized = { ...result, ...split };
   // Pi can emit only a subset of the actions (e.g. a completion refusal).
-  // The record stream covers the entire activation, including prefix delivery.
+  // Records include prefix delivery, but guards can refuse completion outside the engine.
   const source = v2 ?? events;
   const upfront = Number(result.upfrontGuidanceBytes ?? 0);
   for (const field of [
@@ -550,6 +568,22 @@ export function reconcileRunMetrics(result, events, v2Records = null) {
     ? v2.wouldHaveFired
     : (events?.wouldHaveFired ?? result.wouldHaveFired ?? {});
   if (v2) {
+    // The initial summary has merged phase metrics. Reloads can read the events directly.
+    const refusals = (events ?? result).guardRefusals;
+    for (const refusal of Array.isArray(refusals) ? refusals : []) {
+      const { ruleId, bytes } = refusal ?? {};
+      if (!isGuardId(ruleId) || v2.acted[ruleId]) continue;
+      if (useRecordedActions) {
+        normalized.acted[ruleId] = (normalized.acted[ruleId] ?? 0) + 1;
+        normalized.interventionCount++;
+      }
+      if (Number.isSafeInteger(bytes) && bytes > 0) {
+        normalized.injectedBytes += bytes;
+        normalized.midSessionInjectedBytes += bytes;
+        normalized.injectedMessages++;
+        normalized.midSessionMessages++;
+      }
+    }
     normalized.v2Summary = {
       recordCount: v2.recordCount,
       opportunities: v2.opportunities,

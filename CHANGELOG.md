@@ -118,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Pi follows imports through JavaScript and TypeScript fixtures to find affected tests without asking you to run the fixture helpers themselves.
+- Pi summaries now count post-edit verification refusals and their guidance bytes even when other rules also intervene.
 - Certification now counts existing Go tests run by a passing command such as `go vet ./... && go test ./...`.
 - Pi event summaries now count the intervention and guidance bytes when build completion pauses for a specification reread.
 - Pi event metrics now count each delivered reminder once, including its UTF-8 bytes, even when it covers several tool calls.

@@ -818,6 +818,7 @@ export function mergePhaseMetrics(phases) {
     artifactRecords: split.artifactRecords,
     artifactRecordCount: split.artifactRecordCount,
     wouldHaveFired: mergeCounterMaps(valid.map(p => p.wouldHaveFired)),
+    guardRefusals: valid.flatMap(p => p.guardRefusals ?? []),
     injectedBytes,
     startInjectedBytes,
     midSessionInjectedBytes,
