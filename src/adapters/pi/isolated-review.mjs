@@ -396,7 +396,8 @@ function quoteLines(text) {
 
 function findingHeading(f, number) {
   const loc = f.path ? ` (${clipText(oneLine(f.path), MAX_LOCATION_CHARS)}${f.line ? `:${f.line}` : ''})` : '';
-  return `${number}. [${f.severity}]${f.id ? ` ${oneLine(f.id)}` : ''}${loc}: `;
+  // Repairs and rejections use list positions. Reviewer IDs can point to different numbers after triage.
+  return `${number}. [${f.severity}]${loc}: `;
 }
 
 export function describeFinding(reviewResult, number) {

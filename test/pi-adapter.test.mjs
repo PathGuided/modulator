@@ -3069,8 +3069,8 @@ async function buildWithOpenFindings(t, { requirements = REVIEW_REQUEST, reviewL
       if (reviews > 1) return { verdict: 'pass', findings: [] };
       return { verdict: 'needs-fix', findings: [
         { severity: 'blocking', summary: 'Say hello' },
-        { severity: 'advisory', summary: 'Add a comment' },
-        { severity: 'blocking', summary: 'Handle null' },
+        { id: 'F3', severity: 'advisory', summary: 'Add a comment' },
+        { id: 'F2', severity: 'blocking', summary: 'Handle null' },
       ] };
     },
   });
@@ -3087,8 +3087,25 @@ async function buildWithOpenFindings(t, { requirements = REVIEW_REQUEST, reviewL
   const finish = (...rejected) => answer([], ...rejected);
   const review = await finish();
   assert.match(review.reason, /check each finding against the spec/);
-  return { cwd, controller, ctx, uiNotices, edit, answer, finish, reviewCount: () => reviews };
+  return { cwd, controller, ctx, uiNotices, edit, answer, finish, review, reviewCount: () => reviews };
 }
+
+// node --test --test-name-pattern='repair numbers' test/pi-adapter.test.mjs
+test('repair numbers stay stable when reviewer IDs are out of order', async t => {
+  const { review, edit, answer } = await buildWithOpenFindings(t);
+  assert.equal(review.reviewResult.findings[2].id, 'F2');
+  assert.match(review.reason, /^3\. .*Handle null/m);
+  assert.doesNotMatch(review.reason, /\bF[23]\b/);
+
+  edit('export const greet = () => "hello";\n');
+  const remaining = await answer([1]);
+  assert.match(remaining.reason, /^3\. .*Handle null/m);
+  assert.doesNotMatch(remaining.reason, /\bF2\b/);
+  edit('export const greet = name => name && "hello";\n');
+  const completed = await answer([3]);
+  assert.equal(completed.accepted, true);
+  assert.deepEqual(completed.reportedFixes, [1, 3]);
+});
 
 // node --test --test-name-pattern='instruction to sort findings' test/pi-adapter.test.mjs
 test('the builder does not get the reviewer instruction to sort findings', async t => {
