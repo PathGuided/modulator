@@ -112,6 +112,22 @@ test('independent harness follow-up receives the task without prior findings or 
   assert.doesNotMatch(secondReviewTask, /\[add\.mjs:1\] multiplies/, 'fresh follow-up audit must withhold earlier review conclusions');
 });
 
+// node --test --test-name-pattern='oversized repair checklist' test/harness-second-look.test.mjs
+test('an oversized repair checklist still withholds the report during an independent full audit', async t => {
+  const findings = Array.from({ length: 21 }, (_, i) => ({ severity: 'blocking', summary: `Prior defect ${i + 1}` }));
+  const script = scripted([
+    fix('*'), text('Initial implementation.'), text({ ...REJECT, findings }),
+    fix('+'), text('Fixed multiplication per review.'), text(PASS),
+  ]);
+  const result = await build(setup(t), script.complete, { disabledRules: ['triage-findings'] });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.report, 'Fixed multiplication per review.');
+  const audit = script.contexts.at(-1);
+  assert.ok(audit.systemPrompt.includes(REVIEW_AUDIT_GUIDE));
+  assert.match(userTexts(audit)[0], /Make add\(\) add\./);
+  assert.doesNotMatch(userTexts(audit)[0], /Prior defect|Fixed multiplication per review/);
+});
+
 test('a spec-free second look runs once after the review passes and reaches the builder as a check', async t => {
   const repo = setup(t);
   const look = scripted([text(REQUIREMENTS)], 0.015);

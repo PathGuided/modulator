@@ -498,7 +498,7 @@ async function reviewOnce(params) {
       : '';
     // A repair report can repeat earlier conclusions even when the findings are hidden.
     // Custom review rules can also embed a bounded copy of {review_brief} in their prompt.
-    const hideReport = hasPriorFindings && independentFollowUp;
+    const hideReport = independentFollowUp && (params.hasRepairs || hasPriorFindings);
     const renderedBrief = hideReport && reviewBrief && request &&
       interpolateFacts('{review_brief}', { review_brief: reviewBrief }).text;
     return [

@@ -1067,6 +1067,7 @@ export function createPiAdapter(options = {}) {
             allowReviewCalls,
             prompt,
             reviewBrief,
+            hasRepairs: ctx.hasRepairs,
             priorFindings: ctx.priorReviewFindings ?? [],
             remainingGaps: Array.isArray(decision?.remaining_gaps) ? decision.remaining_gaps : [],
             baseSha: event.observations?.git?.review_base_sha ?? null,

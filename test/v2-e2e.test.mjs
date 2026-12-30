@@ -2246,22 +2246,27 @@ test('an isolated reviewer reads its settings and Git state apart from the build
 });
 
 // node --test --test-name-pattern='custom review instructions' test/v2-e2e.test.mjs
-test('an independent repair audit keeps custom review instructions without the embedded report', async t => {
-  const ws = makeTempGitRepo();
-  t.after(ws.cleanup);
-  const reviewers = scriptReviewers({ reviews: [{ verdict: 'pass', findings: [] }] });
-  const reviewBrief = 'I applied the previous recommendation. '.repeat(200);
-  const { interpolateFacts } = await import('../src/contracts/patterns.mjs');
-  const prompt = interpolateFacts('Inspect the public API. {review_brief}', { review_brief: reviewBrief }).text;
-  const result = await runPiSubsessionReview({
-    ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
-    reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
-    piAi, prompt, reviewBrief, priorFindings: [{ number: 1, summary: 'Change the return value.' }],
+for (const [scope, repair] of [
+  ['numbered findings', { priorFindings: [{ number: 1, summary: 'Change the return value.' }] }],
+  ['oversized checklist', { hasRepairs: true, priorFindings: [] }],
+]) {
+  test(`an independent repair audit keeps custom review instructions without the embedded report (${scope})`, async t => {
+    const ws = makeTempGitRepo();
+    t.after(ws.cleanup);
+    const reviewers = scriptReviewers({ reviews: [{ verdict: 'pass', findings: [] }] });
+    const reviewBrief = 'I applied the previous recommendation. '.repeat(200);
+    const { interpolateFacts } = await import('../src/contracts/patterns.mjs');
+    const prompt = interpolateFacts('Inspect the public API. {review_brief}', { review_brief: reviewBrief }).text;
+    const result = await runPiSubsessionReview({
+      ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
+      reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
+      piAi, prompt, reviewBrief, ...repair,
+    });
+    assert.equal(result.verdict, 'pass', result.error);
+    assert.match(reviewers.requests[0].prompt, /Inspect the public API/);
+    assert.doesNotMatch(reviewers.requests[0].prompt, /previous recommendation|Change the return value/);
   });
-  assert.equal(result.verdict, 'pass', result.error);
-  assert.match(reviewers.requests[0].prompt, /Inspect the public API/);
-  assert.doesNotMatch(reviewers.requests[0].prompt, /previous recommendation|Change the return value/);
-});
+}
 
 // node --test --test-name-pattern='review retry' test/v2-e2e.test.mjs
 test('a review retry stops at the remaining spend limit and excludes context overflow', async t => {

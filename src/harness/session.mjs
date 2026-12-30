@@ -125,7 +125,7 @@ export async function runSession({
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
-  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, priorFindings, isFinalReviewPass, remainingGaps }) {
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, maxElapsedMs, hasRepairs, priorFindings, isFinalReviewPass, remainingGaps }) {
     const independentFollowUp = isGuardEnabled('independent-followup-review', {
       model: reviewer.model,
       disabledRules: activeDisabledRules,
@@ -144,7 +144,7 @@ export async function runSession({
       startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
       task: (independentFollowUp
-        ? [task, audit, !guidance && unverifiedBrief, guidance]
+        ? [task, audit, !hasRepairs && unverifiedBrief, guidance]
         : [guidance, task, audit, unverifiedBrief]
       ).filter(Boolean).join('\n\n'),
     });
