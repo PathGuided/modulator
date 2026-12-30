@@ -128,14 +128,15 @@ export function detectCallerFrameMutationHazards(filePath, content) {
   const lines = raw.split(/\r?\n/);
   const cleanLines = lines.map(stripLineComment);
 
-  const paramNames = new Set();
+  const fnScopes = [];
   const fnHeaderRe =
-    /(?:^\s*(?:export\s+)?(?:async\s+)?function\s+[A-Za-z_$][\w$]*|^\s*(?:async\s+)?([A-Za-z_$][\w$]*))\s*(?:<[^>{]*>)?\s*\(([^)]*)\)\s*(?::\s*[^{]+)?\{|(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?\(([^)]*)\)\s*=>/gm;
+    /(?:^\s*(?:export\s+)?(?:async\s+)?function\s+[A-Za-z_$][\w$]*|^\s*(?:async\s+)?([A-Za-z_$][\w$]*))\s*(?:<[^>{]*>)?\s*\(([^)]*)\)\s*(?::\s*[^{]+)?\{|(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?\(([^)]*)\)\s*(?::\s*[^=;{}]+)?=>/gm;
   let fm;
   while ((fm = fnHeaderRe.exec(raw)) !== null) {
     const methodName = fm[1];
     if (methodName && CONTROL_KEYWORDS.has(methodName)) continue;
     const rawParams = fm[2] ?? fm[3] ?? '';
+    const scopeParams = new Set();
     for (const part of rawParams.split(',')) {
       const cleaned = part.trim().replace(/^\.\.\./, '').split('=')[0].split(':')[0].trim();
       if (!cleaned) continue;
@@ -145,18 +146,72 @@ export function detectCallerFrameMutationHazards(filePath, content) {
           const kv = field.trim().split(':');
           const local = (kv[1] ?? kv[0]).trim().split('=')[0].trim();
           if (/^[A-Za-z_$][\w$]*$/.test(local) && !OUT_PARAM_NAME_RE.test(local)) {
-            paramNames.add(local);
+            scopeParams.add(local);
           }
         }
       } else if (/^[A-Za-z_$][\w$]*$/.test(cleaned) && !OUT_PARAM_NAME_RE.test(cleaned)) {
-        paramNames.add(cleaned);
+        scopeParams.add(cleaned);
       }
     }
+    if (scopeParams.size === 0) continue;
+
+    const startLine = raw.slice(0, fm.index).split(/\r?\n/).length - 1;
+    const headerEnd = fm.index + fm[0].length;
+    let endLine = lines.length - 1;
+    // Block arrows and ordinary functions share the same comment-aware brace scan.
+    let bodyStart = headerEnd - 1;
+    if (fm[0].endsWith('=>')) {
+      bodyStart = headerEnd;
+      while (bodyStart < raw.length && /\s/.test(raw[bodyStart])) bodyStart += 1;
+    }
+    if (raw[bodyStart] === '{') {
+      let depth = 1;
+      let quote = null;
+      let pos = bodyStart + 1;
+      while (pos < raw.length && depth > 0) {
+        const ch = raw[pos];
+        if (quote) {
+          if (ch === '\\') pos += 1;
+          else if (ch === quote) quote = null;
+        } else if (ch === '/' && raw[pos + 1] === '/') {
+          const nl = raw.indexOf('\n', pos + 2);
+          pos = nl === -1 ? raw.length : nl;
+          continue;
+        } else if (ch === '/' && raw[pos + 1] === '*') {
+          const close = raw.indexOf('*/', pos + 2);
+          pos = close === -1 ? raw.length : close + 1;
+        } else if (ch === '"' || ch === "'" || ch === '`') {
+          quote = ch;
+        } else if (ch === '{') {
+          depth += 1;
+        } else if (ch === '}') {
+          depth -= 1;
+        }
+        pos += 1;
+      }
+      endLine = raw.slice(0, pos).split(/\r?\n/).length - 1;
+    } else {
+      const nl = raw.indexOf('\n', bodyStart);
+      if (nl !== -1) endLine = raw.slice(0, nl).split(/\r?\n/).length - 1;
+    }
+    fnScopes.push({ startLine, endLine, paramNames: scopeParams });
   }
-  if (paramNames.size === 0) return [];
+  if (fnScopes.length === 0) return [];
+
+  const paramsInScopeAt = (lineIdx) => {
+    const active = new Set();
+    for (const sc of fnScopes) {
+      if (lineIdx >= sc.startLine && lineIdx <= sc.endLine) {
+        for (const p of sc.paramNames) active.add(p);
+      }
+    }
+    return active;
+  };
 
   const ingressBindings = [];
   for (let idx = 0; idx < cleanLines.length; idx += 1) {
+    const scopedParams = paramsInScopeAt(idx);
+    if (scopedParams.size === 0) continue;
     let stmt = cleanLines[idx].trim();
     if (!stmt) continue;
 
@@ -182,7 +237,7 @@ export function detectCallerFrameMutationHazards(filePath, content) {
     const rhs = assignM[3];
 
     const branches = splitTopLevelValueBranches(rhs);
-    for (const p of paramNames) {
+    for (const p of scopedParams) {
       const pEsc = escapeRe(p);
       const rawBranchRe = new RegExp(`^(${pEsc}(?:(?:\\?\\.|\\.)[A-Za-z_$][\\w$]*)?)$`);
       const leakedBranch = branches.find((br) => rawBranchRe.test(br.trim()));
@@ -196,10 +251,21 @@ export function detectCallerFrameMutationHazards(filePath, content) {
         continue;
       }
 
+      let enclosingScope = null;
+      for (const sc of fnScopes) {
+        if (idx >= sc.startLine && idx <= sc.endLine && sc.paramNames.has(p)) {
+          if (!enclosingScope || sc.endLine - sc.startLine < enclosingScope.endLine - enclosingScope.startLine) {
+            enclosingScope = sc;
+          }
+        }
+      }
+
       ingressBindings.push({
         target,
         extExpr,
         ingressLine: idx + 1,
+        scopeStart: enclosingScope ? enclosingScope.startLine : 0,
+        scopeEnd: enclosingScope ? enclosingScope.endLine : cleanLines.length - 1,
       });
       break;
     }
@@ -209,11 +275,14 @@ export function detectCallerFrameMutationHazards(filePath, content) {
   const recordedKeys = new Set();
 
   for (const bind of ingressBindings) {
+    const isPropertyTarget = bind.target.includes('.');
+    const scanStart = isPropertyTarget ? 0 : bind.scopeStart;
+    const scanEnd = isPropertyTarget ? cleanLines.length - 1 : bind.scopeEnd;
     const targets = new Set([bind.target]);
     const tEsc = escapeRe(bind.target);
     const aliasRe = new RegExp(`\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${tEsc}(?=\\s*(?:[;,}]|$))`);
-    for (const ln of cleanLines) {
-      const am = aliasRe.exec(ln);
+    for (let idx = scanStart; idx <= scanEnd && idx < cleanLines.length; idx += 1) {
+      const am = aliasRe.exec(cleanLines[idx]);
       if (am) targets.add(am[1]);
     }
 
@@ -221,7 +290,7 @@ export function detectCallerFrameMutationHazards(filePath, content) {
     let mutationOp = null;
     let rebindLine = null;
 
-    for (let idx = 0; idx < cleanLines.length; idx += 1) {
+    for (let idx = scanStart; idx <= scanEnd && idx < cleanLines.length; idx += 1) {
       if (idx + 1 === bind.ingressLine) continue;
       const ln = cleanLines[idx];
       for (const t of targets) {
@@ -239,7 +308,7 @@ export function detectCallerFrameMutationHazards(filePath, content) {
       }
       if (
         !rebindLine &&
-        bind.target.includes('.') &&
+        isPropertyTarget &&
         idx + 1 > bind.ingressLine &&
         new RegExp(`^\\s*${tEsc}\\s*=\\s*[^=]`).test(ln)
       ) {
@@ -248,7 +317,7 @@ export function detectCallerFrameMutationHazards(filePath, content) {
     }
 
     if (mutationLine !== null) {
-      const key = `${bind.target}:${bind.extExpr}`;
+      const key = `${bind.target}:${bind.extExpr}:${bind.scopeStart}`;
       if (!recordedKeys.has(key)) {
         recordedKeys.add(key);
         hazards.push({
@@ -270,10 +339,12 @@ export function detectCallerFrameMutationHazards(filePath, content) {
     'g',
   );
   for (const [idx, ln] of cleanLines.entries()) {
+    const scopedParams = paramsInScopeAt(idx);
+    if (scopedParams.size === 0) continue;
     for (const [, root, field, method] of ln.matchAll(directMutation)) {
-      if (!paramNames.has(root) || root === 'this' || root === 'state' || root === 'self') continue;
+      if (!scopedParams.has(root) || root === 'this' || root === 'state' || root === 'self') continue;
       const extExpr = root + (field ?? '');
-      const key = `${extExpr}:${extExpr}`;
+      const key = `${extExpr}:${extExpr}:${idx}`;
       if (recordedKeys.has(key)) continue;
       recordedKeys.add(key);
       hazards.push({

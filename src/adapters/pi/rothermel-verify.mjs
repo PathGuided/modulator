@@ -41,9 +41,12 @@ function readBounded(cwd, relPath) {
 
 function isRunnableJsTestFile(rel) {
   if (!isTestFilePath(rel)) return false;
-  // A fixture doesn't inherit test status from its parent suite. Keep explicit
+  // A fixture doesn't inherit test status from its parent suite (including suffixed
+  // fixture/helper directories like `tests/fixtures-extensions/pm.js`). Keep explicit
   // test filenames and test directories within the fixture.
-  const localPath = rel.split(/(?:^|\/)(?:fixtures?|__fixtures__)\//i).at(-1);
+  const localPath = rel
+    .split(/(?:^|\/)(?:__(?:fixtures?|mocks?|stubs?)__|(?:fixtures?|mocks?|stubs?|testdata)(?:[-_][^/]*)?)\//i)
+    .at(-1);
   return localPath === rel || isTestFilePath(localPath);
 }
 
