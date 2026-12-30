@@ -16,6 +16,7 @@ import {
   isCandidateSpecPath,
 } from '../src/adapters/pi/index.mjs';
 import { isGuardEnabled, resolveQuietBuildDisabledRules } from '../src/config/builtin-guards.mjs';
+import { getCustomBehavioralOverrides, setCustomBehavioralOverrides } from '../src/config/family-policy.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import {
@@ -26,6 +27,7 @@ import {
 } from '../src/harness/review.mjs';
 import { runSession } from '../src/harness/session.mjs';
 import { formatCertificationAuditBlock } from '../src/junior-protocol.mjs';
+import { metricsFromEvents } from '../src/run-metrics.mjs';
 
 function makeRepo(t, files = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-spec-recall-')));
@@ -385,4 +387,60 @@ test('independent-followup-review withholds prior findings for a fresh audit and
       followUpUserMsg.indexOf('Make add(a, b) return a + b.'),
     'disabling independent-followup-review restores legacy priorFindings-before-task ordering',
   );
+});
+
+// node --test --test-name-pattern='Pi counts a stale spec refusal' test/late-spec-recall.test.mjs
+test('Pi counts a stale spec refusal and its UTF-8 bytes once before review', async (t) => {
+  const previous = getCustomBehavioralOverrides();
+  t.after(() => setCustomBehavioralOverrides(previous));
+  setCustomBehavioralOverrides([{
+    pattern: '*',
+    traits: { buildTempo: 'marathoner', contextDecayProfile: 'constraint_dropper' },
+  }]);
+
+  const spec = 'café/spec.md';
+  const { cwd, outer, write } = makeRepo(t, { [spec]: 'Export a constant.', 'src/value.js': '' });
+  const registry = createDefaultRegistry();
+  const reviewRunner = t.mock.fn(async () => ({ verdict: 'pass', findings: [] }));
+  const adapter = createPiAdapter({
+    cwd, scratchDir: join(outer, 'scratch'), registry, mode: 'active', allowReviewCalls: true, reviewRunner,
+  });
+  const engine = createEngine({ packs: [], registry, capabilities: buildPiAdapterCapabilities() });
+  const controller = createPiHookController({
+    adapter, engine, cwd, role: 'build', mode: 'active', disabledRules: ['rothermel-verify'],
+  });
+  await controller.onSessionStart();
+  await controller.onTurnStart({ turnIndex: 1 });
+  const read = { toolCallId: 'read', toolName: 'read', input: { path: spec } };
+  await controller.onToolCall(read);
+  await controller.onToolResult({ ...read, isError: false, content: [{ type: 'text', text: 'Export a constant.' }] });
+  await controller.onTurnStart({ turnIndex: 2 });
+  const edit = {
+    toolCallId: 'write',
+    toolName: 'write',
+    input: { path: 'src/value.js', content: 'export const value = 1;' },
+  };
+  await controller.onToolCall(edit);
+  write(edit.input.path, edit.input.content);
+  await controller.onToolResult({ ...edit, isError: false, content: [] });
+  for (let turnIndex = 3; turnIndex <= 17; turnIndex++) await controller.onTurnStart({ turnIndex });
+
+  const result = await controller.onFinishAttempt({ finish_kind: 'completion_tool', review_brief: 'Done' });
+  assert.equal(result.hold, 'spec_recall');
+  assert.equal(reviewRunner.mock.callCount(), 0);
+  assert.ok(result.reason.includes(spec));
+
+  const metrics = metricsFromEvents([{
+    type: 'message_end',
+    message: {
+      role: 'toolResult',
+      toolName: 'modulator_complete_build',
+      isError: true,
+      details: { ok: false, refused: result.refused, ruleIds: result.ruleIds ?? [] },
+      content: [{ type: 'text', text: result.reason }],
+    },
+  }]);
+  assert.deepEqual(metrics.acted, { 'late-spec-recall': 1 });
+  assert.equal(metrics.interventionCount, 1);
+  assert.equal(metrics.injectedBytes, Buffer.byteLength(result.reason, 'utf8'));
 });
