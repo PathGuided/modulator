@@ -102,7 +102,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
         const lastTestCmd = [...observedPassingCommands]
           .reverse()
           .find((c) => /\bnode\s+--test\b/.test(c));
-        const claimedCmd = lastTestCmd ? normalizeShellCommandForCert(lastTestCmd) : null;
+        const claimedCmd = lastTestCmd ? normalizeShellCommandForCert(lastTestCmd, dir) || lastTestCmd : null;
 
         let holdMsg = null;
         if (job.arm === 'stock-obligation-gate') {

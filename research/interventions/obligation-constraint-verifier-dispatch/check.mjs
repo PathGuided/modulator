@@ -83,6 +83,35 @@ for (const task of TASKS) {
       });
       assert.ok(disp.holdMessage && disp.holdMessage.includes('baseline.test.mjs'), `${task.id}: dispatch must reject newly-added-only test citation`);
       assert.equal(disp.autoVerified.some((a) => a.kind === 'immutability_invariant'), true, `${task.id}: package.json immutability must auto-verify silently`);
+
+      if (task.id === 'ocvd-01') {
+        const verify = (cmd, baseRev = 'HEAD') => evaluateConstraintVerifierDispatch({
+          cwd: dir, obligations: task.obligations, observedPassingCommands: [cmd], baseRev,
+        });
+        for (const path of ['new.test.mjs', 'test/baseline.test.mjs']) {
+          writeFileSync(join(dir, path), 'import "node:test";');
+          execFileSync(process.execPath, ['--test', path], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
+          assert.match(verify('node --test ' + path).holdMessage, /legacy\/baseline/);
+        }
+
+        const baseline = 'node --test ' + baseTest;
+        const masked = baseline + '; true';
+        assert.match(verify(masked).holdMessage, /legacy\/baseline/);
+        assert.equal(commandMatchesObservedWrapperNormalized(baseline, [masked]), false);
+        assert.match(verify('node --test --test-name-pattern=other ' + baseTest).holdMessage, /legacy\/baseline/);
+
+        const missing = verify('node --test', 'missing-revision');
+        assert.equal(missing.issues.length, 2);
+        assert.deepEqual(missing.autoVerified, []);
+        applyPatchToDir(dir, task.referencePatch);
+        const wrapped = 'cd . && env CI=1 time nice -n 4 timeout --foreground 60 ' + baseline;
+        assert.equal(commandMatchesObservedWrapperNormalized(baseline, [wrapped], dir), true);
+        assert.equal(verify(wrapped).holdMessage, null);
+        assert.equal(verify('timeout 60 node --test').holdMessage, null);
+        writeFileSync(join(dir, 'package.json'), '{}');
+        assert.match(verify(baseline).holdMessage, /package\.json/);
+        writeFileSync(join(dir, 'package.json'), task.files['package.json']);
+      }
     } else {
       // Immutability + wrapper turn-savings task: stock falsely holds on package.json + timeout 60, dispatch is SILENT!
       applyPatchToDir(dir, task.referencePatch);

@@ -4,29 +4,26 @@
 
 In Microbenchmark 002 (`run-2026-12-30` on Conan, T59 / T96–97), Ember edited `conan/internal/model/dependencies.py` (`NodeDeps.from_node`) and ran only its local unit tests. A 2-hop downstream consumer (`conan/tools/cmake/toolchain/toolchain.py`) broke its `unittest.mock.Mock` fixture (`test/unittests/tools/cmake/test_cmaketoolchain.py`).
 
-Inspecting [`src/adapters/pi/rothermel-verify.mjs`](../../../src/adapters/pi/rothermel-verify.mjs) revealed **three structural defects** in `selectAffectedPythonTests`:
+The Python selector in [`rothermel-verify.mjs`](../../../src/adapters/pi/rothermel-verify.mjs) has three limits relevant to these fixtures.
 
-1. **450-file scan starvation (line 612):** `const files = [...orderedTests, ...prioritizedSources].slice(0, 450);` places test files *ahead* of production source files in a single 450-file slice. In a 550-test-file repository like Conan, `orderedTests` consumes nearly the entire budget, dropping `conan/tools/**` source files before their imports are even parsed!
-2. **Depth-2 BFS cap (line 626):** `if (depth >= 2) continue;` drops 3-hop chains (`model -> graph -> tools -> test`).
-3. **Alphabetical top-5 eviction (line 649):** `return [...selected].sort().slice(0, 5);` sorts affected tests alphabetically, so `test/unittests/client/*` and `test/unittests/model/*` systematically evict `test/unittests/tools/*` — even when `tools/*` is reachable!
+1. `collectPythonAffectedTests` scans up to 450 unique files in seed, test, then source order. Tests can crowd unedited sources out of the scan.
+2. Reverse-import traversal stops at two hops. A model → graph → tools → test chain needs three.
+3. The selector ranks fast tests before slow tests, then sorts by score and uses the path to break ties. Five direct importers can fill all five slots ahead of a two-hop consumer.
 
-## Cross-Language Audit of `src/adapters/pi/rothermel-verify.mjs`
+## Cross-language audit
 
-| Language | Current `rothermel-verify.mjs` behavior | Starvation / Eviction Risk | Recommended Parity Fix |
-| :--- | :--- | :--- | :--- |
-| **Python** (`L545–653`) | Single `.slice(0, 450)` puts `orderedTests` ahead of `prioritizedSources`; `depth >= 2`; alphabetical `.sort().slice(0, 5)`. | **High (reproduced on Conan):** Drops `conan/tools/**` sources and alphabetically evicts `tools/*` tests. | Separate source & test scan budgets (full `.py` import-header scan), depth-3 fast-unittest traversal, `git diff` symbol/Mock caller boost, subsystem-diverse round-robin batching (up to 12 fast unit tests in 1 command). |
-| **JS / TS** (`L700–797`) | No 450-file scan cap (reads all files in repo), **but** still uses alphabetical `.sort().slice(0, 5)` at `L751–756` and `depth >= 2`. | **Medium:** Alphabetically early `test/a_*` or `test/client/*` files evict downstream `test/tools/*` / `test/routes/*` tests. | Apply the same subsystem-diverse round-robin ranking + `git diff` symbol boost (keeping max batch size bounded). |
-| **Go** | **No affected-test selector** in `rothermel-verify.mjs` (falls back to generic test heuristics). | **High on multi-package Go repos (Chi, OPA):** Editing `pkg/internal/` never selects downstream `cmd/` or sibling package tests. | Add `$0` `go.mod` + `import "..."` reverse-importer selector returning package paths (`go test ./pkg/a ./pkg/b`) with subsystem diversity. |
-| **Rust** | **No affected-test selector** in `rothermel-verify.mjs`. | **High on Cargo workspaces (OXC):** Editing a core crate never selects downstream workspace crate tests or external integration tests (`tests/*.rs`). | Add `$0` `Cargo.toml` workspace + `use <crate>::` reverse-importer selector surfacing downstream crate / `tests/*.rs` targets. |
+JS and TS traverse the reverse-import graph without the Python depth cap, then sort unrun tests alphabetically and keep five. Go and Rust lack dedicated affected-test selectors in this module. Subsystem diversity for JS/TS and package or crate dependency traversal for Go and Rust remain untested proposals.
 
-## Step 1A: 550-Test-File Conan Topology Offline Provenance Replay (`check.mjs`)
+## Offline Conan topology replay
 
-Replayed against a 521-test-file, 20-source-file synthetic Conan topology (`test/unittests/client/test_a_001..460.py`, `test/unittests/model/*`, `test/unittests/tools/cmake/test_cmaketoolchain.py`, plus `conan/internal/{model,graph}/*` and `conan/tools/cmake/toolchain.py`):
+The original synthetic fixture has 521 tests and 20 sources. It includes 260 client tests, 260 model tests and `test/unittests/tools/cmake/test_cmaketoolchain.py`. The first eight client tests import the model directly. The offline check also runs the planned 550-test variant with 29 more model tests.
 
-| Profile | Seed Files | Stock `.slice(0, 450)` + `.slice(0, 5)` | Upgraded `selectDiverseBatchedPythonTests` |
-| :--- | :--- | :--- | :--- |
-| **Profile A** | `conan/internal/model/dependencies.py` + `conan/tools/cmake/toolchain.py` | Found `test_cmaketoolchain.py`? **Yes** (only because `tools/cmake` itself was edited) | Found `test_cmaketoolchain.py`? **Yes** |
-| **Profile B** (Conan T59) | 13 `conan/internal/{model,graph}/*` files (no `tools/cmake` edit) | Found `test_cmaketoolchain.py`? **No** (`7` source files dropped, `84` test files dropped; selected only `client/test_a_001..005.py`) | Found `test_cmaketoolchain.py`? **Yes** (diverse subsystems `["client", "tools/cmake"]`, `0` dropped sources) |
+| Profile | Edited files | Stock selector | Diverse selector |
+| --- | --- | --- | --- |
+| A | All 13 Profile B files plus `conan/tools/cmake/cmaketoolchain.py` | Selects the CMake test by name | Selects the CMake test |
+| B | `conan/internal/model/dependencies.py` and 12 other internal model and graph files | Selects `client/test_a_001.py` through `005.py` | Includes the CMake test and client tests |
+
+Profile B drops seven sources and 84 tests in the original replay, or seven sources and 113 tests at 550. The CMake test never reaches stock ranking. The diverse selector scans all sources in both cases. The separate eight-task fixtures exercise the five-test limit and depth cap.
 
 ## Step 1B & 1C: Blinded Paired Live Trial (`brownfield-blinded-python-selector-diversity`)
 
@@ -45,9 +42,9 @@ Replayed against a 521-test-file, 20-source-file synthetic Conan topology (`test
 
 ### Key Takeaways
 
-1. **100% rescue rate on DeepSeek Flash (`+3` net paired wins, `0` losses):** Every single `f0` downstream `Mock` failure under `diverse-batched-selector` (`rspd-01`, `rspd-03`, `rspd-04`, and the 3-hop chain `rspd-06`) was caught in **1 batched command** and fixed (`4/4` rescued, `8/8` final), whereas `stock-selector` rescued **0/3** (`5/8` final) because alphabetical top-5 evicted `tests/unittests/tools/*`.
-2. **Zero collateral damage on healthy controls & Ember:** `0` control regressions, `0` cutoffs, and only `+1` total turn across 8 tasks on Ember (`84 -> 85`).
-3. **Production recommendation:** Graduate `selectDiverseBatchedPythonTests` (separate source/test scan budgets, depth-3 fast-unittest traversal, diff-symbol caller boost, subsystem-diverse batching, and structured selector provenance telemetry) into `src/adapters/pi/rothermel-verify.mjs`, and apply the same subsystem-diverse ranking to JS/TS plus Go/Rust follow-ups.
+DeepSeek Flash improved from 5/8 to 8/8 with three paired wins and no losses. Under the diverse selector, four initial failures (`rspd-01`, `03`, `04`, `06`) passed at the end. Each recorded one successful batch command. The stock arm had three initial failures and no rescues. Both models passed both control tasks in both arms.
+
+The records contain grades and command counts. They cannot establish the cause of each initial failure or how many failed commands ran. The offline naive patches independently demonstrate that the diverse selector includes all six downstream tests missed by the stock simulation. A held-out trial could test whether this generalizes to production repositories.
 
 ## Reproduction
 

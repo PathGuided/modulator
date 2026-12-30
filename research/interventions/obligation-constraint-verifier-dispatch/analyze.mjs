@@ -60,6 +60,8 @@ for (const model of plan.models) {
     validGains - losses >= plan.criteria.minNetGains &&
     validGains >= plan.criteria.minImprovedTasks &&
     losses <= plan.criteria.maxLosses &&
+    treat.bogusImmTests === 0 &&
+    treat.turnSavingsTasksTurns <= base.turnSavingsTasksTurns &&
     cppRatio <= plan.criteria.maxCostPerPassRatio;
 
   byModel[model] = {

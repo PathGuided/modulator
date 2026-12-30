@@ -7,7 +7,7 @@
 //      - Profile A (`tools/cmake` touched): stock selector DOES find `test_cmaketoolchain.py`.
 //      - Profile B (`run-2026-12-30` — only 13 `internal/{graph,model}` files touched):
 //        stock selector STARVES `prioritizedSources` behind `.slice(0, 450)` (`droppedSourcesCount > 0`),
-//        NEVER discovers `test_cmaketoolchain.py`, and fills `.slice(0, 5)` alphabetically!
+//        NEVER discovers `test_cmaketoolchain.py`, and fills `.slice(0, 5)` with direct importers.
 //      - Upgraded `selectDiverseBatchedPythonTests`: `droppedFromScanCapCount === 0` AND selects
 //        `test/unittests/tools/cmake/test_cmaketoolchain.py` cleanly on BOTH Profile A and Profile B!
 // 2. QuickJS-safe `node:fs` audit (zero `spawnSync`, zero `NODE_V8_COVERAGE` / `module.register`).
@@ -39,7 +39,7 @@ const runnerSrc = readFileSync(join(here, 'runner.mjs'), 'utf8');
 assert.ok(/materializeGitWorkspace\(\s*task\.files\s*,\s*['"]ws-['"]\s*\)/.test(runnerSrc));
 
 // ---- Step 1A: Faithful 550-test-file Conan Topology Provenance Replay ----
-function runConanTopologyReplay() {
+function runConanTopologyReplay(totalTests) {
   const baseFiles = {
     'conan/__init__.py': '',
     'conan/internal/__init__.py': '',
@@ -59,8 +59,8 @@ function runConanTopologyReplay() {
     baseFiles[rel] = `VALUE_${i} = ${i}\n`;
     profileBSeeds.push(rel);
   }
-  // 520 alphabetically earlier unit tests (exceeding STOCK_SCAN_CAP=450!)
-  for (let i = 1; i <= 520; i += 1) {
+  // Reserve one slot for the downstream test.
+  for (let i = 1; i < totalTests; i += 1) {
     const grp = i <= 260 ? 'client' : 'model';
     baseFiles[`test/unittests/${grp}/test_a_${String(i).padStart(3, '0')}.py`] =
       i <= 8
@@ -83,6 +83,10 @@ function runConanTopologyReplay() {
 
     // Prove exact starvation on stock Profile B!
     assert.ok(stockB.diagnostics.totalPyTests >= 520, 'Conan replay must exceed 450 test files');
+    assert.equal(stockB.diagnostics.totalPyTests, totalTests);
+    assert.ok(stockA.selected.includes(target), 'Profile A edits the consumer directly');
+    assert.equal(stockB.diagnostics.droppedTestsCount, totalTests + profileBSeeds.length - 450);
+    assert.equal(stockB.diagnostics.candidatesWithHopPaths.some(c => c.test === target), false);
     assert.ok(stockB.diagnostics.droppedSourcesCount >= 1, 'Stock .slice(0, 450) must starve prioritizedSources');
     assert.ok(!stockB.selected.includes(target), 'Stock Profile B must miss test_cmaketoolchain.py');
 
@@ -107,7 +111,9 @@ function runConanTopologyReplay() {
   }
 }
 
-const replay = runConanTopologyReplay();
+// Retain the original replay and also exercise the plan's full fixture size.
+const originalReplay = runConanTopologyReplay(521);
+const replay = runConanTopologyReplay(550);
 
 // ---- Audit all 8 real Python 3 tasks ----
 assert.equal(TASKS.length, 8);
@@ -143,7 +149,7 @@ for (const task of TASKS) {
       try { execFileSync('python3', ['-m', 'unittest', toolsTest], { cwd: dir, stdio: 'pipe', timeout: 15_000 }); } catch { toolsOk = false; }
       assert.equal(toolsOk, false, `${task.id}: naivePatch must break downstream tools Mock test ${toolsTest}`);
 
-      // Stock selector EVICTS toolsTest (either alphabetical top-5 or depth-2 cap on rspd-06)!
+      // Stock selector EVICTS toolsTest (either score-ranked top-5 or depth-2 cap on rspd-06)!
       const verified = new Set([modelTest]);
       const stock = selectStockPythonTestsWithDiagnostics({ cwd: dir, seeds: [seed], verifiedTestFiles: verified });
       assert.ok(!stock.selected.includes(toolsTest), `${task.id}: stock-selector must miss/evict ${toolsTest} (selected=${JSON.stringify(stock.selected)})`);
@@ -173,6 +179,7 @@ if (existsSync(planPath)) {
   }
 }
 
+console.log('Conan 521-test-file replay diagnostics:', JSON.stringify(originalReplay));
 console.log('Conan 550-test-file replay diagnostics:', JSON.stringify(replay));
 console.log(
   'rothermel-selector-provenance-and-diversity check.mjs OK: 550-test-file Conan starvation reproduced & fixed + 8 Python 3 repos audited (strict ws- blinding, 6/6 downstream Mock regressions missed by stock & caught by diverse-batched selector, 2/2 healthy controls verified).',

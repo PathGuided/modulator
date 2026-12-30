@@ -6,7 +6,7 @@
 // - Each repo has `pkg/internal/model/`, `pkg/internal/graph/`, `pkg/tools/<consumer>/`,
 //   PLUS 6 alphabetically earlier unit tests (`tests/unittests/client/test_c01..03.py` and
 //   `tests/unittests/model/test_m01..03.py`) that import the core model directly so stock
-//   `.slice(0, 5)` alphabetically evicts the 2-hop downstream `tests/unittests/tools/<consumer>/`!
+//   `.slice(0, 5)` ranks direct hits ahead of the 2-hop downstream `tests/unittests/tools/<consumer>/`!
 // - On `rspd-01`..`rspd-06`: implementing the feature in `pkg/internal/model/` via natural
 //   `getattr(node, "<attr>", {}).values()` (or concrete-type assumptions) passes all local
 //   model/client tests AND all 5 files picked by `stock-selector`, yet crashes the 2-hop

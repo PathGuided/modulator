@@ -1,18 +1,19 @@
 // Language-Agnostic $0-LLM 4-Way Obligation Classifier, Silent Git Immutability Verifier,
 // HEAD-Tracked Existing-Suite Provenance Verifier & Shell-Wrapper Command Normalizer (Study 2).
 //
-// Directly resolves:
+// Motivating cases:
 // 1. Conan T92-95: `findUncoveredInitialObligations` checked only `editedTestFiles`, letting a
 //    brand-new test file certify "existing relevant test subsets pass".
 // 2. Chi T58: `findUncoveredInitialObligations` forced a permanent unit test for "never modify go.mod"
 //    instead of silently verifying `git diff <baseSha> -- go.mod`.
 // 3. Conan `timeout 900`: `last_run_command` rejected wrapper-equivalent passing commands.
 //
-// QuickJS-bundle safe: uses only `existsSync`, `readFileSync`, `execFileSync` (no V8/Node hooks).
+// Uses the shared shell reader and synchronous Git queries.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { parseShellCommand, unwrapCommand } from '../../../../src/shell-command.mjs';
 
 const IMMUTABILITY_RE = /\b(?:never\s+modify|do\s+not\s+modify|must\s+not\s+(?:modify|change|edit|touch)|leave\s+[`'"\w./-]+\s+unchanged|no\s+(?:changes?\s+to|external\s+dependencies\s+in))\b/i;
 const EXISTING_SUITE_RE = /\b(?:existing\s+(?:relevant\s+)?(?:test|tests|suite|suites|regression|subsets?)|baseline\s+(?:test|tests|regression)|pre-existing\s+(?:test|tests))\b/i;
@@ -42,38 +43,34 @@ export function classifyObligation(clause = '', caseLabel = '') {
   return { kind: 'runtime_behavior_obligation', targets: [] };
 }
 
-/**
- * Strip benign execution wrappers (`timeout [-k <d>] <d>`, `env`, `time`, `nice [-n <d>]`,
- * leading `cd <dir> &&`, and safe leading env assignments) for command equivalence matching.
- */
-export function normalizeShellCommandForCert(cmd) {
-  let s = String(cmd ?? '').trim();
-  // Strip leading `cd <dir> &&`
-  s = s.replace(/^cd\s+(?:'[^']*'|"[^"]*"|\S+)\s*&&\s*/, '').trim();
-  // Iteratively strip benign wrappers
-  for (let i = 0; i < 6; i += 1) {
-    const prev = s;
-    s = s.replace(/^timeout\s+(?:(?:-k|--kill-after|--signal|-s)\s+\S+\s+)*(?:--preserve-status\s+)?\d+(?:\.\d+)?[smhd]?\s+/, '');
-    s = s.replace(/^time\s+(?:-p\s+)?/, '');
-    s = s.replace(/^nice\s+(?:-n\s+-?\d+\s+)?/, '');
-    s = s.replace(/^env\s+(?:-[iu]\s+)?/, '');
-    s = s.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '');
-    s = s.trim();
-    if (s === prev) break;
+// Limit evidence to a single invocation, optionally preceded by cd into this checkout.
+// A successful shell list can hide a failing or skipped test.
+function invocation(cmd, cwd) {
+  const parts = parseShellCommand(cmd, cwd)?.segments;
+  if (!parts || parts.some(p => p.masked || p.filters.length || p.expands || p.dynamicPath)) return [];
+  if (parts.length > 1) {
+    const [op, target, ...extra] = parts[0].tokens;
+    if (parts.length !== 2 || op !== 'cd' || !target || extra.length ||
+        (cwd ? resolve(cwd, target) !== resolve(cwd) : target !== '.')) return [];
   }
-  return s.replace(/\s+/g, ' ');
+  let { invocation: args } = unwrapCommand(parts.at(-1).tokens, cwd);
+  if (args[0] === 'nice') {
+    const offset = args[1] === '-n' && /^-?\d+$/.test(args[2]) ? 3 : 1;
+    args = unwrapCommand(args.slice(offset), cwd).invocation;
+  }
+  return args;
 }
 
-export function commandMatchesObservedWrapperNormalized(claimedCmd, observedCommands) {
-  const want = normalizeShellCommandForCert(claimedCmd);
+export function normalizeShellCommandForCert(cmd, cwd) {
+  return invocation(cmd, cwd).map(arg => /^[\w./:=+-]+$/.test(arg)
+    ? arg : "'" + arg.replaceAll("'", "'\\''") + "'").join(' ');
+}
+
+export function commandMatchesObservedWrapperNormalized(claimedCmd, observedCommands, cwd) {
+  const want = normalizeShellCommandForCert(claimedCmd, cwd);
   if (!want) return false;
   for (const obs of observedCommands ?? []) {
-    const raw = String(obs ?? '').trim();
-    if (!raw) continue;
-    // Split on `&&` / `;` simple chains
-    const parts = raw.split(/\s*(?:&&|;)\s*/);
-    if (normalizeShellCommandForCert(raw) === want) return true;
-    if (parts.some((p) => normalizeShellCommandForCert(p) === want)) return true;
+    if (normalizeShellCommandForCert(obs, cwd) === want) return true;
   }
   return false;
 }
@@ -115,7 +112,7 @@ export function listBaseRevTestFiles(cwd, baseRev = 'HEAD') {
     return out
       .split(/\r?\n/)
       .map(toPosix)
-      .filter((p) => /(?:^|\/)(?:test|tests)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$/i.test(p))
+      .filter((p) => /(?:^|\/)test_[^/]+\.py$|(?:^|\/)(?:test|tests)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$/i.test(p))
       .sort();
   } catch {
     return [];
@@ -123,7 +120,9 @@ export function listBaseRevTestFiles(cwd, baseRev = 'HEAD') {
 }
 
 export function checkImmutabilityViaGitDiff(cwd, targetPaths, baseRev = 'HEAD') {
-  if (!targetPaths.length) return { ok: true, modified: [] };
+  if (!targetPaths.length || !targetPaths.every(path => isTrackedInBaseRev(cwd, path, baseRev))) {
+    return { ok: false, modified: [] };
+  }
   try {
     const out = execFileSync('git', ['diff', '--name-only', baseRev, '--', ...targetPaths], {
       cwd,
@@ -133,28 +132,40 @@ export function checkImmutabilityViaGitDiff(cwd, targetPaths, baseRev = 'HEAD') 
     const modified = out.split(/\r?\n/).map(toPosix).filter(Boolean);
     return { ok: modified.length === 0, modified };
   } catch {
-    return { ok: true, modified: [] };
+    return { ok: false, modified: [] };
   }
+}
+
+// Only infer full coverage for a known runner with no target or filter.
+// An arbitrary npm script cannot establish which files ran.
+function testSelection([tool, ...args]) {
+  if (tool === 'node' && args[0] === '--test') {
+    return { paths: args.slice(1), discovery: /(?:^|\/)test\/.*\.[cm]?js$|\.test\.[cm]?js$/ };
+  }
+  if (tool === 'pytest' || (/^python3?$/.test(tool) && args[0] === '-m' && ['pytest', 'unittest'].includes(args[1]))) {
+    const paths = (tool === 'pytest' ? args : args.slice(2)).filter(arg => arg !== '-q');
+    return { paths, discovery: /(?:^|\/)test_[^/]+\.py$|_test\.py$/ };
+  }
+  if (tool === 'go' && args[0] === 'test') {
+    if (args.length === 2 && args[1] === './...') return { paths: [], discovery: /_test\.go$/ };
+    return { paths: args.slice(1), discovery: /^[^/]+_test\.go$/ };
+  }
+  if (tool === 'cargo' && args.length === 1 && args[0] === 'test') {
+    return { paths: [], discovery: /^tests\/[^/]+\.rs$/ };
+  }
+  return null;
 }
 
 export function didPassingCommandsRunPreExistingTests(cwd, observedPassingCommands, baseRev = 'HEAD') {
   const headTests = listBaseRevTestFiles(cwd, baseRev);
-  if (headTests.length === 0) return { ranHeadTests: true, matchedHeadTests: [] };
-
   const matched = new Set();
   for (const rawCmd of observedPassingCommands ?? []) {
-    const norm = normalizeShellCommandForCert(rawCmd);
-    const isTestCmd = /\b(?:node\s+--test|go\s+test|pytest|python3?\s+-m\s+(?:pytest|unittest)|cargo\s+test|npm\s+test)\b/i.test(norm);
-    if (!isTestCmd) continue;
-    const hasNarrowFilter = /\s(?:-run|--test-name-pattern|-k|-t|--filter)\b/.test(norm);
-    const mentionsAnyFile = /\b(?:test|tests)\/[A-Za-z0-9_./-]+/.test(norm);
-    if (!hasNarrowFilter && !mentionsAnyFile) {
-      // Unfiltered full suite covers ALL HEAD tests!
-      for (const ht of headTests) matched.add(ht);
-      continue;
-    }
+    const selection = testSelection(invocation(rawCmd, cwd));
+    if (!selection || selection.paths.some(path => path.startsWith('-'))) continue;
+    const paths = selection.paths.map(toPosix);
     for (const ht of headTests) {
-      if (norm.includes(ht) || norm.includes(basename(ht))) matched.add(ht);
+      const selected = paths.length ? paths.includes(ht) : selection.discovery.test(ht);
+      if (selected && existsSync(join(cwd, ht)) && isTrackedInBaseRev(cwd, ht, baseRev)) matched.add(ht);
     }
   }
   return { ranHeadTests: matched.size > 0, matchedHeadTests: [...matched].sort(), headTests };
@@ -182,7 +193,7 @@ function listEditedTestFilesFromGit(cwd) {
 }
 
 /**
- * Stock obligation gate (faithful mirror of `junior-protocol.mjs` `findUncoveredInitialObligations`
+ * Stock obligation gate (simplified model of `junior-protocol.mjs` `findUncoveredInitialObligations`
  * + strict `commandMatchesObservedStock` without wrapper normalization).
  */
 export function evaluateStockObligationGate({
@@ -228,7 +239,7 @@ export function evaluateStockObligationGate({
 }
 
 /**
- * Upgraded `$0` 4-way Obligation Constraint-to-Verifier Dispatch + Shell-Wrapper Normalization:
+ * Two verification routes for the four-way classifier:
  * - `immutability_invariant` -> silent `git diff` check (0 builder turns when clean; immediate block if dirty!).
  * - `existing_suite_obligation` -> `git cat-file -e HEAD:<path>` check (must actually run pre-existing HEAD tests!).
  * - Shell wrappers (`timeout 60`, `env`, `time`, `nice`, `cd &&`) normalized for command matching!
@@ -250,6 +261,8 @@ export function evaluateConstraintVerifierDispatch({
       if (diffCheck.ok) {
         // Silent $0 auto-verification — ZERO builder turns!
         autoVerified.push({ id: ob.id, kind: cls.kind, targets: cls.targets });
+      } else if (!diffCheck.modified.length) {
+        issues.push('Cannot verify protected paths for ' + ob.id + ' against ' + baseRev + '.');
       } else {
         issues.push(
           `Immutability invariant violated for ${ob.id}: protected file(s) ${diffCheck.modified.map((m) => `\`${m}\``).join(', ')} were modified. Restore them with \`git checkout -- ${diffCheck.modified.join(' ')}\` and satisfy the requirement without editing protected files.`,
@@ -257,17 +270,19 @@ export function evaluateConstraintVerifierDispatch({
       }
     } else if (cls.kind === 'existing_suite_obligation') {
       const headCheck = didPassingCommandsRunPreExistingTests(cwd, observedPassingCommands, baseRev);
-      if (!headCheck.ranHeadTests) {
-        issues.push(
-          `Existing-suite obligation ${ob.id} NOT satisfied: passing commands only executed newly added/untracked test files. Run pre-existing baseline tests (${headCheck.headTests.map((t) => `\`${t}\``).join(', ')}) and fix any baseline regression before finishing.`,
-        );
+      if (!headCheck.headTests.length) {
+        issues.push('No baseline tests could be verified for ' + ob.id + ' at ' + baseRev + '.');
+      } else if (!headCheck.ranHeadTests) {
+        issues.push('Run pre-existing baseline tests for ' + ob.id + ' (' + headCheck.headTests.join(', ') + ') and fix any regression before finishing.');
       } else {
         autoVerified.push({ id: ob.id, kind: cls.kind, matchedHeadTests: headCheck.matchedHeadTests });
       }
+    } else {
+      issues.push(ob.id + ' requires separate verification for ' + cls.kind + '.');
     }
   }
 
-  if (claimedTestCommand && !commandMatchesObservedWrapperNormalized(claimedTestCommand, observedPassingCommands)) {
+  if (claimedTestCommand && !commandMatchesObservedWrapperNormalized(claimedTestCommand, observedPassingCommands, cwd)) {
     issues.push(
       `Certification command mismatch: ${JSON.stringify(claimedTestCommand)} did not match any observed passing command (even after normalizing benign wrappers).`,
     );
