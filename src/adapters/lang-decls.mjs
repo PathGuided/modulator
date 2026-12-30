@@ -222,6 +222,28 @@ function blankNonCode(lines, lang) {
   return code;
 }
 
+// Rust unit tests can share a file with the implementation. Locate their bounds
+// in masked code, then keep the original assertions, including expected strings.
+export function inlineRustTests(source) {
+  if (!source.includes('test')) return [];
+  const code = blankNonCode(source.split('\n'), RUST).join('\n');
+  const test = /#\s*\[\s*(?:tokio\s*::\s*)?test\s*(?:\([^)]*\))?\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)\s*\(\s*\)[^;{}]*\{/g;
+  const tests = [];
+  for (let match; (match = test.exec(code));) {
+    let depth = 1;
+    let end = test.lastIndex;
+    while (end < code.length && depth) {
+      if (code[end] === '{') depth++;
+      if (code[end] === '}') depth--;
+      end++;
+    }
+    if (depth) break;
+    tests.push({ name: match[1], text: source.slice(match.index, end) });
+    test.lastIndex = end;
+  }
+  return tests;
+}
+
 function isInNumber(line, i) {
   let j = i;
   while (j > 0 && /[\w']/.test(line[j - 1])) j -= 1;

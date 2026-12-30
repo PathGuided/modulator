@@ -9,6 +9,7 @@
 
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { inlineRustTests } from './adapters/lang-decls.mjs';
 import {
   exitCodeProves,
   isCurrentDirectoryTool,
@@ -931,11 +932,26 @@ export function reconstructVerificationLedger({
   if (cwd) {
     for (const rawPath of Array.isArray(editedPaths) ? editedPaths : []) {
       const rel = String(rawPath ?? '').trim().replaceAll('\\', '/');
-      if (!rel || isNonTestArtifactFile(rel) || !RE_LIKELY_TEST_PATH.test(rel)) continue;
+      if (!rel || isNonTestArtifactFile(rel)) continue;
+      const inline = !RE_LIKELY_TEST_PATH.test(rel);
+      if (inline && !rel.endsWith('.rs')) continue;
       const resolved = resolveCheckoutFile(cwd, rel);
       if (!resolved) continue;
       const text = readBoundedFileText(resolved);
       if (!text) continue;
+      if (inline) {
+        const tests = inlineRustTests(text);
+        if (tests.length) {
+          editedTestFiles.push({
+            path: rel,
+            lineCount: text.split('\n').length,
+            declaredTests: tests.slice(0, 32).map(test => test.name),
+            preview: '',
+            fullText: tests.map(test => test.text).join('\n'),
+          });
+        }
+        continue;
+      }
       const declaredTests = extractDeclaredTestLabels(text, 32);
       const lines = text.split(/\r?\n/);
       const lineCount = lines.length;
@@ -1021,7 +1037,7 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
   if (Array.isArray(ledger.uncoveredObligations) && ledger.uncoveredObligations.length > 0) {
     return {
       ok: false,
-      reason: `[obligation-verification] No coverage was detected in the repository tests you added or modified for these obligations from the first accepted matrix: ${ledger.uncoveredObligations.slice(0, 6).map((u) => `${u.id} (${JSON.stringify(u.caseLabel)})`).join('; ')}. Add permanent repository tests exercising those exact cases, re-run your tests, and call modulator_complete_build again (no manual certification JSON needed).`,
+      reason: `[obligation-verification] No coverage was detected in repository tests found in edited files for these obligations from the first accepted matrix: ${ledger.uncoveredObligations.slice(0, 6).map((u) => `${u.id} (${JSON.stringify(u.caseLabel)})`).join('; ')}. Add permanent repository tests exercising those exact cases, re-run your tests, and call modulator_complete_build again (no manual certification JSON needed).`,
     };
   }
   return { ok: true, reason: null };
@@ -1072,7 +1088,7 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
     `- Static / compile / type checks (do NOT prove runtime behavior): ${ledger.staticChecks.all.length ? ledger.staticChecks.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
     ...(Array.isArray(ledger.uncoveredObligations) && ledger.uncoveredObligations.length > 0
       ? [
-          `- POTENTIALLY UNTESTED INITIAL OBLIGATIONS (zero matching terms detected in authored/modified repository test files — inspect production code and tests carefully!): ${ledger.uncoveredObligations.map((u) => `${u.id}: ${JSON.stringify(u.caseLabel)}`).join(', ')}`,
+          `- POTENTIALLY UNTESTED INITIAL OBLIGATIONS (zero matching terms detected in tests in edited files — inspect production code and tests carefully!): ${ledger.uncoveredObligations.map((u) => `${u.id}: ${JSON.stringify(u.caseLabel)}`).join(', ')}`,
         ]
       : []),
   ];
@@ -1102,10 +1118,10 @@ export function formatObligationEvidenceAuditBlock(ledger, { certification = nul
       }
     }
   } else if (ledger.editedTestFiles.length > 0) {
-    evLines.push('- Author/modified repository test files in this build:');
+    evLines.push('- Repository tests found in edited files (presence alone does not prove execution):');
     for (const tf of ledger.editedTestFiles.slice(0, 4)) {
       let block = `  * ${tf.path} (${tf.lineCount} lines; tests: ${tf.declaredTests.map((t) => JSON.stringify(t)).join(', ') || 'none detected'})`;
-      if (excerptBudget - tf.preview.length > 0) {
+      if (tf.preview && excerptBudget - tf.preview.length > 0) {
         excerptBudget -= tf.preview.length;
         block += `\n    Preview (${tf.path}:L1..L${Math.min(80, tf.lineCount)}):\n${tf.preview}`;
       }
