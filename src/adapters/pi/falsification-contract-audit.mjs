@@ -179,7 +179,25 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol) {
     pkgRoot = monoMatch[1];
     subRel = monoMatch[2];
   }
-  if (/^(?:src\/)?index\.[cm]?[jt]sx?$/i.test(subRel)) {
+  // Prefer a concrete package root over a conventional barrel. Compiled
+  // output may be absent in a source checkout, so retain the source fallback.
+  let explicitRoot = null;
+  const manifest = resolveInsideCheckout(cwd, posix.join(pkgRoot, 'package.json'));
+  const raw = manifest.ok && readBoundedUtf8(manifest.absPath);
+  if (raw) {
+    try {
+      const { exports } = JSON.parse(raw);
+      const target = typeof exports === 'string' ? exports : exports?.['.'];
+      if (typeof target === 'string' && target.startsWith('./') && !target.split('/').includes('..') &&
+          /\.[cm]?[jt]sx?$/i.test(target)) {
+        const root = resolveInsideCheckout(cwd, posix.join(pkgRoot, target));
+        if (root.ok && existsSync(root.absPath)) explicitRoot = root.relPath;
+      }
+    } catch {
+      // An incomplete manifest may still have a conventional source barrel.
+    }
+  }
+  if (!explicitRoot && /^(?:src\/)?index\.[cm]?[jt]sx?$/i.test(subRel)) {
     return { exportedAtRoot: true, rootFile: norm };
   }
   const barrelCandidates = [
@@ -190,7 +208,7 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol) {
     pkgRoot ? `${pkgRoot}/index.mjs` : 'index.mjs',
     pkgRoot ? `${pkgRoot}/index.js` : 'index.js',
   ];
-  const existingBarrel = barrelCandidates.find((rel) => existsSync(join(cwd, rel)));
+  const existingBarrel = explicitRoot ?? barrelCandidates.find((rel) => existsSync(join(cwd, rel)));
   if (!existingBarrel) return { exportedAtRoot: true, rootFile: null };
 
   const barrelText = readBoundedUtf8(join(cwd, existingBarrel)) ?? '';

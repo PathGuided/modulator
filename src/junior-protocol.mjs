@@ -12,6 +12,7 @@ import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, re
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { splitIntoTestBlocks } from './test-blocks.mjs';
 import { inlineRustTests } from './adapters/lang-decls.mjs';
+import { resolveNpmScriptTestCommand } from './adapters/pi/discovered-path-radar.mjs';
 import { classifyVerifiedTestsFromCommand } from './adapters/pi/rothermel-verify.mjs';
 import {
   exitCodeProves,
@@ -593,10 +594,11 @@ export function computeCertificationRetractionAudit({
       if (tf && tn) acceptedTestPairs.add(`${tf}::${tn}`);
     }
   }
-  for (const row of Array.isArray(matrixRows) ? matrixRows : []) {
+  const useMatrix = acceptedCases.length === 0;
+  for (const row of useMatrix && Array.isArray(matrixRows) ? matrixRows : []) {
     const reqId = typeof row?.id === 'string' ? row.id.trim() : '';
     for (const ec of Array.isArray(row?.edge_or_fault_cases) ? row.edge_or_fault_cases : []) {
-      if (typeof ec === 'string' && ec.trim() && acceptedCases.length === 0) {
+      if (typeof ec === 'string' && ec.trim()) {
         const label = ec.trim();
         acceptedCases.push({ reqId, label, norm: normalizeCaseLabel(label), tokens: tokenizeIdentifierAware(label), tf: '', tn: '' });
       }
@@ -1232,8 +1234,11 @@ export function classifyObligationConstraint(unitOrText, trackedFiles = null) {
   const clauseText = typeof unitOrText === 'object' && unitOrText ? String(unitOrText?.clause ?? '') : '';
   const combined = `${caseText} ${clauseText}`.trim();
 
-  if (RE_IMMUTABILITY_PHRASE.test(caseText) || (caseText.length < 48 && RE_IMMUTABILITY_PHRASE.test(combined))) {
-    const scopeText = RE_IMMUTABILITY_PHRASE.test(caseText) ? caseText : combined;
+  // A row can group unrelated cases with a file constraint. Only use the
+  // clause for immutability when the case itself names the protected path.
+  const explicitInvariant = RE_IMMUTABILITY_PHRASE.test(caseText);
+  if (explicitInvariant || RE_IMMUTABILITY_PHRASE.test(clauseText)) {
+    const scopeText = explicitInvariant ? caseText : caseText.trim() || clauseText;
     const candidates = new Set();
     for (const m of scopeText.matchAll(/`([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8}|vendor(?:\/[A-Za-z0-9_./-]*)?)`/g)) {
       candidates.add(m[1].replace(/^\.\//, ''));
@@ -1242,6 +1247,7 @@ export function classifyObligationConstraint(unitOrText, trackedFiles = null) {
       candidates.add(m[1].replace(/^\.\//, ''));
     }
     const targetPaths = [...candidates].filter((p) => {
+      if (!explicitInvariant && !clauseText.includes(p)) return false;
       const lowerBase = basename(p).toLowerCase();
       if (p === 'vendor' || p.startsWith('vendor/')) return true;
       if (CANONICAL_IMMUTABLE_MANIFESTS.has(lowerBase)) return true;
@@ -1261,6 +1267,9 @@ export function classifyObligationConstraint(unitOrText, trackedFiles = null) {
     return { kind: 'existing_suite_obligation', targetPaths: [] };
   }
 
+  if (/\b(?:generated\s+(?:file|filename|artifact|output)s?|emitted\s+file(?:name)?s?|consumer-visible\s+files?)\b/i.test(combined)) {
+    return { kind: 'generated_artifact_obligation', targetPaths: [] };
+  }
   return { kind: 'runtime_behavior_obligation', targetPaths: [] };
 }
 
@@ -1314,7 +1323,7 @@ function inspectGitBaselineFiles(cwd, baseRef = 'HEAD') {
 
 export function verifyImmutabilityTargets(cwd, targetPaths = [], baseRef = 'HEAD') {
   if (!cwd || !Array.isArray(targetPaths) || targetPaths.length === 0) {
-    return { ok: true, dirtyPaths: [] };
+    return { ok: false, dirtyPaths: [] };
   }
   const dirty = new Set();
   try {
@@ -1342,58 +1351,58 @@ export function verifyImmutabilityTargets(cwd, targetPaths = [], baseRef = 'HEAD
       if (rel) dirty.add(rel);
     }
   } catch {
-    return { ok: true, dirtyPaths: [] };
+    return { ok: false, dirtyPaths: [...dirty].sort() };
   }
   return { ok: dirty.size === 0, dirtyPaths: [...dirty].sort() };
 }
 
 export function commandExecutedPreExistingTests(command, cwd, headTestFiles) {
-  if (!command || !(headTestFiles instanceof Set) || headTestFiles.size === 0) return false;
-  const cls = classifyVerifiedTestsFromCommand(command, cwd);
-  if (cls.isTestRun && cls.isFullSuite) return true;
-  if (cls.isTestRun) {
-    for (const tp of cls.testPaths ?? []) {
-      if (typeof tp === 'string') {
-        const norm = tp.replaceAll('\\', '/').replace(/^\.\//, '');
-        if (headTestFiles.has(norm)) return true;
-      } else if (tp && typeof tp === 'object' && typeof tp.directory === 'string') {
-        const dir = tp.directory.replace(/\/+$/, '');
-        const ignored = Array.isArray(tp.ignored) ? tp.ignored : [];
-        const matchesDir = (p) => dir === '.' || dir === '' || p === dir || p.startsWith(`${dir}/`);
-        const isIgnored = (p) => ignored.some((ig) => p === ig || p.startsWith(`${ig}/`));
-        for (const ht of headTestFiles) {
-          if (matchesDir(ht) && !isIgnored(ht)) return true;
-        }
-      }
+  if (typeof command !== 'string' || !(headTestFiles instanceof Set) || !headTestFiles.size) return false;
+  const cmd = resolveNpmScriptTestCommand(stripExecutionWrappersAndEnv(command), cwd);
+  if (!cmd) return false;
+  const cls = classifyVerifiedTestsFromCommand(cmd, cwd);
+  const matches = (predicate) => {
+    for (const file of headTestFiles) {
+      if (predicate(file) && (!cwd || existsSync(join(cwd, file)))) return true;
+    }
+    return false;
+  };
+  const pythonTest = (file) => /(?:^|\/)test[^/]*\.py$|_test\.py$/.test(file);
+  // Only selected targets count. A path in an exclusion or an unrelated
+  // command is not evidence, even when it matches a tracked path verbatim.
+  for (const target of cls.testPaths) {
+    if (typeof target === 'string') {
+      if (headTestFiles.has(target) && (!cwd || existsSync(join(cwd, target)))) return true;
+    } else if (target?.directory) {
+      const within = (file, dir) => dir === '.' || file === dir || file.startsWith(dir + '/');
+      if (matches(file => pythonTest(file) && within(file, target.directory) &&
+          !target.ignored.some(dir => within(file, dir)))) return true;
     }
   }
-  // Handle Go package targets (`go test ./...`, `go test ./cmd`), Rust crate tests (`cargo test`),
-  // Elixir (`mix test`), and custom test runners (`runtests.py <app>`) referencing existing HEAD tests.
-  const normCmd = stripExecutionWrappersAndEnv(String(command).trim());
-  if (/\bgo\s+test\b/.test(normCmd)) {
-    if (normCmd.includes('./...')) return true;
-    const goDirs = normCmd.split(/\s+/).filter((a) => a.startsWith('./')).map((a) => a.slice(2).replace(/\/+$/, ''));
-    if (goDirs.length === 0 && !/_test\.go\b/.test(normCmd)) return true;
-    for (const gd of goDirs) {
-      const prefix = gd.endsWith('/...') ? gd.slice(0, -4) : gd;
-      for (const ht of headTestFiles) {
-        if (!prefix || ht.startsWith(`${prefix}/`) || posix.dirname(ht) === prefix) return true;
-      }
-    }
+  for (const tool of cls.fullSuites ?? []) {
+    if (['pytest', 'unittest'].includes(tool) && matches(pythonTest)) return true;
+    if (tool === 'node' && matches(file => /(?:^|\/)(?:test\/.*|test|test-.+|.+[.-]test)\.[cm]?[jt]s$/.test(file))) return true;
+    if (['vitest', 'jest', 'mocha', 'deno'].includes(tool) && matches(file => /\.[cm]?[jt]sx?$/.test(file))) return true;
+    if (tool === 'mix' && matches(file => /_test\.exs$/.test(file))) return true;
+    if (tool === 'cargo' && matches(file => file.endsWith('.rs'))) return true;
   }
-  if (/\bcargo\s+(?:\+\S+\s+)?test\b/.test(normCmd) && !/--test\s+\S+/.test(normCmd)) {
-    return true;
+  const go = goTestSelection(cmd, cwd);
+  if (go && (go.run || !/\s-run(?:=|\s)/.test(cmd))) {
+    const packages = go.packages ?? (go.defaultPackage ? ['.'] : []);
+    return matches(file => {
+      if (!file.endsWith('_test.go')) return false;
+      const dir = posix.dirname(file);
+      const selected = packages.some(pkg => {
+        const root = posix.normalize(pkg.replace(/\/\.\.\.\/?$/, '')).replace(/\/$/, '');
+        return dir === root || (pkg.endsWith('/...') && (root === '.' || dir.startsWith(root + '/')));
+      });
+      if (!selected || !go.run) return selected;
+      const path = cwd && resolveCheckoutFile(cwd, file);
+      return path && extractDeclaredTestLabels(readBoundedFileText(path), Infinity)
+        .some(name => name.startsWith('Test') && !goRunExcludes(go.run, name));
+    });
   }
-  if (/\bmix\s+test\b/.test(normCmd) && !/\btest\/\S+_test\.exs\b/.test(normCmd)) {
-    return true;
-  }
-  if (/\bruntests\.py\b/.test(normCmd)) {
-    return true;
-  }
-  for (const ht of headTestFiles) {
-    if (normCmd.includes(ht)) return true;
-  }
-  return false;
+  return /^(?:python3?\s+)?(?:\S*\/)?runtests\.py(?:\s|$)/.test(cmd) && matches(pythonTest);
 }
 
 function findUncoveredInitialObligations(initialObligations, editedTestFiles) {
@@ -1525,9 +1534,7 @@ export function reconstructVerificationLedger({
   const unsatisfiedExistingSuiteObligations = [];
   const runtimeObligations = [];
 
-  const ranAnyPreExistingSuite =
-    baseline.headTestFiles.size === 0 ||
-    all.permanent.some((cmd) => commandExecutedPreExistingTests(cmd, cwd, baseline.headTestFiles));
+  let ranAnyPreExistingSuite;
 
   for (const unit of initialObligations) {
     const cls = classifyObligationConstraint(unit, baseline.trackedFiles);
@@ -1540,19 +1547,21 @@ export function reconstructVerificationLedger({
       continue;
     }
     if (cls.kind === 'existing_suite_obligation') {
+      ranAnyPreExistingSuite ??= fresh.permanent.some((cmd) => commandExecutedPreExistingTests(cmd, cwd, baseline.headTestFiles));
       existingSuiteObligations.push({ unit, satisfied: ranAnyPreExistingSuite });
       if (!ranAnyPreExistingSuite) {
         unsatisfiedExistingSuiteObligations.push(unit);
       }
       continue;
     }
-    if (certifiedCaseKeys.has(`${unit.id}::${unit.normCase}`)) {
-      continue;
-    }
-    runtimeObligations.push(unit);
+    runtimeObligations.push({ ...unit, kind: cls.kind });
   }
 
-  const uncoveredObligations = findUncoveredInitialObligations(runtimeObligations, editedTestFiles);
+  // Certification can supply case coverage, but a later edit invalidates the run.
+  const needsCoverage = runtimeObligations.filter(
+    (unit) => !certifiedCaseKeys.has(`${unit.id}::${unit.normCase}`),
+  );
+  const uncoveredObligations = findUncoveredInitialObligations(needsCoverage, editedTestFiles);
   const hasFreshPermanentTestRun = fresh.permanent.length > 0;
   const onlyStaticOrWorkbenchSinceEdit =
     !hasFreshPermanentTestRun && (fresh.workbench.length > 0 || fresh.staticChecks.length > 0);
@@ -1607,6 +1616,10 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
     return { ok: true, reason: null };
   }
   if (Array.isArray(ledger.violatedImmutabilityObligations) && ledger.violatedImmutabilityObligations.length > 0) {
+    const unknown = ledger.violatedImmutabilityObligations.find((v) => !v.dirtyPaths.length);
+    if (unknown) {
+      return { ok: false, reason: `[obligation-verification] Cannot verify protected paths for ${unknown.id} against the starting revision (${unknown.targetPaths.join(', ')}). Check the Git baseline before completing.` };
+    }
     const desc = ledger.violatedImmutabilityObligations
       .slice(0, 4)
       .map((v) => `${v.id} (${JSON.stringify(v.caseLabel)} -> modified: ${v.dirtyPaths.join(', ')})`)
@@ -1623,7 +1636,7 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
       .join('; ');
     return {
       ok: false,
-      reason: `[obligation-verification] Existing-suite obligation ${desc} cannot be satisfied by newly created test files alone. Run relevant pre-existing repository regression tests and confirm they pass before completing.`,
+      reason: `[obligation-verification] Existing-suite obligation ${desc} cannot be satisfied by newly created test files alone. Run relevant pre-existing repository regression tests after the latest edit and confirm they pass before completing.`,
     };
   }
   const needsRuntimeTest =
@@ -1711,7 +1724,7 @@ export function formatObligationEvidenceAuditBlock(
     `- Static / compile / type checks (do NOT prove runtime behavior): ${ledger.staticChecks.all.length ? ledger.staticChecks.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
     ...(Array.isArray(ledger.immutabilityChecks) && ledger.immutabilityChecks.length > 0
       ? [
-          `- Immutability constraints verified against git diff: ${ledger.immutabilityChecks.map((ic) => `${ic.unit.id} (${JSON.stringify(ic.unit.caseLabel)}) -> ${ic.ok ? 'CLEAN' : `MODIFIED (${ic.dirtyPaths.join(', ')})`}`).join('; ')}`,
+          `- Immutability constraints verified against git diff: ${ledger.immutabilityChecks.map((ic) => `${ic.unit.id} (${JSON.stringify(ic.unit.caseLabel)}) -> ${ic.ok ? 'CLEAN' : !ic.dirtyPaths.length ? 'UNVERIFIED' : `MODIFIED (${ic.dirtyPaths.join(', ')})`}`).join('; ')}`,
         ]
       : []),
     ...(Array.isArray(ledger.uncoveredObligations) && ledger.uncoveredObligations.length > 0
@@ -1825,7 +1838,7 @@ function goTestSelection(command, cwd, observedCommands) {
   // Its -run filter still applies, but the checkout root may not be its cwd.
   const afterPrefix = local && Array.isArray(observedCommands) &&
     commandMatchesObserved(command, observedCommands, { fromSegment: 1 });
-  return { run, packages: local && !afterPrefix ? packages : null };
+  return { run, packages: local && !afterPrefix ? packages : null, defaultPackage: packages.length === 0 };
 }
 
 function goPackagesExclude(packages, cwd, testFile) {
@@ -2103,7 +2116,9 @@ export function checkProtocolArtifact(
           const edgeCls = classifyObligationConstraint({ caseLabel: edgeCase, clause: rowClause }, baseline.trackedFiles);
           if (edgeCls.kind === 'immutability_invariant') {
             const immCheck = verifyImmutabilityTargets(cwd, edgeCls.targetPaths, baseRef);
-            if (!immCheck.ok) {
+            if (!immCheck.ok && !immCheck.dirtyPaths.length) {
+              issues.push(`requirement ${entry.req_id} cannot verify protected paths against the starting revision (${edgeCls.targetPaths.join(', ')})`);
+            } else if (!immCheck.ok) {
               issues.push(
                 `requirement ${entry.req_id} immutability obligation (${JSON.stringify(edgeCase)}) is violated by modifications to ${immCheck.dirtyPaths.join(', ')}; revert those file(s) before certifying`,
               );
@@ -2140,7 +2155,9 @@ export function checkProtocolArtifact(
           const caseCls = classifyObligationConstraint({ caseLabel: label, clause: rowClause }, baseline.trackedFiles);
           if (caseCls.kind === 'immutability_invariant') {
             const immCheck = verifyImmutabilityTargets(cwd, caseCls.targetPaths, baseRef);
-            if (!immCheck.ok) {
+            if (!immCheck.ok && !immCheck.dirtyPaths.length) {
+              issues.push(`requirement ${entry.req_id} cannot verify protected paths against the starting revision (${caseCls.targetPaths.join(', ')})`);
+            } else if (!immCheck.ok) {
               issues.push(
                 `requirement ${entry.req_id} verified_cases[${j}] immutability constraint (${JSON.stringify(label)}) is violated by modifications to ${immCheck.dirtyPaths.join(', ')}`,
               );
@@ -2149,16 +2166,15 @@ export function checkProtocolArtifact(
             }
             continue;
           }
-          if (
-            enforceTypedEvidence &&
-            caseCls.kind === 'existing_suite_obligation' &&
-            baseline.headTestFiles.size > 0
-          ) {
-            const rawTf = typeof vc?.test_file === 'string' ? vc.test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
-            const ranHeadSuite = commandExecutedPreExistingTests(entry.last_run_command, cwd, baseline.headTestFiles);
-            if ((rawTf && !baseline.headTestFiles.has(rawTf)) && !ranHeadSuite) {
+          if (enforceTypedEvidence && caseCls.kind === 'existing_suite_obligation') {
+            const cmd = entry.last_run_command;
+            const fresh = !hasEditedFile || !Array.isArray(observedPassingCommandsSinceLastEdit) ||
+              (typeof cmd === 'string' && commandMatchesObserved(cmd, observedPassingCommandsSinceLastEdit, { cwd, workbenchDir }));
+            if (!fresh || cmdEvidenceKind !== 'permanent_test' || !commandExecutedPreExistingTests(cmd, cwd, baseline.headTestFiles)) {
+              const tf = typeof vc?.test_file === 'string' ? vc.test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+              const citation = tf && !baseline.headTestFiles.has(tf) ? `cited test_file (${tf}) is newly created and ` : '';
               issues.push(
-                `requirement ${entry.req_id} verified_cases[${j}] claims existing baseline tests pass (${JSON.stringify(label)}), but cited test_file (${rawTf}) is newly created and last_run_command did not execute pre-existing repository tests; run and cite pre-existing baseline tests`,
+                `requirement ${entry.req_id} verified_cases[${j}] claims existing baseline tests pass (${JSON.stringify(label)}), but ${citation}last_run_command did not execute pre-existing repository tests after the latest edit. Run and cite pre-existing baseline tests.`,
               );
               continue;
             }

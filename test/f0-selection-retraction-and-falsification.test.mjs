@@ -318,6 +318,18 @@ test('obligation dispatch & wrapper equivalence: Conan T76 timeout wrapper match
   );
   assert.ok(rejCert.issues.some((i) => i.includes('newly created and last_run_command did not execute pre-existing repository tests')));
 
+  // Citing the old test is insufficient if only the new file was run.
+  const staleCitation = structuredClone(fakeExistingCert);
+  Object.assign(staleCitation.verified_requirements[1].verified_cases[0], {
+    test_file: 'test/unittests/test_existing_model.py',
+    test_name: 'test_baseline_model',
+  });
+  const citedOnly = checkProtocolArtifact('certification', JSON.stringify(staleCitation), {
+    matrixRows, cwd, observedPassingCommands: [newOnlyCmd],
+  });
+  assert.equal(citedOnly.ok, false);
+  assert.ok(citedOnly.issues.some(issue => issue.includes('did not execute pre-existing repository tests')));
+
   // 2. Once a pre-existing HEAD test (`test/unittests/test_existing_model.py`) runs and passes, both certification and obligation gate pass with 0 bogus compatibility tests!
   const headRunCmd = 'timeout 600 .venv/bin/python -m pytest test/unittests/test_existing_model.py -q';
   const validCertPayload = structuredClone(fakeExistingCert);
@@ -336,6 +348,20 @@ test('obligation dispatch & wrapper equivalence: Conan T76 timeout wrapper match
   });
   assert.equal(okCert.ok, true, okCert.summary);
 
+  const staleSuite = checkProtocolArtifact('certification', JSON.stringify(validCertPayload), {
+    matrixRows, cwd, observedPassingCommands: [newOnlyCmd, headRunCmd],
+    observedPassingCommandsSinceLastEdit: [newOnlyCmd], hasEditedFile: true,
+  });
+  assert.equal(staleSuite.ok, false);
+  assert.ok(staleSuite.issues.some(issue => issue.includes('did not execute pre-existing repository tests')));
+
+  const certifiedThenEdited = reconstructVerificationLedger({
+    initialMatrixRows: [matrixRows[0]], cwd, certification: okCert.value,
+    passingCommands: [newOnlyCmd], passingCommandsSinceLastEdit: [],
+  });
+  assert.equal(certifiedThenEdited.uncoveredObligations.length, 0);
+  assert.equal(evaluateReconstructedObligationGate(certifiedThenEdited, { hasEditedFile: true }).ok, false);
+
   const ledgerAfterHead = reconstructVerificationLedger({
     initialMatrixRows: matrixRows,
     cwd,
@@ -348,6 +374,60 @@ test('obligation dispatch & wrapper equivalence: Conan T76 timeout wrapper match
     ok: true,
     reason: null,
   });
+});
+
+test('a clean manifest cannot satisfy a separate existing-suite case in the same clause', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'package.json': '{"scripts":{"test":"node --test test/new.test.mjs"}}',
+    'tests/test_old.py': 'def test_old(): pass',
+    'pkg/old_test.go': 'package pkg\nimport "testing"\nfunc TestOld(t *testing.T) {}',
+    'test/old.test.mjs': 'import test from "node:test"; test("old", () => {});',
+  });
+  write('tests/test_new.py', 'def test_new(): pass');
+  write('test/new.test.mjs', 'import test from "node:test"; test("new", () => {});');
+  const row = {
+    id: 'R1', clause: 'Ensure all existing relevant test subsets pass and never modify package.json.',
+    edge_or_fault_cases: ['existing relevant test subsets pass', 'never modify package.json'],
+  };
+  const gate = (fresh, options = {}) => evaluateReconstructedObligationGate(reconstructVerificationLedger({
+    cwd, initialMatrixRows: [row], passingCommands: ['pytest', ...fresh], passingCommandsSinceLastEdit: fresh,
+    ...options,
+  }), { hasEditedFile: true });
+  assert.equal(gate([]).ok, false);
+  assert.equal(gate(['pytest tests --ignore=tests/test_old.py']).ok, false);
+  assert.equal(gate(['npm test']).ok, false);
+  assert.equal(gate(['go test .']).ok, false);
+  assert.equal(gate(['go test ./pkg -run TestNew']).ok, false);
+  assert.equal(gate(['go test ./pkg -run TestOld']).ok, true);
+  assert.equal(gate(['go test ./...']).ok, true);
+  assert.equal(gate(['timeout 60 pytest tests']).ok, true);
+  assert.equal(gate(['node --test']).ok, true);
+  const missingBase = gate(['pytest'], { baseRef: 'missing-revision' });
+  assert.equal(missingBase.ok, false);
+  assert.match(missingBase.reason, /Cannot verify protected paths/);
+});
+
+test('generated filenames still require runtime coverage and later matrix cases inform the audit', () => {
+  const matrixRows = [{ id: 'R1', edge_or_fault_cases: ['ordinary input', 'generated filename visible to consumers'] }];
+  const ledger = reconstructVerificationLedger({ initialMatrixRows: matrixRows });
+  assert.equal(ledger.runtimeObligations[1].kind, 'generated_artifact_obligation');
+  assert.equal(ledger.uncoveredObligations.length, 2);
+  const audit = computeCertificationRetractionAudit({ matrixRows, specText: 'Verify generated filenames' });
+  assert.deepEqual(audit.unenumeratedSpecSignals, []);
+});
+
+test('the public symbol audit follows a package root export before a conventional barrel', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'package.json': '{"exports":{".":"./src/public.mjs"}}',
+    'src/index.mjs': 'export class WidgetError extends Error {}',
+    'src/public.mjs': 'export const version = 1;',
+  });
+  const audit = () => analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: ['src/index.mjs'], specText: 'Publicly export WidgetError',
+  }).unexportedPublicSymbols;
+  assert.deepEqual(audit(), [{ symbol: 'WidgetError', definedIn: 'src/index.mjs', missingFromRoot: 'src/public.mjs' }]);
+  write('src/public.mjs', 'export { WidgetError } from "./index.mjs";');
+  assert.deepEqual(audit(), []);
 });
 
 test('Django T79 -> T84 replay: computeCertificationRetractionAudit surfaces retracted concurrent ASGI isolation claims and unenumerated spec signals at zero builder turns', (t) => {

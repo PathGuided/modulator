@@ -14,17 +14,22 @@ Integrated end-to-end build + isolated-review paired evaluation combining the fo
 | `deepseek-f0-selection-retraction-and-falsification` | `deepseek/deepseek-flash` (`deepseek/official`) | **4/8** (`F0 4/8`, clauses `28/40`, cutoffs `2`, baselineOK `6/8`, `$0.2393`/pass) | **5/8** (`F0 5/8`, clauses **`37/40`**, cutoffs **`0`**, baselineOK **`8/8`**, `$0.2314`/pass) | **`+1 / -0`** (`+9` F0 & final clauses, `2 -> 0` cutoffs) | **`advance`** |
 | `ember-f0-selection-retraction-and-falsification` | `meta/muse-ember-1.1` (`meta` pin) | **7/8** (`F0 7/8`, clauses `39/40`, cutoffs `0`, obligation refusals `6`, rothermel holds `4`) | **3/8** (`F0 5/8`, clauses `31/40`, cutoffs `1`, review spoils `2`, obligation refusals `2`, rothermel holds `2`) | `+0 / -4` (`-2` F0 clauses, `-8` final clauses from `2` post-F0 review spoils) | **`retire`** (trait-exclude sprinters) |
 
-## Synthesis & Runtime Trait Graduation
+## Interpretation and limits
 
-Cross-referencing this 32-episode full build+review study with the single-mechanism Wave 1 (`#945`, 64 episodes) and Wave 2 (`#950`, 80 episodes) studies isolates a sharp behavioral split between `marathoner` DeepSeek Flash and `sprinter` (`deferential`) Muse Ember 1.1:
+The recorded runs compare two bundles. The control approximates the earlier runtime. It selects up to five unverified Python tests alphabetically, omits the JavaScript selector hold, and shares the reviewer ledger with treatment. The original checklist call used an unsupported option. Both arms could receive falsification guidance from matrix rows, and the treatment checklist missed cues found only in the specification.
 
-- **Universal zero-noise `$0` plumbing (shipped across all models):**
-  - Subsystem-diverse 2,200-cap downstream test selection (`5/8 -> 8/8` `advance` on DeepSeek and `8/8` non-regressing on Ember in `#945`; reduced Ember `rothermelHoldsFired` `4 -> 2` here).
-  - 4-way obligation evidence dispatch, silent `git diff` immutability, `HEAD` existing-suite provenance, `git status` test discovery, and `timeout` wrapper equivalence (`4/8 -> 8/8`, `-33.6%` turns, `0` cutoffs on Ember in `#945`; reduced Ember `obligationGateRefusals` `6 -> 2` and eliminated both DeepSeek cutoffs `2 -> 0` here).
-- **Marathoner-scoped prompt/review/hold guards (`excludeTraits: { buildTempo: ['sprinter'] }`):**
-  - On marathoner DeepSeek Flash, `certification-retraction-audit`, `falsification-contract-audit`, and `falsification-contract-gate` advanced cleanly (`+1/-0`, F0 clauses `28/40 -> 37/40`, `0` review spoils).
-  - On deferential sprinter Ember 1.1, extra matrix checklists and reviewer audit warnings triggered phantom `needs-fix` review rounds that spoiled two `5/5` F0 builds (`fsrf-01` and `fsrf-04`), and synchronous `budget` `assert.throws` tests produced `singlePolarityTests` noise (`fsrf-03`, `fsrf-05`).
-  - Accordingly, `src/config/builtin-guards.mjs` sets `excludeTraits: { buildTempo: ['sprinter'] }` on `certification-retraction-audit`, `falsification-contract-audit`, and `falsification-contract-gate`, and `falsification-contract-audit.mjs` scopes single-polarity checks strictly to concurrent/multi-request isolation tasks while delivering a 1-shot `0`-hold note on the first green test run (`#950` Study 4 Arm A).
+The corrected runner reserves that guidance for treatment and supplies the specification. The plans, observations, and scorecards describe the original runs. They cannot isolate the effect of a single prompt or establish the performance of the corrected runner.
+
+## Runtime choices
+
+The two models had different outcomes across eight paired tasks each. Earlier studies (#945 and #950) also informed which guards to enable.
+
+- **Shared mechanisms**
+  - Select tests across downstream subsystems and distinguish file constraints, existing suites, generated artifacts, and runtime behavior.
+  - In the recorded Ember runs, selector holds fell from 4 to 2 and obligation refusals fell from 6 to 2. DeepSeek cutoffs fell from 2 to 0.
+- **Prompt, review, and finish guards**
+  - DeepSeek gained one final pass. Ember lost four, including two cases that passed before review and failed afterward (`fsrf-01` and `fsrf-04`).
+  - The runtime excludes sprinters from the three new guards and limits single-polarity warnings to concurrent or multi-request isolation tasks.
 
 ## Verification
 

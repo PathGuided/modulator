@@ -16,6 +16,7 @@ import {
   runSandboxVerificationCommand,
   writeFilesToDir,
 } from './evaluator.mjs';
+import { studyMatrixChecklist } from './runner.mjs';
 import { FSRF_TASKS } from './tasks.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,13 @@ for (const trialId of [
 }
 
 assert.equal(FSRF_TASKS.length, 8, 'Expected 8 fsrf-* tasks (4 Python + 4 Node ESM)');
+
+const matrix = [{ id: 'REQ-1', clause: 'Publicly export WidgetError' }];
+const spec = 'Publicly export SpecOnlyError';
+assert.equal(studyMatrixChecklist(matrix, spec, false), '');
+const guidance = studyMatrixChecklist(matrix, spec, true);
+assert.match(guidance, /WidgetError/);
+assert.match(guidance, /SpecOnlyError/);
 
 let mutantsRejected = 0;
 

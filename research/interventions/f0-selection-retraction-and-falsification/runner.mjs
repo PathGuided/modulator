@@ -2,7 +2,7 @@
 // `f0-selection-retraction-and-falsification` on `meta/muse-ember-1.1` (OpenRouter Meta pin)
 // and `deepseek/deepseek-flash` (official direct DeepSeek API).
 //
-// Compares `main-post-pr946` (exact `origin/main` `56538dbc` baseline) against
+// Compares `main-post-pr946` (an approximation of the earlier runtime) against
 // `f0-selection-retraction-and-falsification` (upgraded subsystem-diverse downstream selector,
 // 4-way obligation evidence dispatch + wrapper equivalence, zero-turn certification retraction
 // audit, and discriminating falsification / public package-root contract audit & marathoner gate).
@@ -508,7 +508,11 @@ const REVIEW_TOOLS = [
   },
 ];
 
-// --- Exact Stock `main-post-pr946` Baseline Emulators (for Control Arm Contrast) ---
+export function studyMatrixChecklist(rows, specText, isTreatment) {
+  return formatF0MatrixInteractionChecklist(rows, { specText, includeFalsification: isTreatment });
+}
+
+// The control approximates the earlier selector and obligation checks.
 
 function stockCommandMatchesObserved(claimedCmd, observedCommands) {
   const stripEnv = (s) =>
@@ -536,7 +540,7 @@ function evaluateStockAlphabeticalPythonHold(repoDir, editedPaths, passingComman
   ) {
     return null;
   }
-  // Stock alphabetical `.slice(0, 5)` without subsystem diversity!
+  // The proxy takes the first five unverified Python tests in path order.
   const walkPy = (dir) => {
     const out = [];
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -1325,9 +1329,7 @@ export async function runFsrfEpisode({ job, auth }) {
           }
           const f0Checklist =
             kind === 'matrix'
-              ? formatF0MatrixInteractionChecklist(state.currentMatrixRows, {
-                  falsificationSpecText: isTreatment ? task.specMarkdown : '',
-                })
+              ? studyMatrixChecklist(state.currentMatrixRows, task.specMarkdown, isTreatment)
               : '';
           messages.push({
             role: 'tool',
