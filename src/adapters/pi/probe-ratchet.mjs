@@ -84,6 +84,11 @@ function collectWorkbenchFiles(workbenchDir, subDir = workbenchDir, out = []) {
   return out;
 }
 
+function isDedicatedProbeFile(relPath) {
+  // Rust's #[cfg(test)] mod tests; lives in the parent of a tests.rs module.
+  return isBaselineTestFilePath(relPath) || /(?:^|\/)tests\.rs$/.test(relPath);
+}
+
 function collectCheckoutTestFiles(cwd, subDir = cwd, depth = 0, out = []) {
   if (!cwd || !existsSync(subDir) || depth > 4 || out.length >= MAX_REPO_PROBE_FILES) return out;
   let entries = [];
@@ -111,7 +116,7 @@ function collectCheckoutTestFiles(cwd, subDir = cwd, depth = 0, out = []) {
       collectCheckoutTestFiles(cwd, full, depth + 1, out);
     } else if (ent.isFile() && CODE_PROBE_EXTS.has(extname(ent.name).toLowerCase())) {
       const rel = relative(cwd, full).split(sep).join('/');
-      if (rel && !rel.startsWith('..') && isBaselineTestFilePath(rel)) {
+      if (rel && !rel.startsWith('..') && isDedicatedProbeFile(rel)) {
         out.push(rel);
       }
     }
@@ -137,7 +142,7 @@ function multisetSubtract(sourceLines, subtractLines) {
 }
 
 function repoAssertions(path, text) {
-  if (isBaselineTestFilePath(path)) return extractProbeAssertionLines(text);
+  if (isDedicatedProbeFile(path)) return extractProbeAssertionLines(text);
   if (path.endsWith('.rs')) return rustProbeBodies(text).flatMap(extractProbeAssertionLines);
   return [];
 }

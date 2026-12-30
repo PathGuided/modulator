@@ -167,6 +167,26 @@ async fn fallback() {
   assert.deepEqual(mutation.addedAssertions, ['assert_eq!(super::allowed(10), false);', 'assert!(allowed(11));']);
 });
 
+// node --test --test-name-pattern='dedicated Rust' test/probe-ratchet-search-and-interactions.test.mjs
+test('probe snapshots catch helper assertion changes in dedicated Rust tests.rs modules', (t) => {
+  const path = 'src/lexer/tests.rs';
+  const original = `
+fn check_value() {
+    assert_eq!(super::value(), 1);
+}
+#[test]
+fn verifies_value() { check_value(); }
+`;
+  const { cwd, write } = makeGitProject(t, { [path]: original });
+  const ratchet = createProbeRatchet();
+  ratchet.snapshotBeforeRepair({ cwd, changedFiles: [path] });
+
+  write(path, original.replace('value(), 1', 'value(), 2'));
+  const [mutation] = ratchet.evaluate({ cwd }).unreconciledProbes;
+  assert.deepEqual(mutation?.removedAssertions, ['assert_eq!(super::value(), 1);']);
+  assert.deepEqual(mutation.addedAssertions, ['assert_eq!(super::value(), 2);']);
+});
+
 test('pre-review-probe-ratchet snapshots passing repo and workbench probes before review, ignores pure additions, holds on assertion flips, and protects workbench privacy', async (t) => {
   const { cwd, scratchDir, workbenchDir, stateDir, write } = makeGitProject(t, {
     'src/mux.mjs': 'export function explainMount(kind) { return kind === "chain" ? "/legacy/*" : "/sub/x"; }\n',
