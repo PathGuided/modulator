@@ -211,6 +211,21 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness'], {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
+  guard('representation-consumer-sweep',
+    'Detect unmigrated sibling entrypoints still reading a raw representation field or method after multi-file filtering migrations',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
+  guard('context-variation-falsification',
+    'Prompt outer-parent variation, instance reuse, and read-update-write checks on hierarchical prefix or context-propagation diffs',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
+  guard('test-setup-weakening-audit',
+    'Surface FAIL-to-PASS test-setup deletions and rollback or cascade masking risks to isolated review at zero extra builder turns',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
 ]);
 const BY_ID = new Map(BUILTIN_GUARDS.map((entry) => [entry.id, entry]));
 

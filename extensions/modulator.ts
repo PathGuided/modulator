@@ -34,12 +34,15 @@ import {
 	checkoutRoot,
 	createPiAdapter,
 	createPiHookController,
+	formatContextVariationAuditBlock,
 	formatContradictoryEvidenceAuditBlock,
 	formatDiscoveredPathAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
 	formatInteractionCoverageAuditBlock,
 	formatProbeRatchetAuditBlock,
+	formatRepresentationConsumerAuditBlock,
+	formatSetupWeakeningAndMaskingAuditBlock,
 	formatSiblingSearchAuditBlock,
 	formatVerificationIntegrityAuditBlock,
 	inspectModifiedHeadTestFiles,
@@ -1207,6 +1210,24 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					);
 					if (fcBlock) blocks.push(fcBlock);
 				}
+				if (isGuardEnabled("representation-consumer-sweep", guardOptions)) {
+					const rcBlock = formatRepresentationConsumerAuditBlock(
+						v2Controller?.evaluateRepresentationConsumers?.(),
+					);
+					if (rcBlock) blocks.push(rcBlock);
+				}
+				if (isGuardEnabled("context-variation-falsification", guardOptions)) {
+					const cvBlock = formatContextVariationAuditBlock(
+						v2Controller?.evaluateContextVariation?.(),
+					);
+					if (cvBlock) blocks.push(cvBlock);
+				}
+				if (isGuardEnabled("test-setup-weakening-audit", guardOptions)) {
+					const swBlock = formatSetupWeakeningAndMaskingAuditBlock(
+						v2Controller?.evaluateSetupWeakening?.(),
+					);
+					if (swBlock) blocks.push(swBlock);
+				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
 					disabledRules: effectiveDisabledRules,
@@ -1508,6 +1529,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				witness,
 				specVerifier,
 				getSpecPath: v2ReviewDepth > 0 ? null : () => activeSpec?.realPath ?? activeSpec?.path ?? null,
+				getSpecText: v2ReviewDepth > 0 ? null : () => activeSpec?.markdown ?? null,
 				// The isolated reviewer of a build gets its context from that build.
 				reviewBrief: v2ReviewDepth > 0 ? null : () => buildReviewBrief({
 					cwd: ctx.cwd, specPath: activeSpec?.path, specFailed: Boolean(specError),

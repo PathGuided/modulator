@@ -4,11 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
+  formatContextVariationAuditBlock,
   formatContradictoryEvidenceAuditBlock,
   formatDiscoveredPathAuditBlock,
   formatFalsificationContractAuditBlock,
   formatInteractionCoverageAuditBlock,
   formatProbeRatchetAuditBlock,
+  formatRepresentationConsumerAuditBlock,
+  formatSetupWeakeningAndMaskingAuditBlock,
   formatSiblingSearchAuditBlock,
   formatVerificationIntegrityAuditBlock,
   isPathOutsideCheckout,
@@ -161,6 +164,12 @@ export async function runSession({
         formatVerificationIntegrityAuditBlock(controller.evaluateVerificationIntegrity?.(), { integrity, breadth }),
       isGuardEnabled('falsification-contract-audit', { model, disabledRules: activeDisabledRules }) &&
         formatFalsificationContractAuditBlock(controller.evaluateFalsificationContracts?.({ specText: task })),
+      isGuardEnabled('representation-consumer-sweep', { model, disabledRules: activeDisabledRules }) &&
+        formatRepresentationConsumerAuditBlock(controller.evaluateRepresentationConsumers?.()),
+      isGuardEnabled('context-variation-falsification', { model, disabledRules: activeDisabledRules }) &&
+        formatContextVariationAuditBlock(controller.evaluateContextVariation?.()),
+      isGuardEnabled('test-setup-weakening-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatSetupWeakeningAndMaskingAuditBlock(controller.evaluateSetupWeakening?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

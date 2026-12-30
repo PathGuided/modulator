@@ -162,6 +162,7 @@ export async function startModulator({
   };
   const controller = createPiHookController({
     adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer, disabledRules, specVerifier,
+    getSpecText: reviewDepth > 0 ? null : () => task ?? null,
     retainEvents: false,
     fixHelp: null,
     rejectionHelp: 'Write one line per rejection in your final reply. For a requirement conflict use Rejected <number>: "<exact words from the task>". For a factual error use Rejected <number> evidence: <path>:<line>: <exact source text, 8+ characters>. The user must verify your interpretation.',

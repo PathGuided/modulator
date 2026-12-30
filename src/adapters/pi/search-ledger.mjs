@@ -15,8 +15,10 @@ import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
 const MIN_CLUSTER_FILES = 2;
-const MAX_CLUSTER_FILES = 10;
+const MAX_SINGLE_EDIT_CLUSTER_FILES = 10;
+const MAX_MULTI_EDIT_CLUSTER_FILES = 24;
 const MAX_TRACKED_CLUSTERS = 40;
+const ENTRYPOINT_DIR_RE = /(?:^|\/)(?:cmd|cli|handlers?|routes?|tools?|endpoints?|commands?)\//i;
 
 const NON_PROD_SOURCE_EXT =
   /\.(?:md|mdx|rst|txt|json|jsonc|json5|ya?ml|toml|ini|cfg|conf|lock|sum|mod|csv|tsv|svg|png|jpe?g|gif|webp|ico|pdf|html?|css|scss|less|snap|golden|d\.[cm]?ts)$/i;
@@ -93,7 +95,7 @@ export function createSiblingSearchTracker() {
   function observeSearch({ cwd, turn = 0, toolName, command = '', outputText = '' } = {}) {
     if (!cwd || !isSearchToolInvocation(toolName, command)) return null;
     const hits = parseProductionSearchHits(cwd, outputText);
-    if (hits.size < MIN_CLUSTER_FILES || hits.size > MAX_CLUSTER_FILES) return null;
+    if (hits.size < MIN_CLUSTER_FILES || hits.size > MAX_MULTI_EDIT_CLUSTER_FILES) return null;
 
     const fileKey = [...hits.keys()].sort().join('|');
     const existing = clusters.find((c) => c.fileKey === fileKey);
@@ -221,14 +223,30 @@ export function createSiblingSearchTracker() {
       }
 
       if (editedInCluster.length === 0) continue;
+      // Single-edit clusters stay capped at 10 hits to avoid noisy broad greps; multi-edit clusters
+      // (`editedInCluster.length >= 2`) represent active cross-module migrations up to 24 hits.
+      if (editedInCluster.length < 2 && cluster.hits.size > MAX_SINGLE_EDIT_CLUSTER_FILES) continue;
+
       // Keep all unedited & unruled-out siblings actionable for tight <= 6-file clusters AND
-      // multi-edit clusters (`editedInCluster.length >= 2`, up to 10 files — e.g. OPA T73's 10-file
+      // multi-edit clusters (`editedInCluster.length >= 2`, up to 24 files — e.g. OPA T73's 10-file
       // `ParsedModules` cluster where 4 entrypoints were migrated and `cmd/deps.go:145` was read
       // without being migrated or ruled out). Single-edit 7..10-file clusters focus on unread hits.
       const keepReadSiblings = cluster.hits.size <= 6 || editedInCluster.length >= 2;
-      const actionable = keepReadSiblings ? uneditedInCluster : uninspectedInCluster;
+      const rawActionable = keepReadSiblings ? uneditedInCluster : uninspectedInCluster;
 
-      if (actionable.length > 0) {
+      if (rawActionable.length > 0) {
+        // Rank entrypoint directories (`cmd/`, `cli/`, `handlers/`, `routes/`, `tools/`) ahead of
+        // internal library helpers within each cluster, then unread before read.
+        const actionable = [...rawActionable].sort((a, b) => {
+          const aEntry = ENTRYPOINT_DIR_RE.test(a.path) ? 1 : 0;
+          const bEntry = ENTRYPOINT_DIR_RE.test(b.path) ? 1 : 0;
+          if (aEntry !== bEntry) return bEntry - aEntry;
+          const aUnread = a.inspected ? 0 : 1;
+          const bUnread = b.inspected ? 0 : 1;
+          if (aUnread !== bUnread) return bUnread - aUnread;
+          return 0;
+        });
+        const entrypointUneditedCount = actionable.filter((s) => ENTRYPOINT_DIR_RE.test(s.path)).length;
         unresolvedClusters.push({
           id: cluster.id,
           turn: cluster.turn,
@@ -236,6 +254,7 @@ export function createSiblingSearchTracker() {
           editedFiles: editedInCluster,
           unaddressedSiblings: actionable,
           uninspectedCount: uninspectedInCluster.length,
+          entrypointUneditedCount,
         });
       }
     }
@@ -243,6 +262,9 @@ export function createSiblingSearchTracker() {
     // Rank multi-edited representation/entrypoint clusters ahead of single-edit early exploration!
     unresolvedClusters.sort((a, b) => {
       if (b.editedFiles.length !== a.editedFiles.length) return b.editedFiles.length - a.editedFiles.length;
+      if ((b.entrypointUneditedCount ?? 0) !== (a.entrypointUneditedCount ?? 0)) {
+        return (b.entrypointUneditedCount ?? 0) - (a.entrypointUneditedCount ?? 0);
+      }
       if (b.uninspectedCount !== a.uninspectedCount) return b.uninspectedCount - a.uninspectedCount;
       return b.turn - a.turn;
     });
