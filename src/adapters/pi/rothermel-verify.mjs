@@ -291,19 +291,33 @@ function resolveUnittestModule(arg, prefix, cwd) {
   return null;
 }
 
+function packageDefinesLoadTests(cwd, relInitPath) {
+  const src = readBounded(cwd, relInitPath);
+  if (!src) return false;
+  const stripped = src
+    .replace(/('''[\s\S]*?'''|"""[\s\S]*?""")/g, '')
+    .replace(/#.*$/gm, '');
+  return /(?:^|\n)[ \t]*(?:def[ \t]+load_tests[ \t]*\(|load_tests\b[ \t]*=|from[ \t]+\S+[ \t]+import\b[^\n]*\bload_tests\b)/.test(stripped);
+}
+
 function unittestDiscoveredFiles(cwd, startDir, prefix) {
   const directory = pytestPath(startDir, prefix);
   if (!directory) return [];
   const root = resolveInsideCheckout(cwd, directory);
   if (!root.ok || !lstatSync(root.absPath, { throwIfNoEntry: false })?.isDirectory()) return [];
+  const startInit = posix.join(directory, '__init__.py');
+  if (packageDefinesLoadTests(cwd, startInit)) return [startInit];
   const relativeToStart = file => posix.relative(directory, file);
   return listRepositoryPythonFiles(cwd).filter(file => {
     const rel = relativeToStart(file);
     if (rel.startsWith('../') || !/^test\w*\.py$/.test(posix.basename(rel))) return false;
-    // Default discovery descends only into packages below the start directory.
+    // Default discovery descends only into packages below the start directory,
+    // and skips normal recursion whenever a package's __init__.py defines `load_tests`.
     for (let parent = posix.dirname(file); parent !== directory && parent !== '.'; parent = posix.dirname(parent)) {
-      const init = resolveInsideCheckout(cwd, posix.join(parent, '__init__.py'));
+      const initRel = posix.join(parent, '__init__.py');
+      const init = resolveInsideCheckout(cwd, initRel);
       if (!init.ok || !lstatSync(init.absPath, { throwIfNoEntry: false })?.isFile()) return false;
+      if (packageDefinesLoadTests(cwd, initRel)) return false;
     }
     return true;
   });
