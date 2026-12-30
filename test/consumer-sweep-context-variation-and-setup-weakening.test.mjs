@@ -916,3 +916,109 @@ test('Microbenchmark 003 MikroORM T159->T160 replay: setup-weakening flags FAIL-
   tracker.observeTestRun({ cwd, command: cmd, passed: true });
   assert.deepEqual(tracker.evaluate({ cwd }).weakenedTests, []);
 });
+
+test('Wave 4 (#968 & #969) cross-language graduation: ternary & unqualified fallbacks, benign negatives, 6-language binding-mode & split-reuse checks, and type/binding/layer fixture downgrades', () => {
+  // 1. Study 8: single-line TS ternary + unqualified Go helpers + benign cache/err/pretty-print hard negatives
+  const tsTernary = analyzeRepresentationConsumerSweep({
+    diffText: [
+      '+++ b/src/store.ts',
+      '@@ -10,2 +10,5 @@',
+      '+export function filterShadowedItems(items: Record<string, unknown>) { return items; }',
+      '+++ b/src/handlers/query.ts',
+      '@@ -2,4 +2,4 @@',
+      '-const rows = store.rawItems();',
+      '+const rows = store.layered ? store.effectiveItems() : store.rawItems();',
+      '+++ b/src/handlers/export.ts',
+      '@@ -2,3 +2,4 @@',
+      ' const rows = store.rawItems();',
+      '+filterShadowedItems(rows);',
+    ].join('\n'),
+    filesOverride: {
+      'src/store.ts': 'export class Store { rawItems() { return {}; } }\n',
+      'src/handlers/query.ts': 'const rows = store.layered ? store.effectiveItems() : store.rawItems();\n',
+      'src/handlers/export.ts': 'const rows = store.rawItems();\nfilterShadowedItems(rows);\n',
+      'src/handlers/deps.ts': 'export function checkDeps(store: Store) { return compile(store.rawItems()); }\n',
+      'src/internal/pretty_print.ts': 'export function fmt(store: Store) { return JSON.stringify(store.rawItems()); }\n',
+    },
+  });
+  assert.equal(tsTernary.triggered, true);
+  assert.deepEqual(
+    tsTernary.unmigratedConsumers.map((c) => c.path),
+    ['src/handlers/deps.ts'],
+    'must catch deps.ts while skipping internal non-sink pretty_print.ts',
+  );
+
+  for (const benignDiff of [
+    '+++ b/src/a.mjs\n@@ -1,2 +1,2 @@\n-const v = loader.fetchData();\n+const v = cacheHit ? cache.get(k) : loader.fetchData();\n+++ b/src/b.mjs\n@@ -1,2 +1,2 @@\n-const v = loader.fetchData();\n+const v = cacheHit ? cache.get(k) : loader.fetchData();\n',
+    '+++ b/cmd/a.go\n@@ -1,2 +1,3 @@\n-res := svc.fetchPrimary()\n+res, err := svc.fetchFast()\n+if err != nil { res = svc.fetchPrimary() }\n+++ b/cmd/b.go\n@@ -1,2 +1,3 @@\n-res := svc.fetchPrimary()\n+res, err := svc.fetchFast()\n+if err != nil { res = svc.fetchPrimary() }\n',
+  ]) {
+    assert.equal(
+      analyzeRepresentationConsumerSweep({
+        diffText: benignDiff,
+        filesOverride: { 'cmd/c.go': 'func check(svc S) { svc.fetchPrimary(); loader.fetchData() }\n' },
+      }).triggered,
+      false,
+    );
+  }
+
+  // 2. Study 9: 6-language covered samples (escaped JSON quotes, unquoted JS keys, Kotlin/Python/Go/Rust) + splitReuse trap
+  const bindingDiff =
+    '+++ b/src/UnwrappingPropertyWriter.java\n@@ -1,2 +1,4 @@\n+if (_boundSerializer != null) { NameTransformer.chainedTransformer(outer, _nameTransformer); }\n';
+  for (const [path, text] of [
+    ['src/test/NestedRecordTest.java', 'class NestedRecordTest { record Coords(int lat) {} @Test void t() { ObjectMapper mapper = JsonMapper.builder().enable(MapperFeature.USE_STATIC_TYPING).build(); assertEquals("{\\"o_geo_lat\\":1}", mapper.writeValueAsString(a)); assertEquals("{\\"emp_geo_lat\\":2}", mapper.writeValueAsString(b)); } }'],
+    ['src/test/NestedDataClassTest.kt', 'class NestedDataClassTest { data class Coords(val lat: Int)\n @Test fun t() { val mapper = ObjectMapper(); assertEquals("{\\"o_geo_lat\\":1}", mapper.writeValueAsString(OrderA(Geo(Coords(1))))); assertEquals("{\\"emp_geo_lat\\":2}", mapper.writeValueAsString(OrderB(Geo(Coords(2))))) } }'],
+    ['test/sealed.test.mjs', 'const SealedCoords = Object.freeze({ sealed: true });\ntest("t", () => { const mapper = new GeoMapper({ staticTyping: true }); assert.deepEqual(mapper.serialize(a(SealedCoords)), { o_geo_lat: 1 }); assert.deepEqual(mapper.serialize(b(SealedCoords)), { d_geo_lat: 2 }); });'],
+    ['tests/test_frozen.py', '@dataclass(frozen=True)\nclass Coords:\n    lat: int\n\ndef test_t():\n    mapper = RecordMapper()\n    assert mapper.dumps(OrderA(Geo(Coords(1)))) == {"o_geo_lat": 1}\n    assert mapper.dumps(OrderB(Geo(Coords(2)))) == {"emp_geo_lat": 2}'],
+    ['mapper_test.go', 'func TestStatic(t *testing.T) { enc := NewEncoder(Options{StaticTyping: true}); a := enc.Encode(oa); b := enc.Encode(ob); _ = a["o_geo_lat"]; _ = b["emp_geo_lat"] }'],
+    ['tests/bind_test.rs', '#[derive(Serialize)]\nstruct Coords { lat: i32 }\n#[test]\nfn test_rs() { let mut enc = Encoder::new(); let _d: Box<dyn Writable> = Box::new(D); assert_eq!(enc.encode::<OrderA>(&a), "o_geo_lat"); assert_eq!(enc.encode::<OrderB>(&b), "emp_geo_lat"); }'],
+  ]) {
+    assert.equal(
+      analyzeContextVariationFalsification({
+        prodDiffOverride: bindingDiff,
+        testFilesOverride: [{ path, text }],
+      }).triggered,
+      false,
+      `${path} must be recognized as covered`,
+    );
+  }
+
+  const splitReuse = analyzeContextVariationFalsification({
+    prodDiffOverride: bindingDiff,
+    testFilesOverride: [
+      {
+        path: 'test/split.test.mjs',
+        text: [
+          'test("separate mappers on 2-level", () => {',
+          '  const first = new GeoMapper({ staticTyping: true });',
+          '  const second = new GeoMapper({ staticTyping: true });',
+          '  assert.deepEqual(first.serialize(a), { o_geo_lat: 1 });',
+          '  assert.deepEqual(second.serialize(b), { emp_geo_lat: 2 });',
+          '});',
+          'test("shared mapper on 1-level", () => {',
+          '  const mapper = new GeoMapper();',
+          '  assert.deepEqual(mapper.serialize(a), { o_lat: 1 });',
+          '  assert.deepEqual(mapper.serialize(b), { emp_lat: 2 });',
+          '});',
+        ].join('\n'),
+      },
+    ],
+  });
+  assert.equal(splitReuse.triggered, true, 'reuse in a separate 1-level test must not satisfy 2-level reuse');
+
+  // 3. Study 10B: binding-mode (`sealed: true` -> plain) & rich-type (`BigInt` -> primitive) downgrade with flat counts
+  const block = formatSetupWeakeningAndMaskingAuditBlock({
+    hasMaskingRisk: false,
+    weakenedTests: [
+      {
+        path: 'test/schema.test.mjs',
+        testName: 'unwraps nested leaf',
+        kind: 'fixture_target_substituted',
+        substitutedFrom: ['binding:sealed:true', 'type:BigInt'],
+        substitutedTo: ['dynamic/unsealed', 'primitive'],
+        assertionDelta: 0,
+        prodChanged: false,
+      },
+    ],
+  });
+  assert.match(block, /\[test-fixture-substituted\].*binding:sealed:true.*type:BigInt/);
+});

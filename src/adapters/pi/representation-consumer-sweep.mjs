@@ -1,12 +1,17 @@
 // Language-agnostic $0-LLM Raw-vs-Filtered Representation Consumer Sweep (`representation-consumer-sweep`).
 //
-// Targets OPA Microbenchmark 002 & 003 (`cmd/deps.go:140-145`): when production files migrate off or
-// conditionally wrap/transform a raw representation field/method (e.g. `.ParsedModules(`, `.RawModules(`,
-// `.rawEntries`) toward a filtered/effective representation — including non-destructive migrations that
-// retain the raw read in an `else` / non-layered fallback branch (`v1/tester/runner.go`) or apply a
-// post-read transformation (`RewriteHiddenRuleRefsInModules` in `v1/repl/repl.go`) — scans sibling
-// production files (prioritizing `cmd/`, `cli/`, `handlers/`, `routes/`, `tools/` entrypoints) for
-// untouched direct consumers lacking a distinguishing shadowed/layered test.
+// Targets OPA Microbenchmark 002 & 003 (`cmd/deps.go:140-145`) and validated across Go, TypeScript,
+// Python, and Java in Wave 4A Study 8 (`PR #968`, 5/5 recall, 0/12 hard-negative FP, 100% fallback preservation):
+// Detects raw representation fields/methods migrated via:
+//   1. Direct replacement (`- x.Raw()` -> `+ x.Effective()`),
+//   2. Conditional fallback retention — multi-line `if / else` OR single-line ternary
+//      (`store.layered ? store.effectiveItems() : store.rawItems()`), including qualified or
+//      unqualified same-package domain helpers (`ReadPoliciesFromStoreExcluding(store)`), while
+//      filtering out benign cache/error/env/logging fallbacks (`BENIGN_FALLBACK_CONDITION_RE`),
+//   3. Post-read transformation wrap (`modules` populated from `b.ParsedModules(...)` and passed to a
+//      newly added `RewriteHidden*` / `Effective*Rewrite` / `filterShadowed*` / `prune_shadowed*` helper).
+// Scans sibling production files (prioritizing `cmd/`, `cli/`, `handlers/`, `routes/`, `tools/` entrypoints
+// feeding consequential sinks) for untouched direct consumers lacking a distinguishing shadowed/layered test.
 //
 // QuickJS / embedded-engine safe: uses only basic `node:fs` helpers and `execFileSync`.
 
@@ -22,19 +27,28 @@ const SKIP_DIRS = new Set([
   'deps', 'vendor', 'third_party', '__pycache__', '.venv', 'venv', 'coverage',
 ]);
 const CODE_EXT_RE = /\.(?:go|[cm]?[jt]sx?|py|rs|java|rb|ex|exs|cs|kt|php)$/i;
-const ENTRYPOINT_DIR_RE = /(?:^|\/)(?:cmd|cli|handlers?|routes?|tools?|endpoints?|commands?)\//i;
+const ENTRYPOINT_DIR_RE = /(?:^|\/)(?:cmd|cli|handlers?|routes?|tools?|endpoints?|commands?|api|controllers?)\//i;
 const GENERIC_CONSUMER_STEMS = new Set(['index', 'main', 'mod', 'lib', 'app', 'init', '__init__', 'handler', 'router']);
 const SHADOW_WORD_RE =
   /^(?:shadow(?:ed|ing)?|overrid(?:e|es|den|ing)|layer(?:s|ed)?|masked|hidden|precedence|filtered|supersed(?:e|ed)|tombstone)$/i;
 
 const DOMAIN_REPLACEMENT_CALL_RE =
-  /^(?:Read|Load|Effective|Visible|Active|Filtered|Layered|Resolved|Merged|Compiled|Selected|Scoped|Shadow)[A-Z_]|^(?:read|load|effective|visible|active|filtered|layered|resolved|merged|compiled|selected|scoped)[A-Z_]/;
+  /^(?:Read|Load|Effective|Visible|Active|Filtered|Layered|Resolved|Merged|Compiled|Selected|Scoped|Shadow|Overlay|Rewrite|Filter|Prune|Mask|Exclude|Excluding)[A-Z_]|^(?:read|load|effective|visible|active|filtered|layered|resolved|merged|compiled|selected|scoped|overlay|rewrite|filter|prune|mask|exclude)[A-Z_]|(?:FromStore|Excluding|HiddenRule|Shadowed)/;
 
 const POST_READ_TRANSFORM_CALL_RE =
-  /^(?:Rewrite|Filter|Prune|Mask|Shadow|Overlay|ApplyLayer|StripHidden|Sanitize|Dedupe|ResolveEffective|FilterVisible)[A-Z_]|^(?:rewrite|filter|prune|mask|shadow|overlay|applyLayer|stripHidden|sanitize|dedupe)[A-Z_]/;
+  /^(?:Rewrite|Filter|Prune|Mask|Shadow|Overlay|ApplyLayer|StripHidden|Sanitize|Redact|Dedupe|ResolveEffective|FilterVisible|Effective\w*Rewrite)[A-Z_]|^(?:rewrite|filter|prune|mask|shadow|overlay|applyLayer|stripHidden|sanitize|redact|dedupe)[A-Z_]|(?:Rewrite|Shadowed|HiddenRule)/;
+
+const BENIGN_FALLBACK_CONDITION_RE =
+  /\b(?:err\s*!=\s*nil|err\s*==\s*nil|cacheHit|cached|fromCache|inCache|hasCache|cfg\.|config\.|fallbackUrl|process\.env|os\.Getenv|LookupEnv|console\.(?:log|debug|info)|fmt\.Print|log\.(?:Print|Info|Debug)|logger\.(?:info|debug)|logging\.(?:info|debug)|System\.out\.print)\b/;
 
 const CONSEQUENTIAL_SINK_RE =
-  /\b(?:[Cc]ompile\w*|[Ee]val\w*|[Qq]uery\w*|[Bb]uild\w*|[Cc]heck\w*|[Rr]esolve\w*|[Ee]xecute\w*|[Vv]alidate\w*|[Rr]ender\w*|[Dd]eps\w*)\b/;
+  /\b(?:[Cc]ompile\w*|[Ee]val\w*|[Qq]uery\w*|[Bb]uild\w*|[Cc]heck\w*|[Rr]esolve\w*|[Ee]xecute\w*|[Vv]alidate\w*|[Rr]ender\w*|[Dd]eps\w*|[Aa]udit\w*|[Aa]nalyze\w*|[Dd]igest\w*|[Ll]int\w*)\b/;
+
+const PURE_DEBUG_PRETTY_PRINT_PATH_RE =
+  /(?:^|\/|[_-])(?:pretty[_-]?print|debug[_-]?dump|log[_-]?dump|format[_-]?debug)\b/i;
+
+const PURE_DEBUG_LOG_LINE_RE =
+  /\b(?:console\.(?:log|debug|info)|fmt\.Print|log\.(?:Print|Info|Debug)|logger\.(?:info|debug)|logging\.(?:info|debug)|System\.out\.print)\b/;
 
 function tokenizeIdentifierWords(text) {
   return String(text ?? '')
@@ -57,7 +71,11 @@ const IGNORE_ACCESSORS = new Set([
   'iter', 'into_iter', 'collect', 'unwrap', 'expect', 'is_some', 'is_none', 'is_ok', 'is_err', 'as_ref',
   'IsNotFound', 'TrimSpace', 'TrimPrefix', 'TrimSuffix', 'HasPrefix', 'HasSuffix', 'Contains',
   'Lock', 'Unlock', 'RLock', 'RUnlock', 'Done', 'Wait', 'Background', 'Context', 'Bytes', 'Reset',
-  'error', 'Since', 'WriteHeader',
+  'error', 'Since', 'WriteHeader', 'GetEnv', 'Getenv', 'LookupEnv', 'stringify', 'parse',
+]);
+
+const CALL_KEYWORDS = new Set([
+  'if', 'else', 'for', 'while', 'switch', 'case', 'return', 'func', 'function', 'def', 'fn', 'catch', 'new', 'typeof', 'len', 'make', 'append', 'copy',
 ]);
 
 const MAX_REPO_FILES = 1800;
@@ -140,13 +158,22 @@ function stripCodeCommentsAndStrings(line) {
     .replace(/(?:^|\s)#.*$/, '');
 }
 
+function extractDomainOrMethodCalls(expr, definedSet) {
+  const calls = [];
+  for (const m of String(expr ?? '').matchAll(/(?:(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+    const fn = m[1];
+    if (CALL_KEYWORDS.has(fn) || IGNORE_ACCESSORS.has(fn) || definedSet.has(fn)) continue;
+    calls.push(fn);
+  }
+  return calls;
+}
+
 /**
  * Parse `git diff -U8 <baseRef>` per production file to detect raw accessors/methods migrated via:
  * 1. Direct replacement (`- x.Raw()` -> `+ x.Effective()`),
- * 2. Conditional fallback retention (`if layered { ReadFromStore(...) } else { b.ParsedModules(...) }`
- *    or `- if cond {` -> `+ if cond && !layeredActive { ... b.ParsedModules(...) }`),
+ * 2. Conditional fallback retention — multi-line `if / else` OR single-line ternary (`cond ? effective() : raw()`),
  * 3. Post-read transformation wrap (`modules` populated from `b.ParsedModules(...)` and passed to a
- *    newly added `RewriteHidden*` / `Filter*` transformation call in the same function).
+ *    newly added `RewriteHidden*` / `Effective*Rewrite` / `filterShadowed*` / `prune_shadowed*` call).
  */
 export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = null } = {}) {
   let diff = diffText;
@@ -191,6 +218,7 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
             removed: new Set(),
             added: new Set(),
             addedMethodCalls: new Set(),
+            addedUnqualifiedDomainCalls: new Set(),
             addedTransformCalls: [],
             defined: new Set(),
             hunks: [],
@@ -218,13 +246,17 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
 
     const info = perFile.get(curFile);
     if (tag === '+' || tag === ' ') {
-      for (const dm of body.matchAll(
-        /\b(?:func\s+(?:\([^)]+\)\s*)?|function\s+|def\s+|fn\s+)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g,
-      )) {
-        info.defined.add(dm[1]);
-        if (tag === '+') {
-          if (!newlyDefinedFuncs.has(dm[1])) newlyDefinedFuncs.set(dm[1], new Set());
-          newlyDefinedFuncs.get(dm[1]).add(curFile);
+      const defPatterns = [
+        /\b(?:func\s+(?:\([^)]+\)\s*)?|(?:export\s+)?(?:async\s+)?function\s+|def\s+|(?:pub\s+)?(?:async\s+)?fn\s+)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g,
+        /\b(?:public|private|protected)\s+(?:static\s+|final\s+)*[A-Za-z0-9_<>,[\]\s?]+\s+([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g,
+      ];
+      for (const re of defPatterns) {
+        for (const dm of body.matchAll(re)) {
+          info.defined.add(dm[1]);
+          if (tag === '+') {
+            if (!newlyDefinedFuncs.has(dm[1])) newlyDefinedFuncs.set(dm[1], new Set());
+            newlyDefinedFuncs.get(dm[1]).add(curFile);
+          }
         }
       }
     }
@@ -234,13 +266,21 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
       else if (tag === '+') info.added.add(m[1]);
     }
     if (tag === '+') {
+      if (PURE_DEBUG_LOG_LINE_RE.test(body)) continue;
       for (const cm of body.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
         if (!IGNORE_ACCESSORS.has(cm[1])) info.addedMethodCalls.add(cm[1]);
       }
+      for (const um of body.matchAll(/(?<![.\w])([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
+        const fn = um[1];
+        if (!CALL_KEYWORDS.has(fn) && !IGNORE_ACCESSORS.has(fn) && !info.defined.has(fn) && DOMAIN_REPLACEMENT_CALL_RE.test(fn)) {
+          info.addedUnqualifiedDomainCalls.add(fn);
+        }
+      }
       for (const tm of body.matchAll(/(?:(?:\.|->)|(?<![.\w]))([A-Za-z_][A-Za-z0-9_]{3,})\s*\(([^)]*)\)/g)) {
-        if (POST_READ_TRANSFORM_CALL_RE.test(tm[1])) {
-          const argVars = [...tm[2].matchAll(/\b([a-z_][A-Za-z0-9_]{2,})\b/g)].map((a) => a[1]);
-          info.addedTransformCalls.push({ fn: tm[1], argVars });
+        const fn = tm[1];
+        if (!CALL_KEYWORDS.has(fn) && !info.defined.has(fn) && (POST_READ_TRANSFORM_CALL_RE.test(fn) || newlyDefinedFuncs.has(fn))) {
+          const argVars = [...tm[2].matchAll(/\b([a-z_][A-Za-z0-9_]{1,})\b/g)].map((a) => a[1]);
+          info.addedTransformCalls.push({ fn, argVars });
         }
       }
     }
@@ -253,6 +293,7 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
   const hasStrictElseBranchFallback = new Set();
 
   const recordMigrationSite = (acc, file, replacements, { strictElseFallback = false, transformFn = null } = {}) => {
+    if (!acc || IGNORE_ACCESSORS.has(acc)) return;
     if (!sitesByAccessor.has(acc)) sitesByAccessor.set(acc, new Set());
     sitesByAccessor.get(acc).add(file);
     if (strictElseFallback) hasStrictElseBranchFallback.add(acc);
@@ -268,9 +309,11 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
   };
 
   for (const [file, info] of perFile.entries()) {
-    // In s.Bundle.ParsedModules() -> s.Bundle.EffectiveModules(), Bundle is unchanged.
     const replacements = [...info.added].filter((name) => !info.removed.has(name));
-    const methodReplacements = [...info.addedMethodCalls].filter((name) => !info.removed.has(name));
+    const methodReplacements = [
+      ...[...info.addedMethodCalls].filter((name) => !info.removed.has(name)),
+      ...[...info.addedUnqualifiedDomainCalls].filter((name) => !info.removed.has(name)),
+    ];
     const preferredReplacements = methodReplacements.length > 0 ? methodReplacements : replacements;
 
     // Shape 1: Direct replacement (raw accessor removed from file completely)
@@ -281,10 +324,17 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
       }
     }
 
-    // Shape 2: Conditional fallback retention of a method call alongside a new domain read/filter call
-    const domainReps = methodReplacements.filter((name) => DOMAIN_REPLACEMENT_CALL_RE.test(name));
+    // Shape 2: Conditional fallback retention (multi-line `if / else` OR single-line ternary `cond ? eff() : raw()`)
+    const domainReps = methodReplacements.filter(
+      (name) => DOMAIN_REPLACEMENT_CALL_RE.test(name) || newlyDefinedFuncs.has(name),
+    );
     if (domainReps.length > 0) {
       for (const h of info.hunks) {
+        const addedTextBlob = h.lines.filter((l) => l.tag === '+').map((l) => l.body).join('\n');
+        if (BENIGN_FALLBACK_CONDITION_RE.test(addedTextBlob) && !DOMAIN_REPLACEMENT_CALL_RE.test(addedTextBlob)) {
+          continue;
+        }
+
         const hunkDomainReps = [];
         const removedMethodCalls = new Set();
         const addedIfBranchCalls = new Set();
@@ -292,6 +342,7 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
         const contextCallsInsideModifiedGuard = new Set();
 
         let inElseOrFallbackIf = false;
+        let inBenignIf = false;
         let sawRemovedIfHeader = false;
         let openModifiedGuardDepth = 0;
 
@@ -304,13 +355,44 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
               if (!IGNORE_ACCESSORS.has(m[1]) && !info.defined.has(m[1])) removedMethodCalls.add(m[1]);
             }
           } else if (l.tag === '+') {
-            for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
-              if (DOMAIN_REPLACEMENT_CALL_RE.test(m[1]) && !info.removed.has(m[1])) {
-                hunkDomainReps.push(m[1]);
+            if (PURE_DEBUG_LOG_LINE_RE.test(t)) continue;
+
+            // Single-line ternary (`const rows = store.layered ? store.effectiveItems() : store.rawItems();`)
+            const ternaryMatch = /^([^?]+)\?([^:]+):(.+)$/.exec(t);
+            if (ternaryMatch) {
+              const [, condExpr, thenExpr, elseExpr] = ternaryMatch;
+              if (!BENIGN_FALLBACK_CONDITION_RE.test(condExpr)) {
+                const inverted = /!\s*[A-Za-z_]/.test(condExpr);
+                const primaryExpr = inverted ? elseExpr : thenExpr;
+                const fallbackExpr = inverted ? thenExpr : elseExpr;
+                for (const fn of extractDomainOrMethodCalls(primaryExpr, info.defined)) {
+                  addedIfBranchCalls.add(fn);
+                  if ((DOMAIN_REPLACEMENT_CALL_RE.test(fn) || newlyDefinedFuncs.has(fn)) && !info.removed.has(fn)) {
+                    hunkDomainReps.push(fn);
+                  }
+                }
+                for (const fn of extractDomainOrMethodCalls(fallbackExpr, info.defined)) {
+                  addedFallbackBranchCalls.add(fn);
+                }
+                continue;
+              }
+            }
+
+            if (/^if\b/.test(t) && BENIGN_FALLBACK_CONDITION_RE.test(t)) {
+              inBenignIf = true;
+            }
+            if (inBenignIf) {
+              if (/^\}/.test(t)) inBenignIf = false;
+              continue;
+            }
+
+            for (const fn of extractDomainOrMethodCalls(t, info.defined)) {
+              if ((DOMAIN_REPLACEMENT_CALL_RE.test(fn) || newlyDefinedFuncs.has(fn)) && !info.removed.has(fn)) {
+                hunkDomainReps.push(fn);
               }
             }
             if (
-              /^\}\s*else\b|\belse\s*\{/.test(t) ||
+              /^(?:\}\s*)?else\b|\belse\s*\{/.test(t) ||
               /^if\b.*(?:\blen\(\w+\)\s*==\s*0|!\s*layered|!\s*has[A-Z]|==\s*0\b|==\s*nil\b|===\s*0\b)/.test(t)
             ) {
               inElseOrFallbackIf = true;
@@ -331,6 +413,7 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
             }
           } else if (l.tag === ' ') {
             inElseOrFallbackIf = false;
+            inBenignIf = false;
             if (openModifiedGuardDepth > 0) {
               for (const m of t.matchAll(/(?:\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\s*\(/g)) {
                 if (!IGNORE_ACCESSORS.has(m[1]) && !info.defined.has(m[1])) {
@@ -346,13 +429,11 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
         }
 
         const repsToUse = hunkDomainReps.length > 0 ? hunkDomainReps : domainReps;
-        // 2a: Removed method call re-added strictly inside the `else` / fallback branch
         for (const acc of removedMethodCalls) {
           if (addedFallbackBranchCalls.has(acc) && !addedIfBranchCalls.has(acc) && !repsToUse.includes(acc)) {
             recordMigrationSite(acc, file, repsToUse, { strictElseFallback: true });
           }
         }
-        // 2b: Unchanged context method call newly guarded by a modified `if` condition (`&& !layeredActive`)
         for (const acc of contextCallsInsideModifiedGuard) {
           if (!repsToUse.includes(acc)) {
             recordMigrationSite(acc, file, repsToUse, { strictElseFallback: false });
@@ -361,18 +442,17 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
       }
     }
 
-    // Shape 3: Post-read transformation wrap in the same function/file (`modules` populated by `.Raw(`
-    // and passed into a newly added `RewriteHidden*` / `Filter*` call).
+    // Shape 3: Post-read transformation wrap in the same function/file
     if (info.addedTransformCalls.length > 0) {
       const sourceWindow =
         (cwd ? readAuditSource(cwd, file) : null) ??
         info.hunks.map((h) => h.lines.filter((l) => l.tag !== '-').map((l) => l.body).join('\n')).join('\n');
       if (sourceWindow) {
         for (const { fn, argVars } of info.addedTransformCalls) {
+          if (!POST_READ_TRANSFORM_CALL_RE.test(fn) && !newlyDefinedFuncs.has(fn)) continue;
           for (const v of argVars) {
-            if (v.length < 3) continue;
+            if (v.length < 1) continue;
             const escV = escapeRegExp(v);
-            // Match `v := obj.Raw(...)`, `v = obj.Raw(...)`, or `Copy(v, obj.Raw(...))` / `Object.assign(v, obj.Raw(...))`
             const assignOrCopyRe = new RegExp(
               `(?:\\b${escV}\\s*:?=\\s*[^;\\n]*?(?:\\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\\s*\\(|\\b(?:Copy|assign|extend|update)\\s*\\(\\s*${escV}\\s*,\\s*[^)\\n]*?(?:\\.|->)([A-Za-z_][A-Za-z0-9_]{3,})\\s*\\()`,
               'g',
@@ -455,6 +535,7 @@ export function analyzeRepresentationConsumerSweep({
   baseRef = 'HEAD',
   ruledOutPaths = [],
   diffText = null,
+  filesOverride = null,
 } = {}) {
   const empty = {
     triggered: false,
@@ -463,7 +544,7 @@ export function analyzeRepresentationConsumerSweep({
     unmigratedConsumers: [],
     bullets: [],
   };
-  if (!cwd) return empty;
+  if (!cwd && !filesOverride) return empty;
 
   const migrated = detectMigratedRawAccessors({ cwd, baseRef, diffText });
   if (migrated.length === 0) {
@@ -473,17 +554,21 @@ export function analyzeRepresentationConsumerSweep({
   const ruledOut = new Set();
   for (const raw of Array.isArray(ruledOutPaths) ? ruledOutPaths : []) {
     if (typeof raw !== 'string' || !raw.trim()) continue;
-    const res = resolveInsideCheckout(cwd, raw.trim());
+    const res = cwd ? resolveInsideCheckout(cwd, raw.trim()) : { ok: false };
     if (res.ok && res.relPath) ruledOut.add(toPosix(res.relPath));
     else ruledOut.add(toPosix(raw.trim()));
   }
 
-  const allFiles = listRepositoryCodeFiles(cwd);
+  const allFiles = filesOverride ? Object.keys(filesOverride).map(toPosix).sort() : listRepositoryCodeFiles(cwd);
+  const readSource = filesOverride
+    ? (rel) => (Object.hasOwn(filesOverride, rel) ? String(filesOverride[rel] ?? '') : null)
+    : (rel) => readAuditSource(cwd, rel);
+
   const prodFiles = [];
   const testEntries = [];
   for (const rel of allFiles) {
     if (isBaselineTestFilePath(rel)) {
-      const text = readAuditSource(cwd, rel);
+      const text = readSource(rel);
       if (!text) continue;
       const words = tokenizeIdentifierWords(posix.basename(rel) + ' ' + text);
       if (words.some((w) => SHADOW_WORD_RE.test(w))) testEntries.push({ path: rel, words });
@@ -505,7 +590,7 @@ export function analyzeRepresentationConsumerSweep({
 
     for (const rel of prodFiles) {
       if (m.migratedFiles.includes(rel) || ruledOut.has(rel)) continue;
-      const body = readAuditSource(cwd, rel);
+      const body = readSource(rel);
       if (!body || !accRe.test(body)) continue;
       if (declaresAccessorMethod(body, m.rawAccessor)) continue;
       if (addressedRe && addressedRe.test(body)) continue;
@@ -522,21 +607,30 @@ export function analyzeRepresentationConsumerSweep({
       }
       if (hitLine === 0) continue;
 
+      const isEntrypoint = ENTRYPOINT_DIR_RE.test(rel);
+      const windowText = lines.slice(Math.max(0, hitLine - 6), Math.min(lines.length, hitLine + 24)).join('\n');
+      const feedsConsequentialSink = CONSEQUENTIAL_SINK_RE.test(windowText);
+      // Skip non-entrypoint pure debug / pretty-print formatting utilities (`neg-10-internal-non-sink-debug-util`)
+      if (
+        !isEntrypoint &&
+        !feedsConsequentialSink &&
+        (PURE_DEBUG_PRETTY_PRINT_PATH_RE.test(rel) || PURE_DEBUG_LOG_LINE_RE.test(windowText))
+      ) {
+        continue;
+      }
+
       if (hasDistinguishingTestForConsumer(rel, testEntries).covered) continue;
 
       const key = `${rel}::${m.rawAccessor}`;
       if (seenConsumerKey.has(key)) continue;
       seenConsumerKey.add(key);
 
-      const windowText = lines.slice(Math.max(0, hitLine - 6), Math.min(lines.length, hitLine + 24)).join('\n');
-      const feedsConsequentialSink = CONSEQUENTIAL_SINK_RE.test(windowText);
-
       unmigratedConsumers.push({
         path: rel,
         line: hitLine,
         rawAccessor: m.rawAccessor,
         replacementAccessor: m.replacementAccessor,
-        isEntrypoint: ENTRYPOINT_DIR_RE.test(rel),
+        isEntrypoint,
         feedsConsequentialSink,
         migratedCount: m.migratedFiles.length,
       });

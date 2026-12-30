@@ -42,6 +42,25 @@ const IGNORE_FIXTURE_TYPES = new Set([
   'Map', 'Set', 'String', 'Number', 'Boolean', 'RegExp', 'JSON', 'Math',
 ]);
 
+const RICH_VALUE_TYPE_MARKERS = [
+  { tag: 'Date', re: /\bnew\s+Date\s*\(/ },
+  { tag: 'BigInt', re: /\bBigInt\s*\(|\b\d+n\b/ },
+  { tag: 'Buffer/TypedArray', re: /\b(?:Buffer\.(?:from|alloc)|new\s+(?:Uint8Array|Int32Array|ArrayBuffer))\s*\(/ },
+  { tag: 'Decimal', re: /\bnew\s+(?:Decimal|BigDecimal)\s*\(/ },
+];
+
+const BINDING_MODE_DOWNGRADE_MARKERS = [
+  { tag: 'sealed:true', re: /\b(?:sealed|Sealed)\s*:\s*true\b/ },
+  { tag: 'Object.freeze', re: /\bObject\.freeze\s*\(/ },
+  { tag: 'staticTyping:true', re: /\b(?:USE_STATIC_TYPING|staticTyping\s*:\s*true|StaticTyping\s*:\s*true|frozen\s*=\s*True)\b/ },
+  { tag: 'final/record', re: /\b(?:final\s+class|record\s+[A-Z]\w*\s*\()\b/ },
+];
+
+const LAYER_MODE_DOWNGRADE_MARKERS = [
+  { tag: 'layered:true', re: /\b(?:layered|Layered)\s*[:=]\s*true\b/ },
+  { tag: 'tombstones', re: /\btombstones\s*:\s*\[[^\]]+\]/ },
+];
+
 function stripStringsAndCommentsForFixtureDiff(body) {
   return String(body ?? '')
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
@@ -51,27 +70,44 @@ function stripStringsAndCommentsForFixtureDiff(body) {
 }
 
 function extractFixtureTargetTokens(body) {
-  const clean = stripStringsAndCommentsForFixtureDiff(body);
-  const tokens = new Set();
+  const raw = String(body ?? '');
+  const clean = stripStringsAndCommentsForFixtureDiff(raw);
+  const entities = new Set();
+  const fields = new Set();
+  const richTypes = new Set();
+  const bindingModes = new Set();
+  const layerModes = new Set();
 
-  // 1. Domain entity / value-type constructors & ORM/factory model arguments:
-  //    `new Date(...)`, `em.create(Author, ...)`, `findOne(Author, ...)`, `Author.create(...)`
+  for (const rt of RICH_VALUE_TYPE_MARKERS) {
+    if (rt.re.test(clean)) richTypes.add(`type:${rt.tag}`);
+  }
+  for (const bm of BINDING_MODE_DOWNGRADE_MARKERS) {
+    if (bm.re.test(clean)) bindingModes.add(`binding:${bm.tag}`);
+  }
+  for (const lm of LAYER_MODE_DOWNGRADE_MARKERS) {
+    if (lm.re.test(clean)) layerModes.add(`layer:${lm.tag}`);
+  }
+
   for (const m of clean.matchAll(/\bnew\s+([A-Z][A-Za-z0-9_]*)\b/g)) {
-    if (!IGNORE_FIXTURE_TYPES.has(m[1])) tokens.add(`type:${m[1]}`);
+    if (!IGNORE_FIXTURE_TYPES.has(m[1]) && m[1] !== 'Date' && m[1] !== 'Uint8Array' && m[1] !== 'Int32Array' && m[1] !== 'ArrayBuffer') {
+      entities.add(`entity:${m[1]}`);
+    }
   }
-  for (const m of clean.matchAll(/\b(?:create|find\w*|getRepository|getReference|getById|count|insert|upsert|assign)\s*\(\s*([A-Z][A-Za-z0-9_]*)\b/g)) {
-    if (!IGNORE_FIXTURE_TYPES.has(m[1])) tokens.add(`entity:${m[1]}`);
+  for (const m of clean.matchAll(/\b(?:create|persist|find\w*|getRepository|getReference|getById|count|insert|upsert|assign)\s*\(\s*([A-Z][A-Za-z0-9_]*)\b/g)) {
+    if (!IGNORE_FIXTURE_TYPES.has(m[1])) entities.add(`entity:${m[1]}`);
+  }
+  for (const m of clean.matchAll(/\b([A-Z][A-Za-z0-9_]{2,})\.(?:create|from|build|schema|fields)\b/g)) {
+    if (!IGNORE_FIXTURE_TYPES.has(m[1]) && m[1] !== 'Buffer') entities.add(`entity:${m[1]}`);
   }
 
-  // 2. Non-call data property accesses (`author.updatedAt`, `book.note`) and object-literal field keys (`{ updatedAt: date }`)
   for (const m of clean.matchAll(/\.([a-zA-Z_][A-Za-z0-9_]*)\b(?!\s*\()/g)) {
-    if (!IGNORE_FIXTURE_PROPS.has(m[1]) && m[1].length >= 3) tokens.add(`field:${m[1]}`);
+    if (!IGNORE_FIXTURE_PROPS.has(m[1]) && m[1].length >= 3) fields.add(`field:${m[1]}`);
   }
   for (const m of clean.matchAll(/[{,]\s*([a-zA-Z_][A-Za-z0-9_]*)\s*:/g)) {
-    if (!IGNORE_FIXTURE_PROPS.has(m[1]) && m[1].length >= 3) tokens.add(`field:${m[1]}`);
+    if (!IGNORE_FIXTURE_PROPS.has(m[1]) && m[1].length >= 3) fields.add(`field:${m[1]}`);
   }
 
-  return tokens;
+  return { entities, fields, richTypes, bindingModes, layerModes };
 }
 
 const MAX_TEST_BYTES = 256 * 1024;
@@ -160,22 +196,56 @@ export function diffFailingToPassingTestBlocks({
         continue;
       }
 
-      // Zero-production-edit FAIL -> PASS fixture/field target substitution
-      // (e.g., MikroORM T159 -> T160: `Author` + `Date` + `updatedAt` replaced by `Book` + `note`).
-      // String literals are stripped first so expectation typo fixes (`"flushed_typo"` -> `"flushed"`) never trigger.
-      if (fileProdChanged === false && (beforeOps.total > 0 || beforeAsserts > 0)) {
-        const beforeTargets = extractFixtureTargetTokens(before.body);
-        const afterTargets = extractFixtureTargetTokens(after.body);
-        const substitutedFrom = [...beforeTargets].filter((t) => !afterTargets.has(t));
-        const substitutedTo = [...afterTargets].filter((t) => !beforeTargets.has(t));
+      // Zero-production-edit FAIL -> PASS fixture/field/type/binding downgrade or substitution
+      // (MikroORM T159 -> T160 `Author.updatedAt` Date -> `Book.note` string, plus Study 10B `BigInt`,
+      // `Buffer`, `sealed:true`, `Object.freeze`, and `layered:true`/`tombstones` downgrades).
+      if (fileProdChanged === false && (beforeOps.total > 0 || beforeAsserts > 0) && afterOps.total >= beforeOps.total && assertionDelta >= 0) {
+        const beforeSig = extractFixtureTargetTokens(before.body);
+        const afterSig = extractFixtureTargetTokens(after.body);
+        const countsStrictlyFlat = afterOps.total === beforeOps.total && assertionDelta === 0;
+
+        const removedEntities = [...beforeSig.entities].filter((t) => !afterSig.entities.has(t));
+        const addedEntities = [...afterSig.entities].filter((t) => !beforeSig.entities.has(t));
+        const removedFields = [...beforeSig.fields].filter((t) => !afterSig.fields.has(t));
+        const addedFields = [...afterSig.fields].filter((t) => !beforeSig.fields.has(t));
+        const removedRichTypes = [...beforeSig.richTypes].filter((t) => !afterSig.richTypes.has(t));
+        const addedRichTypes = [...afterSig.richTypes].filter((t) => !beforeSig.richTypes.has(t));
+        const removedBindings = [...beforeSig.bindingModes].filter((t) => !afterSig.bindingModes.has(t));
+        const removedLayers = [...beforeSig.layerModes].filter((t) => !afterSig.layerModes.has(t));
+
+        const substitutedFrom = [];
+        const substitutedTo = [];
+        if (removedEntities.length > 0 && addedEntities.length > 0) {
+          substitutedFrom.push(...removedEntities);
+          substitutedTo.push(...addedEntities);
+        }
+        // Only count field-only swaps when op & assertion counts stayed flat (avoids false alarms when adding assertions)
+        if (countsStrictlyFlat && removedFields.length > 0 && addedFields.length > 0) {
+          substitutedFrom.push(...removedFields);
+          substitutedTo.push(...addedFields);
+        }
+        if (removedRichTypes.length > 0) {
+          substitutedFrom.push(...removedRichTypes);
+          if (addedRichTypes.length > 0) substitutedTo.push(...addedRichTypes);
+          else substitutedTo.push('primitive');
+        }
+        if (removedBindings.length > 0) {
+          substitutedFrom.push(...removedBindings);
+          substitutedTo.push('dynamic/unsealed');
+        }
+        if (removedLayers.length > 0) {
+          substitutedFrom.push(...removedLayers);
+          substitutedTo.push('single-layer');
+        }
+
         if (substitutedFrom.length > 0 && substitutedTo.length > 0) {
           findings.push({
             path: rel,
             testName: before.name,
             kind: 'fixture_target_substituted',
             removedOps: [],
-            substitutedFrom: substitutedFrom.slice(0, 4),
-            substitutedTo: substitutedTo.slice(0, 4),
+            substitutedFrom: [...new Set(substitutedFrom)].slice(0, 5),
+            substitutedTo: [...new Set(substitutedTo)].slice(0, 5),
             assertionDelta,
             prodChanged: false,
           });
