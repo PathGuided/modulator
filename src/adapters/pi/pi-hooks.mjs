@@ -2406,8 +2406,7 @@ export function createPiHookController({
         workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
         reconciledProbes: event.reconciled_probes ?? [],
       });
-      const hold = probeRatchet.peekFinishHold(prSnapshot);
-      if (hold) probeRatchetReason = [hold, rejectionHelp].filter(Boolean).join(' ');
+      probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot, { rejectionHelp, fixHelp });
     }
 
     let siblingSearchReason, discoveredPathReason, breadthHoldReason, interactionHoldReason;
