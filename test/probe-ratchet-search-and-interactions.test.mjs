@@ -319,7 +319,10 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   assert.equal(controller.getState().repairReproGate.active, true);
   assert.equal(controller.getBuildLifecycleSummary().reviewRounds[0].postRepairRevision, undefined);
   assert.equal(reviewCount, 1);
-  assert.match(fin2.reason, /rejected_findings/);
+  const [restore, keep] = fin2.reason.split('\n2. ');
+  assert.match(restore, /rejected_findings/);
+  assert.match(keep, /fixed_findings/);
+  assert.doesNotMatch(keep, /rejected_findings/);
   assert.match(fin2.reason, /tests\/explain\.test\.mjs/);
   assert.match(fin2.reason, /workbench\/probe\.mjs/);
 

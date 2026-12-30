@@ -326,7 +326,7 @@ export function createProbeRatchet() {
     };
   }
 
-  function peekFinishHold(snapshot) {
+  function peekFinishHold(snapshot, { rejectionHelp, fixHelp } = {}) {
     if (!snapshot || snapshotRound <= 0 || lastHoldRound >= snapshotRound) return null;
     if (!Array.isArray(snapshot.unreconciledProbes) || snapshot.unreconciledProbes.length === 0) return null;
 
@@ -344,8 +344,14 @@ export function createProbeRatchet() {
     }
     lines.push(
       'Do NOT rewrite a passing pre-review assertion merely to conform to a review suggestion. Independently re-read the governing specification clause first:',
-      '1. If the specification supports your original assertion, restore the behavior and assertion. Reject the finding with an exact quote from the specification.',
-      '2. Only if the specification explicitly proves your pre-review assertion was wrong, keep the updated assertion and re-verify against the full specification.',
+      [
+        '1. If the specification supports your original assertion, restore the behavior and assertion. Reject only a finding that conflicts with that requirement.',
+        rejectionHelp,
+      ].filter(Boolean).join(' '),
+      [
+        '2. Only if the specification proves the original assertion wrong, keep the corrected assertion and re-verify it. Report any finding you addressed as fixed. Changing an assertion alone does not require rejecting a finding.',
+        fixHelp,
+      ].filter(Boolean).join(' '),
     );
     return lines.join('\n');
   }
