@@ -382,6 +382,11 @@ test('python-pytest-before-finish ignores uninstalled third-party collection err
 test('claim-scope-counterexample-review orders spec/diff ahead of claims, highlights uncited changed non-test files, and enforces final-pass counterexample discipline', () => {
   const prompt = harnessReviewPrompt({ claimScopeCounterexample: true });
   assert.ok(prompt.includes(CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE));
+  assert.match(prompt, /Post-operation quiescence & negative-boundary no-effect/);
+  assert.doesNotMatch(
+    harnessReviewPrompt({ claimScopeCounterexample: false }),
+    /Post-operation quiescence & negative-boundary no-effect/,
+  );
   const finalGuidance = formatFollowUpReviewGuidance({
     priorFindings: [{ number: 1, path: 'src/analyzer.ts', line: 639, summary: 'Check inline HTML' }],
     uncitedChangedFiles: ['lark/lark.py', 'lark/exceptions.py'],
