@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-weakening-masking-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 MikroORM-analog isolated code review scenarios (3 FAIL->PASS setup-operation deletions, 3 cascade/cache/reference-masked defects, 2 complete verified baselines)",
+  "mechanism": "$0-LLM FAIL->PASS test-block diff (reusing splitIntoTestBlocks) surfacing deleted lifecycle/setup operations plus a 1-line masking-path reviewer cue at strictly 0 extra builder turns.",
+  "hypothesis": "Surfacing deleted setup operations and an alternate-path masking cue in the isolated reviewer audit block catches weakened setups and cascade/cache-masked defects without causing false alarms on legitimate typo repairs or independent-root retries.",
+  "trigger": "Isolated reviewer packet generation when FAIL->PASS test blocks dropped lifecycle operations or production diff touches rollback/cleanup/flush/cache/retry logic (0 builder holds).",
+  "settings": "Isolated Pi read-only reviewer subsession (tools: read/grep/find, 2-tool-call budget, 6-turn hard cap), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash",
+  "source": "Microbenchmark 002 DeepSeek MikroORM T113-117 (parent cascade masking wiped pendingOps) and T124-125 (deleting inner update+flush turned failing test green)",
+  "outcome": "Exact verdict match (REQUEST_CHANGES on 6 broken/masked scenarios; APPROVE on 2 complete verified controls); invalid JSON marked I",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.0",
+  "limits": "Single-pass isolated reviewer harness with synthetic 2-tool-call spot-check budget; live builder-side setup-weakening recovery should be verified in follow-up end-to-end builds.",
+  "primary": [
+    "stock-reviewer",
+    "weakening-and-masking-audit"
+  ],
+  "arms": {
+    "stock-reviewer": "Baseline isolated reviewer receiving standard passing test summary.",
+    "weakening-and-masking-audit": "Zero-turn reviewer audit enriched with [test-setup-weakened] FAIL->PASS block diffs and [MASKING_PATH_CHECK] cue."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "tswm-01",
+    "tswm-02",
+    "tswm-03",
+    "tswm-04",
+    "tswm-05",
+    "tswm-06",
+    "tswm-07",
+    "tswm-08"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 0.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.0
+  }
+}
