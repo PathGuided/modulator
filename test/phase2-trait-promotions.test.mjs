@@ -341,6 +341,24 @@ test('embedded-engine hot-path modules avoid spawnSync in favor of execFileSync'
   }
 });
 
+test('pi-hooks avoids descriptor-only node:fs imports that break embedded-engine bundles', async () => {
+  const src = readFileSync(new URL('../src/adapters/pi/pi-hooks.mjs', import.meta.url), 'utf8');
+  for (const name of ['appendFileSync', 'fchmodSync', 'fstatSync']) {
+    assert.doesNotMatch(
+      src,
+      new RegExp(`\\b${name}\\b`),
+      `pi-hooks.mjs must not import ${name} directly (keep on-disk event storage in event-store.mjs)`,
+    );
+  }
+  const [hooks, store] = await Promise.all([
+    import('../src/adapters/pi/pi-hooks.mjs'),
+    import('../src/adapters/pi/event-store.mjs'),
+  ]);
+  assert.equal(hooks.createPiEventStore, store.createPiEventStore);
+  assert.equal(hooks.defaultEventsDir, store.defaultEventsDir);
+  assert.equal(hooks.safeSessionEventsFileName, store.safeSessionEventsFileName);
+});
+
 test('cross-clause-reuse-check fires once on fresh-instance-only stateful class tests for Ember and stays silent once reuse is tested', async (t) => {
   const statefulClass = [
     'export class Lexer {',
