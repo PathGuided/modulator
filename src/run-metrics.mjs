@@ -9,7 +9,7 @@ export const INJECTED_BYTES_DEFINITION = Object.freeze({
   startInjectedBytes:
     'Staged upfront guidance, session-start custom messages recorded in JSONL (modulator-env-facts, modulator-start-text, modulator-turn0) or v2 start_prefix deliveries. Static systemPromptOptions.sections not emitted into Pi JSONL are not included unless logged in JSONL or v2 InterventionRecords.',
   midSessionInjectedBytes:
-    'Mid-session messages delivered during turns: appended tool-result notes, blocked tool_call refusal messages, completion-gate refusal messages, modulator-turn-tail messages, and deduplicated modulator-settle nudges.',
+    'Mid-session messages delivered during turns: appended tool-result notes, blocked tool_call refusal messages, completion-gate refusal messages, modulator-reminder batches, modulator-turn-tail messages, and deduplicated modulator-settle nudges.',
   excludedFromInjectedBytes:
     'Shadow/silent would_have_fired telemetry, zero-byte input rewrites and checkpoints, and artifact records (modulator_artifact / artifact_recorded / artifact_invalid / record_artifact).',
   interventionActionsVsArtifacts:
@@ -241,12 +241,14 @@ export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
   }
 
   const seenSettleTextsInTurn = new Set();
+  const seenRemindersInTurn = new Set();
   for (const event of events) {
     if (!event || typeof event !== 'object') continue;
     onEvent?.(event);
     if (event.type === 'turn_end') {
       m.turns += 1;
       seenSettleTextsInTurn.clear();
+      seenRemindersInTurn.clear();
       continue;
     }
     const msg = event.type === 'message_end' ? event.message : null;
@@ -257,6 +259,14 @@ export function metricsFromEvents(events, { onEvent, onIntervention } = {}) {
       if (!seenSettleTextsInTurn.has(text)) {
         seenSettleTextsInTurn.add(text);
         record({ ruleId: 'before_settle_contract', action: 'settle_nudge', text });
+      }
+    }
+    if (custom?.customType === 'modulator-reminder') {
+      const text = textBlocks(custom.content).join('\n\n');
+      const key = JSON.stringify([custom.details?.call_ids, text]);
+      if (text && !seenRemindersInTurn.has(key)) {
+        seenRemindersInTurn.add(key);
+        record({ ruleId: 'reminder_message', action: 'tell', text });
       }
     }
     if (custom?.customType === 'modulator-turn-tail') {
