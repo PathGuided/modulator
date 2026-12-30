@@ -77,7 +77,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
   assert.equal(parsed.family_policy.family, 'Hy');
   assert.ok(Array.isArray(parsed.family_policy.workload_thinking));
   assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'build' && p.rule === 'min=high'));
-  assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'target=low'));
+  assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
 
   stdout = '';
   stderr = '';
@@ -86,7 +86,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
     stderr: (s) => { stderr += s; },
   });
   assert.equal(textCode, 0, stderr);
-  assert.match(stdout, /Model family policy \(Hy\): build:min=high \(family:Hy\), review:target=low \(family:Hy\), witness:target=low \(family:Hy\), second_look:target=low \(family:Hy\)/);
+  assert.match(stdout, /Model family policy \(Hy\): build:min=high \(family:Hy\), review:min=low \(family:Hy\), second_look:min=low \(family:Hy\)/);
 
   stdout = '';
   stderr = '';
@@ -385,7 +385,6 @@ test('review targets follow the reviewer and leave other roles and neighboring m
     ['deepseek/deepseek-flash', 'low', ['review', 'second_look', 'witness'], ['build', 'repair']],
     ['openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'low', ['review', 'second_look', 'witness'], ['build', 'repair']],
     ['openrouter-meta/meta/muse-ember-1.1', 'high', ['review'], ['build', 'second_look', 'witness', 'repair']],
-    ['openrouter-tencent/tencent/hy4.1-flash', 'low', ['review', 'second_look', 'witness'], ['build', 'repair']],
   ]) {
     for (const role of clampedRoles) {
       const rules = resolveFamilyPolicy(model).workload_thinking.filter(p => p.workload === role);
@@ -401,7 +400,7 @@ test('review targets follow the reviewer and leave other roles and neighboring m
       assert.equal(resolveWorkloadThinking(model, role, 'max').thinking, 'max', `${model}:${role}`);
     }
   }
-  for (const model of ['deepseek/deepseek-v4-pro', 'meta/muse-ember-1.10', 'tencent/hy4-flash', 'tencent/hy4.1-flash-pro']) {
+  for (const model of ['deepseek/deepseek-v4-pro', 'meta/muse-ember-1.10', 'tencent/hy4-flash', 'tencent/hy4.1-flash']) {
     assert.equal(resolveWorkloadThinking(model, 'review', 'max').thinking, 'max', model);
   }
 });
@@ -462,15 +461,11 @@ test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors whi
   assert.equal(mistralBuildExplicitHigh.thinking, 'high');
   assert.equal(mistralBuildExplicitHigh.source, 'explicit');
 
-  // Neighboring Hy models lift review/second_look from off -> low (PR #445: 11/12 at low vs 5/12 at none), while HY4.1 Flash clamps second_look/witness directly to low.
+  // Hy models lift review/second_look from off -> low (PR #445: 11/12 at low vs 5/12 at none).
   const hyNeighborSecondLookOff = resolveWorkloadThinking('openrouter-tencent/tencent/hy4-flash', 'second_look', 'off');
   assert.equal(hyNeighborSecondLookOff.thinking, 'low');
   assert.equal(hyNeighborSecondLookOff.changed, true);
   assert.equal(hyNeighborSecondLookOff.policyId, 'hy-review-min-low');
-  const hy41WitnessHigh = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'witness', 'high');
-  assert.equal(hy41WitnessHigh.thinking, 'low');
-  assert.equal(hy41WitnessHigh.changed, true);
-  assert.equal(hy41WitnessHigh.policyId, 'hy4.1-flash-review');
 
   // Explicit :off suffix always wins over family floor.
   const explicitOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'off', {
