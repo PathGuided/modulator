@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-cert-fanin",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Neuro-symbolic omnibus certification fan-in triage and line-to-claim semantic challenge",
+  "mechanism": "Deterministically invert done-certification.json into (test_file, test_name) -> [claimed_reqs...] ($0, language-agnostic), flag omnibus tests with fan-in >= 2 or assertion-count < claim-count or missing error assertions, and require the isolated reviewer to map each claimed requirement to a specific assertion line in the test body (or mark UNESTABLISHED and flag needs_fix).",
+  "hypothesis": "Surfacing $0 fan-in / assertion-density triage with a mandatory line-to-claim proof challenge catches hollow omnibus certifications better than Modulator's stock formatCertificationAuditBlock without inducing false rejections on honest multi-claim tests.",
+  "trigger": "At isolated review start whenever certification claims exist.",
+  "arms": {
+    "stock-cert-review": "Isolated code review using Modulator's stock formatCertificationAuditBlock (linear requirement list + deduplicated excerpts).",
+    "fanin-line-challenge": "Isolated code review augmented with $0 omnibus fan-in & assertion-density triage and mandatory line-to-claim semantic proof challenge."
+  },
+  "primary": [
+    "stock-cert-review",
+    "fanin-line-challenge"
+  ],
+  "tasks": [
+    "cfsc-01",
+    "cfsc-02",
+    "cfsc-03",
+    "cfsc-04",
+    "cfsc-05",
+    "cfsc-06",
+    "cfsc-07",
+    "cfsc-08"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261263,
+  "budgetUsd": 0.35,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Strictly blinded neutral ws- workspaces, isolated Pi review sessions on pinned openrouter-meta/meta/muse-ember-1.1 and direct deepseek/deepseek-flash, thinking=low, tools=[], allow_fallbacks=false.",
+  "source": "8 multi-file saved-build certification review tasks (6 hollow omnibus certifications + 2 honest multi-claim clean controls verified by exhaustive independent property oracles in check.mjs).",
+  "outcome": "Per review episode: P on hollow certifications iff verdict==='needs_fix' and unestablished req_id identified; P on clean controls iff verdict==='pass'; I on malformed JSON / transport error; C on timeout.",
+  "decision": "Advance per model when fanin-line-challenge meets plan.criteria against stock-cert-review with 0 false rejections on honest multi-claim controls.",
+  "limits": "8 multi-file certification review tasks (32 blinded live episodes across Muse Ember 1.1 and DeepSeek Flash)."
+}
