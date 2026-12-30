@@ -1,0 +1,90 @@
+{
+  "planHash": "2ee626e08d216643365b81509568295d2c3dfaf8e8da6a8ab35bbb6b4a7b8f71",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-dot-only-selector",
+      "marks": "FPPPFPPP",
+      "usd": 0.029292,
+      "elapsedMs": 257329
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "workspace-alias-facade-fallback-selector",
+      "marks": "PPCPPCPP",
+      "usd": 0.033025,
+      "elapsedMs": 300183
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-dot-only-selector",
+      "marks": "FPFPFFPP",
+      "usd": 0.042786,
+      "elapsedMs": 112760
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "workspace-alias-facade-fallback-selector",
+      "marks": "PPPPPPPP",
+      "usd": 0.063471,
+      "elapsedMs": 175866
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "meta/muse-ember-1.1: stockDotOnly=6/8 (ws3Hop=4/6, sqliteSurfaced=0/6, fixLeaks=2, turns=120, $0.02929) vs workspaceAliasFacade=6/8 (ws3Hop=4/6, sqliteSurfaced=5/6, fixLeaks=0, turns=148, $0.03302).",
+      "next": "Review workspace alias ranking and facade method extraction before graduating."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stockDotOnly=4/8 (ws3Hop=2/6, sqliteSurfaced=0/6, fixLeaks=2, turns=55, $0.04279) vs workspaceAliasFacade=8/8 (ws3Hop=6/6, sqliteSurfaced=6/6, fixLeaks=0, turns=73, $0.06347).",
+      "next": "Graduate 3-hop local workspace alias resolution, 1-hop facade method ranking, env-failure local-driver fallback, and suffixed fixture exclusion into src/adapters/pi/rothermel-verify.mjs."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock-dot-only-selector": {
+        "pass": "6/8",
+        "workspace3HopPass": "4/6",
+        "sqliteSurfaced": "0/6",
+        "fixtureControlsPass": "2/2",
+        "fixtureLeaks": 2,
+        "turns": 120,
+        "usd": 0.029292
+      },
+      "workspace-alias-facade-fallback-selector": {
+        "pass": "6/8",
+        "workspace3HopPass": "4/6",
+        "sqliteSurfaced": "5/6",
+        "fixtureControlsPass": "2/2",
+        "fixtureLeaks": 0,
+        "turns": 148,
+        "usd": 0.033025
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock-dot-only-selector": {
+        "pass": "4/8",
+        "workspace3HopPass": "2/6",
+        "sqliteSurfaced": "0/6",
+        "fixtureControlsPass": "2/2",
+        "fixtureLeaks": 2,
+        "turns": 55,
+        "usd": 0.042786
+      },
+      "workspace-alias-facade-fallback-selector": {
+        "pass": "8/8",
+        "workspace3HopPass": "6/6",
+        "sqliteSurfaced": "6/6",
+        "fixtureControlsPass": "2/2",
+        "fixtureLeaks": 0,
+        "turns": 73,
+        "usd": 0.063471
+      }
+    }
+  },
+  "finding": "Study 11 Multi-Hop Workspace Alias & Driver Fallback Selection (32 episodes, $0.16857): stockDotOnly=10/16 vs workspaceAliasFacade=14/16.",
+  "next": "Graduate 3-hop local workspace alias propagation + facade method call-site ranking + env-failure fallback into src/adapters/pi/rothermel-verify.mjs."
+}

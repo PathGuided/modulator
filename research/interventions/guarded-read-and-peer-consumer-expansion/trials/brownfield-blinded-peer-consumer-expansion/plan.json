@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-peer-consumer-expansion",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 Go 1.26 and Node ESM multi-entrypoint repos at Review 2 state (6 peer-entrypoint stale-reader bugs + 1 >8-caller ubiquity suppression control + 1 raw-by-spec diagnostic exception control)",
+  "mechanism": "$0-LLM Shape-4 guarded-read detection (`1` site + `<Prefix><Accessor>` helper corroboration) and post-review peer-reader expansion (`1..4` unedited entrypoint peers, suppressed when `> 8` codebase callers) anchored on a validated reviewer finding.",
+  "hypothesis": "Appending $0 peer entrypoint callers of the cited stale accessor to a review finding rescues unmigrated sibling commands (like OPA cmd/deps.go) on BOTH DeepSeek Flash and Ember 1.1 while suppressing >8-caller ubiquitous accessors and preserving raw-by-spec endpoints.",
+  "trigger": "Post-review repair packet delivery (`0` extra builder holds; suppresses completely if `> 8` codebase files call the accessor).",
+  "settings": "Pi in-process repair session (16-turn cap, 110s timeout), Go 1.26 + Node ESM, pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 2 arms (32 episodes)",
+  "source": "Wave 5 Charter Study 12 (DS OPA 004 single-site Shape 4 `v1/tester/runner.go` + Review 2 `v1/repl/repl.go` -> `cmd/deps.go`, plus OXC/Chi/Commander 0-FP precision)",
+  "outcome": "Pass rate per profile (DeepSeek vs Ember reported separately), ubiquity suppression rate, raw-by-spec preservation, turns, cutoffs, and spend.",
+  "decision": "Advance per model if primary contrast clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, with 100% ubiquity suppression and raw-by-spec preservation.",
+  "limits": "Single-finding Review 2 repair sessions across Go 1.26 and Node ESM; Shape 4 & OXC/Chi precision verified offline in check.mjs.",
+  "primary": [
+    "stock-review-finding",
+    "peer-reader-expanded-finding"
+  ],
+  "arms": {
+    "stock-review-finding": "Validated isolated-review finding citing only one stale reader (`v1/repl` / `src/runtime/repl.mjs`).",
+    "peer-reader-expanded-finding": "Same finding plus $0 `Peer entrypoint callers of .<Accessor>()` (`1..4` peers, `>8` ubiquity cap)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "gr-01",
+    "gr-02",
+    "gr-03",
+    "gr-04",
+    "gr-05",
+    "gr-06",
+    "gr-07",
+    "gr-08"
+  ],
+  "repeats": 1,
+  "seed": 202612312,
+  "budgetUsd": 1.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
