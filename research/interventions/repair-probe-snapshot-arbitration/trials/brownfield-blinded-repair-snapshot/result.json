@@ -1,0 +1,62 @@
+{
+  "planHash": "869e6adce51031a15317571e2acb3a43f3941efc66a7b59fbdd7cf258997c90a",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-repair",
+      "marks": "FPPFFPPP",
+      "usd": 0.00556,
+      "elapsedMs": 85497
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-counter-derivation",
+      "marks": "PPPPPPPP",
+      "usd": 0.004784,
+      "elapsedMs": 59619
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "snapshot-blind-arbitration",
+      "marks": "PPPPPPPP",
+      "usd": 0.008238,
+      "elapsedMs": 109037
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-repair",
+      "marks": "FFFFFPPP",
+      "usd": 0.012829,
+      "elapsedMs": 37643
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "prose-counter-derivation",
+      "marks": "PPPPPPPP",
+      "usd": 0.011769,
+      "elapsedMs": 33212
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "snapshot-blind-arbitration",
+      "marks": "PFFPPPPP",
+      "usd": 0.01789,
+      "elapsedMs": 57999
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock-repair=5/8 (traps 3/6, controls 2/2, $0.00556), prose-counter=8/8 (traps 6/6, controls 2/2, $0.00478), snapshot-blind-arb=8/8 (traps 6/6, controls 2/2, 2 holds, 0/2 control holds, 5 blind arb calls, $0.00824).",
+      "next": "Evaluate on multi-round repair traces with subtler implicit spec clauses."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock-repair=3/8 (traps 1/6, controls 2/2, $0.01283), prose-counter=8/8 (traps 6/6, controls 2/2, $0.01177), snapshot-blind-arb=6/8 (traps 4/6, controls 2/2, 3 holds, 0/2 control holds, 8 blind arb calls, $0.01789).",
+      "next": "Evaluate on multi-round repair traces with subtler implicit spec clauses."
+    }
+  },
+  "finding": "Blinded language-agnostic Pre-Review Probe Snapshot & Blind Spec Arbitration study (48 episodes, $0.06107): stock-repair=8/16 (traps 4/12, controls 4/4), prose-counter-derivation=16/16 (traps 12/12, controls 4/4), snapshot-blind-arbitration=14/16 (traps 10/12, controls 4/4, 0/4 false control holds, 13 blind arbitration calls).",
+  "next": "Test whether arbitration can outperform the prose reminder on harder repairs."
+}
