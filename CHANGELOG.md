@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Model profiles add short reminders for one exact model, role, harness and provider setup, after the ordinary rules. They are off by default. Set `model_profiles` in your config to `{"file": "<exported profile file outside the checkout>", "context": "<provider/revision/reasoning>"}`. A profile cannot refuse a call or a finish, change a tool call or start a review, and new sessions ignore it after its expiry date (`research/trials/model-profiles.md`).
 
 ### Changed
+- HY4.1 Flash no longer has its own tuning and uses the general Hy settings. Its reviews keep the build's reasoning level (at least `low`) instead of always using `low`, and the Fireworks name `hy4p1-flash` is not treated as HY4.1 Flash.
 - Witness searches in Pi, the headless harness and the standalone command now have up to 30 minutes each. Shorter overall deadlines still apply.
 
 - Modulator needs no environment variable: settings come from command line and plugin options, your config (`modulator config set`) and `.modulator/config.json`. `MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STATE_DIR` and `MODULATOR_USER_CONFIG` are optional, for one session or a sandbox. `modulator init` prints `modulator config set` commands for the models.

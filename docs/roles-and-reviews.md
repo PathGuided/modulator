@@ -46,7 +46,6 @@ Pi and the headless harness choose reasoning by **reviewer model** for both the 
 | --- | --- |
 | DeepSeek Flash (`deepseek-flash` or `deepseek-v4.1-flash-1214`) | `low` |
 | Muse Ember 1.1 | `high` |
-| HY4.1 Flash | `low` |
 
 These defaults leave building, repairs, witness checks and second looks unchanged. Use `modulator explain --model deepseek/deepseek-flash` to inspect the policy. To override the reviewer for a build, give Pi `--modulator-review-model deepseek/deepseek-flash:high` or the headless harness `--review-model deepseek/deepseek-flash:high`. A standalone review accepts a level on `--model`. Pi also accepts `--thinking` for that role.
 

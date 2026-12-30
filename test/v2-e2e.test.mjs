@@ -4334,13 +4334,13 @@ test('Pi workload selects review effort independently of the active build model'
     ['deepseek', 'deepseek-flash', 'deepseek/flash', 'low'],
     ['deepseek', 'deepseek-flash', null, 'low'],
     ['deepseek', 'deepseek-flash', 'deepseek/deepseek-flash:high', 'high'],
-    ['openrouter', 'meta/muse-ember-1.1', 'openrouter/tencent/hy4.1-flash', 'low'],
+    ['openrouter', 'meta/muse-ember-1.1', 'openrouter/deepseek/deepseek-v4.1-flash', 'low'],
   ]) {
     const workspace = makeTempGitRepo();
     t.after(workspace.cleanup);
     const reviewers = scriptReviewers();
     const { session } = await runV2PiSession({
-      workspace, reviewers, provider, modelId, otherModelIds: provider === 'openrouter' ? ['tencent/hy4.1-flash'] : [],
+      workspace, reviewers, provider, modelId, otherModelIds: provider === 'openrouter' ? ['deepseek/deepseek-v4.1-flash'] : [],
       thinkingLevel: 'high', prompts: ['Add a /metrics route'], responses: [addRoute, complete()],
       env: { MODULATOR_ROLE: 'build' }, config: override ? { review_model: override } : {},
     });

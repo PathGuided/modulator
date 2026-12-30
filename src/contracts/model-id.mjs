@@ -231,23 +231,6 @@ export const DEFAULT_MODEL_BEHAVIORAL_OVERRIDES = Object.freeze([
     }),
   }),
   Object.freeze({
-    id: 'hy4.1-flash',
-    pattern: 'hy4.1-flash*',
-    summary: 'HY4.1 Flash requires high build reasoning and low review reasoning, resists unverified claims, and advances on Charnov/Tabu oscillation resets and non-vacuous test checks.',
-    evidence: 'M36 build curve (4/6 high vs 1/6 low), PR #448 review curve (18/18 low), charnov-context-reset (39/40), and Stage A live fingerprint.',
-    traits: Object.freeze({
-      feedbackStance: 'skeptical',
-      buildTempo: 'heavy_marathoner',
-      verifierBias: 'slow_explorer',
-      directiveStyle: 'formal_algorithmic',
-      reasoningElasticity: 'workload_asymmetric',
-      fixationMode: 'local_oscillator',
-      selfTestDiscipline: 'vacuous_runner',
-      contextDecayProfile: 'constraint_dropper',
-      toolHabitProfile: 'deliberate_sequential',
-    }),
-  }),
-  Object.freeze({
     id: 'mistral-5-nano',
     pattern: 'mistral-5-nano*',
     summary: 'Mistral 5 Nano sprints best at low build reasoning (high degrades check rate) and benefits from post-edit contract ledgers and affected-test finish checks.',
@@ -538,7 +521,7 @@ export function parseModelId(rawModelId) {
 
   return {
     raw,
-    canonical: lastSegment.replace(/^hy4p1(?=-flash)/, 'hy4.1'),
+    canonical: lastSegment,
     segments,
     router,
     provider,
