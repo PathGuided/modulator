@@ -15,8 +15,9 @@
 // 3. Consumer-Visible Generated Artifact Readback (`Conan` generated filenames & target names):
 //    Generator tasks verified only on in-memory model dicts without asserting emitted filenames/contents.
 //
-// QuickJS / embedded-bundle safe: uses only `existsSync`, `lstatSync`, `readFileSync`, `node:path`.
+// QuickJS / embedded-bundle safe: uses only `existsSync`, `lstatSync`, `readFileSync`, `execFileSync`, `node:path`.
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import { inlineRustTests } from '../lang-decls.mjs';
@@ -74,6 +75,7 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
   const combined = `${specText ?? ''}\n${matrixText}`;
 
   const publicSymbols = new Set();
+  const requestedExports = new Set();
   // 1. Backticked PascalCase types / errors / structs / enums / classes (`TextEditError`, `RequestExplanation`)
   for (const m of combined.matchAll(/`(?:[A-Za-z0-9_]+(?:::\s*|\.))?([A-Z][A-Za-z0-9]{3,48})`/g)) {
     const sym = m[1];
@@ -81,11 +83,22 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
       publicSymbols.add(sym);
     }
   }
-  // 2. Explicitly phrased public exports: `pub use ... Symbol`, `export function fooBar`, `publicly export foo_bar`
-  for (const m of combined.matchAll(/\b(?:public(?:ly)?\s+(?:re-?export\w*|export\w*|expos\w*)|re-?export\w*|pub\s+use)\s+`?([A-Za-z_][A-Za-z0-9_]{3,48})`?/gi)) {
-    const sym = m[1];
+  // 2. Match qualified export phrases first so negation applies to the whole phrase.
+  // Bare `export` requires a declaration or a backticked symbol so wording like "CSV export path" is skipped.
+  const qualifiedExport = String.raw`(?:public(?:ly)?\s+(?:re-?export\w*|export\w*|expos\w*)|re-?export\w*|pub\s+use)`;
+  const declaration = String.raw`(?:(?:async\s+)?function|class|interface|type|enum|const|let)\s+`;
+  const symbol = '[A-Za-z_][A-Za-z0-9_]{3,48}';
+  const explicitExport = new RegExp(
+    `\\b(?:${qualifiedExport}\\s+(?:${declaration})?\`?(${symbol})\`?|export\\s+(?:${declaration}\`?(${symbol})\`?|\`(${symbol})\`))`,
+    'gi',
+  );
+  for (const m of combined.matchAll(explicitExport)) {
+    const sym = m[1] ?? m[2] ?? m[3];
     if (!BUILTIN_OR_GENERIC_SYMBOLS.has(sym) && !/^(?:from|crate|root|module|package|types|errors)$/i.test(sym)) {
+      const prefix = combined.slice(Math.max(0, m.index - 16), m.index);
+      if (/\b(?:not|never|don't)\s+$/i.test(prefix)) continue;
       publicSymbols.add(sym);
+      requestedExports.add(sym);
     }
   }
 
@@ -96,6 +109,7 @@ export function extractSpecFalsificationObligations({ specText = '', matrixRows 
 
   return {
     publicSymbols: [...publicSymbols].slice(0, 24),
+    requestedExports: [...requestedExports],
     needsMixedPolarityGate,
     needsMixedPolarityConcurrency,
     needsGeneratedConsumerReadback,
@@ -132,7 +146,7 @@ export function formatF0FalsificationDesignGuidance({ specText = '', matrixRows 
   return parts.join('\n');
 }
 
-function checkRustCrateRootExport(cwd, relSourcePath, symbol) {
+function checkRustCrateRootExport(files, relSourcePath, symbol) {
   // Match `crates/<crate>/src/<subpath>.rs` or `src/<subpath>.rs`
   const norm = relSourcePath.replaceAll('\\', '/');
   let crateSrcDir = null;
@@ -150,9 +164,8 @@ function checkRustCrateRootExport(cwd, relSourcePath, symbol) {
   if (!crateSrcDir) return { exportedAtRoot: true, rootFile: null };
 
   const libRel = `${crateSrcDir}/lib.rs`;
-  const libAbs = join(cwd, libRel);
-  if (!existsSync(libAbs)) return { exportedAtRoot: true, rootFile: null };
-  const libText = readBoundedUtf8(libAbs) ?? '';
+  const libText = files.read(libRel);
+  if (libText === null) return { exportedAtRoot: true, rootFile: null };
 
   // Check if `lib.rs` defines or publicly re-exports `symbol` (`pub use ... Symbol` or `pub use ...::*` on the defining module)
   const escapedSym = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -170,7 +183,7 @@ function checkRustCrateRootExport(cwd, relSourcePath, symbol) {
   return { exportedAtRoot: false, rootFile: libRel };
 }
 
-function checkJsTsBarrelExport(cwd, relSourcePath, symbol, typeOnly) {
+function checkJsTsBarrelExport(files, relSourcePath, symbol, typeOnly) {
   const norm = relSourcePath.replaceAll('\\', '/');
   let pkgRoot = '';
   let subRel = norm;
@@ -182,8 +195,8 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol, typeOnly) {
   // Prefer a concrete package root over a conventional barrel. Compiled
   // output may be absent in a source checkout, so retain the source fallback.
   let explicitRoot = null;
-  const manifest = resolveInsideCheckout(cwd, posix.join(pkgRoot, 'package.json'));
-  const raw = manifest.ok && readBoundedUtf8(manifest.absPath);
+  const manifest = files.resolve(posix.join(pkgRoot, 'package.json'));
+  const raw = manifest && files.read(manifest);
   if (raw) {
     try {
       const { exports, types, typings } = JSON.parse(raw);
@@ -195,11 +208,8 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol, typeOnly) {
       if (typeof entry === 'string' && entry.startsWith('./') && /\.[cm]?[jt]sx?$/i.test(entry)) targets.push(entry);
       for (const target of targets) {
         if (/^\/|[\\:]/.test(target) || target.split('/').includes('..')) continue;
-        const root = resolveInsideCheckout(cwd, posix.join(pkgRoot, target), { literal: true });
-        if (root.ok && existsSync(root.absPath)) {
-          explicitRoot = root.relPath;
-          break;
-        }
+        explicitRoot = files.resolve(posix.join(pkgRoot, target));
+        if (explicitRoot) break;
       }
     } catch {
       // An incomplete manifest may still have a conventional source barrel.
@@ -216,10 +226,10 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol, typeOnly) {
     pkgRoot ? `${pkgRoot}/index.mjs` : 'index.mjs',
     pkgRoot ? `${pkgRoot}/index.js` : 'index.js',
   ];
-  const existingBarrel = explicitRoot ?? barrelCandidates.find((rel) => existsSync(join(cwd, rel)));
+  const existingBarrel = explicitRoot ?? barrelCandidates.find((rel) => files.read(rel) !== null);
   if (!existingBarrel) return { exportedAtRoot: true, rootFile: null };
 
-  const barrelText = readBoundedUtf8(join(cwd, existingBarrel)) ?? '';
+  const barrelText = files.read(existingBarrel) ?? '';
   const escapedSym = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const subStem = posix.basename(norm).replace(typeOnly ? /(?:\.d)?\.[cm]?tsx?$/i : /\.[cm]?[jt]sx?$/i, '');
   if (
@@ -231,16 +241,15 @@ function checkJsTsBarrelExport(cwd, relSourcePath, symbol, typeOnly) {
   return { exportedAtRoot: false, rootFile: existingBarrel };
 }
 
-function checkPythonInitExport(cwd, relSourcePath, symbol) {
+function checkPythonInitExport(files, relSourcePath, symbol) {
   const norm = relSourcePath.replaceAll('\\', '/');
   if (posix.basename(norm) === '__init__.py') return { exportedAtRoot: true, rootFile: norm };
   const dir = posix.dirname(norm);
   if (!dir || dir === '.') return { exportedAtRoot: true, rootFile: null };
   const initRel = `${dir}/__init__.py`;
-  if (!existsSync(join(cwd, initRel))) return { exportedAtRoot: true, rootFile: null };
-  const initText = readBoundedUtf8(join(cwd, initRel)) ?? '';
+  const initText = files.read(initRel);
   // Only enforce `__init__.py` re-export when `__init__.py` already acts as a non-empty public facade (`__all__` or `from . import`)
-  if (!initText.trim() || (!/\b__all__\b/.test(initText) && !/^[ \t]*from\s+\./m.test(initText))) {
+  if (!initText?.trim() || (!/\b__all__\b/.test(initText) && !/^[ \t]*from\s+\./m.test(initText))) {
     return { exportedAtRoot: true, rootFile: null };
   }
   const escapedSym = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -250,7 +259,24 @@ function checkPythonInitExport(cwd, relSourcePath, symbol) {
   return { exportedAtRoot: false, rootFile: initRel };
 }
 
-function extractNewlyDefinedSymbolsInSource(relPath, sourceText, targetPublicSymbols) {
+function checkRootExport(files, path, { symbol, typeOnly }) {
+  const ext = extname(path).toLowerCase();
+  if (ext === '.rs') return checkRustCrateRootExport(files, path, symbol);
+  if (ext === '.py') return checkPythonInitExport(files, path, symbol);
+  return checkJsTsBarrelExport(files, path, symbol, typeOnly);
+}
+
+function readBaseFile(cwd, baseRef, relPath) {
+  try {
+    return execFileSync('git', ['show', '--no-textconv', '--end-of-options', `${baseRef || 'HEAD'}:./${relPath}`], {
+      cwd, encoding: 'utf8', timeout: 1200, maxBuffer: 2 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+    });
+  } catch {
+    return null; // The file or revision is unavailable.
+  }
+}
+
+function extractDefinedSymbolsInSource(relPath, sourceText, targetPublicSymbols) {
   if (!sourceText || targetPublicSymbols.length === 0) return [];
   const ext = extname(relPath).toLowerCase();
   const found = [];
@@ -285,6 +311,7 @@ export function analyzeFalsificationAndPublicContracts({
   editedPaths = [],
   changedFiles = [],
   untrackedFiles = [],
+  baseRef = 'HEAD',
 } = {}) {
   const obligations = extractSpecFalsificationObligations({ specText, matrixRows });
   const empty = {
@@ -343,18 +370,52 @@ export function analyzeFalsificationAndPublicContracts({
   const unexportedPublicSymbols = [];
   const internalOnlyTestedSymbols = [];
   const seenSymbols = new Set();
+  const currentFiles = {
+    read(relPath) {
+      const path = join(cwd, relPath);
+      return existsSync(path) ? (readBoundedUtf8(path) ?? '') : null;
+    },
+    resolve(relPath) {
+      const path = resolveInsideCheckout(cwd, relPath, { literal: true });
+      return path.ok && existsSync(path.absPath) ? path.relPath : null;
+    },
+  };
+  const baseContents = new Map();
+  const baseFiles = {
+    read(relPath) {
+      if (!baseContents.has(relPath)) baseContents.set(relPath, readBaseFile(cwd, baseRef, relPath));
+      return baseContents.get(relPath);
+    },
+    resolve(relPath) {
+      return this.read(relPath) !== null ? relPath : null;
+    },
+  };
 
   for (const ps of prodSources) {
     const ext = extname(ps.file).toLowerCase();
-    const defs = extractNewlyDefinedSymbolsInSource(ps.file, ps.text, obligations.publicSymbols);
-    for (const { symbol: sym, typeOnly } of defs) {
+    const defs = extractDefinedSymbolsInSource(ps.file, ps.text, obligations.publicSymbols);
+    let baseSymbols = null;
+    for (const definition of defs) {
+      const { symbol: sym } = definition;
       if (seenSymbols.has(`${ps.file}::${sym}`)) continue;
       seenSymbols.add(`${ps.file}::${sym}`);
 
-      let rootCheck = { exportedAtRoot: true, rootFile: null };
-      if (ext === '.rs') rootCheck = checkRustCrateRootExport(cwd, ps.file, sym);
-      else if (/\.[cm]?[jt]sx?$/.test(ext)) rootCheck = checkJsTsBarrelExport(cwd, ps.file, sym, typeOnly);
-      else if (ext === '.py') rootCheck = checkPythonInitExport(cwd, ps.file, sym);
+      const rootCheck = checkRootExport(currentFiles, ps.file, definition);
+
+      // A symbol that was already internal stays internal unless the specification asks to export it.
+      if (!rootCheck.exportedAtRoot && !obligations.requestedExports.includes(sym)) {
+        if (!baseSymbols) {
+          let baseSource = baseFiles.read(ps.file);
+          if (ext === '.rs' && baseSource) {
+            const [inlineTest] = inlineRustTests(baseSource);
+            if (inlineTest) baseSource = baseSource.replace(inlineTest.text, '');
+          }
+          baseSymbols = new Map(extractDefinedSymbolsInSource(ps.file, baseSource, obligations.publicSymbols)
+            .map(item => [item.symbol, item]));
+        }
+        const baseDefinition = baseSymbols.get(sym);
+        if (baseDefinition && !checkRootExport(baseFiles, ps.file, baseDefinition).exportedAtRoot) continue;
+      }
 
       if (!rootCheck.exportedAtRoot && rootCheck.rootFile) {
         unexportedPublicSymbols.push({

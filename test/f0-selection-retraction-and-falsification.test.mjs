@@ -487,6 +487,49 @@ test('the public symbol audit follows a package root export before a conventiona
   assert.deepEqual(audit(), []);
 });
 
+test('the public symbol audit skips a helper that was internal before the change unless the spec asks to export it', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'index.js': 'export { Parser } from "./lib/parser.js";',
+    'lib/parser.js': 'export class PairHelper {}\nexport class Parser {}',
+  });
+  write('lib/parser.js', 'export class PairHelper {}\nexport class Parser { plan() {} }\nexport class PlanError {}');
+  execFileSync('git', ['commit', '-qam', 'edit during the build'], { cwd });
+  const audit = specText => analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: ['lib/parser.js'], baseRef: 'HEAD~1', specText,
+  }).unexportedPublicSymbols.map(({ symbol }) => symbol);
+  assert.deepEqual(audit('Add `Parser.plan` using `PairHelper`. It throws `PlanError`.'), ['PlanError']);
+  assert.deepEqual(audit('Publicly export `PairHelper`.'), ['PairHelper']);
+  assert.deepEqual(audit('Re-export `PairHelper` from the package root.'), ['PairHelper']);
+  assert.deepEqual(audit('Export `PairHelper` from the package root.'), ['PairHelper']);
+  assert.deepEqual(audit('Do not export `PairHelper` from the package root.'), []);
+  assert.deepEqual(audit('Do not publicly export `PairHelper` from the package root.'), []);
+  assert.deepEqual(audit('Do not re-export `PairHelper` from the package root.'), []);
+
+  // Ordinary prose using bare `export` ("CSV export path") must not treat a local `const path` as a required package-root export.
+  write('lib/parser.js', 'const path = "/tmp/report.csv";\nexport class PairHelper {}\nexport class Parser { plan() { return path; } }');
+  assert.deepEqual(audit('Add a CSV export path to the reporting UI.'), []);
+  assert.deepEqual(audit('Export `path` from the package root.'), ['path']);
+  assert.deepEqual(audit('export const path from the package root.'), ['path']);
+});
+
+test('the public symbol audit reports a removed export from the baseline package entry', t => {
+  const { cwd, write } = makeGitRepo(t, {
+    'package.json': '{"exports":{".":"./public.js"}}',
+    'public.js': 'export { Parser } from "./lib/parser.js";',
+    'index.js': 'export const version = 1;',
+    'lib/parser.js': 'export class Parser {}',
+  });
+  write('package.json', '{"exports":{".":"./index.js"}}');
+  write('lib/parser.js', 'export class Parser { plan() {} }');
+  execFileSync('git', ['commit', '-qam', 'change package entry during the build'], { cwd });
+
+  assert.deepEqual(analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: ['lib/parser.js'], baseRef: 'HEAD~1', specText: 'Extend `Parser` with planning.',
+  }).unexportedPublicSymbols, [
+    { symbol: 'Parser', definedIn: 'lib/parser.js', missingFromRoot: 'index.js' },
+  ]);
+});
+
 test('Django T79 -> T84 replay: computeCertificationRetractionAudit surfaces retracted concurrent ASGI isolation claims and unenumerated spec signals at zero builder turns', (t) => {
   const { cwd } = makeGitRepo(t, {
     'tests/policies_tests.py': [

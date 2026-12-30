@@ -2206,6 +2206,7 @@ export function createPiHookController({
               specText: resolveAttachedSpecText(),
               matrixRows: lastKnownMatrixRows,
               editedPaths: [...allSessionEditedPaths],
+              baseRef,
             }),
           );
           if (bullets.length > 0) {
@@ -2618,6 +2619,7 @@ export function createPiHookController({
           editedPaths: [...allSessionEditedPaths],
           changedFiles: preFinishGit?.changed_files ?? [],
           untrackedFiles: preFinishGit?.untracked_files ?? [],
+          baseRef: buildStart?.head || 'HEAD',
         });
         falsificationHoldReason = falsificationContract.peekFinishHold(fcSnap);
       }
@@ -3922,6 +3924,7 @@ export function createPiHookController({
         editedPaths: [...allSessionEditedPaths],
         changedFiles: git?.changed_files ?? [],
         untrackedFiles: git?.untracked_files ?? [],
+        baseRef: buildStart?.head || 'HEAD',
       });
     },
     evaluateRepresentationConsumers({ ruledOutPaths = [] } = {}) {
