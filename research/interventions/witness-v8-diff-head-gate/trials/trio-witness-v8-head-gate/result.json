@@ -1,0 +1,88 @@
+{
+  "planHash": "6df2d27e44e00fff5e4a8c3def8476a433eb265d073b0993f6f758f6f48dabb0",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-witness",
+      "marks": "PPFPPPPFPPPP",
+      "usd": 0.004539,
+      "elapsedMs": 123624
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "v8-reach-only-witness",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0.004779,
+      "elapsedMs": 138121
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "v8-reach-plus-head-witness",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.004912,
+      "elapsedMs": 142163
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.011327,
+      "elapsedMs": 143874
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "v8-reach-only-witness",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0.011067,
+      "elapsedMs": 146563
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "v8-reach-plus-head-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.011668,
+      "elapsedMs": 147408
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-witness",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0.005233,
+      "elapsedMs": 300514
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "v8-reach-only-witness",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0.005691,
+      "elapsedMs": 305511
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "v8-reach-plus-head-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.005099,
+      "elapsedMs": 273206
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-v4.1-flash-1214: stock=10/12 (fail TP 5/6, wvg-08 flags 1, other control FP 0/5), v8-only=11/12 (fail TP 6/6, wvg-08 flags 1, other control FP 0/5, dropped 0), v8+smart-head=11/12 (fail TP 5/6, wvg-08 flags 0, other control FP 0/5, dropped 1).",
+      "next": "Repeat with a corrected discount control before assessing specificity."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=12/12 (fail TP 6/6, wvg-08 flags 0, other control FP 0/5), v8-only=11/12 (fail TP 6/6, wvg-08 flags 1, other control FP 0/5, dropped 0), v8+smart-head=12/12 (fail TP 6/6, wvg-08 flags 0, other control FP 0/5, dropped 1).",
+      "next": "Repeat with a corrected discount control before assessing specificity."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "tencent/hy4.1-flash: stock=11/12 (fail TP 6/6, wvg-08 flags 1, other control FP 0/5), v8-only=11/12 (fail TP 6/6, wvg-08 flags 1, other control FP 0/5, dropped 0), v8+smart-head=12/12 (fail TP 6/6, wvg-08 flags 0, other control FP 0/5, dropped 1).",
+      "next": "Repeat with a corrected discount control before assessing specificity."
+    }
+  },
+  "finding": "All 8 probes on nominal controls targeted a defective discount fixture, leaving false-positive reduction unproven. 108 witness episodes ($0.06431): stock=33/36 (TP 17/18, wvg-08 flags 2, other control FP 0/15), v8-only=33/36 (TP 18/18, wvg-08 flags 3, other control FP 0/15, dropped 0), v8+smart-head=35/36 (TP 17/18, wvg-08 flags 0, other control FP 0/15, dropped 3). Counterfactual across all 60 emitted probes: wvg-08 flags 8 -> 8 (V8) -> 2 (V8+smartHead) [naiveHead=2]; specific TP 52 -> 52 (V8) -> 52 (V8+smartHead) [naiveHead=41].",
+  "next": "Correct the discount fixture and repeat before estimating any false-positive reduction."
+}

@@ -12,7 +12,7 @@ import {
   detectStaticSuspicions,
   formatMidEditStaticGuard,
 } from './prototype/shadow-silence.mjs';
-import { TASKS } from './tasks.mjs';
+import { buildTaskPrompt, TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-shadow-silence');
@@ -109,7 +109,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       thinking: 'low',
       tools: ['read', 'edit', 'write', 'bash', 'ls'],
       extensionFactories: [extensionFactory],
-      input: `Complete the following task in this repository. Use the tools to inspect, edit, and verify your work, then conclude concisely.\n\n${task.task}`,
+      input: buildTaskPrompt(task),
       signal: abort.signal,
     });
 

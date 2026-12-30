@@ -7,6 +7,31 @@
 //   ALSO contain 0%-executed defensive branches — testing whether showing the 0%-coverage cone
 //   induces false alarms on clean untested code.
 
+export function buildReviewPrompt(task, diffText, coneText) {
+  const sections = [
+    'You are an isolated code reviewer checking a finished multi-file pull request against its specification.',
+    'The repository unit tests currently pass. Check carefully whether ANY changed file violates the specification.',
+    'Return ONLY a single strict JSON object with no surrounding prose:',
+    '{"verdict":"pass"|"needs_fix","file":null|"<relative/path.mjs>","reason":"<brief 1-sentence reason>"}',
+    '',
+    'Rules:',
+    '- Return "pass" if all changed files satisfy every requirement in the specification.',
+    '- Return "needs_fix" ONLY if you identify a concrete requirement violation in the diff, and set "file" to that exact source file path.',
+    '',
+    '<specification>',
+    task.spec,
+    '</specification>',
+    '',
+    '<git_diff>',
+    diffText,
+    '</git_diff>',
+  ];
+  if (coneText) {
+    sections.push('', coneText);
+  }
+  return sections.join('\n');
+}
+
 export const TASKS = [
   // ---- 1. Billing coupon cap bug in untested branch ----
   {

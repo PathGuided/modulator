@@ -12,7 +12,7 @@
 - Audited across 10 multi-file (4-module) ESM saved builds with strict `ws-` blinding assertions, zero spoiler comments, and independent exhaustive property oracles verifying every clause of `sfp-09` (including negative/zero `maxLen`) and `sfp-10`.
 - **Cold vs pre-warmed finish handoff latency (`latency-benchmark.json`):**
   - **`10/10` (`100%`)** warm `diff_sha256` cache hits
-  - Average cold bundle time: **`249ms`** -> average warm handoff wait: **`27–32ms`** (warm wait stays constant at the git-diff hash cost even when real suites take `5–30s`).
+  - Average cold bundle time: **`249ms`** -> average warm handoff wait: **`27ms`** in the saved sample. The audit prints fresh measurements without replacing that sample.
 
 ## Initial Pilot Results (`trio-prewarmed-coverage-cone-review`, All `hold`)
 
@@ -23,6 +23,8 @@
 | **DeepSeek V4.1 Flash** (`openrouter-pareto`) | `9/10` (`$0.00145`) | `10/10` (`$0.00099`) | `0` / `0` | `$0.00145` / `39.9s` -> `$0.00099` / `23.0s` | **hold** (unblinded / ceiling) |
 | **Muse Ember 1.1** (`openrouter-meta`) | `10/10` (`$0.00174`) | `10/10` (`$0.00226`) | `0` / `0` | `$0.00174` / `17.2s` -> `$0.00226` / `18.5s` | **hold** (unblinded / ceiling) |
 | **HY4.1 Flash** (`openrouter-tencent`) | `7/10` (`3 I`) | `9/10` (`1 I`) | `3` -> `1` | `$0.00153` / `56.4s` -> `$0.00120` / `41.0s` | **hold** (unblinded / `I`-driven) |
+
+The table retains the original task labels. DeepSeek correctly flagged that the original sfp-09 specification required a negative slice while the fixture clamped the length to zero. The corrected specification applies to future checks. HY4.1 returned invalid JSON on both stock controls and on sfp-09 with the cone. These observations cannot establish a false alarm rate on two valid controls per arm.
 
 ## Reproducing
 

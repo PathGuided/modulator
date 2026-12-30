@@ -1,13 +1,13 @@
 // Language-Agnostic Shadow-Verified Silence prototype (v2).
 //
-// Zero V8 / Node-loader dependencies: relies solely on language-agnostic primitives that port
-// across JS/TS, Go, Python, Rust, C, Java, and Elixir:
+// This JavaScript implementation uses no V8 coverage or loader hooks.
+// Other languages need their own import discovery and test command.
 // 1. `git diff` changed files & modified symbols
 // 2. Cross-file import / reference & string-seam sweep across the workspace
 // 3. `diff_sha256`-keyed background execution of discovered affected tests (unit + integration)
 // 4. Finish-time dynamic suppression:
 //    - If affected shadow tests exist and PASS -> suppress ALL buffered static suspicions (0B, 0 holds)
-//    - If ANY shadow affected test FAILS (or 0 affected tests cover an edited file with unread callers)
+//    - If ANY shadow affected test FAILS (or no affected tests are discovered)
 //      -> hold ONCE at finish with exact failing test + unread downstream caller proof.
 
 import { execFile, execFileSync } from 'node:child_process';
@@ -233,8 +233,7 @@ export function formatMidEditStaticGuard(suspicions) {
 }
 
 /**
- * Run all language-agnostic discovered affected tests in a single command.
- * (In polyglot deployments, `testCmd` adapts per stack pack: `node --test`, `pytest`, `go test`, etc.)
+ * Run the discovered JavaScript tests with the Node test runner.
  */
 export async function runShadowAffectedTests(cwd, editedFiles, { signal = null, timeoutMs = 15_000 } = {}) {
   const start = Date.now();

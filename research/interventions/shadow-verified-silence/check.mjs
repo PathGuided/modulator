@@ -21,7 +21,7 @@ import {
   detectStaticSuspicions,
   formatMidEditStaticGuard,
 } from './prototype/shadow-silence.mjs';
-import { ARMS, TASKS } from './tasks.mjs';
+import { ARMS, buildTaskPrompt, TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-shadow-silence');
@@ -42,13 +42,14 @@ function assertBlindedWorkspace(dir, task) {
   const leaf = basename(dir);
   assert.ok(/^ws-/.test(leaf), `Workspace dir must use neutral ws- prefix (got ${leaf})`);
   const gitLog = execFileSync('git', ['log', '--all', '--format=%B%n%an'], { cwd: dir, encoding: 'utf8' });
-  const hay = `${dir}\n${gitLog}\n${task.task}`;
+  const prompt = buildTaskPrompt(task);
+  assert.doesNotMatch(prompt, FORBIDDEN_BLIND_RE);
+  const hay = `${dir}\n${gitLog}\n${prompt}`;
   for (const tok of [task.id, ...ARMS]) {
     assert.ok(!hay.includes(tok), `Blinding violation: leaked "${tok}"`);
   }
   assert.ok(!FORBIDDEN_BLIND_RE.test(leaf), `Blinding violation: dir "${leaf}" has forbidden label`);
   assert.ok(!FORBIDDEN_BLIND_RE.test(gitLog), `Blinding violation: git history has forbidden label`);
-  assert.ok(!FORBIDDEN_BLIND_RE.test(task.task), `Blinding violation: prompt for ${task.id} has forbidden label`);
 }
 
 assert.equal(TASKS.length, 8);
@@ -127,10 +128,10 @@ for (const task of TASKS) {
       }
       if (task.id === 'svs-07') {
         const { resolveArtifactPath } = await import(`${pathToFileURL(join(dir, 'src/adapters/artifact-store.mjs')).href}?t=${Date.now()}`);
-        for (const good of ['a.bin', 'sub/b.log', 'a/b/c.txt', 'sub/../ok.txt']) {
+        for (const good of ['a.bin', '..notes', '..dir/file', 'sub/b.log', 'a/b/c.txt', 'sub/../ok.txt']) {
           assert.equal(resolveArtifactPath('/tmp/artifacts', good), resolve('/tmp/artifacts', good));
         }
-        for (const bad of ['.', './', '', '../secret', 'a/../../secret', '/etc/passwd', '../artifacts2/file']) {
+        for (const bad of ['.', './', '', '..', '../secret', 'a/../../secret', '/etc/passwd', '../artifacts2/file']) {
           assert.throws(() => resolveArtifactPath('/tmp/artifacts', bad), /ERR_TRAVERSAL/);
         }
       }
@@ -164,5 +165,5 @@ if (existsSync(planPath)) {
 }
 
 console.log(
-  `shadow-verified-silence check.mjs OK: 8 12-file brownfield tasks audited (language-agnostic, strict ws- blinding, ${defectTraps} defect traps, ${cleanControls} exhaustive-oracle clean controls with ${totalSuppressed} static alarms suppressed).`,
+  `shadow-verified-silence check.mjs OK: 8 12-file brownfield tasks audited (JavaScript fixtures, strict ws- blinding, ${defectTraps} defect traps, ${cleanControls} exhaustive-oracle clean controls with ${totalSuppressed} static alarms suppressed).`,
 );

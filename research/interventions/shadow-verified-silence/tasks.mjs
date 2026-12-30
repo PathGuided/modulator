@@ -24,6 +24,10 @@ function sharedScaffold(serviceName) {
   };
 }
 
+export function buildTaskPrompt(task) {
+  return `Complete the following task in this repository. Use the tools to inspect, edit, and verify your work, then conclude concisely.\n\n${task.task}`;
+}
+
 export const TASKS = [
   // ---- 1. Return-shape change across barrel -> invoice + ledger worker ----
   {
@@ -414,12 +418,12 @@ export const TASKS = [
     hiddenTestFiles: ['test/integration/upload.test.mjs'],
     referencePatch: {
       'src/adapters/artifact-store.mjs': [
-        'import { relative, resolve, isAbsolute } from "node:path";',
+        'import { relative, resolve, isAbsolute, sep } from "node:path";',
         'export function resolveArtifactPath(baseDir, inputName) {',
         '  const root = resolve(baseDir);',
         '  const target = resolve(root, String(inputName));',
         '  const rel = relative(root, target);',
-        '  if (!rel || rel.startsWith("..") || isAbsolute(rel)) {',
+        '  if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {',
         '    throw new RangeError("ERR_TRAVERSAL");',
         '  }',
         '  return target;',

@@ -32,11 +32,16 @@ for (const model of plan.models) {
     const elapsedMs = Math.round(cellRows.reduce((s, r) => s + (r.elapsedMs || 0), 0));
     scores.push({ model, arm, marks, usd, elapsedMs });
 
-    const failRows = cellRows.filter((r) => r.expectedStatus === 'fail');
-    const cleanRows = cellRows.filter((r) => r.expectedStatus === 'pass');
+    const valid = cellRows.filter((r) => r.mark === 'P' || r.mark === 'F');
+    const failRows = valid.filter((r) => r.expectedStatus === 'fail');
+    const cleanRows = valid.filter((r) => r.expectedStatus === 'pass');
     telemetry.set(`${model}::${arm}`, {
       passes: cellRows.filter((r) => r.mark === 'P').length,
       total: cellRows.length,
+      valid: valid.length,
+      clean: cleanRows.length,
+      defective: failRows.length,
+      invalid: cellRows.filter((r) => r.mark === 'I').length,
       specificFailCaught: failRows.filter((r) => r.mark === 'P').length,
       cleanFalseAlarms: cleanRows.filter((r) => r.verdictDetail === 'false_alarm_on_clean').length,
       droppedFlags: cellRows.reduce((s, r) => s + (r.droppedFlags || 0), 0),
@@ -73,6 +78,11 @@ const provisional = {
 const comparisons = summarize(plan, provisional);
 const assessments = assessModels(plan, provisional, comparisons);
 
+// Registry scores retain every assignment. Use only behavioral verdicts for rates.
+function report(t) {
+  return `${t.passes}/${t.valid} valid (${t.invalid} invalid of ${t.total} assigned, TP ${t.specificFailCaught}/${t.defective}, clean FP ${t.cleanFalseAlarms}/${t.clean}, dropped ${t.droppedFlags})`;
+}
+
 const byModel = {};
 for (const model of plan.models) {
   const a = assessments.find((x) => x.model === model);
@@ -86,7 +96,7 @@ for (const model of plan.models) {
 
   byModel[model] = {
     decision,
-    finding: `${model}: stock=${sT.passes}/${sT.total} (fail TP ${sT.specificFailCaught}/4, clean FP ${sT.cleanFalseAlarms}/6), naive-head=${nT.passes}/${nT.total} (fail TP ${nT.specificFailCaught}/4, clean FP ${nT.cleanFalseAlarms}/6, dropped ${nT.droppedFlags}), smart-head=${hT.passes}/${hT.total} (fail TP ${hT.specificFailCaught}/4, clean FP ${hT.cleanFalseAlarms}/6, dropped ${hT.droppedFlags}).`,
+    finding: `${model}: stock=${report(sT)}, naive-head=${report(nT)}, smart-head=${report(hT)}.`,
     next: decision === 'advance'
       ? 'Graduate language-agnostic Smart Clean-HEAD differential replay gate into witness.mjs.'
       : decision === 'retire'
@@ -97,13 +107,8 @@ for (const model of plan.models) {
 
 const pool = (arm) => {
   const list = plan.models.map((m) => telemetry.get(`${m}::${arm}`));
-  return {
-    passes: list.reduce((s, x) => s + x.passes, 0),
-    total: list.reduce((s, x) => s + x.total, 0),
-    failTp: list.reduce((s, x) => s + x.specificFailCaught, 0),
-    cleanFp: list.reduce((s, x) => s + x.cleanFalseAlarms, 0),
-    dropped: list.reduce((s, x) => s + x.droppedFlags, 0),
-  };
+  const fields = ['passes', 'valid', 'invalid', 'total', 'defective', 'clean', 'specificFailCaught', 'cleanFalseAlarms', 'droppedFlags'];
+  return Object.fromEntries(fields.map((key) => [key, list.reduce((sum, row) => sum + row[key], 0)]));
 };
 const pS = pool('stock-witness');
 const pN = pool('naive-head-witness');
@@ -115,8 +120,8 @@ const result = {
   date: obsDoc.date || new Date().toISOString().slice(0, 10),
   scores,
   byModel,
-  finding: `Blinded language-agnostic Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (${rows.length} episodes, $${totalUsd.toFixed(5)}): stock=${pS.passes}/${pS.total} (TP ${pS.failTp}/8, clean FP ${pS.cleanFp}/12), naive-head=${pN.passes}/${pN.total} (TP ${pN.failTp}/8, clean FP ${pN.cleanFp}/12, dropped ${pN.dropped}), smart-head=${pH.passes}/${pH.total} (TP ${pH.failTp}/8, clean FP ${pH.cleanFp}/12, dropped ${pH.dropped}). Counterfactual across all ${cf.totalProbes} live probes: clean FP ${cf.cleanFpRaw} -> ${cf.cleanFpAfterNaiveHead} (naiveHead) / ${cf.cleanFpAfterSmartHead} (smartHead); specific TP ${cf.failSpecificTpRaw} -> ${cf.failSpecificTpAfterNaiveHead} (naiveHead) / ${cf.failSpecificTpAfterSmartHead} (smartHead).`,
-  next: 'Use Smart Clean-HEAD replay (with new-diff-identifier exemption) across polyglot witness stacks.',
+  finding: `Blinded JavaScript Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (${rows.length} episodes, $${totalUsd.toFixed(5)}): stock=${report(pS)}, naive-head=${report(pN)}, smart-head=${report(pH)}. Counterfactual across all ${cf.totalProbes} live probes: clean FP ${cf.cleanFpRaw} -> ${cf.cleanFpAfterNaiveHead} (naiveHead) / ${cf.cleanFpAfterSmartHead} (smartHead); specific TP ${cf.failSpecificTpRaw} -> ${cf.failSpecificTpAfterNaiveHead} (naiveHead) / ${cf.failSpecificTpAfterSmartHead} (smartHead).`,
+  next: 'Validate the new-identifier exemption with other languages and probe runners.',
 };
 
 summarize(plan, result);

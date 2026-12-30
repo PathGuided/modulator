@@ -187,5 +187,5 @@ if (existsSync(resPath)) {
 }
 
 console.log(
-  `witness-v8-diff-head-gate check.mjs OK: 10 10-file brownfield contracts audited (language-agnostic, strict ws- blinding, 2 refactor TP, 2 newfeat TP [naive drops 2/2, smart keeps 2/2], 6 exhaustive-oracle clean controls [smart drops 6/6 HEAD quirks]).`,
+  `witness-v8-diff-head-gate check.mjs OK: 10 10-file brownfield contracts audited (JavaScript fixtures, strict ws- blinding, 2 refactor TP, 2 newfeat TP [naive drops 2/2, smart keeps 2/2], 6 exhaustive-oracle clean controls [smart drops 6/6 HEAD quirks]).`,
 );

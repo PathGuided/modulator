@@ -1,6 +1,6 @@
 // Standalone Language-Agnostic $0-LLM Smart Clean-HEAD Differential Replay Gate (v2).
 //
-// Zero V8 / Node-only dependencies — works identically across JS/TS, Go, Python, Rust, C, Java, Elixir:
+// The policy avoids V8 coverage and loader hooks. This study exercises JavaScript probes.
 // 1. Mechanically extracts newly introduced identifiers (exports, function/method/type names,
 //    option/config/struct/kwarg keys) from `+` lines of `git diff -U0 HEAD` that are absent in clean HEAD.
 // 2. Replays every confirmed witness probe on a clean HEAD worktree (`copyCleanBaseProject`).

@@ -1,0 +1,88 @@
+{
+  "planHash": "c70bf6bea2e5edb0eb9a80645d547d6b97bcc341f2d575fb5b51143921cda6eb",
+  "date": "2026-12-29",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-build",
+      "marks": "PFFPPPPP",
+      "usd": 0.00196,
+      "elapsedMs": 50756
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "mid-edit-static-guards",
+      "marks": "PPPPPPPP",
+      "usd": 0.002564,
+      "elapsedMs": 63631
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shadow-verified-silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.002691,
+      "elapsedMs": 76458
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-build",
+      "marks": "PFFPPPPP",
+      "usd": 0.003732,
+      "elapsedMs": 51422
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "mid-edit-static-guards",
+      "marks": "PPPPPPPP",
+      "usd": 0.00584,
+      "elapsedMs": 72773
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shadow-verified-silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.006353,
+      "elapsedMs": 84665
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-build",
+      "marks": "PPPPPPPP",
+      "usd": 0.002237,
+      "elapsedMs": 156930
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "mid-edit-static-guards",
+      "marks": "PFPPPPPP",
+      "usd": 0.002953,
+      "elapsedMs": 170557
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shadow-verified-silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.002897,
+      "elapsedMs": 198113
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-v4.1-flash-1214: stock=6/8 ($0.00196), mid-edit-static=8/8 ($0.00256, 3101B mid-edit), shadow-verified-silence=8/8 ($0.00269, 0B mid-edit, 4 holds, 0/4 clean holds, 7 static alarms suppressed dynamically, 8/8 warm cache hits).",
+      "next": "Replicate with neutral workspace paths before advancing."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=6/8 ($0.00373), mid-edit-static=8/8 ($0.00584, 3087B mid-edit), shadow-verified-silence=8/8 ($0.00635, 0B mid-edit, 4 holds, 0/4 clean holds, 7 static alarms suppressed dynamically, 8/8 warm cache hits).",
+      "next": "Replicate with neutral workspace paths before advancing."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "tencent/hy4.1-flash: stock=8/8 ($0.00224), mid-edit-static=7/8 ($0.00295, 2792B mid-edit), shadow-verified-silence=8/8 ($0.00290, 0B mid-edit, 4 holds, 0/4 clean holds, 7 static alarms suppressed dynamically, 8/8 warm cache hits).",
+      "next": "Replicate on larger multi-module repositories with higher baseline miss rates."
+    }
+  },
+  "finding": "Shadow verification passed 24/24 versus 20/24 stock in potentially unblinded builds. Pooled 8-task Shadow-Verified Silence study across DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash (72 episodes, $0.03123): stock=20/24 ($0.00793), mid-edit-static-guards=23/24 ($0.01136, 8980B mid-edit noise), shadow-verified-silence=24/24 ($0.01194, 0B mid-edit, 12 holds, 0/12 clean-control holds, 21 static suspicions suppressed dynamically).",
+  "next": "Evaluate shadow-verified suppression over the full built-in guard set on larger brownfield repos."
+}

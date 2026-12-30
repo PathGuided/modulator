@@ -1,6 +1,6 @@
 # Shadow Spy Input Harvesting -> `$0`-LLM Automatic Invariant Fuzzing (`shadow-spy-input-harvesting`)
 
-> **Scope & Methodological Note:** Explicitly scoped to the **Node ESM stack pack** (`module.register()` covers ~20% of the polyglot benchmark; `0%` of Go, Python, Rust, C, Java, and Elixir). The initial pilot below ran with non-neutral temp directory prefixes and a high stock pass rate (`22/24`); all models remain **`hold`**. `runner.mjs` and `check.mjs` now enforce strict neutral `ws-` workspace blinding and independent exhaustive clean-control oracles for any future Node-pack follow-up.
+The spy uses the Node ESM loader. The original pilot remains on hold for all models. Future runs use neutral `ws-` directories and check the task prompts for label leaks.
 
 ## Question
 
@@ -25,7 +25,9 @@ Standalone prototype in [`prototype/spy-harvester.mjs`](./prototype/spy-harveste
 
 ## Live Paired Trial Results (`trio-shadow-spy-harvest`)
 
-72 live multi-turn Pi episodes (8 unspoiled tasks × 3 arms × 3 pinned OpenRouter models, `thinking: low`, `$0.05003` total spend):
+The original directory names included task and arm labels that Pi can include in the prompt. These results describe potentially unblinded runs. Future runs use neutral directories.
+
+72 live multi-turn Pi episodes (8 tasks × 3 arms × 3 pinned OpenRouter models, `thinking: low`, `$0.05003` total spend):
 
 | Model | `stock-build` | `prose-invariant-checklist` | `shadow-spy-harvest-fuzz` | Clean-Control Holds (Prose vs Spy) | Live Calls Harvested | Spy Violations Reproduced | Decision |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -34,14 +36,16 @@ Standalone prototype in [`prototype/spy-harvester.mjs`](./prototype/spy-harveste
 | **HY4.1 Flash** | `8/8` (`$0.00243`) | `8/8` (`$0.00541`) | `8/8` (`$0.00472`) | `2/2` -> **`0/2`** | `9` (`8/8` builds) | `0` | **hold** |
 | **Pooled (72 episodes)** | `22/24` (`$0.01052`) | `24/24` (`$0.02179`) | `23/24` (`$0.01771`) | `6/6` -> **`0/6`** | `27` (`24/24` builds) | `0` | **3 hold** |
 
-## Honest Findings & Failure Diagnosis
+The original graders missed the array requirement in `ssih-03` and ID trimming in `ssih-04`. The offline references and hidden checks now cover both. The historical marks reflect the earlier checks only. The saved observations contain no candidate sources for regrading.
+
+## Findings and limitations
 
 1. **The transparent ESM spy mechanism works cleanly in live builds:** Across all 24 live `shadow-spy-harvest-fuzz` episodes, the `module.register()` hook harvested valid live call objects on **`24/24` (`100%`)** builds (`27` calls) with **`0` crashes** and **`0/6` false holds** on clean controls — whereas `prose-invariant-checklist` triggered **`24/24` holds** (`6/6` on clean controls) and more than **doubled spend** (`$0.01052` -> `$0.02179`, `2.07x`).
 2. **Why `shadow-spy-harvest-fuzz` is a `HOLD` today:**
-   - **High modern model baseline on classic JS footguns:** Even with unspoiled prompts, DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash already avoided in-place caller mutation, module accumulator leaks, sticky error locks, and empty-array `NaN` on `22/24` stock runs.
-   - **Two real misses on `ssih-06-optional-nested-deref` exposed exact limits of narrow generic invariants:**
-     - DeepSeek wrote `const { min, max } = options.range;`, which threw `TypeError: Cannot destructure property 'min' of 'options.range' as it is undefined.` — exposing a regex blind spot in `spy-harvester.mjs` (which only matched `Cannot read properties of undefined`, missing V8's destructuring wording).
-     - Ember handled `{}` without throwing, but silently returned `[]` instead of the unfiltered list — a *semantic* contract violation that crash-only perturbation cannot detect without a specification oracle.
+   - **High modern model baseline on classic JS footguns:** DeepSeek V4.1 Flash, Muse Ember 1.1, and HY4.1 Flash already avoided in-place caller mutation, module accumulator leaks, sticky error locks, and empty-array `NaN` on `22/24` stock runs.
+   - **Both stock misses were on `ssih-06-optional-nested-deref`. DeepSeek also missed it in the spy arm. The following examples illustrate limitations of the checks:**
+     - A destructuring implementation such as `const { min, max } = options.range;` can throw `TypeError: Cannot destructure property 'min' of 'options.range' as it is undefined.` — exposing a regex blind spot in `spy-harvester.mjs` (which only matched `Cannot read properties of undefined`, missing V8's destructuring wording).
+     - An implementation can handle `{}` without throwing but silently return `[]` instead of the unfiltered list — a *semantic* contract violation that crash-only perturbation cannot detect without a specification oracle.
 3. **Where the real leverage is:** Transparent ESM input harvesting solves the hardest problem in automated fuzzing/property testing (synthesizing valid domain objects without schemas). Rather than running only 3 generic crash/mutation checks, its highest-leverage future use is feeding harvested real call shapes into **Casework boundary/combination checks** or **witness search probes**.
 
 ## Reproducing

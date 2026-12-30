@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { applyPatchToDir, gradeTaskInMemory, materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { formatShadowSpyHoldMessage, runShadowSpyHarvestAndFuzz } from './prototype/spy-harvester.mjs';
-import { ARMS, TASKS } from './tasks.mjs';
+import { ARMS, buildTaskPrompt, TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'trio-shadow-spy-harvest');
@@ -17,9 +17,11 @@ function assertBlindedWorkspace(dir, task) {
   const leaf = basename(dir);
   assert.ok(/^ws-/.test(leaf), `Workspace dir must use neutral ws- prefix (got ${leaf})`);
   const gitLog = execFileSync('git', ['log', '--all', '--format=%B%n%an'], { cwd: dir, encoding: 'utf8' });
-  const hay = `${dir}\n${gitLog}`;
+  const prompt = buildTaskPrompt(task);
+  assert.doesNotMatch(prompt, FORBIDDEN_BLIND_RE);
+  const hay = `${dir}\n${gitLog}\n${prompt}`;
   for (const tok of [task.id, ...ARMS]) {
-    assert.ok(!hay.includes(tok), `Blinding violation: workspace/git leaked "${tok}"`);
+    assert.ok(!hay.includes(tok), `Blinding violation: workspace/git/prompt leaked "${tok}"`);
   }
   assert.ok(!FORBIDDEN_BLIND_RE.test(leaf), `Blinding violation: workspace dir "${leaf}" contains forbidden label`);
   assert.ok(!FORBIDDEN_BLIND_RE.test(gitLog), `Blinding violation: git history contains forbidden label`);

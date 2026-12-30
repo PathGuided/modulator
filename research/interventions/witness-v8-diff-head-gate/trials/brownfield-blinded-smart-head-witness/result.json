@@ -48,15 +48,15 @@
   "byModel": {
     "deepseek/deepseek-flash": {
       "decision": "advance",
-      "finding": "deepseek/deepseek-flash: stock=4/10 (fail TP 4/4, clean FP 6/6), naive-head=10/10 (fail TP 4/4, clean FP 0/6, dropped 6), smart-head=9/10 (fail TP 4/4, clean FP 1/6, dropped 5).",
+      "finding": "deepseek/deepseek-flash: stock=4/10 valid (0 invalid of 10 assigned, TP 4/4, clean FP 6/6, dropped 0), naive-head=10/10 valid (0 invalid of 10 assigned, TP 4/4, clean FP 0/6, dropped 6), smart-head=9/10 valid (0 invalid of 10 assigned, TP 4/4, clean FP 1/6, dropped 5).",
       "next": "Graduate language-agnostic Smart Clean-HEAD differential replay gate into witness.mjs."
     },
     "meta/muse-ember-1.1": {
       "decision": "advance",
-      "finding": "meta/muse-ember-1.1: stock=4/10 (fail TP 4/4, clean FP 5/6), naive-head=8/10 (fail TP 2/4, clean FP 0/6, dropped 10), smart-head=8/10 (fail TP 4/4, clean FP 1/6, dropped 7).",
+      "finding": "meta/muse-ember-1.1: stock=4/9 valid (1 invalid of 10 assigned, TP 4/4, clean FP 5/5, dropped 0), naive-head=8/10 valid (0 invalid of 10 assigned, TP 2/4, clean FP 0/6, dropped 10), smart-head=8/9 valid (1 invalid of 10 assigned, TP 4/4, clean FP 1/5, dropped 7).",
       "next": "Graduate language-agnostic Smart Clean-HEAD differential replay gate into witness.mjs."
     }
   },
-  "finding": "Blinded language-agnostic Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (60 episodes, $0.09881): stock=8/20 (TP 8/8, clean FP 11/12), naive-head=18/20 (TP 6/8, clean FP 0/12, dropped 16), smart-head=17/20 (TP 8/8, clean FP 2/12, dropped 12). Counterfactual across all 68 live probes: clean FP 42 -> 1 (naiveHead) / 6 (smartHead); specific TP 26 -> 17 (naiveHead) / 26 (smartHead).",
-  "next": "Use Smart Clean-HEAD replay (with new-diff-identifier exemption) across polyglot witness stacks."
+  "finding": "Blinded JavaScript Smart Clean-HEAD witness study on direct deepseek/deepseek-flash & pinned meta/muse-ember-1.1 (60 episodes, $0.09881): stock=8/19 valid (1 invalid of 20 assigned, TP 8/8, clean FP 11/11, dropped 0), naive-head=18/20 valid (0 invalid of 20 assigned, TP 6/8, clean FP 0/12, dropped 16), smart-head=17/19 valid (1 invalid of 20 assigned, TP 8/8, clean FP 2/11, dropped 12). Counterfactual across all 68 live probes: clean FP 42 -> 1 (naiveHead) / 6 (smartHead); specific TP 26 -> 17 (naiveHead) / 26 (smartHead).",
+  "next": "Validate the new-identifier exemption with other languages and probe runners."
 }

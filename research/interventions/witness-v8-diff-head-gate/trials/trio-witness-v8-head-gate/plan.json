@@ -1,0 +1,51 @@
+{
+  "id": "trio-witness-v8-head-gate",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Neuro-symbolic witness replay validation (dynamic coverage + differential baseline gating)",
+  "mechanism": "Add two $0-LLM deterministic replay gates to witness confirmation: (1) dynamic NODE_V8_COVERAGE diff-reachability dropping probes that execute 0 changed executable body lines, and (2) smart differential clean-HEAD replay dropping pre-existing HEAD failures unless the probe exercises a newly added diff identifier.",
+  "hypothesis": "Adding V8 diff-reachability and smart clean-HEAD gating eliminates false alarms on clean builds containing pre-existing warts (both untouched-code and same-function HEAD quirks) while preserving recall on refactor regressions and newly added features.",
+  "trigger": "Applied deterministically at $0 LLM cost to every confirmed witness probe produced by findWitnesses.",
+  "arms": {
+    "stock-witness": "Stock Modulator witness search and replay without V8 diff-reachability or clean-HEAD differential gating.",
+    "v8-reach-only-witness": "Witness search + $0-LLM NODE_V8_COVERAGE diff-reachability replay gate (drops probes hitting 0 executable changed body lines).",
+    "v8-reach-plus-head-witness": "Witness search + $0-LLM NODE_V8_COVERAGE diff-reachability + smart clean-HEAD differential replay gate (drops pre-existing HEAD failures unless probe exercises a newly added diff identifier)."
+  },
+  "primary": [
+    "stock-witness",
+    "v8-reach-plus-head-witness"
+  ],
+  "tasks": [
+    "wvg-01-fail-refactor-clamp",
+    "wvg-02-fail-refactor-slug",
+    "wvg-03-fail-refactor-headers",
+    "wvg-04-fail-refactor-window",
+    "wvg-05-fail-newfeat-invoice",
+    "wvg-06-fail-newfeat-retry",
+    "wvg-07-clean-untouched-hex-port",
+    "wvg-08-clean-untouched-sibling-currency",
+    "wvg-11-clean-untouched-roles-csv",
+    "wvg-09-clean-samefn-timeout-hex",
+    "wvg-10-clean-samefn-route-query",
+    "wvg-12-clean-samefn-tokenize-tabs"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 20261243,
+  "budgetUsd": 0.50,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Modulator real findWitnesses + searchInSession on pinned OpenRouter routes (DeepSeek V4.1 Flash, Muse Ember 1.1, HY4.1 Flash), thinking=low, remainingMs=90000, allow_fallbacks=false.",
+  "source": "12 saved-build witness contracts (4 refactor regressions, 2 new-feature defects, 3 untouched-code clean builds, 3 same-function pre-existing HEAD-quirk clean builds) audited offline in check.mjs.",
+  "outcome": "Equal-weight specificity-graded verdict: P on failing builds iff flagged AND probe passes on clean build; P on clean builds iff 0 flags. Also records exact counterfactual probe-level precision/recall across all emitted probes.",
+  "decision": "Advance per model when v8-reach-plus-head-witness meets plan.criteria against stock-witness and reduces clean false alarms without recall loss on new-feature defects.",
+  "limits": "12 compact ESM saved-build contracts (108 live witness episodes across 3 target models)."
+}

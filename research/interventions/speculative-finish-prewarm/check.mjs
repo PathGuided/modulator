@@ -11,13 +11,13 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { materializeCandidateRepo } from '../evident-casework-witness/workspace.mjs';
 import { createSpeculativePrewarmController, runPrewarmBundle } from './prototype/prewarm-worker.mjs';
-import { TASKS } from './tasks.mjs';
+import { buildReviewPrompt, TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'trio-prewarmed-coverage-cone-review');
@@ -25,11 +25,14 @@ const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 
 const FORBIDDEN_BLIND_RE = /\b(?:fail|clean|bug|trap)\b/i;
 
-function assertBlindedWorkspace(dir, task, arms) {
+function assertBlindedWorkspace(dir, task, arms, coneText) {
   const leaf = basename(dir);
   assert.ok(/^ws-/.test(leaf), `Workspace dir must use neutral ws- prefix (got ${leaf})`);
   const gitLog = execFileSync('git', ['log', '--all', '--format=%B%n%an'], { cwd: dir, encoding: 'utf8' });
-  const hay = `${dir}\n${gitLog}\n${task.spec}`;
+  const diff = execFileSync('git', ['diff', 'HEAD', '--', 'src/'], { cwd: dir, encoding: 'utf8' });
+  const prompt = buildReviewPrompt(task, diff, coneText);
+  assert.doesNotMatch(prompt, FORBIDDEN_BLIND_RE);
+  const hay = `${dir}\n${gitLog}\n${prompt}`;
   for (const tok of [task.id, ...arms]) {
     assert.ok(!hay.includes(tok), `Blinding violation: workspace/git/spec leaked "${tok}"`);
   }
@@ -50,6 +53,12 @@ assert.ok(
 assert.equal(TASKS.length, 10, 'Expected 10 tasks');
 assert.deepEqual(plan.tasks, TASKS.map((t) => t.id), 'plan.tasks must match TASKS');
 
+assert.deepEqual(plan.models, [
+  'deepseek/deepseek-v4.1-flash-1214',
+  'meta/muse-ember-1.1',
+  'tencent/hy4.1-flash',
+]);
+
 const arms = Object.keys(plan.arms);
 const latencyRows = [];
 
@@ -60,9 +69,8 @@ for (const task of TASKS) {
 
   const dir = materializeCandidateRepo(task.baseFiles, task.candidatePatch, 'ws-');
   try {
-    assertBlindedWorkspace(dir, task, arms);
-
     const cold = await runPrewarmBundle(dir);
+    assertBlindedWorkspace(dir, task, arms, cold.coneText);
     assert.equal(cold.syntaxOk, true, `${task.id}: syntax must pass`);
     assert.equal(cold.testsOk, true, `${task.id}: existing unit tests must pass`);
 
@@ -116,6 +124,17 @@ for (const task of TASKS) {
       }
     }
 
+    if (task === TASKS[0]) {
+      const idle = createSpeculativePrewarmController({ cwd: dir });
+      try {
+        const first = await idle.awaitOrComputeForReview();
+        assert.equal(first.cacheHit, false, 'A first request without an edit must be cold');
+        assert.equal((await idle.awaitOrComputeForReview()).cacheHit, true);
+      } finally {
+        idle.dispose();
+      }
+    }
+
     const ctrl = createSpeculativePrewarmController({ cwd: dir, debounceMs: 10 });
     try {
       ctrl.onEdit();
@@ -144,12 +163,6 @@ for (const task of TASKS) {
 const avgColdMs = Math.round(latencyRows.reduce((s, r) => s + r.coldMs, 0) / latencyRows.length);
 const avgWarmMs = Math.round(latencyRows.reduce((s, r) => s + r.warmWaitMs, 0) / latencyRows.length);
 const cacheHits = latencyRows.filter((r) => r.cacheHit).length;
-
-writeFileSync(
-  join(trialDir, 'latency-benchmark.json'),
-  JSON.stringify({ avgColdMs, avgWarmMs, cacheHits, total: latencyRows.length, rows: latencyRows }, null, 2) + '\n',
-  'utf8',
-);
 
 checkPlan(plan);
 const resPath = join(trialDir, 'result.json');

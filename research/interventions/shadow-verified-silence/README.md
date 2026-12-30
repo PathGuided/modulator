@@ -1,4 +1,6 @@
-# Language-Agnostic Shadow-Verified Silence (`shadow-verified-silence`)
+# Shadow-Verified Silence (`shadow-verified-silence`)
+
+This trial follows the [original held pilot](./trials/trio-shadow-verified-silence/result.json). Both trials used JavaScript. The suppression policy can transfer to other languages, but this prototype resolves JavaScript imports and runs `node --test`.
 
 ## Question
 
@@ -12,13 +14,15 @@ Standalone prototype in [`prototype/shadow-silence.mjs`](./prototype/shadow-sile
 2. **Language-agnostic affected-test discovery:** Traverses the workspace dependency graph + string-literal seam matches to locate all affected unit and integration test suites (adaptable to `node --test`, `pytest`, `go test`, `cargo test`, `mix test`).
 3. **Finish-time dynamic suppression (`evaluateAtFinish`):**
    - If discovered affected tests **pass** -> suppress **all** buffered static suspicions silently (`0` finish holds, `0B` context).
-   - If any affected shadow test **fails** (or zero affected tests cover an edited file with unread downstream callers) -> hold **once** via Pi's `agent_before_settle` (`{ entries, continue: true }`) delivering the exact failing downstream test output and unread caller file paths.
+   - If any affected shadow test **fails** (or discovery finds no affected tests) -> hold **once** via Pi's `agent_before_settle` (`{ entries, continue: true }`) delivering the exact failing downstream test output and unread caller file paths.
 
 ## Methodological Rigor (`check.mjs` + Calibrated Stock Pilot)
 
 - **Strict blinding:** Every episode materializes in a neutral `ws-` temp directory (`mkdtempSync(join(tmpdir(), 'ws-'))`) with neutral commit history (`base`) and neutral task IDs (`svs-01`..`svs-08`). `check.mjs` enforces that `repoDir`, git history, and prompts never contain `task.id`, arm names, `fail`, `clean`, `bug`, or `trap`.
 - **Brownfield calibration (`<= 60%` stock pilot):** All 8 workspaces are 12-file multi-module brownfield services (`src/contracts/`, `src/core/`, `src/services/`, `src/adapters/`, `src/workers/`, `test/unit/`, `test/integration/`). A 4-task stock pilot on `deepseek/deepseek-flash` and `meta/muse-ember-1.1` scored **`3/8` (`38%`)** (`$0.00704`) before running the full trial.
 - **Independent exhaustive clean-control oracles:** All 3 clean controls (`svs-06` parameterized SQL builder, `svs-07` containment-checked artifact path resolver, `svs-08` worker-caught backoff error) pass exhaustive independent property checks verifying every clause of their specs in `check.mjs`, trigger real static guard false alarms mid-edit (`7` alarms), and are suppressed `100%` silently by `shadow-verified-silence`.
+
+The offline svs-07 reference now accepts child names starting with two dots, such as `..notes`. The original episode scores reflect the tests used during the trial. The saved observations contain no submitted source for regrading.
 
 ## Blinded Live Paired Trial Results (`brownfield-blinded-shadow-silence`)
 
@@ -33,8 +37,7 @@ Standalone prototype in [`prototype/shadow-silence.mjs`](./prototype/shadow-sile
 ## Key Findings
 
 1. **Beats both stock AND synchronous mid-edit static guards (`16/16` vs `13/16` vs `10/16`):** On 12-file brownfield repositories, both `deepseek/deepseek-flash` (`svs-02`, `svs-03`) and `meta/muse-ember-1.1` (`svs-03`) still ignored mid-edit static guard text warnings and shipped broken downstream integrations (`13/16`). `shadow-verified-silence` caught and resolved every single regression (`16/16`, **`+3` net gains per model**, `0` losses).
-2. **Strictly cheaper per pass than stock (`0.86x–0.89x`) with `0B` mid-edit noise:** Both models achieved lower USD/pass under `shadow-verified-silence` than `stock-build`, injected **`0B`** mid-edit (vs `7,575B`), suppressed **`17`** clean-control static false alarms silently (`0/6` clean holds), and hit the warm `diff_sha256` shadow cache on **`16/16` (`100%`)** finishes.
-3. **Portable across all benchmark languages:** Zero `NODE_V8_COVERAGE` or Node ESM loader hooks — works anywhere Modulator can map edited files to affected tests (`node --test`, `pytest`, `go test`, `cargo test`, `mix test`).
+2. **Strictly cheaper per pass than stock (`0.86x–0.89x`) with `0B` mid-edit noise:** Both models achieved lower USD/pass under `shadow-verified-silence` than `stock-build`, injected **`0B`** mid-edit (vs `7,575B`), suppressed **17** static warnings, **14** on clean controls and **3** on Ember’s svs-04 and svs-05 builds (`0/6` clean holds), and hit the warm `diff_sha256` shadow cache on **`16/16` (`100%`)** finishes.
 
 ## Reproducing
 
