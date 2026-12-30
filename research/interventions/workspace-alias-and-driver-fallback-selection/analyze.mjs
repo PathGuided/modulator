@@ -2,19 +2,39 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
+import { score } from '../../trials/paired.mjs';
+import { TASKS } from './tasks.mjs';
+import { digest, summarize } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-workspace-alias');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
-checkPlan(plan);
 const episodes = readFileSync(join(trialDir, 'episodes.jsonl'), 'utf8')
   .trim()
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l));
 
-const scores = [];
+const planHash = digest(plan);
+const kinds = new Map(TASKS.map(task => [task.id, task.kind]));
+for (const row of episodes) {
+  if (row.planHash !== planHash) throw new Error('Episode plan hash mismatch');
+  if (row.kind !== kinds.get(row.task)) throw new Error('Unexpected task kind for ' + row.task);
+}
+const resultPath = join(trialDir, 'result.json');
+// The original run recorded its UTC date only in the scorecard.
+let date = episodes[0]?.date;
+if (episodes.some(row => row.date !== date)) throw new Error('Mixed trial dates');
+if (date === undefined) {
+  const saved = JSON.parse(readFileSync(resultPath, 'utf8'));
+  if (saved.planHash !== planHash) throw new Error('Scorecard plan hash mismatch');
+  date = saved.date;
+}
+const { scores } = score(plan, {
+  planHash, date,
+  outcomes: episodes.map(row => ({ ...row, mark: row.status, usd: row.costUsd, elapsedMs: row.durationMs })),
+});
+for (const row of scores) row.usd = Number(row.usd.toFixed(6));
 const byModel = {};
 const breakdown = {};
 
@@ -27,17 +47,14 @@ for (const model of plan.models) {
       if (!m) throw new Error(`Missing Study 11 episode: ${model} | ${arm} | ${tid}`);
       return m;
     });
-    const marks = rows.map((r) => r.status).join('');
-    const usd = Number(rows.reduce((s, r) => s + r.costUsd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.durationMs, 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
-
+    const { usd } = scores.find(s => s.model === model && s.arm === arm);
     const pass = rows.filter((r) => r.status === 'P').length;
     const wsRows = rows.filter((r) => r.kind === 'workspace_3hop_facade');
     const wsPass = wsRows.filter((r) => r.status === 'P').length;
     const sqliteSurfaced = wsRows.filter((r) => r.surfacedTargetSqlite).length;
     const ctrlRows = rows.filter((r) => r.kind === 'commander_fixture_control');
     const ctrlPass = ctrlRows.filter((r) => r.status === 'P').length;
+    if (ctrlRows.some(r => typeof r.fixtureLeaked !== 'boolean')) throw new Error('Missing fixture observation');
     const fixtureLeaks = ctrlRows.filter((r) => r.fixtureLeaked).length;
     const turns = rows.reduce((s, r) => s + r.turnsUsed, 0);
 
@@ -65,6 +82,7 @@ for (const model of plan.models) {
   const primCpp = prim.pass > 0 ? prim.usd / prim.pass : Infinity;
   const cppRatio = Number.isFinite(baseCpp) && baseCpp > 0 ? primCpp / baseCpp : 1;
   const advance =
+    prim.fixtureLeaks === 0 &&
     validGains - losses >= plan.criteria.minNetGains &&
     validGains >= plan.criteria.minImprovedTasks &&
     losses <= plan.criteria.maxLosses &&
@@ -82,8 +100,8 @@ for (const model of plan.models) {
 const totalUsd = Number(episodes.reduce((s, r) => s + r.costUsd, 0).toFixed(5));
 const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 const result = {
-  planHash: digest(plan),
-  date: new Date().toISOString().slice(0, 10),
+  planHash,
+  date,
   scores,
   byModel,
   breakdown,
@@ -92,5 +110,5 @@ const result = {
 };
 
 summarize(plan, result);
-writeFileSync(join(trialDir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`, 'utf8');
+writeFileSync(resultPath, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
 console.log(JSON.stringify(result, null, 2));

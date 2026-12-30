@@ -1,7 +1,9 @@
 # Study 12: Guarded-Read Consumer Sweep (Shape 4) & Post-Review Peer-Reader Expansion
 
-**Wave 5 — Priority 2 Research Study**  
-**Status:** Complete — **`advance` on BOTH `deepseek/deepseek-flash` (`2/8 -> 8/8`, `-2` turns vs stock) and `meta/muse-ember-1.1` (`2/8 -> 8/8`, `0` regressions)**  
+**Wave 5 — Priority 2 Research Study**
+
+**Status:** Complete — **`advance` on BOTH `deepseek/deepseek-flash` (`2/8 -> 8/8`, `-2` turns vs stock) and `meta/muse-ember-1.1` (`2/8 -> 8/8`, `0` regressions)**
+
 **Per-Profile Verdict:** Post-review peer-reader expansion is anchored on an already-validated reviewer finding (with `1..4` entrypoint peers and `> 8` codebase ubiquity suppression) and earned **`advance` (`6/6` peer bugs, `100%` ubiquity suppression, `100%` raw-by-spec preservation)** on **both** profiles — justifying activation on both DeepSeek and Ember (`sprinter`).
 
 ---

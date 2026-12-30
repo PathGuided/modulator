@@ -66,6 +66,7 @@ assert.equal(detectExternalServiceEnvFailure('AssertionError: expected 1 to equa
     'packages/sql/src/index.ts': 'export { EntityManager } from "@mikro-orm/core";\n',
     'packages/sqlite/package.json': JSON.stringify({ name: '@mikro-orm/sqlite', main: 'src/index.ts', dependencies: { '@mikro-orm/sql': '1.0.0' } }),
     'packages/sqlite/src/index.ts': 'export { EntityManager } from "@mikro-orm/sql";\n',
+    'tests/MongoClient.test.ts': 'import { EntityManager } from "@mikro-orm/core";\n',
     'tests/features/entity-manager/EntityManager.mongo.test.ts': 'import { EntityManager } from "@mikro-orm/core";\ntest("mongo", () => { new EntityManager().rollback(); });\n',
     'tests/features/entity-manager/EntityManager.sqlite.test.ts': 'import { EntityManager } from "@mikro-orm/sqlite";\ntest("em rollback", () => { new EntityManager().rollback(); });\n',
     'tests/features/transactions/transaction-propagation.sqlite.test.ts': 'import { EntityManager } from "@mikro-orm/sqlite";\ntest("tx prop", () => { new EntityManager().transactional(() => {}); });\n',
@@ -103,6 +104,11 @@ assert.equal(detectExternalServiceEnvFailure('AssertionError: expected 1 to equa
       failedEnvDrivers: new Set(['mongo']),
       maxResults: 8,
     });
+    assert.equal(
+      enhanced.candidates.find(c => c.testFile === 'tests/MongoClient.test.ts')?.envDemoted,
+      true,
+      'A driver prefix in a class name must match the failed Mongo driver',
+    );
     assert.ok(
       enhanced.selected.includes('tests/features/entity-manager/EntityManager.sqlite.test.ts'),
       `Enhanced selector MUST surface EntityManager.sqlite.test.ts in top-8 (got ${JSON.stringify(enhanced.selected)})`,

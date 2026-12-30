@@ -462,7 +462,7 @@ export function detectExternalServiceEnvFailure(outputText, command = '') {
 
 function driverBucket(rel) {
   const extMatch = EXTERNAL_DB_DRIVER_RE.exec(rel);
-  if (extMatch) return { kind: 'external', driver: extMatch[1].toLowerCase() };
+  if (extMatch) return { kind: 'external', driver: (extMatch[1] ?? extMatch[2]).toLowerCase() };
   const locMatch = LOCAL_DRIVER_RE.exec(rel);
   if (locMatch) return { kind: 'local', driver: locMatch[1].toLowerCase() };
   return { kind: 'neutral', driver: 'default' };

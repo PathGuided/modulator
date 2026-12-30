@@ -1,7 +1,8 @@
 # Study 11: Multi-Hop Workspace Alias, Facade-Method Scoring & Env-Failure Driver Fallback
 
-**Wave 5 — Priority 1 Research Study**  
-**Status:** Complete — **`advance` on `deepseek/deepseek-flash` (`4/8 -> 8/8 = 100%`, `6/6` 3-hop SQLite suites surfaced, `0/2` Commander fixture leaks)**; **`retire` on `meta/muse-ember-1.1` (`6/8 -> 6/8`: `+2` real `F -> P` rescues on `wa-01`/`wa-05`, `0` `P -> F` failures, `fixLeaks 2 -> 0`, offset by `2` turn-cap cutoffs `P -> C` at 27 turns when Ember spent turns investigating the un-demoted `ECONNREFUSED` Mongo suite in the 4-file shortlist)**.
+**Wave 5 — Priority 1 Research Study**
+
+**Status:** Complete — **`advance` on `deepseek/deepseek-flash` (`4/8 -> 8/8 = 100%`, `6/6` 3-hop SQLite suites surfaced, `0/2` Commander fixture leaks)**; **`retire` on `meta/muse-ember-1.1` (`6/8 -> 6/8`: `+2` real `F -> P` rescues on `wa-01`/`wa-05`, `0` `P -> F` failures, `fixLeaks 2 -> 0`, offset by `2` turn-cap cutoffs `P -> C` at 27 turns)**.
 
 ---
 
@@ -32,6 +33,7 @@ Direct audit of `src/adapters/pi/rothermel-verify.mjs` (`c87cd045`) against `run
 ## 3. Blinded Paired Build Trial (`32` Episodes)
 
 - **Tasks (`tasks.mjs`):** `6` three-package workspace monorepos (`@orm-*` `core -> sql -> sqlite`) with `36` sibling feature `*.sqlite.test.mjs` directories, `1` local `tests/features/transactions/basic.sqlite.test.mjs`, `1` `ECONNREFUSED` `EntityManager.mongo.test.mjs`, and `1` pre-existing passing downstream `tests/features/entity-manager/EntityManager.sqlite.test.mjs` exercising an enumerable computed getter + read-only id on rollback; plus `2` Commander-style fixture controls (`wa-07`, `wa-08`).
+- **Plan deviation.** The registered plan specifies 12 unrelated SQLite suites. The recorded run used 36 sibling suites per workspace, increasing the number of candidates competing for four shortlist slots. The original plan and its hash are unchanged.
 - **Stock calibration pilot:** `4/8 (50.0%)` (`Ember 2/4`, `DeepSeek 2/4`, `0` cutoffs, `$0.04435`).
 
 ### Results ([`trials/brownfield-blinded-workspace-alias/result.json`](./trials/brownfield-blinded-workspace-alias/result.json))
@@ -41,7 +43,7 @@ Direct audit of `src/adapters/pi/rothermel-verify.mjs` (`c87cd045`) against `run
 | `deepseek/deepseek-flash` | `stock-dot-only-selector` | `4/8` | `2/6` | `0/6` | `2/2` | `2` | `55` | `0` | `$0.04279` | — |
 | `deepseek/deepseek-flash` | **`workspace-alias-facade-fallback-selector`** | **`8/8`** | **`6/6`** | **`6/6`** | **`2/2`** | **`0`** | `73` | **`0`** | `$0.06347` | **`advance` (`+4` net, `0` reg)** |
 | `meta/muse-ember-1.1` | `stock-dot-only-selector` | `6/8` | `4/6` | `0/6` | `2/2` | `2` | `120` | `0` | `$0.02929` | — |
-| `meta/muse-ember-1.1` | `workspace-alias-facade-fallback-selector` | `6/8` | `4/6` (`+2` `F->P`, `2` `P->C`) | `5/6` | `2/2` | **`0`** | `148` | `2` | `$0.03303` | `retire` (cutoff drag from external-DB suite) |
+| `meta/muse-ember-1.1` | `workspace-alias-facade-fallback-selector` | `6/8` | `4/6` (`+2` `F->P`, `2` `P->C`) | `5/6` | `2/2` | **`0`** | `148` | `2` | `$0.03303` | `retire` (two cutoffs) |
 
 Total trial spend: **`$0.16857`** across `32/32` episodes (`0` invalid).
 
@@ -51,8 +53,8 @@ Total trial spend: **`$0.16857`** across `32/32` episodes (`0` invalid).
 
 1. **DeepSeek Flash (`4/8 -> 8/8`, `advance`):** Every single omitted 3-hop SQLite regression was surfaced (`6/6`), verified, and fixed (`6/6`), while Commander fixture leaks dropped `2 -> 0` with `0` cutoffs.
 2. **Actionable Finding From Ember's `2` Cutoffs (`wa-03`, `wa-06`):**
-   - Ember actually gained `+2` real `F -> P` rescues (`wa-01`, `wa-05`) and had `0` `P -> F` behavioral failures — its only two losses were `27`-turn cutoffs because `EntityManager.mongo.test.mjs` appeared #3 in the initial 4-file shortlist *before* any `ECONNREFUSED` was observed, and Ember spent turns troubleshooting Mongo connectivity!
-   - **Production refinement for `src/adapters/pi/rothermel-verify.mjs`:** Always rank **local/in-memory/SQLite driver suites strictly ahead of external-DB suites (`mongo`/`postgres`/`mysql`) by default** (not only after observing `ECONNREFUSED`) and cap the first-green shortlist to the top 2–3 highest-facade-hit local suites!
+   - Ember recovered two failures (`wa-01`, `wa-05`) and lost two previous passes to 27-turn cutoffs. Both cutoff episodes surfaced the target SQLite suite. The episode records omit the full shortlist and command history, so Mongo connection troubleshooting remains a possible explanation.
+   - A follow-up could test whether ranking local suites ahead of external databases before the first connection failure reduces cutoffs.
 3. **Implementation detail proven essential:** Walking backward in modified JS/TS files from `git diff -U0` changed line numbers to extract the enclosing method declaration (`rollback()`) is required so `facadeMethods` is populated even when the method signature line itself was not edited.
 
 ---

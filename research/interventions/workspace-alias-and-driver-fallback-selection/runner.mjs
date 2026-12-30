@@ -27,6 +27,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-workspace-alias');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 const planHash = digest(plan);
+const date = new Date().toISOString().slice(0, 10);
 
 const MODEL_SELECTORS = {
   'meta/muse-ember-1.1': 'openrouter-meta/meta/muse-ember-1.1',
@@ -172,6 +173,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
 
     return {
       planHash,
+      date,
       task: job.task,
       kind: task.kind,
       model: job.model,
@@ -190,6 +192,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
     return {
       planHash,
+      date,
       task: job.task,
       kind: task.kind,
       model: job.model,
