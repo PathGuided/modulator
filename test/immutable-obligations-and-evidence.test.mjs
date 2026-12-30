@@ -7,6 +7,7 @@ import {
   checkProtocolArtifact,
   classifyVerificationCommandEvidence,
   evaluateReconstructedObligationGate,
+  formatCertificationAuditBlock,
   formatObligationEvidenceAuditBlock,
   isNonTestArtifactFile,
   reconcileMatrixRevision,
@@ -296,6 +297,33 @@ test('reconstruction excludes masked runs and keeps inline values out of model m
   assert.deepEqual(ledger.staticChecks.all, [commands[3]]);
   assert.doesNotMatch(formatObligationEvidenceAuditBlock(ledger), /privateValue/);
   assert.doesNotMatch(evaluateReconstructedObligationGate(ledger, { hasEditedFile: true }).reason, /privateValue/);
+});
+
+// node --test --test-name-pattern='shared test excerpts' test/immutable-obligations-and-evidence.test.mjs
+test('shared test excerpts leave room for later evidence while preserving each case', t => {
+  const cwd = makeTempDir();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const first = 'first.test.mjs';
+  const second = 'second.test.mjs';
+  const padding = ('// ' + 'x'.repeat(135) + '\n').repeat(12);
+  writeFileSync(join(cwd, first), "test('accepts', () => {\n" + padding + '  assert.ok(isValid(value));\n});');
+  writeFileSync(join(cwd, second), "test('accepts', () => {\n" + padding + '  assert.ok(isReady(value));\n});');
+  const certification = { verified_requirements: [
+    { req_id: 'valid', verified_cases: ['single', 'combined'].map(label => ({
+      case: label, test_file: first, test_name: 'accepts',
+    })) },
+    { req_id: 'ready', verified_cases: [{ case: 'startup', test_file: second, test_name: 'accepts' }] },
+  ] };
+
+  for (const report of [
+    formatCertificationAuditBlock(certification, [], cwd),
+    formatObligationEvidenceAuditBlock(reconstructVerificationLedger(), { certification, cwd }),
+  ]) {
+    assert.match(report, /"single" -> first\.test\.mjs :: accepts/);
+    assert.match(report, /"combined" -> first\.test\.mjs :: accepts/);
+    assert.equal(report.match(/isValid\(value\)/g)?.length, 1);
+    assert.match(report, /isReady\(value\)/);
+  }
 });
 
 test('immutable obligation ledger blocks silent deletion and N-to-1 obligation collapse while allowing 1-to-1 reconciliation', () => {
