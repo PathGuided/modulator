@@ -547,15 +547,15 @@ export function createPiHookController({
   const repairReproGate = createRepairReproGate({ maxBlocksPerRound: 1 });
   const discoveredPathRadar = createDiscoveredPathRadar();
   const falsificationContract = createFalsificationContractTracker();
-  const representationConsumers = createRepresentationConsumerTracker();
-  const contextVariation = createContextVariationTracker();
-  const setupWeakening = createSetupWeakeningTracker();
   const reviewerAuditTelemetry = {
     representationConsumersDelivered: 0,
     contextVariationDelivered: 0,
     setupWeakeningDelivered: 0,
     falsificationContractsDelivered: 0,
   };
+  const representationConsumers = createRepresentationConsumerTracker();
+  const contextVariation = createContextVariationTracker();
+  const setupWeakening = createSetupWeakeningTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -1038,13 +1038,13 @@ export function createPiHookController({
     repairReproGate.reset();
     discoveredPathRadar.reset();
     falsificationContract.reset();
-    representationConsumers.reset();
-    contextVariation.reset();
-    setupWeakening.reset();
     reviewerAuditTelemetry.representationConsumersDelivered = 0;
     reviewerAuditTelemetry.contextVariationDelivered = 0;
     reviewerAuditTelemetry.setupWeakeningDelivered = 0;
     reviewerAuditTelemetry.falsificationContractsDelivered = 0;
+    representationConsumers.reset();
+    contextVariation.reset();
+    setupWeakening.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
