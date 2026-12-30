@@ -1,8 +1,8 @@
 // Blinded mixed-finding live repair A/B runner for Study 7
 // (clean-head-ambient-gate-and-pre-edit-repro-ab):
-// Compares `tool-result-reminder` (current origin/main retrospective reminder) against
+// Compares `tool-result-reminder` (simplified retrospective reminder) against
 // `tool-call-one-block` (strict 1-block-then-unlock pre-edit gate) across 4 runtime behavioral
-// findings + 4 static/structural findings, tracking pre-edit reproduction rate, pass rate,
+// findings + 4 static/structural findings, tracking pre-edit command matches, pass rate,
 // turnsUsed, blocksFired, and cutoffs (must verify 0 added cutoffs!).
 
 import assert from 'node:assert/strict';
@@ -155,11 +155,11 @@ try {
     console.log(`Study 7 tool-result-reminder pilot (${jobs.length} episodes):`);
     const rows = await runPool(jobs, concurrency, async (job) => {
       const r = await runSingleJob({ piAgent, modelRuntime, job, spentRef });
-      console.log(`PILOT ${r.model} | ${r.task} (${r.category}) -> ${r.mark} reproBeforeEdit=${r.reproducedBeforeProdEdit} turns=${r.turnsUsed} $${r.usd.toFixed(5)}`);
+      console.log(`PILOT ${r.model} | ${r.task} (${r.category}) -> ${r.mark} preEditCommand=${r.reproducedBeforeProdEdit} turns=${r.turnsUsed} $${r.usd.toFixed(5)}`);
       return r;
     });
     const reproCount = rows.filter((r) => r.reproducedBeforeProdEdit).length;
-    console.log(`Study 7 pilot summary: pass=${rows.filter((r) => r.mark === 'P').length}/${rows.length}, reproBeforeEdit=${reproCount}/${rows.length}, spend $${spentRef.usd.toFixed(5)}`);
+    console.log(`Study 7 pilot summary: pass=${rows.filter((r) => r.mark === 'P').length}/${rows.length}, preEditCommand=${reproCount}/${rows.length}, spend $${spentRef.usd.toFixed(5)}`);
     process.exit(0);
   }
 
@@ -170,7 +170,7 @@ try {
     const r = await runSingleJob({ piAgent, modelRuntime, job, spentRef });
     done += 1;
     console.log(
-      `[${done}/${allJobs.length}] ${r.model} | ${r.task} (${r.category}) | ${r.arm} -> ${r.mark} reproBeforeEdit=${r.reproducedBeforeProdEdit} turns=${r.turnsUsed} blocks=${r.preEditBlocks} $${r.usd.toFixed(5)}`,
+      `[${done}/${allJobs.length}] ${r.model} | ${r.task} (${r.category}) | ${r.arm} -> ${r.mark} preEditCommand=${r.reproducedBeforeProdEdit} turns=${r.turnsUsed} blocks=${r.preEditBlocks} $${r.usd.toFixed(5)}`,
     );
     return r;
   });

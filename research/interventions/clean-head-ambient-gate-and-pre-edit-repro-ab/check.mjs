@@ -56,6 +56,27 @@ assert.ok(!/NODE_V8_COVERAGE|module\.register|\bspawnSync\b/.test(protoSrc), 'pr
   assert.equal(resReg.unresolvedAmbientChecks.length, 2);
   assert.equal(resReg.blockingRegressions.length, 2);
 
+  // One existing downstream error cannot cover a second identical call-site error.
+  const caller = currentWithReg.split('\n').at(-1);
+  const repeated = classifyAmbientDiagnostics({
+    headOutput: caller,
+    currentOutput: [caller, caller.replace('(18,3)', '(24,3)')].join('\n'),
+  });
+  assert.equal(repeated.passedGate, false);
+  assert.equal(repeated.unresolvedAmbientChecks.length, 1);
+  assert.equal(repeated.blockingRegressions[0].reason, 'new_downstream_regression');
+
+  // A baseline match still blocks in an edited file.
+  const pyright = 'src/app.py:14:5 - error: Bad type (reportAssignmentType)';
+  const edited = classifyAmbientDiagnostics({
+    headOutput: pyright,
+    currentOutput: pyright,
+    editedFiles: ['src/app.py'],
+  });
+  assert.equal(edited.passedGate, false);
+  assert.equal(edited.blockingRegressions[0].reason, 'in_edited_file');
+  assert.equal(edited.blockingRegressions[0].code, 'reportAssignmentType');
+
   // Case C: Go vet, mypy, and cargo check parsing + filtering!
   const multiHead = [
     'legacy/old.go:10:2: unreachable code',
@@ -87,6 +108,29 @@ assert.ok(!/NODE_V8_COVERAGE|module\.register|\bspawnSync\b/.test(protoSrc), 'pr
   assert.equal(first?.block, true, 'first un-reproduced bash write to src/ must be blocked once');
   const second = ctrl.onToolCall('edit', { path: 'src/index.mjs' });
   assert.equal(second, null, 'second attempt MUST unlock (strict 1-block cap, never deadlocks static fixes)');
+}
+
+// A read-only inline probe can import production code before the first edit.
+for (const mode of ARMS) {
+  const ctrl = createRepairReproController({ mode });
+  const probe = { command: `node -e "import('./src/tags.mjs')"` };
+  assert.equal(ctrl.onToolCall('bash', probe), null);
+  ctrl.observeBashCommand(probe.command);
+  assert.equal(ctrl.onToolResult('bash', probe), null);
+  assert.equal(ctrl.onToolCall('edit', { path: 'src/tags.mjs' }), null);
+  assert.equal(ctrl.stats().observedProbeBeforeProdEdit, true);
+}
+
+// An inline script that writes the file still counts as an edit, never as a probe.
+{
+  const write = { command: `node -e "require('fs').writeFileSync('./src/tags.mjs', '')"` };
+  const block = createRepairReproController({ mode: 'tool-call-one-block' });
+  assert.equal(block.onToolCall('bash', write)?.block, true);
+  const reminder = createRepairReproController({ mode: 'tool-result-reminder' });
+  reminder.onToolCall('bash', write);
+  reminder.observeBashCommand(write.command);
+  assert.ok(reminder.onToolResult('bash', write));
+  assert.equal(reminder.stats().observedProbeBeforeProdEdit, false);
 }
 
 // 4. Audit all 8 mixed-finding repair repos

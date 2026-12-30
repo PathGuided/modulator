@@ -43,7 +43,7 @@ export function parseStaticDiagnostics(outputText = '') {
       continue;
     }
 
-    // mypy / pyright: `src/app.py:14: error: Cannot find implementation [import-not-found]`
+    // mypy: `src/app.py:14: error: Cannot find implementation [import-not-found]`
     const py = line.match(/^([^:\s]+\.py):(\d+)(?::\d+)?:\s*error:\s*(.+?)(?:\s+\[([a-z0-9_-]+)\])?$/i);
     if (py) {
       diagnostics.push({
@@ -52,6 +52,19 @@ export function parseStaticDiagnostics(outputText = '') {
         line: Number(py[2]),
         code: py[4] || 'PY_ERR',
         message: py[3].trim(),
+      });
+      continue;
+    }
+
+    // Pyright uses a dash before the severity and a parenthesized rule name.
+    const pyright = line.match(/^(.+\.py):(\d+):\d+\s+-\s+error:\s*(.+?)(?:\s+\((report\w+)\))?$/);
+    if (pyright) {
+      diagnostics.push({
+        tool: 'pyright',
+        file: toPosix(pyright[1]),
+        line: Number(pyright[2]),
+        code: pyright[4] || 'PYRIGHT_ERR',
+        message: pyright[3].trim(),
       });
       continue;
     }
@@ -107,7 +120,12 @@ export function classifyAmbientDiagnostics({
   const editedSet = new Set((editedFiles || []).map(toPosix));
   const headDiags = parseStaticDiagnostics(headOutput);
   const currentDiags = parseStaticDiagnostics(currentOutput);
-  const headSigs = new Set(headDiags.map(diagSignature));
+  // A baseline occurrence can explain at most one current diagnostic.
+  const remaining = new Map();
+  for (const d of headDiags) {
+    const sig = diagSignature(d);
+    remaining.set(sig, (remaining.get(sig) || 0) + 1);
+  }
 
   const unresolvedAmbientChecks = [];
   const blockingRegressions = [];
@@ -116,9 +134,10 @@ export function classifyAmbientDiagnostics({
     const file = toPosix(d.file);
     const sig = diagSignature(d);
     const inEditedFile = editedSet.has(file);
-    const existedOnHead = headSigs.has(sig);
+    const count = remaining.get(sig) || 0;
 
-    if (!inEditedFile && existedOnHead) {
+    if (!inEditedFile && count > 0) {
+      remaining.set(sig, count - 1);
       unresolvedAmbientChecks.push(d);
     } else {
       blockingRegressions.push({
@@ -147,7 +166,7 @@ export function detectProductionWriteTarget(toolName, input = {}) {
   }
   if (name === 'bash' || name === 'shell') {
     const cmd = String(input?.command ?? '');
-    const m = cmd.match(/(?:>>?\s*|tee\s+(?:-a\s+)?|sed\s+-i[^\n]*?\s+|node\s+-e[^\n]*?)(['"]?)(src\/[A-Za-z0-9_./-]+\.[a-z]+)\1/);
+    const m = cmd.match(/(?:>>?\s*|tee\s+(?:-a\s+)?|sed\s+-i[^\n]*?\s+|\b(?:writeFile|appendFile)(?:Sync)?\s*\(\s*)(['"]?)(?:\.\/)?(src\/[A-Za-z0-9_./-]+\.[a-z]+)\1/);
     return m ? toPosix(m[2]) : null;
   }
   return null;
@@ -166,6 +185,8 @@ export function createRepairReproController({ mode = 'tool-result-reminder' } = 
 
   return {
     observeBashCommand(command = '') {
+      // This metric records command use, regardless of the command's exit status.
+      if (detectProductionWriteTarget('bash', { command })) return;
       if (/\b(?:node\s+--test|node\s+-e|go\s+test|pytest|python3?\s+-m\s+unittest|cargo\s+test)\b/.test(String(command))) {
         observedAnyTestOrProbe = true;
       }

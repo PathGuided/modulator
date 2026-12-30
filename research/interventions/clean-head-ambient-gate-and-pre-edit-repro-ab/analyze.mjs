@@ -30,7 +30,7 @@ for (const model of plan.models) {
       pass: rows.filter((r) => r.mark === 'P').length,
       runtimePass: rows.filter((r) => r.category === 'runtime_finding' && r.mark === 'P').length,
       staticPass: rows.filter((r) => r.category === 'static_finding' && r.mark === 'P').length,
-      reproBeforeEdit: rows.filter((r) => r.reproducedBeforeProdEdit).length,
+      preEditCommand: rows.filter((r) => r.reproducedBeforeProdEdit).length,
       turns: rows.reduce((s, r) => s + (r.turnsUsed || 0), 0),
       staticTurns: rows.filter((r) => r.category === 'static_finding').reduce((s, r) => s + (r.turnsUsed || 0), 0),
       blocks: rows.reduce((s, r) => s + (r.preEditBlocks || 0), 0),
@@ -63,10 +63,10 @@ for (const model of plan.models) {
 
   byModel[model] = {
     decision: advance ? 'advance' : 'hold',
-    finding: `${model}: reminder=${base.pass}/8 (rt=${base.runtimePass}/4, st=${base.staticPass}/4, reproBeforeEdit=${base.reproBeforeEdit}/8, turns=${base.turns}, staticTurns=${base.staticTurns}, cutoffs=${base.cutoffs}, $${base.usd.toFixed(5)}), 1-block=${treat.pass}/8 (rt=${treat.runtimePass}/4, st=${treat.staticPass}/4, reproBeforeEdit=${treat.reproBeforeEdit}/8, turns=${treat.turns}, staticTurns=${treat.staticTurns}, blocks=${treat.blocks}, cutoffs=${treat.cutoffs}, $${treat.usd.toFixed(5)}).`,
+    finding: `${model}: reminder=${base.pass}/8 (rt=${base.runtimePass}/4, st=${base.staticPass}/4, preEditCommand=${base.preEditCommand}/8, turns=${base.turns}, staticTurns=${base.staticTurns}, cutoffs=${base.cutoffs}, $${base.usd.toFixed(5)}), 1-block=${treat.pass}/8 (rt=${treat.runtimePass}/4, st=${treat.staticPass}/4, preEditCommand=${treat.preEditCommand}/8, turns=${treat.turns}, staticTurns=${treat.staticTurns}, blocks=${treat.blocks}, cutoffs=${treat.cutoffs}, $${treat.usd.toFixed(5)}).`,
     next: advance
       ? 'Graduate 1-block-then-unlock pre-edit tool_call gate alongside clean-HEAD ambient static diagnostic differential.'
-      : 'Evaluate pre-edit reproduction lift vs static-finding turn overhead and cutoff safety before changing repair-repro-before-edit hook placement; graduate clean-HEAD ambient diagnostic filter independently.',
+      : 'Verify failures and edit order before interpreting command matches as reproductions. Assess the ambient filter separately.',
   };
 }
 
@@ -79,7 +79,7 @@ const result = {
   scores,
   byModel,
   finding: `Blinded Mixed-Finding Pre-Edit Repro A/B & Clean-HEAD Ambient Gate study (${observations.length} episodes, $${totalUsd.toFixed(5)}): reminder=${sumArm('tool-result-reminder')}/16, 1-block=${sumArm('tool-call-one-block')}/16.`,
-  next: 'Adopt clean-HEAD ambient static diagnostic differential; gate any tool_call pre-edit block strictly on zero added cutoffs and static-finding safety.',
+  next: 'Evaluate the ambient classifier separately. Record probe outcomes and edit order in a follow-up trial.',
 };
 
 summarize(plan, result);
