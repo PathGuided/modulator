@@ -609,6 +609,15 @@ cd tests && python run.py`;
   assert.equal(edit?.targetPath, 'src/change.py');
 });
 
+test('a heredoc write belongs to the interpreter even when a runner shares the opening line', () => {
+  const written = (path) => extractBashWrittenProductionPaths(process.cwd(), `python3 - <<'PY' && python run.py
+from pathlib import Path
+Path("${path}").write_text("assert True")
+PY`);
+  assert.deepEqual(written('tests/sample.py'), []);
+  assert.deepEqual(written('src/sample.py'), ['src/sample.py']);
+});
+
 test('repair-repro-before-edit holds premature production edits and bash shell writes during repair while allowing test/workbench probes and unlocking after failing reproduction', (t) => {
   const { cwd } = makeGitProject(t, {
     'src/core/router.mjs': 'export function route() { return 200; }\n',

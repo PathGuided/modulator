@@ -124,6 +124,16 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
  * substitution, a subshell, a comment or an unusual redirection. Returns null when it cannot be split.
  */
 export function splitShellCommand(command, onSubstitution) {
+  return split(command, onSubstitution, false);
+}
+
+// A heredoc may follow other commands on the same line as its opener.
+// Only callers that don't need contiguous source offsets can move the body.
+export function shellCommandTexts(command) {
+  return split(command, undefined, true)?.commands.map(({ text }) => text);
+}
+
+function split(command, onSubstitution, attachHeredocs) {
   const commands = [];
   const open = []; // Unclosed `"`, `(` and backticks.
   const substitutionDepths = [];
@@ -184,17 +194,25 @@ export function splitShellCommand(command, onSubstitution) {
       i = end < 0 ? command.length : end - 1;
     } else if (ch === '<' && next === '<') {
       const [operator, , delimiter] = /^<<(?:<|-?\s*(["']?)([\w.-]*)\1)/.exec(command.slice(i));
-      if (delimiter) heredocs.push(delimiter);
+      if (delimiter) heredocs.push({ delimiter, owner: commands.length });
       i += operator.length - 1;
     } else if (ch === '\n' && heredocs.length) {
       const lines = command.slice(i + 1).split('\n');
+      // In `python - <<PY && run`, finish `run` before reading Python's input.
+      const relocate = attachHeredocs && !open.length && heredocs[0].owner < commands.length;
+      if (relocate) add('\n', i);
+      let bodyStart = i;
       let length = 0;
       while (heredocs.length) {
         if (!lines.length) return null;
         const line = lines.shift();
         length += line.length + 1;
-        if (line.trim() === heredocs[0]) heredocs.shift();
+        if (line.trim() !== heredocs[0].delimiter) continue;
+        const { owner } = heredocs.shift();
+        if (relocate) commands[owner].text += command.slice(bodyStart, i + length);
+        bodyStart = i + length;
       }
+      if (relocate) start = bodyStart;
       i += length - 1; // Read the newline after the last delimiter next.
     } else if (open.length) {
       continue;
