@@ -206,33 +206,45 @@ test('rothermel-verify limits unittest module and discovery coverage to selected
   });
   assert.ok(sel.selected.includes('tests/test_trees.py'));
 
-  // When a nested package defines `load_tests`, unittest discovery skips normal recursion into it
-  // and runs only what the hook returns — discovery credit must NOT clear omitted sibling files!
-  const { cwd: hookCwd } = makeRepo(t, {
+  // A package hook can return one test and skip an affected sibling.
+  const { cwd: hookCwd, write: writeHook } = makeRepo(t, {
     'lark/grammar_diff.py': 'class GrammarDiff:\n    pass\n',
     'tests/__init__.py': '',
     'tests/test_trees.py': 'import lark.grammar_diff\n',
     'tests/custom_suite/__init__.py': [
       'def load_tests(loader, standard_tests, pattern):',
-      '    return loader.loadTestsFromNames(["tests.custom_suite.test_included"])',
+      '    return loader.loadTestsFromName(__name__ + ".test_included")',
       '',
     ].join('\n'),
     'tests/custom_suite/test_included.py': 'import unittest\nclass Included(unittest.TestCase):\n    def test_ok(self): pass\n',
-    'tests/custom_suite/test_omitted.py': 'import lark.grammar_diff\n',
+    'tests/custom_suite/test_omitted.py': 'import lark.grammar_diff\nimport unittest\nclass Omitted(unittest.TestCase):\n    def test_ok(self): pass\n',
   });
 
-  const hookDiscover = classifyVerifiedTestsFromCommand('python3 -m unittest discover -s tests', hookCwd);
-  assert.deepEqual(hookDiscover.testPaths, ['tests/test_trees.py']);
-  const hookSubdirDiscover = classifyVerifiedTestsFromCommand('python3 -m unittest discover -s tests/custom_suite -t .', hookCwd);
-  assert.deepEqual(hookSubdirDiscover.testPaths, ['tests/custom_suite/__init__.py']);
+  for (const args of ['', '-v', 'discover', 'discover -s tests']) {
+    const run = classifyVerifiedTestsFromCommand(`python3 -m unittest ${args}`.trim(), hookCwd);
+    assert.deepEqual(run, { isTestRun: true, isFullSuite: false, testPaths: ['tests/test_trees.py'] }, args);
+    const selection = explainAffectedPythonTestSelection({
+      cwd: hookCwd,
+      uncheckedPy: [],
+      allModifiedPy: ['lark/grammar_diff.py'],
+      verifiedTestFiles: new Set(run.testPaths),
+    });
+    assert.deepEqual(selection.selected, ['tests/custom_suite/test_omitted.py'], args);
+  }
 
-  const hookSel = explainAffectedPythonTestSelection({
-    cwd: hookCwd,
-    uncheckedPy: [],
-    allModifiedPy: ['lark/grammar_diff.py'],
-    verifiedTestFiles: new Set(hookDiscover.testPaths),
-  });
-  assert.deepEqual(hookSel.selected, ['tests/custom_suite/test_omitted.py']);
+  const subdir = 'python3 -m unittest discover -s tests/custom_suite';
+  assert.deepEqual(classifyVerifiedTestsFromCommand(subdir, hookCwd).testPaths, [
+    'tests/custom_suite/test_included.py', 'tests/custom_suite/test_omitted.py',
+  ]);
+  assert.deepEqual(classifyVerifiedTestsFromCommand(subdir + ' -t .', hookCwd).testPaths, [
+    'tests/custom_suite/__init__.py',
+  ]);
+
+  writeHook('tests/custom_suite/__init__.py', 'from .hooks import (\n    load_tests,\n)\n');
+  writeHook('tests/custom_suite/hooks.py', 'def load_tests(loader, standard_tests, pattern):\n    return loader.loadTestsFromName(__package__ + ".test_included")\n');
+  assert.deepEqual(classifyVerifiedTestsFromCommand('python3 -m unittest discover -s tests', hookCwd).testPaths, [
+    'tests/test_trees.py',
+  ]);
 });
 
 test('python-pytest-before-finish ignores uninstalled third-party collection errors on selections while still flagging broken local imports', async (t) => {
