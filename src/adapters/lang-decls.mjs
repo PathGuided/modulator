@@ -225,9 +225,20 @@ function blankNonCode(lines, lang) {
 // Rust unit tests can share a file with the implementation. Locate their bounds
 // in masked code, then keep the original assertions, including expected strings.
 export function inlineRustTests(source) {
+  const test = /#\s*\[\s*(?:tokio\s*::\s*)?test\s*(?:\([^)]*\))?\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)\s*\(\s*\)[^;{}]*\{/g;
+  return rustTestBlocks(source, test);
+}
+
+// Probe snapshots also protect assertions in helpers inside test-only modules.
+// Consume the enclosing block once so nested assertions count only once.
+export function rustProbeBodies(source) {
+  const item = /#\s*\[\s*(?:cfg\s*\(\s*test\s*\)|(?:\w+\s*::\s*)*test\s*(?:\([^)]*\))?)\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:mod|fn)\s+(\w+)[^;{}]*\{/g;
+  return rustTestBlocks(source, item, true).map(block => block.text);
+}
+
+function rustTestBlocks(source, test, bodyOnly = false) {
   if (!source.includes('test')) return [];
   const code = blankNonCode(source.split('\n'), RUST).join('\n');
-  const test = /#\s*\[\s*(?:tokio\s*::\s*)?test\s*(?:\([^)]*\))?\s*\]\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)\s*\(\s*\)[^;{}]*\{/g;
   const tests = [];
   for (let match; (match = test.exec(code));) {
     let depth = 1;
@@ -238,7 +249,8 @@ export function inlineRustTests(source) {
       end++;
     }
     if (depth) break;
-    tests.push({ name: match[1], text: source.slice(match.index, end) });
+    const text = bodyOnly ? source.slice(test.lastIndex, end - 1) : source.slice(match.index, end);
+    tests.push({ name: match[1], text });
     test.lastIndex = end;
   }
   return tests;

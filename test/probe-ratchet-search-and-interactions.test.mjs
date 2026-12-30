@@ -134,6 +134,39 @@ test('all nine next-iteration built-in guards are registered and honor disabled_
   assert.equal(isGuardEnabled('review-spec-omission-grounding', { model: 'openrouter/meta/muse-ember-1.1' }), true);
 });
 
+test('Rust probe snapshots protect inline tests and test helpers without freezing production comparisons', (t) => {
+  const path = 'src/limits.rs';
+  const original = `
+fn allowed(n: usize) -> bool {
+    n == 10
+}
+#[cfg(test)]
+mod checks {
+    fn check_limit() {
+        assert_eq!(super::allowed(10), true);
+    }
+    #[test]
+    fn limit() { check_limit(); }
+}
+#[tokio::test]
+async fn fallback() {
+    assert!(!allowed(11));
+}
+`;
+  const { cwd, write } = makeGitProject(t, { [path]: original });
+  const ratchet = createProbeRatchet();
+  ratchet.snapshotBeforeRepair({ cwd, changedFiles: [path] });
+
+  const repaired = original.replace('n == 10', 'n != 11');
+  write(path, repaired);
+  assert.deepEqual(ratchet.evaluate({ cwd }).mutatedProbes, []);
+
+  write(path, repaired.replace('true', 'false').replace('!allowed(11)', 'allowed(11)'));
+  const [mutation] = ratchet.evaluate({ cwd }).unreconciledProbes;
+  assert.deepEqual(mutation.removedAssertions, ['assert_eq!(super::allowed(10), true);', 'assert!(!allowed(11));']);
+  assert.deepEqual(mutation.addedAssertions, ['assert_eq!(super::allowed(10), false);', 'assert!(allowed(11));']);
+});
+
 test('pre-review-probe-ratchet snapshots passing repo and workbench probes before review, ignores pure additions, holds on assertion flips, and protects workbench privacy', async (t) => {
   const { cwd, scratchDir, workbenchDir, stateDir, write } = makeGitProject(t, {
     'src/mux.mjs': 'export function explainMount(kind) { return kind === "chain" ? "/legacy/*" : "/sub/x"; }\n',
