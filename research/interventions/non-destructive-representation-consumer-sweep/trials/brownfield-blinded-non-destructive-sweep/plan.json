@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-blinded-non-destructive-sweep",
+  "design": "prospective",
+  "stage": "build",
+  "field": "8 Go 1.26 and Node ESM multi-entrypoint repos where sibling consumers keep raw accessors as non-layered fallbacks or wrap them with post-read transforms (6 unmigrated consumer tasks + 2 raw-by-spec controls)",
+  "mechanism": "$0-LLM 3-shape `git diff -U6` hunk detector (direct replacement, conditional if/else fallback retention, post-read transformation wrap) with consequential-sink filtering (5/5 multi-language recall, 0/12 hard-negative FP), comparing 0-hold first-green public-equivalence guidance vs reviewer-only post-F0 audit.",
+  "hypothesis": "Detecting conditional fallback branches and post-read transformation wraps catches OPA 002/003-style missed consumers that defeated v1's deletion-only trigger, while preserving 100% of non-layered fallbacks and raw-by-spec diagnostic endpoints.",
+  "trigger": "Arm A: 1-shot non-blocking tool_result public-equivalence question on first green test run (0 holds). Arm B: post-F0 reviewer-only finding (0 pre-F0 builder turns).",
+  "settings": "Pi in-process build session (16-turn cap, 115s timeout), Go 1.26 + Node ESM, pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 3 arms (48 episodes)",
+  "source": "Microbenchmark 003 DeepSeek OPA replay (detectMigratedRawAccessors returned [] on all 4 saved patches due to kept fallback in v1/tester/runner.go and post-read RewriteHiddenRuleRefsInModules in v1/repl/repl.go)",
+  "outcome": "Executable oracle verifying BOTH shadowed-layer visibility AND 100% non-layered fallback preservation + raw-by-spec preservation, F0 pass, final pass, pre-F0 turns, cutoffs, and spend",
+  "decision": "Advance per model if primary contrast (stock vs 0-hold Arm A) clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.5",
+  "limits": "Single-repo Go/JS fixtures with 8 sibling entrypoints; Java and Python recall/precision are verified offline in check.mjs.",
+  "primary": [
+    "stock-build",
+    "arm-a-zero-hold-public-equivalence"
+  ],
+  "arms": {
+    "stock-build": "Baseline build without non-destructive representation-consumer sweep.",
+    "arm-a-zero-hold-public-equivalence": "0-hold 1-shot first-green tool_result public-equivalence question preserving legitimate fallbacks.",
+    "arm-b-reviewer-only-audit": "0 pre-F0 builder turns; post-F0 reviewer-only finding for unmigrated raw consumers."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "ndrs-01",
+    "ndrs-02",
+    "ndrs-03",
+    "ndrs-04",
+    "ndrs-05",
+    "ndrs-06",
+    "ndrs-07",
+    "ndrs-08"
+  ],
+  "repeats": 1,
+  "seed": 20261230,
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
