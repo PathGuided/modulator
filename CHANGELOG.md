@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi reports unaudited changes to pre-review assertions when a repair finishes without a follow-up review.
 - Pi now recognizes unittest failures from `runtests.py` during repair, so editing the affected module no longer prompts you to reproduce the same failure.
 - Pi follows imports through JavaScript and TypeScript fixtures to find affected tests without asking you to run the fixture helpers themselves.
 - Pi summaries now count post-edit verification refusals and their guidance bytes even when other rules also intervene.
