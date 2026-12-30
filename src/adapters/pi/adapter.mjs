@@ -1123,6 +1123,7 @@ export function createPiAdapter(options = {}) {
             omitSuggestedCorrection: faganActive,
             counterDerivation: counterDerivationActive,
             siblingAssumptionSweep: siblingSweepActive,
+            baseSha: event.observations?.git?.review_base_sha ?? null,
             reproduceBeforeEdit: repairReproActive,
             specText: attachedSpec()?.markdown ?? null,
             specOmissionGrounding: specOmissionActive,

@@ -142,21 +142,177 @@ function collectCheckoutTestFiles(cwd, subDir = cwd, depth = 0, out = []) {
   return out;
 }
 
-function multisetSubtract(sourceLines, subtractLines) {
+const JAVA_COLLECTION_ALIASES = new Map([
+  ['Collections.emptyList', 'List.of'],
+  ['Collections.singletonList', 'List.of'],
+  ['Arrays.asList', 'List.of'],
+  ['Collections.emptySet', 'Set.of'],
+  ['Collections.singleton', 'Set.of'],
+  ['Collections.emptyMap', 'Map.of'],
+  ['Collections.singletonMap', 'Map.of'],
+]);
+
+function normalizeJavaAssertion(line) {
+  // Consume literals intact so a change in the expected string remains visible.
+  return line.replace(
+    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:java\.util\.)?((?:Collections|Arrays)\.\w+)\s*\(/g,
+    (match, method) => JAVA_COLLECTION_ALIASES.has(method) ? JAVA_COLLECTION_ALIASES.get(method) + '(' : match,
+  );
+}
+
+function subtractAssertions(path, source, subtract) {
+  return multisetSubtract(source, subtract, path.endsWith('.java') ? normalizeJavaAssertion : undefined);
+}
+
+function multisetSubtract(sourceLines, subtractLines, keyOf = (line) => line) {
   const counts = new Map();
   for (const ln of subtractLines) {
-    counts.set(ln, (counts.get(ln) ?? 0) + 1);
+    const k = keyOf(ln);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   const diff = [];
   for (const ln of sourceLines) {
-    const avail = counts.get(ln) ?? 0;
+    const k = keyOf(ln);
+    const avail = counts.get(k) ?? 0;
     if (avail > 0) {
-      counts.set(ln, avail - 1);
+      counts.set(k, avail - 1);
     } else {
       diff.push(ln);
     }
   }
   return diff;
+}
+
+const CONSTANT_DISCARD_EXPR_RE =
+  /^(?:false|False|null|None|nil|Err\s*\(|return\s+(?:false|False|null|None|nil|Err\s*\())\b/;
+
+function countBraceDelta(text) {
+  let delta = 0;
+  for (const ch of String(text ?? '')) {
+    if (ch === '{') delta += 1;
+    else if (ch === '}') delta -= 1;
+  }
+  return delta;
+}
+
+function extractConditionalArmsFromWindow(lines) {
+  const arms = [];
+  let currentHeader = null;
+  let bodyTokens = [];
+  let armBraceDepth = 0;
+  const flushArm = () => {
+    if (currentHeader) {
+      arms.push({
+        header: currentHeader,
+        body: bodyTokens.join(' ').trim(),
+      });
+    }
+    currentHeader = null;
+    bodyTokens = [];
+    armBraceDepth = 0;
+  };
+  for (const raw of lines) {
+    const t = String(raw ?? '')
+      .replace(/\/\/.*$/, '')
+      .replace(/(?:^|\s)#.*$/, '')
+      .trim();
+    if (!t) continue;
+    const armM =
+      /^(?:\}\s*|(?:(?:let|const|var|val|return)\s+(?:mut\s+)?(?:[A-Za-z_$][\w$]*\s*(?::[^={]+)?=\s*)?))?(else\s+if\b[^{:]*|elif\b[^:]*|if\b[^{:]*|else\b|case\s+[^:]+:|[A-Za-z0-9_:|().]+\s*=>)/.exec(
+        t,
+      );
+    if (armM) {
+      flushArm();
+      currentHeader = armM[1].replace(/\s+/g, ' ').trim();
+      const tail = t.slice(armM[0].length);
+      armBraceDepth = countBraceDelta(tail);
+      const inlineRest = tail.replace(/^[{:\s]+|[};,\s]+$/g, '').trim();
+      if (inlineRest) bodyTokens.push(inlineRest);
+      continue;
+    }
+    if (t === '}' || t === '};') {
+      if (currentHeader) {
+        armBraceDepth += countBraceDelta(t);
+        if (armBraceDepth <= 0) flushArm();
+      }
+      continue;
+    }
+    if (currentHeader) {
+      armBraceDepth += countBraceDelta(t);
+      bodyTokens.push(t.replace(/^[{\s]+|[};,\s]+$/g, '').trim());
+      if (armBraceDepth < 0) flushArm();
+    }
+  }
+  flushArm();
+  return arms;
+}
+
+function detectFileBranchScopeGap(relPath, beforeText, afterText, addedAssertionCount) {
+  if (!beforeText || !afterText || beforeText === afterText) return null;
+  const bLines = beforeText.split(/\r?\n/);
+  const aLines = afterText.split(/\r?\n/);
+
+  // Find bounding diff window via prefix/suffix match
+  let pre = 0;
+  const minLen = Math.min(bLines.length, aLines.length);
+  while (pre < minLen && bLines[pre] === aLines[pre]) pre += 1;
+  let suf = 0;
+  while (
+    suf < minLen - pre &&
+    bLines[bLines.length - 1 - suf] === aLines[aLines.length - 1 - suf]
+  ) {
+    suf += 1;
+  }
+
+  const bStart = Math.max(0, pre - 4);
+  const bEnd = Math.min(bLines.length, bLines.length - suf + 4);
+  const aStart = Math.max(0, pre - 4);
+  const aEnd = Math.min(aLines.length, aLines.length - suf + 4);
+  if (bEnd - bStart > 140 || aEnd - aStart > 140) return null;
+
+  const beforeArms = extractConditionalArmsFromWindow(bLines.slice(bStart, bEnd));
+  const afterArms = extractConditionalArmsFromWindow(aLines.slice(aStart, aEnd));
+  if (beforeArms.length < 2 || afterArms.length < 2) return null;
+
+  const beforeByHeader = new Map(beforeArms.map((a) => [a.header, a.body]));
+  const changedArms = [];
+  let constantFlippedArm = null;
+  let droppedDisjunctArm = null;
+
+  for (const arm of afterArms) {
+    const prevBody = beforeByHeader.get(arm.header);
+    if (prevBody === undefined) {
+      changedArms.push(arm);
+      continue;
+    }
+    if (prevBody !== arm.body) {
+      changedArms.push({ header: arm.header, beforeBody: prevBody, afterBody: arm.body });
+      if (
+        prevBody &&
+        !CONSTANT_DISCARD_EXPR_RE.test(prevBody) &&
+        CONSTANT_DISCARD_EXPR_RE.test(arm.body)
+      ) {
+        constantFlippedArm = { header: arm.header, beforeBody: prevBody, afterBody: arm.body };
+      }
+      if ((/\|\||\bor\b/.test(prevBody) && !/\|\||\bor\b/.test(arm.body))) {
+        droppedDisjunctArm = { header: arm.header, beforeBody: prevBody, afterBody: arm.body };
+      }
+    }
+  }
+
+  if (changedArms.length < 2) return null;
+  if (!constantFlippedArm && !droppedDisjunctArm) return null;
+  if (addedAssertionCount >= changedArms.length) return null;
+
+  const highlight = constantFlippedArm ?? droppedDisjunctArm;
+  return {
+    path: relPath,
+    modifiedArmsCount: changedArms.length,
+    addedAssertionCount,
+    flippedArmHeader: highlight.header,
+    beforeExpr: highlight.beforeBody.slice(0, 80),
+    afterExpr: highlight.afterBody.slice(0, 80),
+  };
 }
 
 function repoAssertions(path, text) {
@@ -174,16 +330,68 @@ function repoSetupLines(path, text) {
 export function createProbeRatchet() {
   // Keyed by normalized display path (`tests/foo.test.mjs` or `workbench/probe/main.go`).
   const snapshottedProbes = new Map();
+  const snapshottedProdSources = new Map();
   const auditedProbes = new Map();
   const assertionChanges = new WeakMap();
   let snapshotRound = 0;
+  let hasPreRereadSnapshot = false;
   let lastHoldRound = 0;
 
   function reset() {
     snapshottedProbes.clear();
+    snapshottedProdSources.clear();
     auditedProbes.clear();
     snapshotRound = 0;
+    hasPreRereadSnapshot = false;
     lastHoldRound = 0;
+  }
+
+  function captureProdSources(cwd, candidatePaths) {
+    if (!cwd) return;
+    let count = 0;
+    for (const rawPath of candidatePaths) {
+      if (count >= 40) break;
+      const resolved = resolveInsideCheckout(cwd, String(rawPath ?? ''));
+      if (!resolved.ok || !resolved.relPath || resolved.relPath === '.') continue;
+      const rel = resolved.relPath.replaceAll('\\', '/');
+      if (isDedicatedProbeFile(rel) || !CODE_PROBE_EXTS.has(extname(rel).toLowerCase())) continue;
+      const text = readBoundedProbeText(resolved.absPath);
+      if (text == null) continue;
+      count += 1;
+      // Keep the earliest pre-reread / pre-repair snapshot per modified production file until audited
+      if (!snapshottedProdSources.has(rel)) {
+        snapshottedProdSources.set(rel, text);
+      }
+    }
+  }
+
+  /**
+   * Capture pre-reread (F0) test, workbench, and modified production baselines immediately before
+   * a `late-spec-recall` / `sprinter-closeout-spec-recall` hold (`reviewRound = 0`), without arming
+   * pre-Review-1 builder finish holds (`snapshotRound` stays `0`).
+   */
+  function snapshotBeforeLateEdit({
+    cwd = null,
+    workbenchDir = null,
+    editedPaths = [],
+    changedFiles = [],
+    untrackedFiles = [],
+  } = {}) {
+    hasPreRereadSnapshot = true;
+    const candidatePaths = new Set([
+      ...(Array.isArray(editedPaths) ? editedPaths : [...editedPaths]),
+      ...(Array.isArray(changedFiles) ? changedFiles : []),
+      ...(Array.isArray(untrackedFiles) ? untrackedFiles : []),
+    ]);
+    captureProdSources(cwd, candidatePaths);
+    return snapshotBeforeRepair({
+      cwd,
+      workbenchDir,
+      editedPaths,
+      changedFiles,
+      untrackedFiles,
+      reviewRound: snapshotRound, // preserve 0 before Review 1 so builder finish holds stay post-review only
+    });
   }
 
   /**
@@ -198,7 +406,17 @@ export function createProbeRatchet() {
     untrackedFiles = [],
     reviewRound = 1,
   } = {}) {
-    snapshotRound = Math.max(snapshotRound, Number(reviewRound) || 1);
+    if (Number(reviewRound) > 0) {
+      snapshotRound = Math.max(snapshotRound, Number(reviewRound));
+      // Refresh production baseline at the start of each post-review repair round
+      snapshottedProdSources.clear();
+      const prodCandidates = new Set([
+        ...(Array.isArray(editedPaths) ? editedPaths : [...editedPaths]),
+        ...(Array.isArray(changedFiles) ? changedFiles : []),
+        ...(Array.isArray(untrackedFiles) ? untrackedFiles : []),
+      ]);
+      captureProdSources(cwd, prodCandidates);
+    }
 
     if (cwd) {
       const hasGitFileLists =
@@ -237,7 +455,7 @@ export function createProbeRatchet() {
             setupLines,
           });
         } else {
-          const extra = multisetSubtract(assertions, prev.assertions);
+          const extra = subtractAssertions(prev.path, assertions, prev.assertions);
           if (extra.length > 0) {
             prev.assertions = [...prev.assertions, ...extra];
           }
@@ -268,7 +486,7 @@ export function createProbeRatchet() {
             setupLines,
           });
         } else {
-          const extra = multisetSubtract(assertions, prev.assertions);
+          const extra = subtractAssertions(prev.path, assertions, prev.assertions);
           if (extra.length > 0) {
             prev.assertions = [...prev.assertions, ...extra];
           }
@@ -292,12 +510,13 @@ export function createProbeRatchet() {
     workbenchDir = null,
     reconciledProbes = [],
   } = {}) {
-    if (snapshottedProbes.size === 0) {
+    if (snapshottedProbes.size === 0 && snapshottedProdSources.size === 0) {
       return {
         snapshotRound,
         trackedCount: 0,
         mutatedProbes: [],
         setupChangedProbes: [],
+        branchScopeGaps: [],
         unreconciledProbes: [],
         reconciledProbes: [],
       };
@@ -315,6 +534,7 @@ export function createProbeRatchet() {
     const setupChangedProbes = [];
     const unreconciled = [];
     const reconciled = [];
+    let totalAddedAssertions = 0;
 
     for (const item of snapshottedProbes.values()) {
       let absTarget = item.absPath;
@@ -334,7 +554,11 @@ export function createProbeRatchet() {
       const currentSetup = deleted ? [] : item.zone === 'repo'
         ? repoSetupLines(item.path, currentText)
         : extractProbeSetupLines(currentText);
-      const removedAssertions = multisetSubtract(item.assertions, currentAssertions);
+      const removedAssertions = subtractAssertions(item.path, item.assertions, currentAssertions);
+      const addedAssertions = deleted
+        ? []
+        : subtractAssertions(item.path, currentAssertions, item.assertions);
+      totalAddedAssertions += addedAssertions.length;
       const removedSetupLines = multisetSubtract(item.setupLines ?? [], currentSetup);
       const addedSetupLines = deleted ? [] : multisetSubtract(currentSetup, item.setupLines ?? []);
 
@@ -352,7 +576,6 @@ export function createProbeRatchet() {
 
       if (removedAssertions.length === 0) continue;
 
-      const addedAssertions = deleted ? [] : multisetSubtract(currentAssertions, item.assertions);
       const digestInput = `${item.path}\n-\n${removedAssertions.join('\n')}\n+\n${addedAssertions.join('\n')}`;
       const diffDigest = createHash('sha256').update(digestInput).digest('hex');
 
@@ -379,11 +602,24 @@ export function createProbeRatchet() {
       }
     }
 
+    const branchScopeGaps = [];
+    if (cwd && snapshottedProdSources.size > 0) {
+      for (const [relPath, beforeText] of snapshottedProdSources.entries()) {
+        const res = resolveInsideCheckout(cwd, relPath);
+        if (!res.ok) continue;
+        const afterText = existsSync(res.absPath) ? readBoundedProbeText(res.absPath) : null;
+        if (!afterText) continue;
+        const gap = detectFileBranchScopeGap(relPath, beforeText, afterText, totalAddedAssertions);
+        if (gap) branchScopeGaps.push(gap);
+      }
+    }
+
     return {
       snapshotRound,
       trackedCount: snapshottedProbes.size,
       mutatedProbes,
       setupChangedProbes,
+      branchScopeGaps,
       unreconciledProbes: unreconciled,
       reconciledProbes: reconciled,
     };
@@ -408,8 +644,8 @@ export function createProbeRatchet() {
       const covered = assertionChanges.get(audited);
       const change = assertionChanges.get(probe);
       // Later repair snapshots can track assertions an earlier audit did not see.
-      return multisetSubtract(change.removed, covered.removed).length > 0 ||
-        multisetSubtract(covered.current, change.current).length > 0;
+      return subtractAssertions(probe.path, change.removed, covered.removed).length > 0 ||
+        subtractAssertions(probe.path, covered.current, change.current).length > 0;
     }) ?? false;
   }
 
@@ -449,16 +685,24 @@ export function createProbeRatchet() {
     }
   }
 
+  function hasSnapshot() {
+    return hasPreRereadSnapshot || snapshotRound > 0 || snapshottedProbes.size > 0 || snapshottedProdSources.size > 0;
+  }
+
   function getState() {
     return {
       snapshotRound,
+      hasPreRereadSnapshot,
       lastHoldRound,
       trackedPaths: [...snapshottedProbes.keys()],
+      trackedProdPaths: [...snapshottedProdSources.keys()],
     };
   }
 
   return {
     reset,
+    hasSnapshot,
+    snapshotBeforeLateEdit,
     snapshotBeforeRepair,
     evaluate,
     recordAudit,
@@ -470,7 +714,7 @@ export function createProbeRatchet() {
 }
 
 /**
- * Format mutated pre-review probe/test assertions for an independent follow-up reviewer.
+ * Format mutated pre-review probe/test assertions and late-edit branch-scope gaps for an independent reviewer.
  * Repository test lines are already inside the reviewed diff and are shown bounded;
  * out-of-checkout `workbench/*` probes omit raw lines to preserve workspace privacy boundaries.
  */
@@ -479,10 +723,21 @@ export function formatProbeRatchetAuditBlock(snapshot, { includeSetupChanges = f
   const setupOnly = includeSetupChanges && Array.isArray(snapshot?.setupChangedProbes)
     ? snapshot.setupChangedProbes
     : [];
-  if (!hasAssertionChanges && setupOnly.length === 0) {
+  const branchGaps = Array.isArray(snapshot?.branchScopeGaps) ? snapshot.branchScopeGaps : [];
+  if (!hasAssertionChanges && setupOnly.length === 0 && branchGaps.length === 0) {
     return '';
   }
   const lines = [];
+  if (branchGaps.length > 0) {
+    lines.push(
+      '[late-edit-branch-scope-gap] Late pre-review or repair production edits modified multiple conditional branches without matching positive-control coverage:',
+    );
+    for (const g of branchGaps.slice(0, 4)) {
+      lines.push(
+        `- ${g.path}: modified ${g.modifiedArmsCount} conditional arms (including \`${stripControlChars(g.flippedArmHeader)}\`: ${JSON.stringify(stripControlChars(g.beforeExpr))} -> ${JSON.stringify(stripControlChars(g.afterExpr))}) while test edits added ${g.addedAssertionCount} assertion(s). Independently verify every modified branch against <spec> (approve if <spec> intentionally requires the new branch outcome; request changes if an existing sibling branch contract lost required behavior or positive-control coverage).`,
+      );
+    }
+  }
   if (hasAssertionChanges) {
     lines.push(
       'Pre-review probe assertions modified during repair (independently compare the pre-repair expectation against <spec> before approving — builders sometimes overwrite passing spec-accurate checks to appease an earlier review suggestion):',

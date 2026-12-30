@@ -39,6 +39,12 @@ const DOMAIN_REPLACEMENT_CALL_RE =
 const POST_READ_TRANSFORM_CALL_RE =
   /^(?:Rewrite|Filter|Prune|Mask|Shadow|Overlay|ApplyLayer|StripHidden|Sanitize|Redact|Dedupe|ResolveEffective|FilterVisible|Effective\w*Rewrite)[A-Z_]|^(?:rewrite|filter|prune|mask|shadow|overlay|applyLayer|stripHidden|sanitize|redact|dedupe)[A-Z_]|(?:Rewrite|Shadowed|HiddenRule)/;
 
+const DOMAIN_VIEW_PREFIX_HELPER_RE =
+  /^(?:Effective|Layered|Visible|Active|Filtered|Merged|Resolved|Compiled|Scoped|Overlay)([A-Z][A-Za-z0-9_]{3,})$|^(?:effective|layered|visible|active|filtered|merged|resolved|compiled|scoped|overlay)([A-Z][A-Za-z0-9_]{3,})$/;
+
+const GUARDED_VIEW_IDENT_RE =
+  /\b(?:effective\w*|layered\w*|activeBundles\w*|visible\w*|hiddenRule\w*|shadow\w*|override\w*)\b/i;
+
 const BENIGN_FALLBACK_CONDITION_RE =
   /\b(?:err\s*!=\s*nil|err\s*==\s*nil|cacheHit|cached|fromCache|inCache|hasCache|cfg\.|config\.|fallbackUrl|process\.env|os\.Getenv|LookupEnv|console\.(?:log|debug|info)|fmt\.Print|log\.(?:Print|Info|Debug)|logger\.(?:info|debug)|logging\.(?:info|debug)|System\.out\.print)\b/;
 
@@ -357,12 +363,29 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
   const replacementByAccessor = new Map();
   const transformsByAccessor = new Map();
   const hasStrictElseBranchFallback = new Set();
+  const hasGuardedReadReplacement = new Set();
 
-  const recordMigrationSite = (acc, file, replacements, { strictElseFallback = false, transformFn = null } = {}) => {
+  const matchingViewHelperForAccessor = (acc) => {
+    const accLower = String(acc ?? '').toLowerCase();
+    for (const fn of newlyDefinedFuncs.keys()) {
+      const m = DOMAIN_VIEW_PREFIX_HELPER_RE.exec(fn);
+      const stem = (m?.[1] ?? m?.[2] ?? '').toLowerCase();
+      if (stem && stem === accLower) return fn;
+    }
+    return null;
+  };
+
+  const recordMigrationSite = (
+    acc,
+    file,
+    replacements,
+    { strictElseFallback = false, guardedRead = false, transformFn = null } = {},
+  ) => {
     if (!acc || IGNORE_ACCESSORS.has(acc)) return;
     if (!sitesByAccessor.has(acc)) sitesByAccessor.set(acc, new Set());
     sitesByAccessor.get(acc).add(file);
     if (strictElseFallback) hasStrictElseBranchFallback.add(acc);
+    if (guardedRead) hasGuardedReadReplacement.add(acc);
     if (transformFn) {
       if (!transformsByAccessor.has(acc)) transformsByAccessor.set(acc, new Set());
       transformsByAccessor.get(acc).add(transformFn);
@@ -577,6 +600,56 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
       }
     }
 
+    // Shape 4: Guarded iteration replacement (`- maps.Copy(dst, b.ParsedModules(p))` -> `+ for id := range b.ParsedModules(p) { if ... effective/active ... }`, OPA 004 pattern)
+    for (const h of info.hunks) {
+      const removedDirectReads = new Set();
+      const addedLoopReads = new Set();
+      let hunkHasGuardedViewCheck = false;
+      const hunkViewCalls = [];
+
+      for (const l of h.lines) {
+        const t = l.body.trim();
+        if (!t) continue;
+        if (l.tag === '-') {
+          if (/^(?:for\b|while\b)|\.filter\s*\(/.test(t)) continue;
+          for (const { name, isCall } of extractExternalAccessorsOnLine(t)) {
+            if (isCall && !info.defined.has(name)) removedDirectReads.add(name);
+          }
+        } else if (l.tag === '+' && !PURE_DEBUG_LOG_LINE_RE.test(t)) {
+          if (/^(?:for\b|\bfor\s*\()|\brange\b|\.filter\s*\(/.test(t)) {
+            for (const { name, isCall } of extractExternalAccessorsOnLine(t)) {
+              if (isCall && !info.defined.has(name)) addedLoopReads.add(name);
+            }
+          }
+          if (/^if\b|\bcontinue\b|\.filter\s*\(/.test(t) && (GUARDED_VIEW_IDENT_RE.test(t) || DOMAIN_REPLACEMENT_CALL_RE.test(t))) {
+            hunkHasGuardedViewCheck = true;
+          }
+          if (GUARDED_VIEW_IDENT_RE.test(t)) {
+            for (const m of t.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{5,})\b/g)) {
+              if (GUARDED_VIEW_IDENT_RE.test(m[1]) && !CALL_KEYWORDS.has(m[1])) {
+                hunkViewCalls.push(m[1]);
+              }
+            }
+          }
+        }
+      }
+
+      if (hunkHasGuardedViewCheck) {
+        for (const acc of removedDirectReads) {
+          if (!addedLoopReads.has(acc)) continue;
+          const prefixHelper = matchingViewHelperForAccessor(acc);
+          const candidateReps = [
+            ...(prefixHelper ? [prefixHelper] : []),
+            ...domainReps.filter((r) => r !== acc),
+            ...hunkViewCalls.filter((v) => v !== acc).slice(0, 2),
+          ];
+          if (candidateReps.length > 0) {
+            recordMigrationSite(acc, file, [...new Set(candidateReps)], { guardedRead: true });
+          }
+        }
+      }
+    }
+
     // Shape 3: Lexical operation-scoped post-read transformation wrap
     if (info.addedTransformCalls.length > 0) {
       const domainTransformHelpers = new Set(
@@ -615,13 +688,19 @@ export function detectMigratedRawAccessors({ cwd, baseRef = 'HEAD', diffText = n
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const transformList = [...(transformsByAccessor.get(rawAccessor) || [])].sort();
     if (reps.length === 0 && transformList.length === 0) continue;
+    const prefixViewHelper = matchingViewHelperForAccessor(rawAccessor);
     const helperDefinedElsewhere =
-      hasStrictElseBranchFallback.has(rawAccessor) &&
-      reps.some(([rep]) => {
-        if (!DOMAIN_REPLACEMENT_CALL_RE.test(rep)) return false;
-        const defFiles = newlyDefinedFuncs.get(rep);
-        return defFiles && [...defFiles].some((df) => !files.has(df));
-      });
+      (hasStrictElseBranchFallback.has(rawAccessor) || hasGuardedReadReplacement.has(rawAccessor)) &&
+      (Boolean(
+        prefixViewHelper &&
+          newlyDefinedFuncs.get(prefixViewHelper) &&
+          [...newlyDefinedFuncs.get(prefixViewHelper)].some((df) => !files.has(df)),
+      ) ||
+        reps.some(([rep]) => {
+          if (!DOMAIN_REPLACEMENT_CALL_RE.test(rep)) return false;
+          const defFiles = newlyDefinedFuncs.get(rep);
+          return defFiles && [...defFiles].some((df) => !files.has(df));
+        }));
     if (files.size < 2 && !(files.size === 1 && helperDefinedElsewhere)) continue;
 
     migrated.push({
@@ -739,7 +818,13 @@ export function analyzeRepresentationConsumerSweep({
         const rawLine = lines.findIndex((line) => accRe.test(line));
         if (rawLine < 0) continue;
         const source = lines.join('\n');
+        const localGuardWindow = lines.slice(Math.max(0, rawLine - 2), Math.min(lines.length, rawLine + 6)).join('\n');
+        const isGuardedLoopRead =
+          /(?:^|\n)\s*for\b[^\n]*|\brange\b|\.filter\s*\(/.test(lines[rawLine]) &&
+          /\bif\b|\.filter\s*\(/.test(localGuardWindow) &&
+          GUARDED_VIEW_IDENT_RE.test(localGuardWindow);
         if (
+          isGuardedLoopRead ||
           repRe?.test(source) ||
           transformCalls(source, transforms).some(
             ({ fn, argVars, offset }) =>
