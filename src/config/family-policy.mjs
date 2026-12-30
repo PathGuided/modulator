@@ -128,7 +128,7 @@ export const DEFAULT_WORKLOAD_THINKING_POLICIES = Object.freeze([
   {
     id: 'hy4.1-flash-review',
     families: ['Hy'],
-    modelPattern: /(?:^|\/)hy4\.1-flash$/i,
+    modelPattern: /(?:^|\/)hy4[.p]1-flash$/i,
     workloads: ['review', 'second_look', 'witness'],
     target: 'low',
     summary: 'Use low reasoning for HY4.1 Flash reviews, second-look checks, and witness searches independently of the build floor.',

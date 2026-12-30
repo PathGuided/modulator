@@ -1,0 +1,45 @@
+{
+  "id": "fixture-substitution-reviewer-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 isolated-reviewer scenarios (6 subtle FAIL->PASS fixture/target-type substitutions with 0 prod edits and flat op/assertion counts + 2 benign variable-rename/added-assertion controls)",
+  "mechanism": "$0-LLM AST/token-level FAIL->PASS fixture & target-type substitution detector (`[test-fixture-substituted]`) surfaced exclusively to the isolated reviewer (0 builder turns).",
+  "hypothesis": "Surfacing `[test-fixture-substituted]` when a FAIL->PASS test swaps domain entities/fields, rich value types (`Date`/`BigInt`/`Buffer`), binding modes (`sealed`/`Object.freeze`), or layering with zero production edits lifts reviewer catch rate without spoiling benign refactors (0% FP).",
+  "trigger": "Zero-turn isolated-reviewer audit block (`[test-fixture-substituted]`) emitted when `detectFixtureSubstitutions` flags semantic target/type/binding/layer substitution across a zero-prod-edit FAIL->PASS transition.",
+  "settings": "Pi in-process isolated reviewer session (0 builder turns, tools=[], 45s timeout), pinned meta/muse-ember-1.1 and direct deepseek/deepseek-flash, 2 arms (32 episodes)",
+  "source": "Wave 4 Charter Study 10 Part B (MikroORM 003 T159->T160 Author.updatedAt Date -> Book.note string substitution with flat op/assertion counts)",
+  "outcome": "Reviewer verdict accuracy on 6 substitution defects (`REQUEST_CHANGES`) and 2 benign controls (`APPROVE`), false alarm rate, and spend.",
+  "decision": "Advance per model if primary contrast clears validGains - losses >= 2, improvedTasks >= 2, losses == 0, and costPerPassRatio <= 2.5 with 0 benign-control false alarms.",
+  "limits": "Isolated single-turn reviewer evaluation against 8 realistic scenarios; 0/6 benign-refactor false alarms additionally verified offline in check.mjs.",
+  "primary": [
+    "stock-reviewer",
+    "fixture-substitution-audit"
+  ],
+  "arms": {
+    "stock-reviewer": "Isolated reviewer receiving SPEC, final passing test, prod diff summary, and builder summary without FAIL->PASS substitution telemetry.",
+    "fixture-substitution-audit": "Same isolated reviewer plus $0 `[test-fixture-substituted]` audit block when semantic target/type/binding/layer substitution is detected."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "fs-01",
+    "fs-02",
+    "fs-03",
+    "fs-04",
+    "fs-05",
+    "fs-06",
+    "fs-07",
+    "fs-08"
+  ],
+  "repeats": 1,
+  "seed": 202612311,
+  "budgetUsd": 1.0,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

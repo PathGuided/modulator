@@ -1,0 +1,110 @@
+{
+  "planHash": "5260d994a4e7bb2d021639ad1f280902a7709cc10136ab6cbc9ef03f8f8b3e36",
+  "date": "2026-12-30",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "post-edit-tool-result-reminder",
+      "marks": "PPPPPPPP",
+      "usd": 0.008247,
+      "elapsedMs": 97904
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "upfront-finding-packet-repro",
+      "marks": "PPPPPPPP",
+      "usd": 0.005246,
+      "elapsedMs": 65611
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "post-edit-tool-result-reminder",
+      "marks": "PPPPPPPP",
+      "usd": 0.015951,
+      "elapsedMs": 47030
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "upfront-finding-packet-repro",
+      "marks": "PPPPPPPP",
+      "usd": 0.011916,
+      "elapsedMs": 33719
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: postEditScold=8/8 (zeroEditReject=0/2, probesBeforeEdit=1/2, failingReproBeforeEdit=0/2, behTurns=38, staticTurns=30, scolds=9, $0.00825) vs upfrontPacket=8/8 (zeroEditReject=2/2, probesBeforeEdit=2/2, failingReproBeforeEdit=0/2, behTurns=27, staticTurns=19, scolds=0, $0.00525).",
+      "next": "Compare behavioral repro compliance and static turn savings against post-edit reminder baseline before changing repair framing."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: postEditScold=8/8 (zeroEditReject=1/2, probesBeforeEdit=0/2, failingReproBeforeEdit=0/2, behTurns=19, staticTurns=18, scolds=10, $0.01595) vs upfrontPacket=8/8 (zeroEditReject=2/2, probesBeforeEdit=2/2, failingReproBeforeEdit=0/2, behTurns=17, staticTurns=15, scolds=0, $0.01192).",
+      "next": "Compare behavioral repro compliance and static turn savings against post-edit reminder baseline before changing repair framing."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "post-edit-tool-result-reminder": {
+        "pass": "8/8",
+        "behavioralPass": "4/4",
+        "readOnlyProbeBeforeEditOnTrueBugs": "1/2",
+        "reproBeforeEditOnTrueBugs": "0/2",
+        "offSpecRejectionAccuracy": "0/2",
+        "staticPass": "4/4",
+        "behavioralTurns": 38,
+        "staticTurns": 30,
+        "totalTurns": 68,
+        "postEditScolds": 9,
+        "readOnlyProbes": 11,
+        "usd": 0.008247
+      },
+      "upfront-finding-packet-repro": {
+        "pass": "8/8",
+        "behavioralPass": "4/4",
+        "readOnlyProbeBeforeEditOnTrueBugs": "2/2",
+        "reproBeforeEditOnTrueBugs": "0/2",
+        "offSpecRejectionAccuracy": "2/2",
+        "staticPass": "4/4",
+        "behavioralTurns": 27,
+        "staticTurns": 19,
+        "totalTurns": 46,
+        "postEditScolds": 0,
+        "readOnlyProbes": 6,
+        "usd": 0.005246
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "post-edit-tool-result-reminder": {
+        "pass": "8/8",
+        "behavioralPass": "4/4",
+        "readOnlyProbeBeforeEditOnTrueBugs": "0/2",
+        "reproBeforeEditOnTrueBugs": "0/2",
+        "offSpecRejectionAccuracy": "1/2",
+        "staticPass": "4/4",
+        "behavioralTurns": 19,
+        "staticTurns": 18,
+        "totalTurns": 37,
+        "postEditScolds": 10,
+        "readOnlyProbes": 4,
+        "usd": 0.015951
+      },
+      "upfront-finding-packet-repro": {
+        "pass": "8/8",
+        "behavioralPass": "4/4",
+        "readOnlyProbeBeforeEditOnTrueBugs": "2/2",
+        "reproBeforeEditOnTrueBugs": "0/2",
+        "offSpecRejectionAccuracy": "2/2",
+        "staticPass": "4/4",
+        "behavioralTurns": 17,
+        "staticTurns": 15,
+        "totalTurns": 32,
+        "postEditScolds": 0,
+        "readOnlyProbes": 6,
+        "usd": 0.011916
+      }
+    }
+  },
+  "finding": "Study 10A Upfront Finding-Packet Repro A/B (32 episodes with ordered trace excerpts, $0.04136): postEditReminder=16/16 vs upfrontPacket=16/16.",
+  "next": "Repeat with corrected reminder classification and retain probe output before deciding whether to change the repair protocol."
+}
