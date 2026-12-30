@@ -379,6 +379,7 @@ test('independent-followup-review withholds prior findings for a fresh audit and
   });
   assert.equal(res.outcome, 'finished', res.reason);
   const followUpUserMsg = String(contexts[5].messages[0].content);
+  assert.match(followUpUserMsg, /Fixed add\.mjs to add\./);
   assert.ok(
     followUpUserMsg.indexOf('[add.mjs:1] Multiplies instead of adding') <
       followUpUserMsg.indexOf('Make add(a, b) return a + b.'),

@@ -144,7 +144,7 @@ export async function runSession({
       startedAt: Date.now(), minutes: reviewWindowMs / 60_000, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, repairReview: Boolean(guidance),
       runDir: join(runDir, `review-${++reviews}`),
       task: (independentFollowUp
-        ? [task, audit, unverifiedBrief, guidance]
+        ? [task, audit, !guidance && unverifiedBrief, guidance]
         : [guidance, task, audit, unverifiedBrief]
       ).filter(Boolean).join('\n\n'),
     });

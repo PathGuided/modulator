@@ -94,14 +94,17 @@ test('the review prompt carries the audit guide and the builder prompt does not'
   assert.equal(result.second_look, undefined, 'no second look without the option');
 });
 
-test('harness follow-up review receives prior blocking findings and convergence guidance', async t => {
-  const script = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), text(PASS)]);
+test('independent harness follow-up receives the task without prior findings or the repair report', async t => {
+  const script = scripted([fix('*'), text('Initial implementation.'), text(REJECT), fix('+'), text('Fixed multiplication per review.'), text(PASS)]);
   const result = await build(setup(t), script.complete);
   assert.equal(result.outcome, 'finished', result.reason);
   const firstReviewTask = userTexts(script.contexts[2])[0];
   const secondReviewTask = userTexts(script.contexts[5])[0];
   assert.match(script.contexts[2].systemPrompt, /just below, at, and just above/);
   assert.doesNotMatch(firstReviewTask, /independent follow-up audit/);
+  assert.match(firstReviewTask, /Initial implementation\./);
+  assert.match(secondReviewTask, /Make add\(\) add\./);
+  assert.doesNotMatch(secondReviewTask, /Fixed multiplication per review/);
   assert.match(script.contexts[5].systemPrompt, /independent follow-up audit/);
   assert.match(script.contexts[5].systemPrompt, /every changed and newly added file in full/);
   assert.match(secondReviewTask, /independent follow-up audit after a repair round/);
