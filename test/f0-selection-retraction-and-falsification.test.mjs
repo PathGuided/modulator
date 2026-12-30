@@ -432,6 +432,47 @@ test('generated filenames still require runtime coverage and later matrix cases 
   assert.deepEqual(audit.unenumeratedSpecSignals, []);
 });
 
+// node --test --test-name-pattern='public symbol audit' test/f0-selection-retraction-and-falsification.test.mjs
+function auditPackageSymbol(t, symbol, file) {
+  const { cwd } = makeGitRepo(t, {
+    'package.json': '{"types":"public.d.ts"}',
+    'index.js': 'exports.version = 1;',
+    'public.d.ts': 'export interface PaintOptions { color: string }\nexport declare class Painter {}',
+    'internal.d.ts': 'export interface BrushOptions { size: number }',
+  });
+  return analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: [file], specText: 'Publicly export ' + symbol,
+  }).unexportedPublicSymbols;
+}
+
+test('the public symbol audit accepts an interface exported by the package types entry', t => {
+  assert.deepEqual(auditPackageSymbol(t, 'PaintOptions', 'public.d.ts'), []);
+});
+
+test('the public symbol audit reports an inaccessible interface against the declaration entry', t => {
+  assert.deepEqual(auditPackageSymbol(t, 'BrushOptions', 'internal.d.ts'), [
+    { symbol: 'BrushOptions', definedIn: 'internal.d.ts', missingFromRoot: 'public.d.ts' },
+  ]);
+});
+
+test('the public symbol audit still requires a runtime export for a declared class', t => {
+  assert.deepEqual(auditPackageSymbol(t, 'Painter', 'public.d.ts'), [
+    { symbol: 'Painter', definedIn: 'public.d.ts', missingFromRoot: 'index.js' },
+  ]);
+});
+
+test('the public symbol audit follows wildcard re-exports in the root types condition', t => {
+  const { cwd } = makeGitRepo(t, {
+    'package.json': JSON.stringify({ exports: { '.': { types: './public.d.ts', default: './index.js' } } }),
+    'index.js': 'export const version = 1;',
+    'public.d.ts': 'export * from "./colors";',
+    'colors.d.ts': 'export type Color = string;',
+  });
+  assert.deepEqual(analyzeFalsificationAndPublicContracts({
+    cwd, editedPaths: ['colors.d.ts'], specText: 'Publicly export Color',
+  }).unexportedPublicSymbols, []);
+});
+
 test('the public symbol audit follows a package root export before a conventional barrel', t => {
   const { cwd, write } = makeGitRepo(t, {
     'package.json': '{"exports":{".":"./src/public.mjs"}}',
