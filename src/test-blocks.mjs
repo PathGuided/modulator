@@ -20,6 +20,16 @@ export function splitIntoTestBlocks(sourceText, filePath = '') {
 
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
+    // A Python helper, decorator or class can appear between two test methods.
+    // Nested declarations still belong to the enclosing test.
+    if (current?.pythonIndent != null && /^\s*(?:@|class\s+|(?:async\s+)?def\s+)/.test(ln)) {
+      if (ln.search(/\S/) > current.pythonIndent) {
+        current.lines.push(ln);
+        continue;
+      }
+      blocks.push({ name: current.name, body: current.lines.join('\n') });
+      current = null;
+    }
     if (isRust && /^\s*#\[(?:\w+::)*test\b/.test(ln)) {
       pendingRustTestAttr = true;
       continue;
@@ -36,6 +46,7 @@ export function splitIntoTestBlocks(sourceText, filePath = '') {
       pendingJavaTestAttr = false;
       if (current) blocks.push({ name: current.name, body: current.lines.join('\n') });
       current = { name: fnName, lines: [ln] };
+      if (m?.[2]) current.pythonIndent = ln.search(/\S/);
       continue;
     }
     if (isRust && ln.trim() && !ln.trim().startsWith('#[') && !ln.trim().startsWith('//')) {

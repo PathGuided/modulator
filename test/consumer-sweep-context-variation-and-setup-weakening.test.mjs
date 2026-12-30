@@ -536,6 +536,32 @@ test('audit regression: nearby context terms and flat Rust unwrap calls do not p
   assert.equal(analyzeContextVariationFalsification({ cwd }).triggered, true);
 });
 
+test('Python test evidence stops before sibling declarations and decorators', () => {
+  const source = [
+    'class First:',
+    '    async def test_read(self):',
+    '        def prepare():',
+    '            return store.read()',
+    '        assert prepare()',
+    '    def helper(self):',
+    '        store.clear()',
+    '    def test_save(self):',
+    '        store.save()',
+    '    @patch("store.flush")',
+    '    def test_close(self, flush):',
+    '        store.close()',
+    'class Other:',
+    '    def test_open(self):',
+    '        store.open()',
+  ].join('\n');
+  const blocks = splitIntoTestBlocks(source, 'test_store.py');
+  assert.deepEqual(blocks.map(b => b.name), ['test_read', 'test_save', 'test_close', 'test_open']);
+  assert.match(blocks[0].body, /store\.read/);
+  assert.doesNotMatch(blocks[0].body, /store\.clear/);
+  assert.doesNotMatch(blocks[1].body, /store\.flush/);
+  assert.doesNotMatch(blocks[2].body, /class Other/);
+});
+
 test('audit regression: annotated methods keep mapper calls in separate test blocks', () => {
   for (const [path, signature] of [
     ['Samples.java', '@Test public void'],
