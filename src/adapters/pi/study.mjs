@@ -2,8 +2,8 @@
 // record store intentionally omits message text and individual review usage.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, constants, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { appendFileSync, constants, copyFileSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { resolveQuietBuildDisabledRules } from '../../config/builtin-guards.mjs';
 import { checkoutRoot, isPathOutsideCheckout } from './observations.mjs';
 
@@ -55,8 +55,20 @@ export function captureStudyPreFinishPatch({ cwd, stateDir, baseSha = null, patc
     }
     const base = (baseSha && baseSha.trim()) || git(root, ['rev-parse', 'HEAD']).trim();
     tmpDir = mkdtempSync(join(stateDir, '.f0-idx-'));
-    const indexEnv = { GIT_INDEX_FILE: join(tmpDir, 'index') };
-    git(root, ['read-tree', base], indexEnv);
+    const tmpIndex = join(tmpDir, 'index');
+    const indexEnv = { GIT_INDEX_FILE: tmpIndex };
+    // Start from the checkout's index so Git can skip unchanged files. Hashing every file can
+    // exceed the time limit in a large repository.
+    const indexPath = resolve(root, git(root, ['rev-parse', '--git-path', 'index']).replace(/\n$/, ''));
+    const indexStat = statSync(indexPath, { throwIfNoEntry: false });
+    if (indexStat) {
+      copyFileSync(indexPath, tmpIndex);
+      // Git re-reads files changed at or after the index's own timestamp. A newer copy would miss
+      // same-size edits made in that second.
+      const seconds = Math.floor(indexStat.mtimeMs / 1000);
+      utimesSync(tmpIndex, seconds, seconds);
+    }
+    git(root, ['read-tree', '--reset', base], indexEnv);
     git(root, ['add', '-A', '--', '.', ':(exclude).modulator'], indexEnv);
     const patchBuf = git(
       root,
