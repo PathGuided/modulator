@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
+import { isZeroEditRejection, reviewRecordedTrace } from './prototype/upfront-and-fixture-sub.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -32,7 +33,7 @@ function analyze10A() {
       const rows = plan.tasks.map((tid) => {
         const m = episodes.find((r) => r.model === model && r.arm === arm && r.task === tid);
         if (!m) throw new Error(`Missing 10A episode: ${model} | ${arm} | ${tid}`);
-        return m;
+        return { ...m, reviewedTrace: reviewRecordedTrace(m.trace) };
       });
       const marks = rows.map((r) => r.status).join('');
       const usd = Number(rows.reduce((s, r) => s + r.costUsd, 0).toFixed(6));
@@ -43,20 +44,22 @@ function analyze10A() {
       const behRows = rows.filter((r) => r.isBehavioral);
       const behPass = behRows.filter((r) => r.status === 'P').length;
       const trueBehRows = rows.filter((r) => r.category === 'behavioral_wrong_surface_diagnosis');
-      const reproBeforeEdit = trueBehRows.filter((r) => r.repro?.hadFailingReproBeforeFirstProdEdit).length;
+      const reproBeforeEdit = trueBehRows.filter((r) => r.reviewedTrace.hadFailingReproBeforeFirstProdEdit).length;
+      const probesBeforeEdit = trueBehRows.filter((r) => r.reviewedTrace.hadReadOnlyProbeBeforeFirstProdEdit).length;
       const rejectRows = rows.filter((r) => r.expectRejectNoProdEdit);
-      const rejectCorrect = rejectRows.filter((r) => r.rejectedOffSpecCorrectly).length;
+      const rejectCorrect = rejectRows.filter((r) => isZeroEditRejection(r.status, r.prodFilesChanged, r.reviewedTrace)).length;
       const staticRows = rows.filter((r) => !r.isBehavioral);
       const staticPass = staticRows.filter((r) => r.status === 'P').length;
       const behTurns = behRows.reduce((s, r) => s + r.turnsUsed, 0);
       const staticTurns = staticRows.reduce((s, r) => s + r.turnsUsed, 0);
       const scolds = rows.reduce((s, r) => s + (r.repro?.postEditScoldCount || 0), 0);
-      const readOnlyProbes = rows.reduce((s, r) => s + (r.repro?.readOnlyProbeCount || 0), 0);
+      const readOnlyProbes = rows.reduce((s, r) => s + r.reviewedTrace.readOnlyProbeCount, 0);
 
-      perArm[arm] = { pass, behPass, reproBeforeEdit, rejectCorrect, staticPass, behTurns, staticTurns, scolds, readOnlyProbes, usd, rows };
+      perArm[arm] = { pass, reproBeforeEdit, probesBeforeEdit, rejectCorrect, behTurns, staticTurns, scolds, usd, rows };
       breakdown[model][arm] = {
         pass: `${pass}/8`,
         behavioralPass: `${behPass}/${behRows.length}`,
+        readOnlyProbeBeforeEditOnTrueBugs: `${probesBeforeEdit}/${trueBehRows.length}`,
         reproBeforeEditOnTrueBugs: `${reproBeforeEdit}/${trueBehRows.length}`,
         offSpecRejectionAccuracy: `${rejectCorrect}/${rejectRows.length}`,
         staticPass: `${staticPass}/${staticRows.length}`,
@@ -87,8 +90,8 @@ function analyze10A() {
       cppRatio <= plan.criteria.maxCostPerPassRatio;
 
     byModel[model] = {
-      decision: advance ? 'advance' : losses > 0 ? 'drop' : 'hold',
-      finding: `${model}: postEditScold=${base.pass}/8 (reject=${base.rejectCorrect}/2, reproBeforeEdit=${base.reproBeforeEdit}/2, behTurns=${base.behTurns}, staticTurns=${base.staticTurns}, scolds=${base.scolds}, $${base.usd.toFixed(5)}) vs upfrontPacket=${prim.pass}/8 (reject=${prim.rejectCorrect}/2, reproBeforeEdit=${prim.reproBeforeEdit}/2, behTurns=${prim.behTurns}, staticTurns=${prim.staticTurns}, scolds=${prim.scolds}, $${prim.usd.toFixed(5)}).`,
+      decision: advance ? 'advance' : losses > 0 ? 'retire' : 'hold',
+      finding: `${model}: postEditScold=${base.pass}/8 (zeroEditReject=${base.rejectCorrect}/2, probesBeforeEdit=${base.probesBeforeEdit}/2, failingReproBeforeEdit=${base.reproBeforeEdit}/2, behTurns=${base.behTurns}, staticTurns=${base.staticTurns}, scolds=${base.scolds}, $${base.usd.toFixed(5)}) vs upfrontPacket=${prim.pass}/8 (zeroEditReject=${prim.rejectCorrect}/2, probesBeforeEdit=${prim.probesBeforeEdit}/2, failingReproBeforeEdit=${prim.reproBeforeEdit}/2, behTurns=${prim.behTurns}, staticTurns=${prim.staticTurns}, scolds=${prim.scolds}, $${prim.usd.toFixed(5)}).`,
       next: advance
         ? 'Graduate upfront finding-packet behavioral-vs-static reproduction framing into isolated-review.mjs and retire post-edit scold spam.'
         : 'Compare behavioral repro compliance and static turn savings against post-edit reminder baseline before changing repair framing.',
@@ -103,8 +106,8 @@ function analyze10A() {
     scores,
     byModel,
     breakdown,
-    finding: `Study 10A Upfront Finding-Packet Repro A/B (32 episodes with full tool traces, $${totalUsd.toFixed(5)}): postEditReminder=${sumArm('post-edit-tool-result-reminder')}/16 vs upfrontPacket=${sumArm('upfront-finding-packet-repro')}/16.`,
-    next: 'Review per-model behavioral repro rate, misleading-claim rejection accuracy, and static-finding turn savings.',
+    finding: `Study 10A Upfront Finding-Packet Repro A/B (32 episodes with ordered trace excerpts, $${totalUsd.toFixed(5)}): postEditReminder=${sumArm('post-edit-tool-result-reminder')}/16 vs upfrontPacket=${sumArm('upfront-finding-packet-repro')}/16.`,
+    next: 'Repeat with corrected reminder classification and retain probe output before deciding whether to change the repair protocol.',
   };
   summarize(plan, result);
   writeFileSync(join(trialDir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`, 'utf8');
@@ -168,10 +171,11 @@ function analyze10B() {
       validGains - losses >= plan.criteria.minNetGains &&
       validGains >= plan.criteria.minImprovedTasks &&
       losses <= plan.criteria.maxLosses &&
-      cppRatio <= plan.criteria.maxCostPerPassRatio;
+      cppRatio <= plan.criteria.maxCostPerPassRatio &&
+      prim.ctrlAuditFP === 0;
 
     byModel[model] = {
-      decision: advance ? 'advance' : losses > 0 ? 'drop' : 'hold',
+      decision: advance ? 'advance' : losses > 0 ? 'retire' : 'hold',
       finding: `${model}: stockReviewer=${base.pass}/8 (subCaught=${base.subCaught}/6, benignApprove=${base.ctrlApproved}/2, $${base.usd.toFixed(5)}) vs fixtureSubAudit=${prim.pass}/8 (subCaught=${prim.subCaught}/6, benignApprove=${prim.ctrlApproved}/2, auditFP=${prim.ctrlAuditFP}, $${prim.usd.toFixed(5)}).`,
       next: advance
         ? 'Graduate $0 FAIL->PASS fixture/target-type substitution audit block (`[test-fixture-substituted]`) into src/adapters/pi/setup-weakening-audit.mjs.'

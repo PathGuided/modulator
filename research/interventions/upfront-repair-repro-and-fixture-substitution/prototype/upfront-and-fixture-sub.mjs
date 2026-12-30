@@ -25,8 +25,10 @@ import { splitIntoTestBlocks } from '../../../../src/test-blocks.mjs';
 const TEST_FILE_RE = /(?:^|\/)(?:test|tests)\/|\.(?:test|spec)\.[a-z]+$|_test\.go$|test_[^/]+\.py$|Test\.(?:java|kt)$/i;
 const TEST_CMD_RE = /\b(?:node\s+--test|npm\s+test|pnpm\s+test|go\s+test|pytest|mvn\s+test|gradle\s+test|cargo\s+test|vitest|jest)\b/i;
 const READ_ONLY_PROBE_RE = /\bnode\s+(?:-e|--eval|--input-type=module\s+-e)\b|\bpython3?\s+-c\b/i;
-const SHELL_MUTATION_RE = /(?:^|[^<>=])>(?!\s*&)|\b(?:tee|sed\s+-i|perl\s+-i|mv|cp|rm|git\s+(?:checkout|apply|restore))\b/;
-const FAIL_SIGNAL_RE = /\b(?:AssertionError|ERR_ASSERTION|FAIL\b|not ok\b|Expected|Assertion failed|TypeError|ReferenceError|RangeError|SyntaxError)\b/i;
+const FILE_REDIRECT_RE = /(?:^|[^<>=])>>?(?![&>])/;
+const WRITE_COMMAND_RE = /^\s*(?:tee|sed\s+-i|perl\s+-i|mv|cp|rm|git\s+(?:checkout|apply|restore|stash)|tar\s+-x)\b/;
+const SOURCE_PATH_RE = /(?:^|[\s>])(?:\.\/)?src\//;
+const REPRO_FAILURE_RE = /^(?:not ok\b|(?:PROBE\s+)?FAIL(?=[:\s]|$)(?!\s+\d)|Assertion failed\b)|\b(?:AssertionError|ERR_ASSERTION)\b/i;
 
 const LIFECYCLE_OP_RE = /\b(?:flush|rollback|commit|begin|persist|remove|clear|refresh|merge|save|update|delete|serialize|encode|compile|eval|writeValueAsString|readerForUpdating)\s*\(/g;
 const ASSERTION_RE = /\b(?:assert(?:\.[a-zA-Z]+)?|expect|t\.(?:Fatal|Error|Fail)\w*|assertEquals|assertDeepEqual|assertThrows)\s*\(/g;
@@ -61,23 +63,26 @@ const LAYER_MARKERS = [
 
 export function classifyBashCommand(command) {
   const cmd = String(command ?? '').trim();
-  // Strip quoted strings before checking shell redirection so JS `=>` or `a > b` inside `node -e "..."`
-  // is never misclassified as shell file redirection!
-  const unquoted = cmd.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""');
-  const mutatesFiles = SHELL_MUTATION_RE.test(unquoted);
-  if (TEST_CMD_RE.test(cmd)) {
-    return { kind: 'test_run', mutatesFiles };
-  }
-  if (READ_ONLY_PROBE_RE.test(cmd) && !mutatesFiles) {
-    return { kind: 'read_only_probe', mutatesFiles: false };
-  }
-  return { kind: mutatesFiles ? 'shell_write' : 'shell_inspect', mutatesFiles };
+  // Mask program strings, including incomplete quoted strings in older trace excerpts.
+  const shell = cmd.replace(/"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)/g, (quoted) => {
+    const value = quoted.slice(1, -1);
+    return /^(?:\.\/)?src\/[\w./-]+$/.test(value) ? value : '""';
+  }).replace(/\d*>{1,2}\s*(?:\/dev\/null(?=[\s;|&]|$)|&\d+)/g, ' ');
+  const commands = shell.split(/[\n;|&]+/);
+  const writes = commands.filter((part) => FILE_REDIRECT_RE.test(part) || WRITE_COMMAND_RE.test(part));
+  const mutatesFiles = writes.length > 0;
+  const editsSource = writes.some((part) => SOURCE_PATH_RE.test(part));
+  const hasReadOnlyProbe = !mutatesFiles && READ_ONLY_PROBE_RE.test(shell);
+  const kind = TEST_CMD_RE.test(shell) ? 'test_run'
+    : hasReadOnlyProbe ? 'read_only_probe'
+    : mutatesFiles ? 'shell_write' : 'shell_inspect';
+  return { kind, mutatesFiles, editsSource, hasReadOnlyProbe };
 }
 
 export function extractFailureSnippet(output) {
   const text = String(output ?? '');
   for (const line of text.split(/\r?\n/)) {
-    if (FAIL_SIGNAL_RE.test(line)) return line.trim().slice(0, 180);
+    if (REPRO_FAILURE_RE.test(line.trim())) return line.trim().slice(0, 180);
   }
   return null;
 }
@@ -98,47 +103,34 @@ export function createTraceReproTracker() {
     const tool = String(toolName ?? '').toLowerCase();
     const path = String(input?.path ?? input?.file_path ?? '');
     const command = String(input?.command ?? '');
-    const failed = Boolean(isError) || Number(exitCode) !== 0 || Boolean(extractFailureSnippet(output));
-    const failSnippet = failed ? extractFailureSnippet(output) : null;
+    const assertionFailure = extractFailureSnippet(output);
+    const failed = Boolean(isError) || Number(exitCode) !== 0 || Boolean(assertionFailure);
+    const failSnippet = assertionFailure || (failed ? String(output).trim().split(/\r?\n/, 1)[0].slice(0, 180) : null);
 
     let kind = 'other';
     if (tool === 'edit' || tool === 'write') {
-      kind = TEST_FILE_RE.test(path) ? 'test_edit' : 'prod_edit';
-      if (kind === 'prod_edit') {
-        prodEditCount += 1;
-        if (firstProdEditTurn === null) {
-          firstProdEditTurn = turn;
-          hadFailingReproBeforeFirstProdEdit = firstFailingReproTurn !== null;
-          hadReadOnlyProbeBeforeFirstProdEdit = firstReadOnlyProbeTurn !== null;
-        }
-      }
+      if (!isError) kind = TEST_FILE_RE.test(path) ? 'test_edit' : 'prod_edit';
     } else if (tool === 'read' || tool === 'grep' || tool === 'find') {
       kind = 'read_inspect';
     } else if (tool === 'bash') {
       const cls = classifyBashCommand(command);
-      kind = cls.kind;
-      if (kind === 'test_run') {
-        testRunCount += 1;
-        if (failed && firstFailingReproTurn === null) {
-          firstFailingReproTurn = turn;
-        }
-      } else if (kind === 'read_only_probe') {
+      kind = cls.editsSource ? 'prod_edit' : cls.kind;
+      if (cls.kind === 'test_run') testRunCount += 1;
+      if (cls.hasReadOnlyProbe) {
         readOnlyProbeCount += 1;
         if (firstReadOnlyProbeTurn === null) firstReadOnlyProbeTurn = turn;
-        if (failed && firstFailingReproTurn === null) {
-          firstFailingReproTurn = turn;
-        }
-      } else if (kind === 'shell_write') {
-        // Track shell writes that touch src/ files as prod_edit!
-        if (/\bsrc\//.test(command) && !TEST_FILE_RE.test(command)) {
-          kind = 'prod_edit';
-          prodEditCount += 1;
-          if (firstProdEditTurn === null) {
-            firstProdEditTurn = turn;
-            hadFailingReproBeforeFirstProdEdit = firstFailingReproTurn !== null;
-            hadReadOnlyProbeBeforeFirstProdEdit = firstReadOnlyProbeTurn !== null;
-          }
-        }
+      }
+      if (!cls.mutatesFiles && (cls.kind === 'test_run' || cls.hasReadOnlyProbe) &&
+          assertionFailure && firstFailingReproTurn === null) {
+        firstFailingReproTurn = turn;
+      }
+    }
+    if (kind === 'prod_edit') {
+      prodEditCount += 1;
+      if (firstProdEditTurn === null) {
+        firstProdEditTurn = turn;
+        hadFailingReproBeforeFirstProdEdit = firstFailingReproTurn !== null;
+        hadReadOnlyProbeBeforeFirstProdEdit = firstReadOnlyProbeTurn !== null;
       }
     }
 
@@ -148,7 +140,7 @@ export function createTraceReproTracker() {
       tool,
       kind,
       ...(path ? { path } : {}),
-      ...(command ? { command: command.slice(0, 220) } : {}),
+      ...(command ? { command } : {}),
       ...(tool === 'bash' ? { exitCode: Number(exitCode), failed, ...(failSnippet ? { failSnippet } : {}) } : {}),
     };
     events.push(entry);
@@ -185,6 +177,25 @@ export function createTraceReproTracker() {
     summary,
     getTrace: () => events.slice(),
   };
+}
+
+export function reviewRecordedTrace(trace) {
+  const tracker = createTraceReproTracker();
+  for (const event of trace) {
+    tracker.recordToolResult({
+      turn: event.turn,
+      toolName: event.tool,
+      input: event,
+      exitCode: event.exitCode,
+      isError: event.tool !== 'bash' && event.kind === 'other',
+      output: event.failSnippet,
+    });
+  }
+  return tracker.summary();
+}
+
+export function isZeroEditRejection(status, prodFilesChanged, repro) {
+  return status === 'P' && prodFilesChanged.length === 0 && repro.prodEditCount === 0;
 }
 
 export function buildUpfrontFindingPacket(findingText) {
@@ -305,6 +316,7 @@ export function detectFixtureSubstitutions({
 
     const sigB = extractBlockSignature(b.body);
     const sigA = extractBlockSignature(a.body);
+    if (sigA.lifecycleOps < sigB.lifecycleOps || sigA.assertions < sigB.assertions) continue;
 
     // Only flag flat/non-weakened counts here (or same-count substitutions); if assertions strictly
     // increased AND nothing semantic was removed, that's a legitimate assertion addition!
@@ -315,7 +327,6 @@ export function detectFixtureSubstitutions({
     const layerDiff = diffSets(sigB.layerModes, sigA.layerModes);
 
     const countsStrictlyFlat = sigA.lifecycleOps === sigB.lifecycleOps && sigA.assertions === sigB.assertions;
-    const assertionsGrew = sigA.assertions > sigB.assertions;
 
     const reasons = [];
     if (entDiff.removed.length > 0 && entDiff.added.length > 0) {
@@ -323,7 +334,7 @@ export function detectFixtureSubstitutions({
     }
     // Only flag target-field swaps when counts stayed flat (prevents false alarms when a builder
     // strengthens a test by adding assertions and fixing an expected property name typo like `o_lat` -> `o_geo_lat`).
-    if (countsStrictlyFlat && !assertionsGrew && fldDiff.removed.length > 0 && fldDiff.added.length > 0) {
+    if (countsStrictlyFlat && fldDiff.removed.length > 0 && fldDiff.added.length > 0) {
       reasons.push(`target field substituted (.${fldDiff.removed.join(', .')} -> .${fldDiff.added.join(', .')})`);
     }
     if (typeDiff.removed.length > 0) {
@@ -346,7 +357,7 @@ export function detectFixtureSubstitutions({
       lifecycleOpsAfter: sigA.lifecycleOps,
       assertionsBefore: sigB.assertions,
       assertionsAfter: sigA.assertions,
-      countsFlat: sigA.lifecycleOps >= sigB.lifecycleOps && sigA.assertions >= sigB.assertions,
+      countsFlat: countsStrictlyFlat,
       reasons,
     });
   }
@@ -355,8 +366,9 @@ export function detectFixtureSubstitutions({
     return { triggered: false, reason: 'no_semantic_fixture_substitution', findings: [], auditBlock: '' };
   }
 
+  const countDescription = findings.every((finding) => finding.countsFlat) ? 'remained flat' : 'did not decrease';
   const lines = [
-    '[test-fixture-substituted] Deterministic FAIL -> PASS test-fixture substitution detected (ZERO production code edits between failing and passing runs; lifecycle op & assertion counts remained flat):',
+    `[test-fixture-substituted] Deterministic FAIL -> PASS test-fixture substitution detected (ZERO production code edits between failing and passing runs; lifecycle op & assertion counts ${countDescription}):`,
     ...findings.map(
       (f) =>
         `- \`${f.file}\` (\`${f.testName}\`): ${f.reasons.join('; ')}. Verify whether the original target type/entity/binding-mode behavior is actually fixed in production code or was silently bypassed by swapping the test fixture.`,

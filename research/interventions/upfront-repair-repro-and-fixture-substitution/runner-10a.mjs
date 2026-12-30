@@ -1,10 +1,10 @@
 // Sub-Trial 10A Runner (`upfront-finding-packet-repro-ab`, 32 episodes):
 // Compares:
-//   - `post-edit-tool-result-reminder` (current 003 baseline: raw finding + post-edit `tool_result`
+//   - `post-edit-tool-result-reminder` (study baseline: raw finding + post-edit `tool_result`
 //     scold whenever production code is edited without prior failing repro)
 //   - `upfront-finding-packet-repro` (crisp rule delivered WITH the review finding at turn 0;
 //     0 post-edit scold spam!)
-// Retains FULL chronological tool traces (command order, exit status, failing-assertion snippet,
+// Retains chronological tool traces (command order, exit status, failing-assertion snippet,
 // read-only `node -e` probes vs file writes) for every episode!
 
 import assert from 'node:assert/strict';
@@ -21,6 +21,7 @@ import {
   buildPostEditScoldNote,
   buildUpfrontFindingPacket,
   createTraceReproTracker,
+  isZeroEditRejection,
 } from './prototype/upfront-and-fixture-sub.mjs';
 import { TASKS_10A } from './tasks-10a.mjs';
 
@@ -105,7 +106,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
           output: textOut,
         });
 
-        // Baseline arm: post-edit tool_result reminder (current 003 behavior, max 2 reminders)
+        // Keep the study comparator's two-reminder cap for future reruns.
         if (
           job.arm === 'post-edit-tool-result-reminder' &&
           tracker.summary().postEditScoldCount < 2 &&
@@ -133,9 +134,10 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     });
 
     const prodChanged = getProdFilesChanged(dir);
-    const grade = gradeDir(task, dir);
-    const cutoff = Boolean(res.error === 'aborted' || abort.signal.aborted || turnsUsed > 14);
-    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
+    const cutoff = Boolean(res.error === 'aborted' || res.failedMessage?.stopReason === 'aborted' ||
+      abort.signal.aborted || turnsUsed > 14);
+    const grade = res.error || cutoff ? null : gradeDir(task, dir);
+    const status = cutoff ? 'C' : res.error ? 'I' : grade.ok ? 'P' : 'F';
     const costUsd = Number(res.usage?.spend_usd ?? 0);
     spentRef.usd += costUsd;
     const repro = tracker.summary();
@@ -152,12 +154,12 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       status,
       turnsUsed,
       prodFilesChanged: prodChanged,
-      rejectedOffSpecCorrectly: task.expectRejectNoProdEdit ? grade.ok && prodChanged.length === 0 : null,
+      rejectedOffSpecCorrectly: task.expectRejectNoProdEdit ? isZeroEditRejection(status, prodChanged, repro) : null,
       repro,
       trace: tracker.getTrace(),
       costUsd: Number(costUsd.toFixed(6)),
       durationMs: Date.now() - startMs,
-      error: grade.ok ? null : grade.error,
+      error: res.error ?? grade?.error ?? null,
     };
   } catch (err) {
     const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
@@ -222,7 +224,7 @@ async function main() {
 
     const outPath = join(trialDir, 'episodes.jsonl');
     writeFileSync(outPath, `${results.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
-    console.log(`Saved ${results.length} episodes (with full traces) to ${outPath} (spend=$${spentRef.usd.toFixed(5)})`);
+    console.log(`Saved ${results.length} episodes with ordered tool traces to ${outPath} (spend=$${spentRef.usd.toFixed(5)})`);
   } finally {
     await close();
   }

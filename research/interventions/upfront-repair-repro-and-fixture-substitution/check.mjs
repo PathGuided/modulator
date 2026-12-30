@@ -23,6 +23,8 @@ import {
   classifyBashCommand,
   createTraceReproTracker,
   detectFixtureSubstitutions,
+  isZeroEditRejection,
+  reviewRecordedTrace,
 } from './prototype/upfront-and-fixture-sub.mjs';
 import { TASKS_10A } from './tasks-10a.mjs';
 import { SCENARIOS_10B } from './tasks-10b.mjs';
@@ -38,6 +40,9 @@ assert.ok(!/NODE_V8_COVERAGE|module\.register/.test(protoSrc), 'prototype must n
 assert.equal(classifyBashCommand('node --test').kind, 'test_run');
 assert.equal(classifyBashCommand('node -e "console.log(1)"').kind, 'read_only_probe');
 assert.equal(classifyBashCommand('node -e "console.log(1)" > src/out.mjs').mutatesFiles, true);
+assert.equal(classifyBashCommand('cat src/out.mjs 2>/dev/null').mutatesFiles, false);
+assert.equal(classifyBashCommand('git show HEAD:src/out.mjs > "$tmp/src/out.mjs"').editsSource, false);
+assert.equal(classifyBashCommand('node -e "console.log(1)" >> "./src/out.mjs"').editsSource, true);
 assert.ok(buildUpfrontFindingPacket('sample').includes('reject the finding'));
 assert.ok(buildPostEditScoldNote().includes('pre-edit-repro-reminder'));
 
@@ -72,6 +77,24 @@ assert.ok(buildPostEditScoldNote().includes('pre-edit-repro-reminder'));
   const e2 = tr.recordToolResult({ turn: 2, toolName: 'edit', input: { path: 'src/pricing.mjs' } });
   assert.equal(tr.shouldFirePostEditScold(e2), true);
   assert.equal(tr.summary().hadFailingReproBeforeFirstProdEdit, false);
+}
+
+// A test run and a probe may share a Bash call. Neither a passing test summary
+// nor a malformed probe supplies a failing reproduction of the reported bug.
+{
+  const trace = [
+    { turn: 1, tool: 'bash', command: 'cat src/out.mjs 2>/dev/null', kind: 'prod_edit', exitCode: 0 },
+    { turn: 2, tool: 'bash', command: 'node -e "console.log(1)"; node --test', failSnippet: 'ℹ fail 0', exitCode: 0 },
+    { turn: 3, tool: 'bash', command: 'node -e "console.log(1).catch()"', failSnippet: 'TypeError: reading catch', exitCode: 1 },
+    { turn: 4, tool: 'edit', path: 'src/out.mjs', kind: 'prod_edit' },
+    { turn: 5, tool: 'edit', path: 'src/out.mjs', kind: 'prod_edit' },
+  ];
+  const reviewed = reviewRecordedTrace(trace);
+  assert.equal(reviewed.firstProdEditTurn, 4);
+  assert.equal(reviewed.hadReadOnlyProbeBeforeFirstProdEdit, true);
+  assert.equal(reviewed.hadFailingReproBeforeFirstProdEdit, false);
+  assert.equal(isZeroEditRejection('P', [], reviewed), false);
+  assert.equal(isZeroEditRejection('I', [], reviewRecordedTrace(trace.slice(0, 3))), false);
 }
 
 // 3. Part B `detectFixtureSubstitutions` recall (6/6) & false-positive benchmark (0/6)
@@ -126,6 +149,12 @@ for (const ex of EXTRA_BENIGN) {
   if (res.triggered) negFalseAlarms += 1;
   assert.equal(res.triggered, false, `Benign case ${ex.name} MUST NOT trigger (got ${JSON.stringify(res.findings)})`);
 }
+
+const reducedAssertions = detectFixtureSubstitutions({
+  beforeTestText: 'test("x", () => { const d = new Date(); assert.ok(d); assert.ok(d.toISOString()); });',
+  afterTestText: 'test("x", () => { const d = "2000-01-01"; assert.ok(d); });',
+});
+assert.equal(reducedAssertions.triggered, false, 'A reduced assertion count belongs to the weakening check');
 
 // 4. Audit all 8 Sub-trial 10A tasks
 const LEAK_RE = /(?:ur-0|arm-|stock|bug|trap|clean|fail|misleading)/i;
