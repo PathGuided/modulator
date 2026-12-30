@@ -1123,7 +1123,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					push(blockText: string) {
 						if (!blockText) return;
 						if (/^Contradictory\b/i.test(blockText)) activeAuditGuards.push("contradictory-evidence-ledger");
-						else if (/^Pre-review\b/i.test(blockText)) activeAuditGuards.push("pre-review-probe-ratchet");
+						else if (/^(?:Pre-review|\[late-edit-branch-scope-gap\])/i.test(blockText)) activeAuditGuards.push("pre-review-probe-ratchet");
 						else if (/^(?:Workbench|\[workbench-soft-failure)/i.test(blockText)) activeAuditGuards.push("workbench-soft-failure-guard");
 						else if (/^(?:Unedited sibling|Sibling)\b/i.test(blockText)) activeAuditGuards.push("sibling-search-tracker");
 						rawBlocks.push(blockText);
@@ -1200,7 +1200,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const prBlock = formatProbeRatchetAuditBlock(v2Controller?.evaluateProbeRatchet?.(), {
 						includeSetupChanges: probeDriftAuditOn,
 					});
-					if (prBlock) blocks.push(prBlock);
+					pushAudit(probeRatchetOn ? "pre-review-probe-ratchet" : "probe-drift-review-audit", prBlock);
 				}
 				if (isGuardEnabled("workbench-soft-failure-guard", {
 					model: currentModelLabel,

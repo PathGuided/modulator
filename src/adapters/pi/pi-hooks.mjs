@@ -70,7 +70,12 @@ import { buildRetrySideEffectNote } from './retry-guard.mjs';
 import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
-import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate, sourceChangedSinceCheck } from './rothermel-verify.mjs';
+import {
+  classifyVerifiedTestsFromCommand,
+  detectUnavailableTestDrivers,
+  evaluateRothermelVerifyGate,
+  sourceChangedSinceCheck,
+} from './rothermel-verify.mjs';
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
@@ -535,6 +540,7 @@ export function createPiHookController({
   const rothermelAllEditedSources = new Set();
   const rothermelLastCheckedContent = new Map();
   const rothermelVerifiedTests = new Set();
+  const rothermelUnavailableDrivers = new Set();
   let rothermelRefusals = 0;
   const lateSpecRecall = createLateSpecRecallTracker({
     getSpecPath,
@@ -551,6 +557,7 @@ export function createPiHookController({
   const reviewerAuditTelemetry = {
     representationConsumersDelivered: 0,
     contextVariationDelivered: 0,
+    nestedBindingAdvisoryDelivered: 0,
     setupWeakeningDelivered: 0,
     falsificationContractsDelivered: 0,
   };
@@ -1031,6 +1038,7 @@ export function createPiHookController({
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
     rothermelVerifiedTests.clear();
+    rothermelUnavailableDrivers.clear();
     rothermelRefusals = 0;
     lateSpecRecall.reset();
     contradictoryEvidence.reset();
@@ -1043,6 +1051,7 @@ export function createPiHookController({
     falsificationContract.reset();
     reviewerAuditTelemetry.representationConsumersDelivered = 0;
     reviewerAuditTelemetry.contextVariationDelivered = 0;
+    reviewerAuditTelemetry.nestedBindingAdvisoryDelivered = 0;
     reviewerAuditTelemetry.setupWeakeningDelivered = 0;
     reviewerAuditTelemetry.falsificationContractsDelivered = 0;
     representationConsumers.reset();
@@ -2324,6 +2333,11 @@ export function createPiHookController({
           }
         }
       }
+      if (toolName === 'bash' && (!shellPassed || withholdPass)) {
+        for (const drv of detectUnavailableTestDrivers(tail ?? shellCommand, rawText)) {
+          rothermelUnavailableDrivers.add(drv);
+        }
+      }
       const verifiedCommand = shellPassed && !withholdPass && (tail ?? shellCommand);
       if (verifiedCommand) {
         const cls = classifyVerifiedTestsFromCommand(verifiedCommand, sessionCwd);
@@ -2507,6 +2521,7 @@ export function createPiHookController({
         lastCheckedContent: rothermelLastCheckedContent,
         allEditedSources: rothermelAllEditedSources,
         verifiedTestFiles: rothermelVerifiedTests,
+        unavailableDrivers: rothermelUnavailableDrivers,
       });
     }
     let lateSpecRecallReason;
@@ -2612,14 +2627,14 @@ export function createPiHookController({
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict' &&
-      reviewRound > 0
+      (reviewRound > 0 || probeRatchet.hasSnapshot())
     ) {
       prSnapshot = probeRatchet.evaluate({
         cwd: sessionCwd,
         workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
         reconciledProbes: event.reconciled_probes ?? [],
       });
-      if (guardOn('pre-review-probe-ratchet')) {
+      if (reviewRound > 0 && guardOn('pre-review-probe-ratchet')) {
         probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot, { rejectionHelp, fixHelp });
       }
     }
@@ -2780,7 +2795,10 @@ export function createPiHookController({
           : { review_limit_reached: true }),
       };
     }
-    if (sameFailedReview || answer?.refused) {
+    const restoresRejectedRevision = Boolean(
+      openReview && activeRevision !== undefined && repairedReviews.has(activeRevision),
+    );
+    if (sameFailedReview || answer?.refused || restoresRejectedRevision) {
       observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
     }
 
@@ -2933,6 +2951,18 @@ export function createPiHookController({
     }
 
     if (lateSpecRecallReason) {
+      if (
+        reviewRound === 0 &&
+        (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit'))
+      ) {
+        probeRatchet.snapshotBeforeLateEdit({
+          cwd: sessionCwd,
+          workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+          editedPaths: [...allSessionEditedPaths],
+          changedFiles: observations.git?.changed_files ?? [],
+          untrackedFiles: observations.git?.untracked_files ?? [],
+        });
+      }
       lateSpecRecall.markFinishHoldDelivered();
       return {
         accepted: false,
@@ -4035,17 +4065,16 @@ export function createPiHookController({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
       });
-      if (
-        res?.triggered &&
-        res.reason === 'nested_binding_mode_myopia' &&
-        reviewerAuditTelemetry.contextVariationDelivered >= 2
-      ) {
-        return {
-          ...res,
-          triggered: false,
-          reason: 'nested_binding_mode_myopia_advisory_cap_reached',
-          bullets: [],
-        };
+      if (res?.triggered && res.reason === 'nested_binding_mode_myopia') {
+        if (reviewerAuditTelemetry.nestedBindingAdvisoryDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'nested_binding_mode_myopia_advisory_cap_reached',
+            bullets: [],
+          };
+        }
+        reviewerAuditTelemetry.nestedBindingAdvisoryDelivered += 1;
       }
       if (res?.triggered) reviewerAuditTelemetry.contextVariationDelivered += 1;
       return res;

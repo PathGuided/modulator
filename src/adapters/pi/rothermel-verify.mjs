@@ -21,10 +21,14 @@ const SOURCE_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.ex'
 // can attach a package's bindings to the next relative module.
 const LOCAL_FROM =
   /^[ \t]*(?:import|export)\s+((?:type\s+)?(?:[\p{ID_Continue}$]+\s*,\s*)?(?:[\p{ID_Continue}$]+|\*(?:\s+as\s+[\p{ID_Continue}$]+)?|\{[^{}]*\}))\s+from\s+['"](\.[^'"]+)['"]/gmu;
+const ANY_IMPORT_FROM =
+  /(?:^[ \t]*(?:import|export)\s+(?:[\s\S]{0,240}?)\s+from\s+['"]([^'"]+)['"]|\brequire\s*\(\s*['"]([^'"]+)['"]\s*\))/gmu;
 const MAX_SCAN_FILES = 900;
+const MAX_JS_SCAN_FILES = 2400;
 const MAX_PY_SCAN_FILES = 2200;
 const MAX_FILE_BYTES = 256 * 1024;
 const MAX_PY_SCAN_SLICE_CHARS = 48 * 1024;
+const MAX_JS_SCAN_SLICE_CHARS = 48 * 1024;
 
 function readBounded(cwd, relPath) {
   const res = resolveInsideCheckout(cwd, relPath);
@@ -1020,12 +1024,775 @@ export function sourceChangedSinceCheck(cwd, rel, previous) {
     normalizeExecutableJs(current) !== normalizeExecutableJs(previous);
 }
 
+const GENERIC_JS_METHOD_NAMES = new Set([
+  'get', 'set', 'has', 'add', 'delete', 'clear', 'keys', 'values', 'entries', 'forEach',
+  'map', 'filter', 'reduce', 'find', 'findIndex', 'some', 'every', 'includes', 'slice',
+  'splice', 'push', 'pop', 'shift', 'unshift', 'concat', 'join', 'split', 'trim', 'replace',
+  'match', 'test', 'exec', 'from', 'assign', 'freeze', 'clone', 'copy', 'create', 'init',
+  'setup', 'teardown', 'run', 'call', 'apply', 'bind', 'then', 'catch', 'finally',
+  'toString', 'valueOf', 'toJSON', 'constructor', 'parse', 'stringify', 'log', 'warn', 'error',
+]);
+
+const EXTERNAL_DB_DRIVERS = ['mongo', 'postgres', 'mysql', 'mariadb', 'mssql', 'oracle', 'redis', 'docker'];
+
+function normalizeDriverName(raw) {
+  const s = String(raw ?? '').toLowerCase();
+  if (s.startsWith('mongo')) return 'mongo';
+  if (s.startsWith('postgre') || s === 'pg') return 'postgres';
+  if (s === 'mariadb') return 'mariadb';
+  if (s === 'mysql') return 'mysql';
+  if (s === 'mssql') return 'mssql';
+  if (s === 'oracle') return 'oracle';
+  if (s === 'redis') return 'redis';
+  if (s === 'docker') return 'docker';
+  return null;
+}
+
+export function jsTestDriverTag(testRel) {
+  const raw = String(testRel ?? '');
+  const lower = raw.toLowerCase();
+  if (/(?:^|[./_-])(?:sqlite|better-sqlite|in-?memory)(?:[./_-]|$)/.test(lower)) return 'sqlite';
+  const camelMatch = /(?:^|[./_-])(Mongo(?:DB)?|Postgre(?:SQL|s)?|MySQL|MySql|MariaDB|MSSQL|Oracle|Redis)(?=[A-Z]|[./_-]|$)/.exec(
+    raw,
+  );
+  if (camelMatch?.[1]) return normalizeDriverName(camelMatch[1]);
+  const extMatch = /(?:^|[./_-])(mongo(?:db)?|postgresql|postgre|postgres|mysql|mariadb|mssql|oracle|redis)(?:[./_-]|$)/.exec(
+    lower,
+  );
+  return extMatch?.[1] ? normalizeDriverName(extMatch[1]) : null;
+}
+
+/**
+ * Detect external database/service connectivity failures in test runner output
+ * (`MongoServerSelectionError`, `ECONNREFUSED`, missing daemon/binary) so affected-test
+ * selection can demote unavailable external-service buckets while retaining local/SQLite suites.
+ */
+export function detectUnavailableTestDrivers(command = '', outputText = '') {
+  const out = String(outputText ?? '');
+  const cmd = String(command ?? '');
+  const drivers = new Set();
+  if (!out) return [];
+
+  const hasServiceConnectFailure =
+    /\b(?:MongoServerSelectionError|MongoNetworkError|MongoParseError|MongoMemoryServer|MONGOMS_|ECONNREFUSED|EHOSTUNREACH|ConnectionRefusedError|Cannot connect to the Docker daemon)\b/i.test(
+      out,
+    ) ||
+    /(?:could not connect to server|Can't connect to MySQL server|connect ETIMEDOUT\s+\d+\.\d+\.\d+\.\d+)/i.test(out);
+  if (!hasServiceConnectFailure) return [];
+
+  if (/\b(?:MongoServerSelectionError|MongoNetworkError|MongoMemoryServer|MONGOMS_|27017)\b/i.test(out)) {
+    drivers.add('mongo');
+  }
+  if (/(?:5432\b|PostgreSQL|PGHOST|could not connect to server.*postgres)/i.test(out)) {
+    drivers.add('postgres');
+  }
+  if (/(?:3306\b|Can't connect to MySQL server|ECONNREFUSED[^\n]*3306)/i.test(out)) {
+    drivers.add('mysql');
+  }
+  if (/(?:3307\b|MariaDB)/i.test(out)) {
+    drivers.add('mariadb');
+  }
+  if (/(?:1433\b| tedious |MSSQL)/i.test(out)) {
+    drivers.add('mssql');
+  }
+  if (/(?:6379\b|Redis[^\n]*ECONNREFUSED)/i.test(out)) {
+    drivers.add('redis');
+  }
+  if (/Cannot connect to the Docker daemon/i.test(out)) {
+    drivers.add('docker');
+  }
+
+  // Also attribute explicit `<name>.<driver>.test.ts` targets from the failing command or FAIL lines
+  for (const m of `${cmd}\n${out}`.matchAll(/\b[\w./-]+\.(mongodb?|postgre|postgres|mysql|mariadb|mssql|oracle|redis)\.(?:test|spec)\.[cm]?[jt]sx?\b/gi)) {
+    const norm = normalizeDriverName(m[1]);
+    if (norm) drivers.add(norm);
+  }
+  return [...drivers];
+}
+
+function stripJsonCommentsAndTrailingCommas(raw) {
+  let out = '';
+  let i = 0;
+  const s = String(raw ?? '');
+  while (i < s.length) {
+    const c = s[i];
+    const next = s[i + 1];
+    if (c === '"') {
+      out += c;
+      i += 1;
+      while (i < s.length) {
+        const ch = s[i];
+        out += ch;
+        i += 1;
+        if (ch === '\\' && i < s.length) {
+          out += s[i];
+          i += 1;
+          continue;
+        }
+        if (ch === '"') break;
+      }
+      continue;
+    }
+    if (c === '/' && next === '/') {
+      i += 2;
+      while (i < s.length && s[i] !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && next === '*') {
+      i += 2;
+      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
+function parseJsoncBounded(cwd, relPath) {
+  const raw = readBounded(cwd, relPath);
+  if (!raw) return null;
+  try {
+    return JSON.parse(stripJsonCommentsAndTrailingCommas(raw));
+  } catch {
+    return null;
+  }
+}
+
+function listRepositoryJsFiles(cwd) {
+  if (!cwd) return [];
+  try {
+    const tracked = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1500,
+      maxBuffer: 8 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    const untracked = execFileSync(
+      'git',
+      ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', '-z'],
+      {
+        cwd,
+        encoding: 'utf8',
+        timeout: 1500,
+        maxBuffer: 4 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+      },
+    );
+    const out = new Set();
+    for (const entry of `${tracked}\0${untracked}`.split('\0')) {
+      const rel = entry.trim().replaceAll('\\', '/');
+      if (!rel || !JS_EXTS.has(extname(rel).toLowerCase())) continue;
+      if (rel.split('/').some((seg) => SKIP_DIRS.has(seg))) continue;
+      out.add(rel);
+    }
+    if (out.size > 0) return [...out].sort();
+  } catch {
+    // Fallback to directory walk
+  }
+  return [...collectJsFiles(cwd).keys()].sort();
+}
+
+function resolveCandidateEntryInSet(baseRel, fileSet) {
+  const clean = posix.normalize(String(baseRel ?? '').replaceAll('\\', '/').replace(/^\.\//, ''));
+  if (!clean || clean.startsWith('..')) return null;
+  const distMapped = clean.replace(/(?:^|\/)(?:dist|lib|build|esm|cjs)\/(.+?)\.(?:[cm]?js|d\.ts)$/i, (_, rest) => {
+    const prefix = clean.includes('/') ? clean.slice(0, clean.search(/(?:^|\/)(?:dist|lib|build|esm|cjs)\//i)) : '';
+    return prefix ? `${prefix}/src/${rest}.ts` : `src/${rest}.ts`;
+  });
+  const candidates = [
+    clean,
+    distMapped,
+    `${clean}.ts`,
+    `${clean}.tsx`,
+    `${clean}.mts`,
+    `${clean}.mjs`,
+    `${clean}.js`,
+    `${clean}.cjs`,
+    `${clean}/src/index.ts`,
+    `${clean}/src/index.tsx`,
+    `${clean}/src/index.mts`,
+    `${clean}/src/index.mjs`,
+    `${clean}/src/index.js`,
+    `${clean}/index.ts`,
+    `${clean}/index.tsx`,
+    `${clean}/index.mjs`,
+    `${clean}/index.js`,
+  ];
+  return candidates.find((c) => fileSet.has(c)) ?? null;
+}
+
+/**
+ * Discover verified local package aliases (`workspaces`, `tsconfig.json` `paths`, static
+ * `vitest`/`jest` aliases) and inter-workspace package dependency links strictly inside `cwd`.
+ */
+export function discoverVerifiedLocalJsAliases(cwd, fileSetInput = null) {
+  const allJs = fileSetInput ? [...fileSetInput] : listRepositoryJsFiles(cwd);
+  const fileSet = fileSetInput instanceof Set ? fileSetInput : new Set(allJs);
+  const exactAliases = new Map(); // specifier -> targetFile
+  const prefixAliases = []; // { prefix, targetPrefix }
+  const packageDirToEntry = new Map(); // 'packages/core' -> 'packages/core/src/index.ts'
+  const workspaceReverseDeps = new Map(); // depEntry -> Set<consumerEntry>
+
+  // 1. Workspace packages (`package.json` `workspaces` + `pnpm-workspace.yaml` patterns)
+  const rootPkg = parseJsoncBounded(cwd, 'package.json');
+  const rawWorkspaces = Array.isArray(rootPkg?.workspaces)
+    ? rootPkg.workspaces
+    : Array.isArray(rootPkg?.workspaces?.packages)
+      ? rootPkg.workspaces.packages
+      : [];
+  const pnpmYaml = readBounded(cwd, 'pnpm-workspace.yaml');
+  if (pnpmYaml) {
+    for (const m of pnpmYaml.matchAll(/^\s*-\s*['"]?([A-Za-z0-9_./*-]+)['"]?\s*$/gm)) {
+      rawWorkspaces.push(m[1]);
+    }
+  }
+
+  const candidatePkgDirs = new Set();
+  for (const pat of rawWorkspaces) {
+    const clean = String(pat ?? '').trim().replace(/\/+$/, '');
+    if (!clean || clean.startsWith('!')) continue;
+    if (clean.endsWith('/*')) {
+      const parent = clean.slice(0, -2);
+      const res = resolveInsideCheckout(cwd, parent);
+      if (res.ok) {
+        try {
+          for (const ent of readdirSync(res.absPath, { withFileTypes: true })) {
+            if (ent.isDirectory() && !ent.name.startsWith('.')) {
+              candidatePkgDirs.add(`${parent}/${ent.name}`);
+            }
+          }
+        } catch {
+          // ignore unreadable dir
+        }
+      }
+    } else if (!clean.includes('*')) {
+      candidatePkgDirs.add(clean);
+    }
+  }
+
+  const pkgRecords = [];
+  for (const pkgDir of [...candidatePkgDirs].sort()) {
+    const manifest = parseJsoncBounded(cwd, `${pkgDir}/package.json`);
+    if (!manifest || typeof manifest.name !== 'string' || !manifest.name.trim()) continue;
+    const pkgName = manifest.name.trim();
+    const rawMain =
+      (typeof manifest.source === 'string' && manifest.source) ||
+      (typeof manifest.exports?.['.'] === 'string' && manifest.exports['.']) ||
+      (typeof manifest.exports?.['.']?.import === 'string' && manifest.exports['.'].import) ||
+      (typeof manifest.exports?.['.']?.default === 'string' && manifest.exports['.'].default) ||
+      (typeof manifest.module === 'string' && manifest.module) ||
+      (typeof manifest.main === 'string' && manifest.main) ||
+      '';
+    const entry =
+      (rawMain && resolveCandidateEntryInSet(posix.join(pkgDir, rawMain), fileSet)) ||
+      resolveCandidateEntryInSet(pkgDir, fileSet);
+    if (!entry) continue;
+
+    exactAliases.set(pkgName, entry);
+    prefixAliases.push({ prefix: `${pkgName}/`, targetPrefix: `${pkgDir}/src/` });
+    prefixAliases.push({ prefix: `${pkgName}/`, targetPrefix: `${pkgDir}/` });
+    packageDirToEntry.set(pkgDir, entry);
+    pkgRecords.push({ pkgName, pkgDir, entry, manifest });
+  }
+
+  for (const rec of pkgRecords) {
+    const deps = {
+      ...(rec.manifest.dependencies ?? {}),
+      ...(rec.manifest.peerDependencies ?? {}),
+    };
+    for (const depName of Object.keys(deps)) {
+      const depEntry = exactAliases.get(depName);
+      if (depEntry && depEntry !== rec.entry) {
+        if (!workspaceReverseDeps.has(depEntry)) workspaceReverseDeps.set(depEntry, new Set());
+        workspaceReverseDeps.get(depEntry).add(rec.entry);
+      }
+    }
+  }
+
+  // 2. `tsconfig.json` / `tsconfig.base.json` `compilerOptions.paths`
+  for (const tsName of ['tsconfig.json', 'tsconfig.base.json', 'tsconfig.build.json']) {
+    const tsJson = parseJsoncBounded(cwd, tsName);
+    const pathsObj = tsJson?.compilerOptions?.paths;
+    if (!pathsObj || typeof pathsObj !== 'object') continue;
+    const baseUrl = String(tsJson?.compilerOptions?.baseUrl ?? '.').replace(/^\.\//, '').replace(/\/+$/, '');
+    for (const [aliasKey, targets] of Object.entries(pathsObj)) {
+      if (!Array.isArray(targets) || targets.length === 0 || typeof targets[0] !== 'string') continue;
+      const firstTarget = posix.normalize(
+        baseUrl && baseUrl !== '.' ? `${baseUrl}/${targets[0]}` : targets[0],
+      ).replace(/^\.\//, '');
+      if (firstTarget.startsWith('..') || firstTarget.includes('node_modules')) continue;
+      if (aliasKey.endsWith('/*') && firstTarget.endsWith('/*')) {
+        prefixAliases.push({
+          prefix: aliasKey.slice(0, -1),
+          targetPrefix: firstTarget.slice(0, -1),
+        });
+      } else if (!aliasKey.includes('*')) {
+        const resolved = resolveCandidateEntryInSet(firstTarget.replace(/\/\*$/, ''), fileSet);
+        if (resolved && !exactAliases.has(aliasKey)) exactAliases.set(aliasKey, resolved);
+      }
+    }
+  }
+
+  // 3. Static `vitest.config.*` / `jest.config.*` local aliases
+  for (const cfgName of [
+    'vitest.config.ts', 'vitest.config.mts', 'vitest.config.js', 'vitest.config.mjs',
+    'jest.config.ts', 'jest.config.js', 'jest.config.mjs', 'jest.config.cjs',
+  ]) {
+    const cfgText = readBounded(cwd, cfgName);
+    if (!cfgText) continue;
+    // Object-style `'@scope/pkg': resolve(__dirname, 'packages/core/src')` or `'@scope/pkg': './packages/core/src'`
+    for (const m of cfgText.matchAll(
+      /['"](@?[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)?)['"]\s*:\s*(?:(?:path\.)?resolve\s*\([^,)]*,\s*)?['"](\.?\/?[A-Za-z0-9_./-]+)['"]/g,
+    )) {
+      const [, spec, rawTarget] = m;
+      if (spec.startsWith('.') || rawTarget.includes('node_modules')) continue;
+      const resolved = resolveCandidateEntryInSet(rawTarget, fileSet);
+      if (resolved && !exactAliases.has(spec)) exactAliases.set(spec, resolved);
+    }
+  }
+
+  function resolveAliasSpecifier(spec) {
+    const clean = String(spec ?? '').trim();
+    if (!clean || clean.startsWith('.')) return null;
+    if (exactAliases.has(clean)) return exactAliases.get(clean);
+    for (const { prefix, targetPrefix } of prefixAliases) {
+      if (clean.startsWith(prefix)) {
+        const rest = clean.slice(prefix.length);
+        const hit = resolveCandidateEntryInSet(`${targetPrefix}${rest}`, fileSet);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+
+  return {
+    exactAliases,
+    prefixAliases,
+    packageDirToEntry,
+    workspaceReverseDeps,
+    resolveAliasSpecifier,
+  };
+}
+
+function extractModifiedJsSymbols(cwd, seeds, readFileText) {
+  const classOrFnSymbols = new Set();
+  const methodSymbols = new Set();
+  if (!cwd || !seeds.length) return { classOrFnSymbols: [], methodSymbols: [] };
+
+  const addClassOrFn = (raw) => {
+    const name = String(raw ?? '').trim();
+    if (!name || name.length < 5 || name.startsWith('_')) return;
+    if (GENERIC_JS_METHOD_NAMES.has(name) || GENERIC_PY_SYMBOL_NAMES.has(name.toLowerCase())) return;
+    classOrFnSymbols.add(name);
+  };
+  const addMethod = (raw) => {
+    const name = String(raw ?? '').trim();
+    if (!name || name.length < 4 || name.startsWith('_')) return;
+    if (GENERIC_JS_METHOD_NAMES.has(name)) return;
+    methodSymbols.add(name);
+  };
+
+  try {
+    const diffOut = execFileSync('git', ['diff', '-U0', 'HEAD', '--', ...seeds.slice(0, 40)], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1200,
+      maxBuffer: 2 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    let curSeed = null;
+    let curLines = null;
+    for (const line of diffOut.split(/\r?\n/)) {
+      const fm = /^\+\+\+\s+b\/(.+)$/.exec(line);
+      if (fm) {
+        curSeed = fm[1].trim().replaceAll('\\', '/');
+        const txt = readFileText(curSeed);
+        curLines = txt ? txt.split(/\r?\n/) : null;
+        continue;
+      }
+      if (line.startsWith('@@')) {
+        const hunkM = /^@@\s*-\d+(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s*@@\s*(.*)$/.exec(line);
+        const plusLine = hunkM ? Number(hunkM[1]) : 0;
+        const hdr = hunkM?.[2] ?? '';
+        for (const cm of hdr.matchAll(/\b(?:class|function)\s+([A-Z][A-Za-z0-9_]{4,})\b/g)) addClassOrFn(cm[1]);
+        const mm = /\b(?:async\s+)?([a-z][A-Za-z0-9_]{3,})\s*\(/.exec(hdr);
+        if (mm) addMethod(mm[1]);
+        // Walk backward from modified line in on-disk JS/TS source so enclosing method (`async rollback()`)
+        // is captured even when git's `@@` header shows only `export class UnitOfWork {`.
+        if (curLines && plusLine > 0) {
+          const startIdx = Math.min(curLines.length - 1, plusLine - 1);
+          const stopIdx = Math.max(0, startIdx - 90);
+          for (let i = startIdx; i >= stopIdx; i -= 1) {
+            const mDecl =
+              /^\s*(?:(?:public|protected|async|static)\s+)*([a-z][A-Za-z0-9_]{3,})\s*(?:<[^>{]*>)?\s*\([^)]*\)\s*(?::[^{;]+)?\{/.exec(
+                curLines[i],
+              );
+            if (mDecl && !/^(?:if|for|while|switch|catch|return)$/.test(mDecl[1])) {
+              addMethod(mDecl[1]);
+              break;
+            }
+          }
+        }
+        continue;
+      }
+      if ((!line.startsWith('+') && !line.startsWith('-')) || line.startsWith('+++') || line.startsWith('---')) {
+        continue;
+      }
+      const body = line.slice(1);
+      for (const cm of body.matchAll(/\b(?:export\s+)?(?:abstract\s+)?(?:class|function)\s+([A-Za-z_$][A-Za-z0-9_$]{4,})\b/g)) {
+        addClassOrFn(cm[1]);
+      }
+      const methodDecl =
+        /^\s*(?:(?:public|protected|async|static)\s+)*([a-z][A-Za-z0-9_]{3,})\s*(?:<[^>{]*>)?\s*\([^)]*\)\s*(?::[^{;]+)?\{/.exec(
+          body,
+        );
+      if (methodDecl && !/^(?:if|for|while|switch|catch|return)$/.test(methodDecl[1])) {
+        addMethod(methodDecl[1]);
+      }
+    }
+  } catch {
+    // non-git fallback below
+  }
+
+  for (const seed of seeds.slice(0, 30)) {
+    const src = readFileText(seed);
+    if (!src) continue;
+    const head = src.slice(0, MAX_JS_SCAN_SLICE_CHARS);
+    for (const cm of head.matchAll(/\bexport\s+(?:abstract\s+)?(?:class|function)\s+([A-Za-z_$][A-Za-z0-9_$]{4,})\b/g)) {
+      addClassOrFn(cm[1]);
+      if (classOrFnSymbols.size >= 24) break;
+    }
+  }
+
+  return {
+    classOrFnSymbols: [...classOrFnSymbols].slice(0, 24),
+    methodSymbols: [...methodSymbols].slice(0, 24),
+  };
+}
+
+/**
+ * Multi-hop JS/TS reverse-import & verified workspace-alias affected test selection
+ * with facade-method call-site ranking and unavailable external-driver demotion.
+ */
+export function explainAffectedJsTestSelection({
+  cwd,
+  uncheckedJs = [],
+  allModifiedJs = [],
+  verifiedTestFiles = new Set(),
+  unavailableDrivers = new Set(),
+  maxFastResults = 8,
+  maxSlowResults = 5,
+} = {}) {
+  const seeds = (uncheckedJs.length > 0 ? uncheckedJs : allModifiedJs).filter((rel) =>
+    JS_EXTS.has(extname(rel).toLowerCase()),
+  );
+  const empty = {
+    seeds,
+    totalJsSources: 0,
+    totalJsTests: 0,
+    scannedFilesCount: 0,
+    modifiedSymbols: [],
+    modifiedMethods: [],
+    candidates: [],
+    selected: [],
+    evictedByCap: [],
+  };
+  if (!cwd || seeds.length === 0) return empty;
+  const hasUncheckedJs = uncheckedJs.some((rel) => JS_EXTS.has(extname(rel).toLowerCase()));
+  if (!hasUncheckedJs && verifiedTestFiles.has('__FULL__')) return empty;
+
+  const unavailableSet = new Set(
+    [...(unavailableDrivers || [])].map(normalizeDriverName).filter(Boolean),
+  );
+
+  const allJs = listRepositoryJsFiles(cwd);
+  if (allJs.length === 0) return empty;
+  const fileSet = new Set(allJs);
+
+  const jsTests = [];
+  const jsSources = [];
+  for (const rel of allJs) {
+    if (isRunnableJsTestFile(rel)) jsTests.push(rel);
+    else jsSources.push(rel);
+  }
+  if (jsTests.length === 0) return { ...empty, totalJsSources: jsSources.length };
+
+  const aliases = discoverVerifiedLocalJsAliases(cwd, fileSet);
+
+  // Order scan so modified packages and local/SQLite/driverless tests are never starved out by 2400-file cap
+  const seedTopPrefixes = new Set(
+    seeds.map((s) => s.split('/').slice(0, 2).join('/')).filter(Boolean),
+  );
+  const prioritizedSources = jsSources.filter((s) =>
+    seedTopPrefixes.has(s.split('/').slice(0, 2).join('/')),
+  );
+  const otherSources = jsSources.filter(
+    (s) => !seedTopPrefixes.has(s.split('/').slice(0, 2).join('/')),
+  );
+  const localOrUnitTests = [];
+  const externalDriverTests = [];
+  for (const t of jsTests) {
+    const drv = jsTestDriverTag(t);
+    if (!drv || drv === 'sqlite') localOrUnitTests.push(t);
+    else externalDriverTests.push(t);
+  }
+  const orderedScan = [
+    ...new Set([
+      ...seeds,
+      ...prioritizedSources,
+      ...localOrUnitTests,
+      ...otherSources,
+      ...externalDriverTests,
+    ]),
+  ].slice(0, MAX_JS_SCAN_FILES);
+
+  const textCache = new Map();
+  const getText = (rel) => {
+    if (!textCache.has(rel)) textCache.set(rel, readBounded(cwd, rel));
+    return textCache.get(rel);
+  };
+
+  const { classOrFnSymbols, methodSymbols } = extractModifiedJsSymbols(cwd, seeds, getText);
+
+  // Build reverse importers: target -> Map<importer, 'relative' | 'alias'>
+  const reverseEdges = new Map();
+  const addReverseEdge = (target, importer, kind) => {
+    if (!target || target === importer) return;
+    if (!reverseEdges.has(target)) reverseEdges.set(target, new Map());
+    const inner = reverseEdges.get(target);
+    if (!inner.has(importer) || kind === 'relative') inner.set(importer, kind);
+  };
+
+  for (const [depEntry, consumers] of aliases.workspaceReverseDeps.entries()) {
+    for (const consumerEntry of consumers) {
+      addReverseEdge(depEntry, consumerEntry, 'alias');
+    }
+  }
+
+  for (const rel of orderedScan) {
+    const raw = getText(rel);
+    if (!raw) continue;
+    const slice = raw.length > MAX_JS_SCAN_SLICE_CHARS ? raw.slice(0, MAX_JS_SCAN_SLICE_CHARS) : raw;
+    const code = slice.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of code.matchAll(ANY_IMPORT_FROM)) {
+      const spec = (m[1] ?? m[2] ?? '').trim();
+      if (!spec) continue;
+      if (spec.startsWith('.')) {
+        const target = resolveRelJs(rel, spec, fileSet);
+        if (target) addReverseEdge(target, rel, 'relative');
+      } else {
+        const target = aliases.resolveAliasSpecifier(spec);
+        if (target) addReverseEdge(target, rel, 'alias');
+      }
+    }
+  }
+
+  // Also link each modified source inside a workspace package (`packages/core/src/...`) to its owning
+  // package barrel (`packages/core/src/index.ts`) and learn 1-hop intra-package facade method callers
+  // (e.g. `EntityManager.rollback` / `EntityManager.transactional` calling `UnitOfWork` / `RollbackJournal`).
+  const facadeMethods = new Set(methodSymbols);
+  for (const seed of seeds) {
+    for (const [pkgDir, entry] of aliases.packageDirToEntry.entries()) {
+      if (seed !== entry && seed.startsWith(`${pkgDir}/`)) {
+        addReverseEdge(seed, entry, 'alias');
+      }
+    }
+    const directCallers = reverseEdges.get(seed);
+    if (directCallers) {
+      for (const [callerPath, kind] of directCallers.entries()) {
+        if (kind !== 'relative' || isTestFilePath(callerPath)) continue;
+        const callerSrc = getText(callerPath);
+        if (!callerSrc) continue;
+        for (const mm of callerSrc.slice(0, MAX_JS_SCAN_SLICE_CHARS).matchAll(
+          /^\s*(?:(?:public|async)\s+)+([a-z][A-Za-z0-9_]{3,})\s*(?:<[^>{]*>)?\s*\([^)]*\)\s*(?::[^{;]+)?\{/gm,
+        )) {
+          if (!GENERIC_JS_METHOD_NAMES.has(mm[1])) facadeMethods.add(mm[1]);
+          if (facadeMethods.size >= 30) break;
+        }
+      }
+    }
+  }
+
+  // Identify broad alias barrels (> 10 test importers) so generic `@pkg/core` bystanders can be pruned
+  const broadBarrels = new Set();
+  const jsTestSet = new Set(jsTests);
+  for (const [target, importers] of reverseEdges.entries()) {
+    let testCount = 0;
+    for (const imp of importers.keys()) {
+      if (jsTestSet.has(imp)) testCount += 1;
+    }
+    if (testCount > 10) broadBarrels.add(target);
+  }
+
+  // BFS up to 4 hops across relative + verified local workspace edges
+  const visited = new Map(
+    seeds.map((s) => [s, { depth: 0, viaAlias: false, viaBroadBarrel: false, rootSeed: s, path: [s] }]),
+  );
+  const queue = [...seeds];
+  const rawHits = new Map();
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    const meta = visited.get(cur);
+    if (!meta || meta.depth >= 4) continue;
+    const importers = reverseEdges.get(cur);
+    if (!importers) continue;
+    const curIsBroad = meta.viaBroadBarrel || broadBarrels.has(cur);
+
+    for (const [imp, kind] of importers.entries()) {
+      const nextDepth = meta.depth + 1;
+      const nextViaAlias = meta.viaAlias || kind === 'alias';
+      const nextViaBroad = curIsBroad || broadBarrels.has(imp);
+      const nextPath = [...meta.path, imp];
+
+      if (jsTestSet.has(imp)) {
+        const prev = rawHits.get(imp);
+        if (
+          !prev ||
+          Number(nextViaAlias) < Number(prev.viaAlias) ||
+          (nextViaAlias === prev.viaAlias && nextDepth < prev.depth)
+        ) {
+          rawHits.set(imp, {
+            testFile: imp,
+            depth: nextDepth,
+            viaAlias: nextViaAlias,
+            viaBroadBarrel: nextViaBroad,
+            rootSeed: meta.rootSeed,
+            hopPath: nextPath,
+          });
+        }
+      } else if (!visited.has(imp) && nextDepth < 4) {
+        visited.set(imp, {
+          depth: nextDepth,
+          viaAlias: nextViaAlias,
+          viaBroadBarrel: nextViaBroad,
+          rootSeed: meta.rootSeed,
+          path: nextPath,
+        });
+        queue.push(imp);
+      }
+    }
+  }
+
+  // Score test files on edited symbol & facade method call-sites (`.rollback(`, `.transactional(`, etc.)
+  const facadeMethodRes = [...facadeMethods].slice(0, 28).map((m) => ({
+    name: m,
+    re: new RegExp(`\\.${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\(`),
+  }));
+  const seedDomainTokens = new Set(
+    seeds
+      .flatMap((s) => s.toLowerCase().split(/[/.\\_-]+/))
+      .filter((tok) => tok.length >= 4 && !/^(?:packages|src|lib|core|index|ts|js|mjs|test|tests)$/.test(tok)),
+  );
+
+  const scored = [];
+  for (const hit of rawHits.values()) {
+    if (!hasUncheckedJs && verifiedTestFiles.has(hit.testFile)) continue;
+    const src = getText(hit.testFile) ?? '';
+    const slice = src.length > MAX_JS_SCAN_SLICE_CHARS ? src.slice(0, MAX_JS_SCAN_SLICE_CHARS) : src;
+
+    let symbolHits = 0;
+    for (const sym of classOrFnSymbols) {
+      if (slice.includes(sym)) symbolHits += 1;
+    }
+    let methodHits = 0;
+    for (const { re } of facadeMethodRes) {
+      if (re.test(slice)) methodHits += 1;
+    }
+    const lowerPath = hit.testFile.toLowerCase();
+    let domainPathHits = 0;
+    for (const tok of seedDomainTokens) {
+      if (lowerPath.includes(tok)) domainPathHits += 1;
+    }
+
+    const driver = jsTestDriverTag(hit.testFile);
+    const isUnavailableDriver = Boolean(driver && unavailableSet.has(driver));
+    const isExternalDbDriver = Boolean(driver && driver !== 'sqlite' && EXTERNAL_DB_DRIVERS.includes(driver));
+
+    scored.push({
+      ...hit,
+      driver,
+      isUnavailableDriver,
+      isExternalDbDriver,
+      symbolHits,
+      methodHits,
+      domainPathHits,
+      totalSignalHits: methodHits * 2 + symbolHits + domainPathHits,
+      bucket: testSubsystemBucket(hit.testFile),
+    });
+  }
+
+  // Prune zero-signal broad-barrel bystanders when >= 1 alias candidate actually calls modified methods/symbols
+  const hasCorroboratedBroadCandidate = scored.some((c) => c.viaBroadBarrel && c.totalSignalHits > 0);
+  let filtered = hasCorroboratedBroadCandidate
+    ? scored.filter((c) => !c.viaBroadBarrel || c.totalSignalHits > 0)
+    : scored;
+
+  // If an external driver failed due to connectivity (`mongo`) and runnable non-unavailable candidates exist,
+  // exclude the unavailable external-driver bucket while retaining local/SQLite peer suites!
+  const hasRunnableDriverCandidate = filtered.some((c) => !c.isUnavailableDriver);
+  if (hasRunnableDriverCandidate && unavailableSet.size > 0) {
+    filtered = filtered.filter((c) => !c.isUnavailableDriver);
+  }
+
+  // Study 11 empirical finding (Ember 27-turn cutoff prevention): when runnable local/SQLite/driverless
+  // affected suites exist, exclude unverified external-daemon DB suites (`*.mongo.test.*`, `*.postgre.test.*`,
+  // `*.mysql.test.*`) from the automatic hold shortlist by default even before `ECONNREFUSED` is observed.
+  const hasLocalOrUnitCandidate = filtered.some((c) => !c.isExternalDbDriver && !c.isUnavailableDriver);
+  if (hasLocalOrUnitCandidate) {
+    filtered = filtered.filter((c) => !c.isExternalDbDriver && !c.isUnavailableDriver);
+  }
+  const candidates = filtered
+    .map((c) => {
+      const isSlow = (hasLocalOrUnitCandidate && c.isExternalDbDriver) || c.isUnavailableDriver;
+      const baseScore = c.viaAlias ? 2 : 1;
+      return {
+        ...c,
+        isSlow,
+        score: baseScore,
+        symbolCallerHits: c.totalSignalHits,
+      };
+    })
+    .sort((a, b) => {
+      const slowDiff = Number(a.isSlow) - Number(b.isSlow);
+      if (slowDiff !== 0) return slowDiff;
+      if (a.score !== b.score) return a.score - b.score;
+      if (a.symbolCallerHits !== b.symbolCallerHits) return b.symbolCallerHits - a.symbolCallerHits;
+      if (a.depth !== b.depth) return a.depth - b.depth;
+      return a.testFile.localeCompare(b.testFile);
+    });
+
+  const { selected, evicted } = selectSubsystemDiverseCandidates(candidates, {
+    maxFast: maxFastResults,
+    maxSlow: maxSlowResults,
+  });
+
+  return {
+    seeds,
+    totalJsSources: jsSources.length,
+    totalJsTests: jsTests.length,
+    scannedFilesCount: orderedScan.length,
+    modifiedSymbols: classOrFnSymbols,
+    modifiedMethods: [...facadeMethods],
+    candidates,
+    selected: selected.map((c) => c.testFile),
+    evictedByCap: evicted.map((c) => c.testFile),
+  };
+}
+
 export function evaluateRothermelVerifyGate({
   cwd,
   editedSinceCheck,
   lastCheckedContent,
   allEditedSources,
   verifiedTestFiles,
+  unavailableDrivers = new Set(),
 }) {
   if (!cwd) return null;
 
@@ -1052,16 +1819,13 @@ export function evaluateRothermelVerifyGate({
     }
   }
 
-  // Build reverse-import graph across JS/TS files
-  const reverseImporters = new Map();
+  // Relative ESM named-import static pre-screen
   const edges = [];
   for (const [p, src] of jsFiles.entries()) {
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of code.matchAll(LOCAL_FROM)) {
       const target = resolveRelJs(p, m[2].trim(), fileSet);
       if (!target) continue;
-      if (!reverseImporters.has(target)) reverseImporters.set(target, new Set());
-      reverseImporters.get(target).add(p);
       // A declaration file can supply types absent from the JS runtime.
       // Keep the dependency edge, but check only value bindings.
       const clause = m[1].trim();
@@ -1098,39 +1862,15 @@ export function evaluateRothermelVerifyGate({
     }
   }
 
-  // BFS reverse-import cone from modified JS/TS files
-  const seeds = uncheckedSemantic.length > 0 ? uncheckedSemantic : allModifiedNonTest;
-  const visited = new Set(seeds);
-  const queue = [...seeds];
-  const affectedTests = new Set();
-  while (queue.length > 0) {
-    const cur = queue.shift();
-    if (isRunnableJsTestFile(cur)) affectedTests.add(cur);
-    const parents = reverseImporters.get(cur);
-    if (!parents) continue;
-    for (const p of parents) {
-      if (!visited.has(p)) {
-        visited.add(p);
-        queue.push(p);
-      }
-    }
-  }
-
-  const jsCandidates =
-    verifiedTestFiles.has('__FULL__') && uncheckedSemantic.length === 0
-      ? []
-      : [...affectedTests]
-          .filter((t) => uncheckedSemantic.length > 0 || !verifiedTestFiles.has(t))
-          .sort()
-          .map((t) => ({
-            testFile: t,
-            score: 1,
-            symbolCallerHits: 0,
-            isSlow: false,
-            bucket: testSubsystemBucket(t),
-          }));
-  const unrunJsAffected = selectSubsystemDiverseCandidates(jsCandidates, { maxFast: 8, maxSlow: 5 })
-    .selected.map((c) => c.testFile);
+  const unrunJsAffected = explainAffectedJsTestSelection({
+    cwd,
+    uncheckedJs: uncheckedSemantic,
+    allModifiedJs: allModifiedNonTest,
+    verifiedTestFiles,
+    unavailableDrivers,
+    maxFastResults: 8,
+    maxSlowResults: 5,
+  }).selected;
 
   const unrunPyAffected = collectPythonAffectedTests({
     cwd,

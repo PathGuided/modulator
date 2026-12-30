@@ -23,6 +23,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { scheduleDeadline } from './deadline.mjs';
+import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import { buildFindingSpecOmissionAnnotations } from './spec-omission-grounding.mjs';
 import {
@@ -488,8 +489,151 @@ function clipDiskAnchor(text, room, { relPath, start, end, centerLine, body }) {
   return clipped;
 }
 
+const PEER_READER_FINDING_RE =
+  /\b(?:raw|stale|unfiltered|unmerged|shadow\w*|layer\w*|overrid\w*|hidden|effective|visible|bypass\w*|unmigrated|overwrite\w*)\b/i;
+
+const PEER_CODE_EXT_RE = /\.(?:go|[cm]?[jt]sx?|py|rs|java|rb|ex|exs|cs|kt|php)$/i;
+const PEER_ENTRYPOINT_PATH_RE = /(?:^|\/)(?:cmd|cli|v1|handlers?|routes?|tools?|endpoints?|commands?|api|controllers?)\//i;
+const PEER_SKIP_DIRS = new Set([
+  '.git', 'node_modules', 'dist', 'build', 'out', 'target', '_build', 'deps', 'vendor', '__pycache__', '.venv', 'venv',
+]);
+const PEER_STDLIB_RECV_RE =
+  /^(?:self|this|cls|super|fmt|log|logger|logging|strings|maps|slices|bytes|os|io|filepath|path|json|time|math|sync|atomic|context|errors|console|Object|Array|JSON|Math|Promise|Number|String)$/i;
+const PEER_IGNORE_ACCESSORS = new Set([
+  'String', 'Error', 'Format', 'Println', 'Printf', 'Sprintf', 'Fprintf', 'Errorf', 'Write', 'Read', 'Close',
+  'Clone', 'Copy', 'Equal', 'Slice', 'Append', 'Contains', 'HasPrefix', 'HasSuffix', 'TrimSpace',
+  'Config', 'Options', 'Context', 'Logger', 'Background', 'WithCancel', 'WithTimeout', 'ServeHTTP',
+  'length', 'slice', 'filter', 'reduce', 'forEach', 'includes', 'concat', 'replace', 'split', 'toString',
+  'values', 'entries', 'assign', 'freeze', 'append', 'extend', 'update', 'items', 'format', 'encode', 'decode',
+  'unwrap', 'expect', 'collect', 'into_iter', 'as_str', 'as_ref', 'is_some', 'is_none', 'is_ok', 'is_err',
+]);
+
+function listBoundedRepoCodeFiles(cwd, maxFiles = 1800) {
+  try {
+    const out = runGit(cwd, ['-c', 'core.quotepath=false', 'ls-files', '-z'], { timeoutMs: 1500 });
+    const files = [];
+    for (const raw of String(out ?? '').split('\0')) {
+      const rel = raw.trim().replaceAll('\\', '/');
+      if (!rel || !PEER_CODE_EXT_RE.test(rel) || isBaselineTestFilePath(rel)) continue;
+      if (rel.split('/').some((seg) => PEER_SKIP_DIRS.has(seg))) continue;
+      files.push(rel);
+      if (files.length >= maxFiles) break;
+    }
+    return files;
+  } catch {
+    return [];
+  }
+}
+
+function fileDeclaresMethod(sourceText, accessor) {
+  const esc = accessor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    `(?:^|\\n)[ \\t]*(?:func[ \\t]+\\([^)]+\\)[ \\t]*${esc}\\b|def[ \\t]+${esc}\\s*\\(|(?:pub(?:\\([^)]*\\))?[ \\t]+)?(?:async[ \\t]+)?fn[ \\t]+${esc}\\b|(?:public|protected|private)?[ \\t]*(?:static[ \\t]+|final[ \\t]+)*[\\w<>\\[\\], ?]+[ \\t]+${esc}\\s*\\()`,
+  ).test(sourceText);
+}
+
+/**
+ * Deterministic `$0` Post-Review Peer-Reader Expansion (OPA 004 Review 2 `v1/repl/repl.go` -> `cmd/deps.go`):
+ * When a grounded `needs-fix` finding flags a stale/raw/unfiltered reader at `path:line`, scan
+ * repository code files for narrow (`1..4` peers, `<= 8` total repo callers) peer callers of the
+ * same external accessor so sibling entrypoints are checked in the same repair pass.
+ */
+export function buildFindingPeerReaderAnnotations(findings, cwd) {
+  const annotations = new Map();
+  if (!cwd || !Array.isArray(findings) || findings.length === 0) return annotations;
+
+  let repoFiles = null;
+  const fileTextCache = new Map();
+  const readRepoFile = (rel) => {
+    if (!fileTextCache.has(rel)) {
+      const loaded = readBoundedCheckoutLines(cwd, rel);
+      fileTextCache.set(rel, loaded ? loaded.lines.join('\n') : null);
+    }
+    return fileTextCache.get(rel);
+  };
+
+  for (let idx = 0; idx < findings.length; idx += 1) {
+    const f = findings[idx];
+    if (!f?.path || !Number.isInteger(f?.line) || f.line < 1) continue;
+    const blob = `${f.summary ?? ''} ${f.detail ?? ''} ${f.harm ?? ''} ${f.evidence ?? ''}`;
+    if (!PEER_READER_FINDING_RE.test(blob)) continue;
+
+    const anchor = readDiskAnchor(cwd, f.path, f.line, 11);
+    if (!anchor) continue;
+
+    const candidateAccessors = [];
+    for (const numbered of anchor.body) {
+      const codeLine = numbered
+        .replace(/^\s*\d+:\s*/, '')
+        .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""')
+        .replace(/\/\/.*$/, '')
+        .replace(/(?:^|\s)#.*$/, '');
+      for (const m of codeLine.matchAll(/\b([A-Za-z_$][\w$]*)\s*(?:\.|->)([A-Za-z_][A-Za-z0-9_]{4,})\s*\(/g)) {
+        const [, recv, acc] = m;
+        if (PEER_STDLIB_RECV_RE.test(recv) || PEER_IGNORE_ACCESSORS.has(acc)) continue;
+        if (!candidateAccessors.includes(acc)) candidateAccessors.push(acc);
+      }
+    }
+    if (candidateAccessors.length === 0) continue;
+
+    if (repoFiles === null) repoFiles = listBoundedRepoCodeFiles(cwd);
+    if (repoFiles.length === 0) break;
+
+    for (const acc of candidateAccessors.slice(0, 3)) {
+      const esc = acc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const callRe = new RegExp(`\\b([A-Za-z_$][\\w$]*)\\s*(?:\\.|->)${esc}\\s*\\(`);
+      const callers = [];
+      let totalCallerFiles = 0;
+
+      for (const rel of repoFiles) {
+        const src = readRepoFile(rel);
+        if (!src || !src.includes(acc)) continue;
+        if (fileDeclaresMethod(src, acc)) continue;
+        const lines = src.split(/\r?\n/);
+        let hitLine = 0;
+        for (let ln = 0; ln < lines.length; ln += 1) {
+          const clean = lines[ln]
+            .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""')
+            .replace(/\/\/.*$/, '')
+            .replace(/(?:^|\s)#.*$/, '');
+          const cm = callRe.exec(clean);
+          if (cm && !PEER_STDLIB_RECV_RE.test(cm[1])) {
+            hitLine = ln + 1;
+            break;
+          }
+        }
+        if (hitLine === 0) continue;
+        totalCallerFiles += 1;
+        if (totalCallerFiles > 8) break; // Ubiquitous utility method — suppress completely
+        if (rel === anchor.relPath) continue;
+        callers.push({
+          path: rel,
+          line: hitLine,
+          isEntrypoint: PEER_ENTRYPOINT_PATH_RE.test(rel),
+        });
+      }
+
+      if (totalCallerFiles > 8 || callers.length === 0) continue;
+      callers.sort((a, b) => Number(b.isEntrypoint) - Number(a.isEntrypoint) || a.path.localeCompare(b.path));
+      const topPeers = callers.slice(0, 4);
+      annotations.set(
+        idx,
+        `   > Peer callers of .${acc}() across workspace entrypoints (check <spec> whether the same issue applies — keep intentional raw/fallback readers intact): ${topPeers
+          .map((p) => `${p.path}:${p.line}`)
+          .join(', ')}`,
+      );
+      break;
+    }
+  }
+  return annotations;
+}
+
 /** Every finding with its number, and what the reviewer gave to reproduce and correct it. */
-function describeFindingsInFull(findings, cwd = null, { omitSuggestedCorrection = false, specAnnotations = null } = {}) {
+function describeFindingsInFull(
+  findings,
+  cwd = null,
+  { omitSuggestedCorrection = false, specAnnotations = null, peerAnnotations = null } = {},
+) {
   const texts = findings.map(f => {
     const anchor = readDiskAnchor(cwd, f.path, f.line);
     const parts = [
@@ -513,7 +657,9 @@ function describeFindingsInFull(findings, cwd = null, { omitSuggestedCorrection 
       ? clipDiskAnchor(part, shares[j], anchor)
       : clipText(part, shares[j]));
     const specNote = specAnnotations?.get(i);
-    return findingHeading(findings[i], i + 1) + visible.join('\n') + (specNote ? `\n${specNote}` : '');
+    const peerNote = peerAnnotations?.get(i);
+    const extras = [peerNote, specNote].filter(Boolean).join('\n');
+    return findingHeading(findings[i], i + 1) + visible.join('\n') + (extras ? `\n${extras}` : '');
   });
 }
 
@@ -685,10 +831,19 @@ export function formatReviewFindingsForBuilder(
     const specAnnotations = specOmissionGrounding
       ? buildFindingSpecOmissionAnnotations(normalizedFindings, specText, { cwd })
       : null;
+    const peerAnnotations = siblingAssumptionSweep
+      ? buildFindingPeerReaderAnnotations(normalizedFindings, cwd)
+      : null;
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
-    lines.push(...describeFindingsInFull(normalizedFindings, cwd, { omitSuggestedCorrection, specAnnotations }));
+    lines.push(
+      ...describeFindingsInFull(normalizedFindings, cwd, {
+        omitSuggestedCorrection,
+        specAnnotations,
+        peerAnnotations,
+      }),
+    );
     if (reviewResult.summary && reviewResult.findings?.length) {
       lines.push(`Summary: ${clipText(oneLine(reviewResult.summary), MAX_SUMMARY_CHARS)}`);
     }
@@ -699,7 +854,7 @@ export function formatReviewFindingsForBuilder(
     }
     if (reproduceBeforeEdit) {
       lines.push(
-        'For any confirmed behavioral finding, run a failing test or probe reproducing the reported scenario BEFORE editing production source files (for purely static, export, or type-declaration fixes, apply and verify directly).',
+        'For any confirmed behavioral finding, run a failing test or probe reproducing the reported scenario BEFORE editing production source files — and when narrowing or restricting an existing branch, retain a passing positive control on the original caller\'s observable output alongside the new negative case (for purely static, export, or type-declaration fixes, apply and verify directly).',
       );
     }
     lines.push(

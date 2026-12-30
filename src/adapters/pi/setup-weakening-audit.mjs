@@ -110,6 +110,47 @@ function extractFixtureTargetTokens(body) {
   return { entities, fields, richTypes, bindingModes, layerModes };
 }
 
+const OBSERVER_IGNORE_VARS = new Set([
+  'assert', 'expect', 'require', 'true', 'false', 'True', 'False', 'None', 'null', 'undefined',
+  'err', 'error', 't', 'self', 'this', 'len', 'str', 'int', 'list', 'dict', 'set',
+]);
+
+function extractObservedTargets(body) {
+  const raw = String(body ?? '');
+  const clean = stripStringsAndCommentsForFixtureDiff(raw);
+  const readPaths = new Set();
+  const assertedVars = new Set();
+  const allVars = new Set();
+
+  for (const m of raw.matchAll(
+    /\b(?:load|read_text|readFileSync|readFile|ReadFile|read_to_string|open|Path)\s*\(\s*['"`]([^'"`\n]{3,140})['"`]/g,
+  )) {
+    const norm = m[1].trim().replaceAll('\\', '/').replace(/^\.\//, '');
+    if (norm) readPaths.add(norm);
+  }
+
+  for (const m of clean.matchAll(/\bassert\b[^\n;]*?\bin\s+([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
+    if (!OBSERVER_IGNORE_VARS.has(m[1])) assertedVars.add(m[1]);
+  }
+  for (const m of clean.matchAll(
+    /\b(?:assert(?:Equal|Equals|_eq!|_ne!|\.equal|\.strictEqual|\.deepEqual|\.deepStrictEqual|\.match)|expect)\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\b/g,
+  )) {
+    if (!OBSERVER_IGNORE_VARS.has(m[1])) assertedVars.add(m[1]);
+  }
+  for (const m of clean.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
+    if (!OBSERVER_IGNORE_VARS.has(m[1])) allVars.add(m[1]);
+  }
+
+  return { readPaths, assertedVars, allVars };
+}
+
+function pathOwnerPrefix(relPath) {
+  const clean = String(relPath ?? '').replaceAll('\\', '/').replace(/^\/+/, '');
+  const segs = clean.split('/').filter(Boolean);
+  if (segs.length >= 2) return segs[0].toLowerCase();
+  return ((segs[0] ?? '').split(/[-_.]/)[0] ?? '').toLowerCase();
+}
+
 const MAX_TEST_BYTES = 256 * 1024;
 const MAX_TRACKED_TEST_FILES = 48;
 
@@ -246,6 +287,51 @@ export function diffFailingToPassingTestBlocks({
             removedOps: [],
             substitutedFrom: [...new Set(substitutedFrom)].slice(0, 5),
             substitutedTo: [...new Set(substitutedTo)].slice(0, 5),
+            assertionDelta,
+            prodChanged: false,
+          });
+          continue;
+        }
+
+        // Observer-target switch (`DS Conan T207 -> T208`: switching assertions from consumer file `content`
+        // to dependency file `dep_content` with zero production edits, while exempting pure variable renames).
+        const beforeObs = extractObservedTargets(before.body);
+        const afterObs = extractObservedTargets(after.body);
+        const removedPaths = [...beforeObs.readPaths].filter((p) => !afterObs.readPaths.has(p));
+        const addedPaths = [...afterObs.readPaths].filter((p) => !beforeObs.readPaths.has(p));
+        const beforeOwners = new Set([...beforeObs.readPaths].map(pathOwnerPrefix).filter(Boolean));
+
+        const droppedAssertedVars = [...beforeObs.assertedVars].filter((v) => !afterObs.assertedVars.has(v));
+        const addedAssertedVars = [...afterObs.assertedVars].filter((v) => !beforeObs.assertedVars.has(v));
+        // An abandoned observer variable STILL exists in `afterObs.allVars` (not a simple variable rename!)
+        const abandonedVars = droppedAssertedVars.filter((v) => afterObs.allVars.has(v));
+
+        const ownerSwappedPaths = addedPaths.filter((p) => {
+          const owner = pathOwnerPrefix(p);
+          return owner && beforeOwners.size > 0 && !beforeOwners.has(owner);
+        });
+
+        const switchedFrom = [];
+        const switchedTo = [];
+        if (abandonedVars.length > 0 && addedAssertedVars.length > 0) {
+          switchedFrom.push(...abandonedVars.map((v) => `var:${v}`));
+          switchedTo.push(...addedAssertedVars.map((v) => `var:${v}`));
+        }
+        if (removedPaths.length > 0 && ownerSwappedPaths.length > 0) {
+          switchedFrom.push(...removedPaths.map((p) => `path:${p}`));
+          switchedTo.push(...ownerSwappedPaths.map((p) => `path:${p}`));
+        } else if (abandonedVars.length > 0 && ownerSwappedPaths.length > 0) {
+          switchedTo.push(...ownerSwappedPaths.map((p) => `path:${p}`));
+        }
+
+        if (switchedFrom.length > 0 && switchedTo.length > 0) {
+          findings.push({
+            path: rel,
+            testName: before.name,
+            kind: 'observer_target_switched',
+            removedOps: [],
+            substitutedFrom: [...new Set(switchedFrom)].slice(0, 5),
+            substitutedTo: [...new Set(switchedTo)].slice(0, 5),
             assertionDelta,
             prodChanged: false,
           });
@@ -450,6 +536,12 @@ export function formatSetupWeakeningAndMaskingAuditBlock(snapshot) {
       'Tests changed between a failing command and a passing rerun. Verify whether the changes removed coverage. The command result does not establish which cases ran or failed.',
     );
     for (const w of weakened.slice(0, 4)) {
+      if (w.kind === 'observer_target_switched') {
+        lines.push(
+          `- [test-observer-switched] ${w.path} :: ${JSON.stringify(w.testName)} turned FAIL -> PASS with ZERO production edits after switching the asserted observer/caller target (${(w.substitutedFrom || []).join(', ')} -> ${(w.substitutedTo || []).join(', ')}). Confirm the original caller/consumer observable output satisfies <spec> rather than only an internal or upstream dependency artifact (approve if <spec> intentionally targets the new artifact).`,
+        );
+        continue;
+      }
       if (w.kind === 'fixture_target_substituted') {
         lines.push(
           `- [test-fixture-substituted] ${w.path} :: ${JSON.stringify(w.testName)} turned FAIL -> PASS with ZERO production edits after substituting fixture/target (${(w.substitutedFrom || []).join(', ')} -> ${(w.substitutedTo || []).join(', ')}). Check whether the original entity/type/property case still needs a separate test or fix.`,

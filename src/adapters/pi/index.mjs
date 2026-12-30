@@ -7,6 +7,7 @@ export {
 } from './adapter.mjs';
 
 export {
+  buildFindingPeerReaderAnnotations,
   createIsolatedWorkspace,
   formatReviewFindingsForBuilder,
   resolveExternalBaseDir,
@@ -133,7 +134,10 @@ export {
 
 export {
   classifyVerifiedTestsFromCommand,
+  detectUnavailableTestDrivers,
+  discoverVerifiedLocalJsAliases,
   evaluateRothermelVerifyGate,
+  explainAffectedJsTestSelection,
   explainAffectedPythonTestSelection,
   sourceChangedSinceCheck,
   testSubsystemBucket,
