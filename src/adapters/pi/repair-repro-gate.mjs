@@ -11,8 +11,8 @@
 // QuickJS / embedded-bundle safe: uses only basic `node:fs` exports (`existsSync`, `lstatSync`, `readFileSync`).
 
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { posix } from 'node:path';
-import { shellCommandTexts } from '../../shell-command.mjs';
+import { posix, resolve } from 'node:path';
+import { filtersKeepEnd, parseShellCommand, shellCommandTexts } from '../../shell-command.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
@@ -53,6 +53,33 @@ export function isProductionCheckoutSourcePath(relPath) {
 export function isTestOrProbeCommand(command) {
   return RE_TEST_OR_PROBE_CMD.test(String(command ?? ''));
 }
+
+// Project scripts have no standard exit status. Only trust a unittest failure
+// summary when the launcher is the sole source of test output.
+function pythonTestLauncherDirectory(command, cwd) {
+  if (!cwd || typeof command !== 'string' || !command.includes('runtests.py')) return null;
+  const segments = parseShellCommand(command, cwd)?.segments;
+  if (!segments) return null;
+  let dir = cwd;
+  for (const seg of segments.slice(0, -1)) {
+    if (seg.filters.length || seg.expands || seg.dynamicPath) return null;
+    if (seg.tokens[0] === 'set') continue;
+    if (seg.tokens[0] !== 'cd' || seg.tokens.length !== 2 || seg.tokens[1] === '-') return null;
+    dir = resolve(dir, seg.tokens[1]);
+  }
+  const { tokens, filters } = segments.at(-1);
+  if (!filtersKeepEnd(filters)) return null;
+  let i = tokens.findIndex(word => !/^[A-Za-z_]\w*=/.test(word));
+  if (i < 0) return null;
+  if (/^(?:python[\d.]*|py)(?:\.exe)?$/i.test(posix.basename(tokens[i].replaceAll('\\', '/')))) {
+    i++;
+    while (/^-[bBdEIOPqRsSuvx]+$/.test(tokens[i])) i++;
+  }
+  if (tokens.slice(i + 1).some(arg => arg === '--help' || arg === '-h')) return null;
+  return /(?:^|[\\/])runtests\.py$/.test(tokens[i]) ? dir : null;
+}
+
+const RE_UNITTEST_FAILURE = /^FAILED \((?:[a-z ]+=\d+, )*(?:failures|errors|unexpected successes)=[1-9]\d*(?:, [a-z ]+=\d+)*\)\s*$/m;
 
 export function productionModuleStem(relPath) {
   const norm = String(relPath ?? '').replaceAll('\\', '/');
@@ -210,6 +237,7 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
       const hasRepro =
         reproducedStems.has('*') ||
         reproducedStems.has(stem) ||
+        reproducedStems.has(`file:${rel}`) ||
         (dirSeg && dirSeg !== '.' && dirSeg !== 'src' && dirSeg !== 'lib' && reproducedStems.has(`pkg:${dirSeg}`));
 
       if (!sawAnyProdEditInRound) {
@@ -266,7 +294,21 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
     testPassed = exitCode === 0 && !isError,
     outputText = '',
   } = {}) {
-    if (!active || !isTestOrProbeCommand(command) || testPassed === null) return;
+    if (!active || testPassed === null) return;
+    const launcherDir = pythonTestLauncherDirectory(command, cwd);
+    if (launcherDir) {
+      const output = String(outputText ?? '').replace(/\x1b\[[0-9;]*m/g, '');
+      if (!RE_UNITTEST_FAILURE.test(output)) return;
+      roundFailingProbes += 1;
+      // Only the reported Python frames identify affected modules. The launcher
+      // and its directory give no evidence about the code under test.
+      for (const [, path] of output.slice(-12_000).matchAll(/^[ \t]*File "([^"\r\n]+\.py)", line \d+/gm)) {
+        const { relPath: rel } = resolveInsideCheckout(cwd, resolve(launcherDir, path));
+        if (rel && isProductionCheckoutSourcePath(rel)) reproducedStems.add(`file:${rel}`);
+      }
+      return;
+    }
+    if (!isTestOrProbeCommand(command)) return;
 
     if (testPassed) {
       roundPassingProbes += 1;

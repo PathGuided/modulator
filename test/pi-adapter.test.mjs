@@ -3151,6 +3151,47 @@ for (const { name, command, text, exitCode = 0, failures, passes, reminder } of 
   });
 }
 
+// node --test --test-name-pattern='runtests.py repair probe' test/pi-adapter.test.mjs
+test('a filtered runtests.py repair probe reproduces only the affected module', async t => {
+  const { controller } = await buildWithOpenFindings(t);
+  const command = 'cd tests && python3 runtests.py 2>&1 | tail -20';
+  const text = [
+    '  File "../cart/price.py", line 3, in total',
+    'AssertionError: negative price',
+    'Ran 1 test in 0.001s',
+    '',
+    'FAILED (failures=1)',
+  ].join('\n');
+  await controller.onToolResult({
+    toolName: 'bash', input: { command }, exitCode: 0, content: [{ type: 'text', text }],
+  });
+  const stats = () => controller.getState().repairReproGate.currentRoundStats;
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'cart/price.py' } });
+  assert.equal(stats().failingProbes, 1);
+  assert.equal(stats().passingProbes, 0);
+  assert.equal(stats().blocksDelivered, 0);
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'sale/price.py' } });
+  assert.equal(stats().blocksDelivered, 1);
+});
+
+test('a runtests.py repair probe needs a test failure summary from the launcher', async t => {
+  const { controller } = await buildWithOpenFindings(t);
+  for (const [command, text, exitCode = 0] of [
+    ['python runtests.py', 'Error loading cart/price.py', 1],
+    ['python runtests.py | tail', 'starting tests'],
+    ['echo python runtests.py', 'Ran 1 test in 0.001s\nFAILED (failures=1)'],
+  ]) {
+    await controller.onToolResult({
+      toolName: 'bash', input: { command }, exitCode, isError: exitCode !== 0, content: [{ type: 'text', text }],
+    });
+  }
+  await controller.onToolResult({ toolName: 'edit', input: { path: 'cart/price.py' } });
+  const stats = controller.getState().repairReproGate.currentRoundStats;
+  assert.equal(stats.failingProbes, 0);
+  assert.equal(stats.passingProbes, 0);
+  assert.equal(stats.blocksDelivered, 1);
+});
+
 // node --test --test-name-pattern='repair numbers' test/pi-adapter.test.mjs
 test('repair numbers stay stable when reviewer IDs are out of order', async t => {
   const { review, edit, answer } = await buildWithOpenFindings(t);
