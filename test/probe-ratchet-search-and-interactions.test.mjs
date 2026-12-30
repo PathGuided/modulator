@@ -647,6 +647,30 @@ test('requirement-interaction-gate detects purely diagonal single-requirement te
   assert.match(f0Note, /REQ-1.*×.*REQ-2/);
 });
 
+test('a test edit and a subsequent runner invocation leave the first production edit warning available', () => {
+  const cwd = process.cwd();
+  const gate = createRepairReproGate({ maxBlocksPerRound: 1 });
+  gate.beginRepairRound(1);
+  const command = `python3 - <<'PY'
+from pathlib import Path
+p = Path("tests/sample.py")
+p.write_text("assert True")
+PY
+cd tests && python run.py`;
+  assert.equal(gate.checkToolCall({ cwd, toolName: 'bash', command }), null);
+  const edit = gate.checkToolCall({ cwd, toolName: 'bash', command: "cat src/read.py && sed -i 's/a/b/' src/change.py" });
+  assert.equal(edit?.targetPath, 'src/change.py');
+});
+
+test('a heredoc write belongs to the interpreter even when a runner shares the opening line', () => {
+  const written = (path) => extractBashWrittenProductionPaths(process.cwd(), `python3 - <<'PY' && python run.py
+from pathlib import Path
+Path("${path}").write_text("assert True")
+PY`);
+  assert.deepEqual(written('tests/sample.py'), []);
+  assert.deepEqual(written('src/sample.py'), ['src/sample.py']);
+});
+
 test('repair-repro-before-edit holds premature production edits and bash shell writes during repair while allowing test/workbench probes and unlocking after failing reproduction', (t) => {
   const { cwd } = makeGitProject(t, {
     'src/core/router.mjs': 'export function route() { return 200; }\n',

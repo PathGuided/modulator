@@ -12,6 +12,7 @@
 
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
+import { shellCommandTexts } from '../../shell-command.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
@@ -94,12 +95,16 @@ export function extractBashWrittenProductionPaths(cwd, command) {
   }
 
   // 2. In-place editors and inline script file-writers (`sed -i`, `perl -pi`, `writeFileSync`, `write_text`, `open(..., 'w')`)
-  if (
-    /\b(?:sed\s+(?:-[A-Za-z]*i|--in-place)|perl\s+-[A-Za-z]*i|writeFileSync|writeFile|appendFileSync|write_text|write_bytes|os\.WriteFile|ioutil\.WriteFile)\b/.test(cmd) ||
-    /\bopen\s*\([^)\n]*['"][wa][+b]*['"]/.test(cmd)
-  ) {
-    for (const m of cmd.matchAll(/['"`\s=(]([A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,6})(?=['"`\s),;]|$)/g)) {
-      addCandidate(m[1]);
+  // Only consider paths in the command doing the write. Keep heredocs with their
+  // interpreter and fall back to the original scan for unparseable shell input.
+  for (const text of shellCommandTexts(cmd) ?? [cmd]) {
+    if (
+      /\b(?:sed\s+(?:-[A-Za-z]*i|--in-place)|perl\s+-[A-Za-z]*i|writeFileSync|writeFile|appendFileSync|write_text|write_bytes|os\.WriteFile|ioutil\.WriteFile)\b/.test(text) ||
+      /\bopen\s*\([^)\n]*['"][wa][+b]*['"]/.test(text)
+    ) {
+      for (const m of text.matchAll(/['"`\s=(]([A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,6})(?=['"`\s),;]|$)/g)) {
+        addCandidate(m[1]);
+      }
     }
   }
 
