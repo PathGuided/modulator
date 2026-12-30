@@ -2591,7 +2591,7 @@ export function createPiHookController({
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
       !workbenchSoftFailureReason &&
-      guardOn('pre-review-probe-ratchet') &&
+      (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit')) &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict' &&
@@ -2602,7 +2602,9 @@ export function createPiHookController({
         workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
         reconciledProbes: event.reconciled_probes ?? [],
       });
-      probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot, { rejectionHelp, fixHelp });
+      if (guardOn('pre-review-probe-ratchet')) {
+        probeRatchetReason = probeRatchet.peekFinishHold(prSnapshot, { rejectionHelp, fixHelp });
+      }
     }
 
     let siblingSearchReason, discoveredPathReason, breadthHoldReason, falsificationHoldReason, interactionHoldReason;
@@ -3064,6 +3066,10 @@ export function createPiHookController({
         const verdictCtx = adapter.createDeliveryContext();
         const { decision: verdictDecision } = await evaluateAndDeliver(reviewEvent, verdictCtx);
 
+        if (isTerminalVerdict && reviewOut.ok && !verdictCtx.finishRefusal) {
+          probeRatchet.recordAudit(prSnapshot);
+        }
+
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
           reviewRoundTelemetry.push({
             round: reviewRound,
@@ -3209,6 +3215,15 @@ export function createPiHookController({
       return { ...held, decision, outcomes };
     }
     const fixesAlreadyReviewed = reviewAnswer && activeRevision && passedRevision === activeRevision;
+    const unresolvedProbeGap = probeRatchet.hasUnauditedMutations(prSnapshot)
+      ? {
+          rule_id: 'pre-review-probe-ratchet',
+          obligation_id: null,
+          reason: 'retry_limit_exhausted',
+          message: 'Changes to pre-review test or probe assertions during repair still need to be checked against the specification.',
+          blocks_review: null,
+        }
+      : null;
 
     // One rule may have hit its own limit while another was still eligible.
     const reviewsDisabled = observations.facts?.reviews_disabled === true && !witnessReplacesReview && !sameFailedReview;
@@ -3229,7 +3244,9 @@ export function createPiHookController({
       ...(lastVerifierOutcome ? { verifierOutcome: lastVerifierOutcome } : {}),
       ...reviewAnswer,
       ...(fixesAlreadyReviewed ? { fixesAlreadyReviewed: true } : {}),
-      decision,
+      decision: unresolvedProbeGap
+        ? { ...decision, remaining_gaps: [...(decision.remaining_gaps ?? []), unresolvedProbeGap] }
+        : decision,
       outcomes,
     };
   }

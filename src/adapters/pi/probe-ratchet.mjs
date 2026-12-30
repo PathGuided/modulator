@@ -17,6 +17,7 @@ import { resolveInsideCheckout } from './observations.mjs';
 const MAX_PROBE_FILE_BYTES = 128 * 1024;
 const MAX_WORKBENCH_FILES = 40;
 const MAX_REPO_PROBE_FILES = 60;
+const MAX_AUDIT_PROBES = 5;
 
 const CODE_PROBE_EXTS = new Set([
   '.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx',
@@ -173,11 +174,14 @@ function repoSetupLines(path, text) {
 export function createProbeRatchet() {
   // Keyed by normalized display path (`tests/foo.test.mjs` or `workbench/probe/main.go`).
   const snapshottedProbes = new Map();
+  const auditedProbes = new Map();
+  const assertionChanges = new WeakMap();
   let snapshotRound = 0;
   let lastHoldRound = 0;
 
   function reset() {
     snapshottedProbes.clear();
+    auditedProbes.clear();
     snapshotRound = 0;
     lastHoldRound = 0;
   }
@@ -364,6 +368,7 @@ export function createProbeRatchet() {
         removedSetupLines: removedSetupLines.slice(0, 4),
         addedSetupLines: addedSetupLines.slice(0, 4),
       };
+      assertionChanges.set(record, { current: currentAssertions, removed: removedAssertions });
       mutatedProbes.push(record);
 
       const rec = recMap.get(item.path);
@@ -382,6 +387,30 @@ export function createProbeRatchet() {
       unreconciledProbes: unreconciled,
       reconciledProbes: reconciled,
     };
+  }
+
+  function recordAudit(snapshot) {
+    if (!snapshot) return;
+    // Keep prior coverage for mutations omitted by this audit's display limit.
+    const stillMutated = new Set(snapshot.mutatedProbes.map(probe => probe.path));
+    for (const path of auditedProbes.keys()) {
+      if (!stillMutated.has(path)) auditedProbes.delete(path);
+    }
+    for (const probe of snapshot.mutatedProbes.slice(0, MAX_AUDIT_PROBES)) {
+      auditedProbes.set(probe.path, probe);
+    }
+  }
+
+  function hasUnauditedMutations(snapshot) {
+    return snapshot?.unreconciledProbes.some(probe => {
+      const audited = auditedProbes.get(probe.path);
+      if (!audited || probe.deleted !== audited.deleted) return true;
+      const covered = assertionChanges.get(audited);
+      const change = assertionChanges.get(probe);
+      // Later repair snapshots can track assertions an earlier audit did not see.
+      return multisetSubtract(change.removed, covered.removed).length > 0 ||
+        multisetSubtract(covered.current, change.current).length > 0;
+    }) ?? false;
   }
 
   function peekFinishHold(snapshot, { rejectionHelp, fixHelp } = {}) {
@@ -432,6 +461,8 @@ export function createProbeRatchet() {
     reset,
     snapshotBeforeRepair,
     evaluate,
+    recordAudit,
+    hasUnauditedMutations,
     peekFinishHold,
     markFinishHoldDelivered,
     getState,
@@ -456,7 +487,7 @@ export function formatProbeRatchetAuditBlock(snapshot, { includeSetupChanges = f
     lines.push(
       'Pre-review probe assertions modified during repair (independently compare the pre-repair expectation against <spec> before approving — builders sometimes overwrite passing spec-accurate checks to appease an earlier review suggestion):',
     );
-    for (const p of snapshot.mutatedProbes.slice(0, 5)) {
+    for (const p of snapshot.mutatedProbes.slice(0, MAX_AUDIT_PROBES)) {
       if (p.zone === 'repo') {
         const before = p.removedAssertions.slice(0, 2).map((s) => JSON.stringify(stripControlChars(s))).join('; ');
         const after = p.deleted

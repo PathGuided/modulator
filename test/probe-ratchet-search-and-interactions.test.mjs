@@ -74,6 +74,7 @@ function makeBuildController({
   model = 'meta/muse-ember-1.1',
   disabledRules = [],
   allowReviewCalls = true,
+  budgets,
   reviewRunner = async () => ({ verdict: 'pass', findings: [] }),
 }) {
   const registry = createDefaultRegistry();
@@ -83,6 +84,7 @@ function makeBuildController({
     scratchDir,
     registry,
     allowReviewCalls,
+    budgets,
     reviewRunner,
   });
   const discovered = discoverPacks({ repoPath: cwd, stacks: [], detectStacks: false, registry });
@@ -331,6 +333,7 @@ test('pre-review-probe-ratchet snapshots passing repo and workbench probes befor
   // If builder insists and finishes again, Review-2 runs and receives repo assertion diff WITHOUT leaking raw workbench secret text!
   const fin3 = await controller.onFinishAttempt({ finish_kind: 'completion_tool', fixed_findings: [1] }, { cwd });
   assert.equal(fin3.accepted, true);
+  assert.deepEqual(fin3.unresolvedChecks, []);
   assert.equal(controller.getState().repairReproGate.active, false);
   assert.equal(controller.getBuildLifecycleSummary().reviewRounds[0].preReviewProbesMutatedCount, 2);
   assert.equal(reviewCount, 2);
@@ -425,6 +428,97 @@ test('probe-drift-review-audit on sprinters reports probe setup/input drift (OXC
   assert.match(review2Audit, /SourceType::default\(\).*SourceType::unambiguous\(\)/);
   assert.match(review2Audit, /workbench\/probe_mode\.py: 1 pre-repair probe input\/setup line/);
   assert.doesNotMatch(review2Audit, /WB_PRIVATE_KEY/);
+});
+
+// node --test --test-name-pattern='Pi at the review limit' test/probe-ratchet-search-and-interactions.test.mjs
+for (const [scenario, reviewLimit, editProbeAgain, unresolved, followUpFails = false] of [
+  ['reports unaudited probe assertion changes', 1, false, true],
+  ['accepts previously audited assertion changes', 2, false, false],
+  ['reports probe assertions changed after an audit', 2, true, true],
+  ['reports unaudited probe assertion changes after a failed follow-up', 2, false, true, true],
+]) {
+  test(`Pi at the review limit ${scenario}`, async (t) => {
+    const source = 'src/limits.mjs';
+    const probe = 'tests/limits.test.mjs';
+    const project = makeGitProject(t, { [source]: 'export const limit = 8;\n' });
+    const { cwd, write } = project;
+    let reviews = 0;
+    const { controller } = makeBuildController({
+      ...project,
+      model: 'deepseek/deepseek-flash',
+      budgets: { retries: { max_review_passes_per_session: reviewLimit } },
+      reviewRunner: async () => {
+        reviews += 1;
+        if (reviews === 2 && followUpFails) {
+          return { verdict: 'failed', findings: [], error: 'provider unavailable' };
+        }
+        return {
+          verdict: 'needs-fix',
+          findings: [reviews === 1
+            ? { severity: 'blocking', path: source, line: 2, summary: 'Allow at least one retry' }
+            : { severity: 'blocking', path: source, line: 3, summary: 'Set a positive delay between retries' }],
+        };
+      },
+    });
+    await controller.onSessionStart({ model: 'deepseek/deepseek-flash' }, { cwd });
+
+    const originalProbe = [
+      "import assert from 'node:assert/strict';",
+      "import { limit } from '../src/limits.mjs';",
+      'assert.equal(limit, 10);',
+      '',
+    ].join('\n');
+    write(source, 'export const limit = 10;\nexport const retries = 0;\nexport const delay = 0;\n');
+    write(probe, originalProbe);
+    assert.equal((await controller.onFinishAttempt({}, { cwd })).reviewResult?.verdict, 'needs-fix');
+
+    write(source, 'export const limit = 10;\nexport const retries = 1;\nexport const delay = 0;\n');
+    const repairedProbe = originalProbe.replace('assert.equal(limit, 10)', 'assert.ok(limit > 0)');
+    write(probe, repairedProbe);
+    const finish = () => controller.onFinishAttempt({ fixed_findings: [1] }, { cwd });
+    assert.equal((await finish()).hold, 'probe_ratchet');
+    if (followUpFails) {
+      assert.equal((await finish()).reviewResult?.verdict, 'failed');
+    } else if (reviewLimit === 2) {
+      assert.equal((await finish()).reviewResult?.verdict, 'needs-fix');
+      write(source, 'export const limit = 10;\nexport const retries = 1;\nexport const delay = 100;\n');
+      if (editProbeAgain) write(probe, repairedProbe.replace('limit > 0', 'limit < 20'));
+      assert.equal((await finish()).hold, 'probe_ratchet');
+    }
+    const completed = await finish();
+    assert.equal(completed.accepted, true);
+    if (!followUpFails) assert.deepEqual(completed.reportedFixes, [1]);
+    assert.equal(reviews, reviewLimit);
+    assert.match(completed.reviewSkipReason, followUpFails
+      ? /last review attempt did not complete/
+      : /limit on automatic reviews/);
+    assert.deepEqual(completed.unresolvedChecks.map(check => check.ruleId), unresolved ? ['pre-review-probe-ratchet'] : []);
+    if (unresolved) assert.match(completed.incompleteVerification, /Incomplete verification.*pre-review-probe-ratchet/s);
+    else assert.equal(completed.incompleteVerification, undefined);
+  });
+}
+
+// node --test --test-name-pattern='probe audit retains' test/probe-ratchet-search-and-interactions.test.mjs
+test('a probe audit retains prior coverage when a later audit omits the probe', (t) => {
+  const paths = Array.from({ length: 6 }, (_, index) => `tests/check-${index}.test.mjs`);
+  const { cwd, write } = makeGitProject(t, Object.fromEntries(
+    paths.map(path => [path, 'assert.equal(actual, 10);\n']),
+  ));
+  const ratchet = createProbeRatchet();
+  ratchet.snapshotBeforeRepair({ cwd, changedFiles: paths });
+
+  const lastProbe = paths.at(-1);
+  const auditedAssertion = 'assert.ok(actual > 0);\n';
+  write(lastProbe, auditedAssertion);
+  ratchet.recordAudit(ratchet.evaluate({ cwd }));
+  write(lastProbe, `${auditedAssertion}assert.ok(actual !== 9);\n`);
+  for (const path of paths.slice(0, -1)) write(path, 'assert.ok(actual < 20);\n');
+  ratchet.recordAudit(ratchet.evaluate({ cwd }));
+  ratchet.snapshotBeforeRepair({ cwd, changedFiles: paths, reviewRound: 2 });
+
+  assert.equal(ratchet.hasUnauditedMutations(ratchet.evaluate({ cwd })), false);
+  write(lastProbe, auditedAssertion);
+  assert.equal(ratchet.hasUnauditedMutations(ratchet.evaluate({ cwd })), true);
 });
 
 test('sibling-search-tracker flags unread sibling search hits when one matched production file is edited (OPA pattern)', () => {
