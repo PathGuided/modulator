@@ -38,7 +38,17 @@ const EARLY_OR_CACHED_BINDING_DIFF_RE =
   /\b(?:Unwrapping\w*Writer|_serializer\b|_boundSerializer\b|boundSerializer\b|_findAndAddDynamic|findValueSerializer|USE_STATIC_TYPING|staticTyping|StaticTyping|planCache|compiledCache|cachedSerializer|staticSerializer|createContextual)\b|\b(?:Bean)?PropertyWriter\b[\s\S]{0,200}\brename\s*\(/;
 
 const STATIC_BINDING_MODE_IN_BODY_RE =
-  /\b(?:USE_STATIC_TYPING|Typing\.STATIC|staticTyping\s*:\s*true|static_typing\s*[:=]\s*[Tt]rue|StaticTyping\s*:\s*true|sealed\s*:\s*true|Sealed\s*:\s*true|frozen\s*:\s*true|frozen\s*=\s*True|prebound\s*:\s*true|earlyBind\s*:\s*true|Object\.freeze\s*\(|compileSchema|precompile)\b|\bas\s+const\b/;
+  /\b(?:Typing\.STATIC|staticTyping\s*:\s*true|static_typing\s*[:=]\s*[Tt]rue|StaticTyping\s*:\s*true|sealed\s*:\s*true|Sealed\s*:\s*true|frozen\s*:\s*true|frozen\s*=\s*True|prebound\s*:\s*true|earlyBind\s*:\s*true|Object\.freeze\s*\(|compileSchema|precompile)\b|\bas\s+const\b/;
+
+function hasStaticBindingMode(body) {
+  // Keep quoted output keys for prefix detection, but never treat them as configuration.
+  const code = body.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
+  return (
+    STATIC_BINDING_MODE_IN_BODY_RE.test(code) ||
+    /\b(?:enable|with)\s*\([^();]*\bUSE_STATIC_TYPING\b/.test(code) ||
+    /\bconfigure\s*\(\s*[\w.]*\bUSE_STATIC_TYPING\s*,\s*true\s*\)/.test(code)
+  );
+}
 
 const NON_PREFIX_OUTERS = new Set(['http', 'https', 'node', 'file', 'test']);
 
@@ -472,7 +482,7 @@ export function analyzeTestContextDiversity({ testFiles = [], prodDiff = '' } = 
           /\b(?:serialize|encode|flatten|write|compile|render|map)\s*::<[A-Z]\w*>/i.test(body);
 
         const bodyExercisesEarlyBinding =
-          STATIC_BINDING_MODE_IN_BODY_RE.test(body) ||
+          hasStaticBindingMode(body) ||
           matchesEarlyUnwrapPrefixes ||
           usesCrossLangEarlySymbol ||
           usesRustConcretePlusDyn;

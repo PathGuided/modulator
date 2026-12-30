@@ -767,6 +767,12 @@ test('a dynamic two-parent test cannot borrow early binding from another scenari
   ];
   const javaFile = (path, lines) => ({ path, text: `class AuditTest {\n${lines.join('\n')}\n}\n` });
   for (const [label, testFilesOverride] of [
+    ...[
+      'mapper.disable(MapperFeature.USE_STATIC_TYPING);',
+      'mapper.configure(MapperFeature.USE_STATIC_TYPING, false);',
+      '// mapper.enable(MapperFeature.USE_STATIC_TYPING);',
+      'String note = "mapper.enable(MapperFeature.USE_STATIC_TYPING)";',
+    ].map((line) => [line, [javaFile('AuditTest.java', [dynamicTest[0], line, ...dynamicTest.slice(1)])]]),
     ['unused fixtures above dynamic test', [javaFile('AuditTest.java', [...unusedFixtures, ...dynamicTest])]],
     ['unused fixtures below dynamic test', [javaFile('AuditTest.java', [...dynamicTest, ...unusedFixtures])]],
     ['single-parent early test above dynamic test', [javaFile('AuditTest.java', [...declarationsWithSingleParentTest, ...dynamicTest])]],
@@ -1001,14 +1007,24 @@ test('Wave 4 (#968 & #969) cross-language graduation: ternary & unqualified fall
       'src/handlers/query.ts': 'const rows = store.layered ? store.effectiveItems() : store.rawItems();\n',
       'src/handlers/export.ts': 'const rows = store.rawItems();\nfilterShadowedItems(rows);\n',
       'src/handlers/deps.ts': 'export function checkDeps(store: Store) { return compile(store.rawItems()); }\n',
+      'src/handlers/methods.ts': [
+        'class Handler {',
+        '  run(store: Store): Row[] { return compile(store.rawItems()); }',
+        '  async list(store: Store): Promise<Row[]> { return store.effectiveItems(); }',
+        '}',
+      ].join('\n'),
+      'src/handlers/arrows.ts': [
+        'const run = (store: Store): Row[] => compile(store.rawItems());',
+        'const list = (store: Store): Row[] => store.effectiveItems();',
+      ].join('\n'),
       'src/internal/pretty_print.ts': 'export function fmt(store: Store) { return JSON.stringify(store.rawItems()); }\n',
     },
   });
   assert.equal(tsTernary.triggered, true);
   assert.deepEqual(
     tsTernary.unmigratedConsumers.map((c) => c.path),
-    ['src/handlers/deps.ts'],
-    'must catch deps.ts while skipping internal non-sink pretty_print.ts',
+    ['src/handlers/arrows.ts', 'src/handlers/deps.ts', 'src/handlers/methods.ts'],
+    'typed siblings must not hide raw reads, and non-sink pretty printing stays excluded',
   );
 
   for (const benignDiff of [

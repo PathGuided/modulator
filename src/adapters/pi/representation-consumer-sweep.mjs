@@ -163,8 +163,8 @@ function stripCodeCommentsAndStrings(line) {
 // transform in a sibling operation cannot account for this operation's raw read.
 function consumerScopes(source) {
   const namedFunction = /^\s*(?:(?:export|pub|async)\s+)*(?:func\s+(?:\([^)]+\)\s*)?|function\s+|def\s+|fn\s+)[A-Za-z_$]\w*\s*\(/;
-  const arrowFunction = /^\s*(?:export\s+)?(?:const|let|var)\s+[A-Za-z_$]\w*\s*=\s*(?:async\s+)?\([^)]*\)\s*=>/;
-  const method = /^\s*(?!(?:if|else|for|while|switch|catch|with|return)\b)(?:[\w<>[\],?]+\s+)*[A-Za-z_$]\w*\s*\([^)]*\)\s*\{/;
+  const arrowFunction = /^\s*(?:export\s+)?(?:const|let|var)\s+[A-Za-z_$]\w*\s*=\s*(?:async\s+)?\([^)]*\)\s*(?::[^;{}]+)?=>/;
+  const method = /^\s*(?!(?:if|else|for|while|switch|catch|with|return)\b)(?:[\w<>[\],?]+\s+)*[A-Za-z_$]\w*\s*\([^)]*\)\s*(?::[^;{}]+)?\{/;
   const lines = String(source ?? '')
     .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
     .split(/\r?\n/)
