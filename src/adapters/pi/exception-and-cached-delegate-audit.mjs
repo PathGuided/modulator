@@ -55,7 +55,46 @@ function loadCheckoutSource(pf, cwd) {
       return pf.path.endsWith('.rs') ? splitRustInlineTestTail(disk, pf.path).prodSource : disk;
     }
   }
-  return String(pf?.added ?? '');
+  return String(pf?.withContext ?? pf?.added ?? '');
+}
+
+function attachPatchContext(patchText, parsedEntries) {
+  if (!patchText || !Array.isArray(parsedEntries) || parsedEntries.length === 0) return parsedEntries;
+  const contextByPath = new Map();
+  let curPath = null;
+  let buf = [];
+  const flush = () => {
+    if (curPath && buf.length > 0) {
+      const prev = contextByPath.get(curPath);
+      contextByPath.set(curPath, prev ? `${prev}\n${buf.join('\n')}` : buf.join('\n'));
+    }
+    buf = [];
+  };
+  for (const line of String(patchText).split(/\r?\n/)) {
+    if (line.startsWith('diff --git ')) {
+      flush();
+      const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
+      curPath = m ? toPosix(m[2].trim()) : null;
+      continue;
+    }
+    if (!curPath) continue;
+    if (
+      line.startsWith('index ') ||
+      line.startsWith('--- ') ||
+      line.startsWith('+++ ') ||
+      line.startsWith('@@ ') ||
+      line.startsWith('\\ No newline')
+    ) {
+      continue;
+    }
+    if (line.startsWith('+') || line.startsWith(' ')) {
+      buf.push(line.slice(1));
+    }
+  }
+  flush();
+  return parsedEntries.map((entry) =>
+    contextByPath.has(entry.path) ? { ...entry, withContext: contextByPath.get(entry.path) } : entry,
+  );
 }
 
 function collectWorkspaceProdAndTestChanges(cwd, baseRef = 'HEAD') {
@@ -138,24 +177,94 @@ function collectWorkspaceProdAndTestChanges(cwd, baseRef = 'HEAD') {
 // Sub-check A1: Early Budget/Limit Stub Return Inside explain* / plan* / inspect*
 // ============================================================================
 
-const BUDGET_GUARD_RE =
-  /(?:\b(?:budgetMode|budget_mode|budget|max_?bytes|maxBytes|source_?bytes|sourceBytes|max_?size|maxSize|size_?limit|sizeLimit|byte_?limit|byteLimit)\b[\s\S]{0,240}(?:>|>=|exceeded|abort|enforce)|(?:>|>=)\s*(?:[A-Za-z0-9_.]*(?:max_?bytes|maxBytes|source_?bytes|sourceBytes|max_?size|maxSize|size_?limit|sizeLimit|byte_?limit|byteLimit)))/i;
+const BUDGET_TOKEN_SRC =
+  '(?:budgetMode|budget_mode|budget|max_?source_?bytes|maxSourceBytes|max_?bytes|maxBytes|source_?bytes|sourceBytes|max_?size|maxSize|size_?limit|sizeLimit|byte_?limit|byteLimit)';
 
-function extractExplainBodies(code, isPy) {
-  const bodies = [];
+const BUDGET_GUARD_RE = new RegExp(
+  `(?:\\b${BUDGET_TOKEN_SRC}\\b[\\s\\S]{0,260}(?:>|>=|<=\\s*limit\\b|exceeded|abort|enforce|fast_?fail|fastFail)|(?:>|>=)\\s*(?:[A-Za-z0-9_.]*${BUDGET_TOKEN_SRC}))`,
+  'i',
+);
+
+const EXPLAIN_ENTRY_NAME_RE = /(?:explain|plan|inspect)/i;
+const EXPLAIN_HELPER_BUILDER_PREFIX_RE =
+  /^(?:build|make|create|empty|default|format|render|serialize|parse|validate|normalize|capture)[A-Z_]/i;
+
+function parseParamNames(rawParams) {
+  if (!rawParams || typeof rawParams !== 'string') return [];
+  const names = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of rawParams) {
+    if (ch === '(' || ch === '{' || ch === '[' || ch === '<') depth += 1;
+    else if (ch === ')' || ch === '}' || ch === ']' || ch === '>') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      names.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) names.push(cur);
+  return names
+    .map((part) => {
+      const lhs = part.split('=')[0].split(':')[0].trim().replace(/^\.\.\./, '').trim();
+      const m = /^([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(lhs);
+      return m ? m[1] : null;
+    })
+    .filter((v, idx) => !(idx === 0 && (v === 'self' || v === 'cls')));
+}
+
+function extractModuleFunctions(code, isPy) {
+  const fnMap = new Map();
   const lines = code.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i];
     const m =
-      /^[ \t]*(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function\s+([A-Za-z0-9_]*(?:explain|plan|inspect)[A-Za-z0-9_]*)\s*\(|def\s+([A-Za-z0-9_]*(?:explain|plan|inspect)[A-Za-z0-9_]*)\s*\(|func\s+(?:\([^)]+\)\s*)?([A-Za-z0-9_]*(?:Explain|Plan|Inspect)[A-Za-z0-9_]*)\s*\(|pub\s+fn\s+([A-Za-z0-9_]*(?:explain|plan|inspect)[A-Za-z0-9_]*)(?:<[^>]+>)?\s*\()/.exec(
-        ln,
-      );
+      /^[ \t]*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/.exec(ln) ||
+      /^[ \t]*(?:export\s+)?const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>\s*\{/.exec(ln) ||
+      /^[ \t]*(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(ln) ||
+      /^[ \t]*func\s+(?:\([^)]+\)\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(ln) ||
+      /^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)(?:<[^>]+>)?\s*\(/.exec(ln);
     if (!m) continue;
-    const name = m[1] || m[2] || m[3] || m[4];
+    const name = m[1];
+    const openParenIdx = ln.indexOf('(', m[0].length - 1);
+    let paramBuf = '';
+    let pDepth = 0;
+    let sigEndLine = i;
+    let closedParen = false;
+    for (let j = i; j < Math.min(lines.length, i + 20) && !closedParen; j += 1) {
+      const seg = j === i ? ln.slice(openParenIdx) : lines[j];
+      for (let k = 0; k < seg.length; k += 1) {
+        const ch = seg[k];
+        if (ch === '(') {
+          pDepth += 1;
+          if (pDepth > 1) paramBuf += ch;
+        } else if (ch === ')') {
+          pDepth -= 1;
+          if (pDepth === 0) {
+            sigEndLine = j;
+            closedParen = true;
+            break;
+          }
+          paramBuf += ch;
+        } else if (pDepth >= 1) {
+          paramBuf += ch;
+        }
+      }
+      if (!closedParen) paramBuf += ' ';
+    }
+    if (!closedParen) continue;
+
+    if (!isPy) {
+      const sigTail = lines.slice(sigEndLine, Math.min(lines.length, sigEndLine + 3)).join(' ');
+      if (!sigTail.includes('{') || /^\s*[^({\n]*;\s*$/.test(lines[sigEndLine])) continue;
+    }
+
+    const params = parseParamNames(paramBuf);
     const baseIndent = (ln.match(/^[ \t]*/) || [''])[0].length;
     const collected = [ln];
     if (isPy) {
-      for (let j = i + 1; j < Math.min(lines.length, i + 180); j += 1) {
+      for (let j = i + 1; j < Math.min(lines.length, i + 220); j += 1) {
         const cur = lines[j];
         if (cur.trim() && (cur.match(/^[ \t]*/) || [''])[0].length <= baseIndent && !/^[ \t]*[#@)]/.test(cur)) {
           break;
@@ -165,10 +274,12 @@ function extractExplainBodies(code, isPy) {
     } else {
       let depth = 0;
       let started = false;
-      for (let j = i; j < Math.min(lines.length, i + 260); j += 1) {
+      for (let j = i; j < Math.min(lines.length, i + 300); j += 1) {
         const cur = lines[j];
         if (j > i) collected.push(cur);
-        for (const ch of cur) {
+        if (j < sigEndLine) continue;
+        const scanPart = j === sigEndLine ? cur.slice(cur.lastIndexOf(')') + 1) : cur;
+        for (const ch of scanPart) {
           if (ch === '{') {
             depth += 1;
             started = true;
@@ -178,31 +289,235 @@ function extractExplainBodies(code, isPy) {
         }
         if (started && depth <= 0) break;
       }
+      if (!started) continue;
     }
-    bodies.push({ name, body: collected.join('\n') });
+    const isExplainEntry = EXPLAIN_ENTRY_NAME_RE.test(name) && !EXPLAIN_HELPER_BUILDER_PREFIX_RE.test(name);
+    fnMap.set(name, { name, params, body: collected.join('\n'), isExplainEntry });
   }
-  return bodies;
+  return fnMap;
 }
 
-function hasEarlyBudgetStubReturn(body) {
-  const idx = body.search(BUDGET_GUARD_RE);
-  if (idx < 0) return false;
-  const window = body.slice(idx, idx + 1500);
-  const retIdx = window.search(/\breturn\s*\{/);
-  if (retIdx < 0) return false;
-  const retSlice = window.slice(retIdx, retIdx + 900);
-
+function countInlineStubSignals(retSlice) {
   let stubSignals = 0;
-  if (/(?:["']?has[A-Z_][A-Za-z0-9_]*["']?\s*:\s*(?:false|False)\b)/.test(retSlice)) stubSignals += 1;
+  if (/(?:["']?(?:has[A-Z_][A-Za-z0-9_]*|runes|typescript)["']?\s*:\s*(?:false|False)\b)/.test(retSlice)) {
+    stubSignals += 1;
+  }
   if (
-    /(?:["']?(?:total[A-Z_]\w*|[a-z_]+_count|[a-z]+Count|maxDepth|max_depth|nodeCount|ruleCount|block_count)["']?\s*:\s*0\b)/.test(
+    /(?:["']?(?:total[A-Z_]\w*|[a-z_]+_count|[a-z]+Count|maxDepth|max_depth|maxDerivedDepth|nodeCount|ruleCount|block_count|effectCount|scopedSelectors|globalSelectors|unusedSelectors)["']?\s*:\s*0\b)/.test(
       retSlice,
     )
   ) {
     stubSignals += 1;
   }
   if (/:\s*\[\s*\]/.test(retSlice)) stubSignals += 1;
-  return stubSignals >= 2;
+  return stubSignals;
+}
+
+function hasInlineStubObject(slice) {
+  const retMatch = /\breturn\s*(?:\(\s*)?(?:&?[A-Za-z0-9_.]+\s*)?\{/.exec(slice);
+  if (!retMatch) return false;
+  const objSlice = slice.slice(retMatch.index, retMatch.index + 1200);
+  return countInlineStubSignals(objSlice) >= 2;
+}
+
+function isStubFactoryFunction(fn) {
+  if (!fn || fn.isExplainEntry) return false;
+  if (/\b(?:_parse|parse_stylesheet|analyze\w*|compile_inner|compile_module_inner)\s*\(/.test(fn.body)) {
+    return false;
+  }
+  return hasInlineStubObject(fn.body);
+}
+
+function isBudgetGuardHelperFunction(fn) {
+  if (!fn || fn.isExplainEntry) return false;
+  if (!BUDGET_GUARD_RE.test(fn.body)) return false;
+  return /\breturn\b/.test(fn.body);
+}
+
+function splitTopLevelCallArgs(rawArgs) {
+  const args = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of rawArgs) {
+    if (ch === '(' || ch === '{' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === '}' || ch === ']') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      args.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) args.push(cur.trim());
+  return args;
+}
+
+function isUnreachableUnderBoundBools(prefixBeforeReturn, boundBoolParams) {
+  if (!boundBoolParams || boundBoolParams.size === 0) return false;
+  const tail = prefixBeforeReturn.slice(-160);
+  for (const [param, val] of boundBoolParams.entries()) {
+    const esc = param.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (val === true) {
+      const negIfRe = new RegExp(
+        `\\bif\\s*(?:\\(\\s*(?:!\\s*${esc}|${esc}\\s*===?\\s*false)\\s*\\)|not\\s+${esc}\\s*:)[^{;]*$`,
+      );
+      if (negIfRe.test(tail)) return true;
+    } else if (val === false) {
+      const posIfRe = new RegExp(
+        `\\bif\\s*(?:\\(\\s*(?:${esc}|${esc}\\s*===?\\s*true)\\s*\\)|${esc}\\s*:)[^{;]*$`,
+      );
+      if (posIfRe.test(tail)) return true;
+    }
+  }
+  return false;
+}
+
+function extractReturnStatementSlice(windowText, retOffset) {
+  const rest = windowText.slice(retOffset, retOffset + 900);
+  let paren = 0;
+  let brace = 0;
+  let bracket = 0;
+  for (let i = 0; i < rest.length; i += 1) {
+    const ch = rest[i];
+    if (ch === '(') paren += 1;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '{') brace += 1;
+    else if (ch === '}') brace = Math.max(0, brace - 1);
+    else if (ch === '[') bracket += 1;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (ch === ';' && paren === 0 && brace === 0 && bracket === 0) {
+      return rest.slice(0, i + 1);
+    } else if (ch === '\n' && paren === 0 && brace === 0 && bracket === 0 && i > 6) {
+      const after = rest.slice(i + 1).trimStart();
+      if (!after.startsWith('.') && !after.startsWith('?') && !after.startsWith(':')) {
+        return rest.slice(0, i);
+      }
+    }
+  }
+  return rest;
+}
+
+function returnExprProducesStub(retSlice, fnMap, stubFactories) {
+  if (hasInlineStubObject(retSlice)) return true;
+  for (const factoryName of stubFactories) {
+    const esc = factoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${esc}\\s*\\(`).test(retSlice)) return true;
+  }
+  for (const m of retSlice.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g)) {
+    const callee = m[1];
+    if (callee === 'return') continue;
+    const helper = fnMap.get(callee);
+    if (!helper || helper.isExplainEntry) continue;
+    if (hasInlineStubObject(helper.body)) return true;
+    for (const factoryName of stubFactories) {
+      const esc = factoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\b${esc}\\s*\\(`).test(helper.body)) return true;
+    }
+  }
+  return false;
+}
+
+function isInsideCatchBlock(body, targetOffset) {
+  const prefix = body.slice(0, targetOffset);
+  for (const m of prefix.matchAll(/\bcatch\s*(?:\([^)]*\))?\s*\{/g)) {
+    const braceStart = m.index + m[0].length - 1;
+    let depth = 0;
+    let closedBeforeTarget = false;
+    for (let i = braceStart; i < targetOffset; i += 1) {
+      const ch = body[i];
+      if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth <= 0) {
+          closedBeforeTarget = true;
+          break;
+        }
+      }
+    }
+    if (!closedBeforeTarget && depth > 0) return true;
+  }
+  return false;
+}
+
+const STRUCTURAL_PARSE_CALL_RE =
+  /\b(?:_parse|parse_stylesheet|parseAst|parse_ast|parseModule|parse_module|parseComponent|parse_component|analyze_module|analyze_component\w*|analyzeAst|analyze_ast|buildAst|build_ast)\s*\(/;
+
+function findBudgetGuardOffsets(body, budgetGuardHelpers) {
+  const offsets = [];
+  for (const m of body.matchAll(new RegExp(BUDGET_GUARD_RE.source, 'gi'))) {
+    offsets.push(m.index);
+  }
+  for (const helperName of budgetGuardHelpers) {
+    const esc = helperName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\b${esc}\\s*\\(`, 'g');
+    for (const m of body.matchAll(re)) {
+      offsets.push(m.index);
+    }
+  }
+  return [...new Set(offsets)].sort((a, b) => a - b);
+}
+
+function explainEntryHasEarlyBudgetStub(
+  fn,
+  fnMap,
+  stubFactories,
+  budgetGuardHelpers,
+  boundBoolParams = new Map(),
+  visited = new Set([fn.name]),
+  depth = 0,
+) {
+  for (const guardIdx of findBudgetGuardOffsets(fn.body, budgetGuardHelpers)) {
+    if (isInsideCatchBlock(fn.body, guardIdx)) continue;
+    if (STRUCTURAL_PARSE_CALL_RE.test(fn.body.slice(0, guardIdx))) continue;
+    const windowText = fn.body.slice(guardIdx, guardIdx + 900);
+    for (const rm of windowText.matchAll(/\breturn\b/g)) {
+      const retOffset = rm.index;
+      const absRetOffset = guardIdx + retOffset;
+      if (isInsideCatchBlock(fn.body, absRetOffset)) continue;
+      const prefix = windowText.slice(0, retOffset);
+      if (STRUCTURAL_PARSE_CALL_RE.test(prefix)) break;
+      if (isUnreachableUnderBoundBools(prefix, boundBoolParams)) continue;
+      const retSlice = extractReturnStatementSlice(windowText, retOffset);
+      if (returnExprProducesStub(retSlice, fnMap, stubFactories)) {
+        return true;
+      }
+    }
+  }
+
+  if (depth >= 2) return false;
+
+  for (const cm of fn.body.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([^();]{0,240})\)/g)) {
+    const calleeName = cm[1];
+    if (!fnMap.has(calleeName) || visited.has(calleeName)) continue;
+    if (stubFactories.has(calleeName)) continue;
+    const target = fnMap.get(calleeName);
+    const rawArgs = splitTopLevelCallArgs(cm[2] ?? '');
+    const childBools = new Map();
+    for (let idx = 0; idx < Math.min(target.params.length, rawArgs.length); idx += 1) {
+      const arg = rawArgs[idx];
+      const paramName = target.params[idx];
+      if (!paramName) continue;
+      if (arg === 'true' || arg === 'True') childBools.set(paramName, true);
+      else if (arg === 'false' || arg === 'False') childBools.set(paramName, false);
+      else if (boundBoolParams.has(arg)) childBools.set(paramName, boundBoolParams.get(arg));
+    }
+    const nextVisited = new Set(visited);
+    nextVisited.add(calleeName);
+    if (
+      explainEntryHasEarlyBudgetStub(
+        target,
+        fnMap,
+        stubFactories,
+        budgetGuardHelpers,
+        childBools,
+        nextVisited,
+        depth + 1,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function evaluateModeA1Tests(testFiles) {
@@ -214,11 +529,11 @@ function evaluateModeA1Tests(testFiles) {
       const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, filePath: tf.path });
       const callsExplain = /\b[A-Za-z0-9_]*(?:explain|plan)[A-Za-z0-9_]*\s*\(/i.test(noComments);
       const assertsNonEmptyViolation =
-        /(?:\b(?:violations|enforcedViolations)\b[\s\S]{0,40}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0|,\s*[1-9]\d*\)|\.length\s*===?\s*[1-9]\d*|\[\s*0\s*\])|\blen\s*\([^)]*violations[^)]*\)\s*(?:>=?\s*1|>\s*0|==\s*[1-9]\d*)|\bexceeded\b[\s\S]{0,30}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\b(?:SOURCE_BYTES_EXCEEDED|MAX_BYTES_EXCEEDED|BUDGET_EXCEEDED|budget_exceeded)\b)/.test(
+        /(?:\b(?:violations|enforcedViolations)\b[\s\S]{0,40}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0|,\s*[1-9]\d*\)|\.length\s*===?\s*[1-9]\d*|\[\s*0\s*\])|\blen\s*\([^)]*violations[^)]*\)\s*(?:>=?\s*1|>\s*0|==\s*[1-9]\d*)|\bexceeded\b[\s\S]{0,30}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\b(?:SOURCE_BYTES_EXCEEDED|MAX_BYTES_EXCEEDED|BUDGET_EXCEEDED|budget_exceeded|sourceBytes)\b[\s\S]{0,60}(?:exceeded|true|[1-9]))/.test(
           noComments,
         );
       const assertsPopulatedStructure =
-        /(?:\bhas[A-Z_][A-Za-z0-9_]*\b[\s\S]{0,60}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\bassertTrue\s*\([^)]*has[A-Z_][A-Za-z0-9_]*|\b(?:ruleCount|block_count|totalSelectors|nodeCount|sections|blocks)\b[\s\S]{0,40}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0))/.test(
+        /(?:\b(?:has[A-Z_][A-Za-z0-9_]*|runes|typescript)\b[\s\S]{0,60}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\b(?:assertTrue|assert\.ok)\s*\([^)]*(?:has[A-Z_][A-Za-z0-9_]*|\.runes\b|\.typescript\b)|\b(?:ruleCount|block_count|totalSelectors|scopedSelectors|nodeCount|maxDepth|effectCount|sections|blocks)\b[\s\S]{0,45}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0|===?\s*[1-9]\d*|,\s*[1-9]\d*\)|toBe\([1-9]\d*\))|\b(?:stateBindings|derivedBindings|propsBindings|imports|snippetNames)\b[\s\S]{0,55}(?:\.length\s*(?:>\s*0|>=\s*1|===?\s*[1-9]\d*)|\[\s*['"][A-Za-z0-9_$]+['"]))/.test(
           noComments,
         );
       if (callsExplain && assertsNonEmptyViolation && assertsPopulatedStructure) {
@@ -279,14 +594,32 @@ function evaluateModeA2Tests(testFiles, optNames) {
 function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
   const stubFiles = [];
   const stubFns = [];
+  const perFileMaps = [];
+  const workspaceFnMap = new Map();
+  const stubFactories = new Set();
+  const budgetGuardHelpers = new Set();
+
   for (const pf of prodFiles) {
+    if (/\.d\.[cm]?ts$/i.test(pf.path)) continue;
     const src = loadCheckoutSource(pf, cwd);
     const isPy = /\.py$/i.test(pf.path);
     const noComments = stripCommentsAndStrings(src, { stripStrings: false, filePath: pf.path });
-    for (const { name, body } of extractExplainBodies(noComments, isPy)) {
-      if (hasEarlyBudgetStubReturn(body)) {
-        stubFiles.push(pf.path);
-        stubFns.push(name);
+    const fnMap = extractModuleFunctions(noComments, isPy);
+    perFileMaps.push({ path: pf.path, fnMap });
+    for (const fn of fnMap.values()) {
+      if (!workspaceFnMap.has(fn.name)) workspaceFnMap.set(fn.name, fn);
+      if (isStubFactoryFunction(fn)) stubFactories.add(fn.name);
+      if (isBudgetGuardHelperFunction(fn)) budgetGuardHelpers.add(fn.name);
+    }
+  }
+
+  for (const { path, fnMap } of perFileMaps) {
+    const mergedMap = new Map([...workspaceFnMap, ...fnMap]);
+    for (const fn of fnMap.values()) {
+      if (!fn.isExplainEntry) continue;
+      if (explainEntryHasEarlyBudgetStub(fn, mergedMap, stubFactories, budgetGuardHelpers)) {
+        stubFiles.push(path);
+        stubFns.push(fn.name);
       }
     }
   }
@@ -311,6 +644,7 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
   const liveExecFiles = [];
 
   for (const pf of prodFiles) {
+    if (/\.d\.[cm]?ts$/i.test(pf.path)) continue;
     const src = loadCheckoutSource(pf, cwd);
     const noComments = stripCommentsAndStrings(src, { stripStrings: false, filePath: pf.path });
     const opts = extractTranslationMapOptions(noComments);
@@ -417,6 +751,7 @@ function checkSubcheckB(prodFiles, testFiles, { cwd = null } = {}) {
   const transformFiles = [];
 
   for (const pf of prodFiles) {
+    if (/\.d\.[cm]?ts$/i.test(pf.path)) continue;
     const src = loadCheckoutSource(pf, cwd);
     const noComments = stripCommentsAndStrings(src, { stripStrings: false, filePath: pf.path });
     if (DELEGATE_CACHE_RE.test(noComments)) cacheFiles.push(pf.path);
@@ -452,7 +787,7 @@ export function analyzeExceptionScopeAndCachedDelegate({
   let tests = testFiles;
   if (!prod || !tests) {
     if (patchText) {
-      const parsed = parseUnifiedPatch(patchText);
+      const parsed = attachPatchContext(patchText, parseUnifiedPatch(patchText));
       prod = parsed.filter((f) => !f.isTest);
       tests = parsed.filter((f) => f.isTest);
     } else if (cwd) {
@@ -495,28 +830,49 @@ export function formatExceptionAndCachedDelegateAuditBlock(snapshot) {
 }
 
 export function createExceptionAndCachedDelegateTracker() {
-  let greenNoteDelivered = false;
+  let deliveries = 0;
+  let clearedSinceLastDelivery = false;
+
+  const observeCleanIfClear = (snapshot) => {
+    if (deliveries === 1 && snapshot && !snapshot.triggered) {
+      clearedSinceLastDelivery = true;
+    }
+  };
+
+  const canDeliver = () => deliveries === 0 || (deliveries === 1 && clearedSinceLastDelivery);
 
   return {
     reset() {
-      greenNoteDelivered = false;
+      deliveries = 0;
+      clearedSinceLastDelivery = false;
+    },
+    observeSnapshot(snapshot) {
+      observeCleanIfClear(snapshot);
     },
     peekFirstGreenBullets(snapshot) {
-      if (greenNoteDelivered || !snapshot?.triggered) return [];
+      observeCleanIfClear(snapshot);
+      if (!canDeliver() || !snapshot?.triggered) return [];
       return snapshot.bullets.slice(0, 1);
     },
     markFirstGreenNoteDelivered() {
-      greenNoteDelivered = true;
+      deliveries += 1;
+      clearedSinceLastDelivery = false;
     },
     peekRepairBullets(snapshot) {
-      if (greenNoteDelivered || !snapshot?.triggered) return [];
+      observeCleanIfClear(snapshot);
+      if (!canDeliver() || !snapshot?.triggered) return [];
       return snapshot.bullets.slice(0, 1);
     },
     markRepairNoteDelivered() {
-      greenNoteDelivered = true;
+      deliveries += 1;
+      clearedSinceLastDelivery = false;
     },
     getState() {
-      return { greenNoteDelivered };
+      return {
+        greenNoteDelivered: deliveries > 0,
+        deliveries,
+        clearedSinceLastDelivery,
+      };
     },
   };
 }

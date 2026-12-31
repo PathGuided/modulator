@@ -696,11 +696,71 @@ export function buildFindingPeerReaderAnnotations(findings, cwd, baseSha = null)
   return annotations;
 }
 
+function normalizeInvariantPath(rawPath) {
+  return typeof rawPath === 'string' ? rawPath.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+}
+
+/**
+ * Cross-round accepted repair-invariant annotations (Svelte 011 T155 -> T180 -> T183 reversal):
+ * When a follow-up review finding targets a file where the builder already accepted and fixed an
+ * earlier review round's finding, surface the earlier invariant beside the new finding so the
+ * builder preserves both invariants in one combined probe (or rejects a contradictory reversal).
+ */
+export function buildFindingPriorInvariantAnnotations(findings, acceptedRepairInvariants = []) {
+  const annotations = new Map();
+  if (!Array.isArray(findings) || !findings.length) return annotations;
+  if (!Array.isArray(acceptedRepairInvariants) || !acceptedRepairInvariants.length) return annotations;
+
+  const byPath = new Map();
+  for (const inv of acceptedRepairInvariants) {
+    const p = normalizeInvariantPath(inv?.path);
+    const summary = typeof inv?.summary === 'string' ? oneLine(inv.summary) : '';
+    if (!p || !summary) continue;
+    if (!byPath.has(p)) byPath.set(p, []);
+    const list = byPath.get(p);
+    if (!list.some((existing) => existing.summary === summary)) {
+      list.push({
+        round: Number.isInteger(inv.round) && inv.round >= 1 ? inv.round : null,
+        line: Number.isInteger(inv.line) && inv.line >= 1 ? inv.line : null,
+        summary: clipText(summary, 220),
+      });
+    }
+  }
+  if (byPath.size === 0) return annotations;
+
+  for (let idx = 0; idx < findings.length; idx += 1) {
+    const f = findings[idx];
+    const p = normalizeInvariantPath(f?.path);
+    if (!p || !byPath.has(p)) continue;
+    const candidates = [...byPath.get(p)];
+    const targetLine = Number.isInteger(f?.line) && f.line >= 1 ? f.line : null;
+    if (targetLine !== null) {
+      candidates.sort((a, b) => {
+        const da = a.line !== null ? Math.abs(a.line - targetLine) : 1_000_000;
+        const db = b.line !== null ? Math.abs(b.line - targetLine) : 1_000_000;
+        return da - db;
+      });
+    }
+    const chosen = candidates.slice(0, 2);
+    const formatted = chosen
+      .map((c) => {
+        const tag = [c.round ? `Review ${c.round}` : 'earlier review', c.line ? `${p}:${c.line}` : p].join(', ');
+        return `(${tag}) "${c.summary}"`;
+      })
+      .join('; ');
+    annotations.set(
+      idx,
+      `   > Earlier accepted repair invariant on ${p}: ${formatted} — preserve that repaired behavior while addressing this finding and run one combined probe exercising both cases together (or reject this finding with a verbatim <spec> quote if the two recommendations directly conflict).`,
+    );
+  }
+  return annotations;
+}
+
 /** Every finding with its number, and what the reviewer gave to reproduce and correct it. */
 function describeFindingsInFull(
   findings,
   cwd = null,
-  { omitSuggestedCorrection = false, specAnnotations = null, peerAnnotations = null } = {},
+  { omitSuggestedCorrection = false, specAnnotations = null, peerAnnotations = null, priorInvariantAnnotations = null } = {},
 ) {
   const texts = findings.map(f => {
     const anchor = readDiskAnchor(cwd, f.path, f.line);
@@ -726,7 +786,8 @@ function describeFindingsInFull(
       : clipText(part, shares[j]));
     const specNote = specAnnotations?.get(i);
     const peerNote = peerAnnotations?.get(i);
-    const extras = [peerNote, specNote].filter(Boolean).join('\n');
+    const priorInvNote = priorInvariantAnnotations?.get(i);
+    const extras = [priorInvNote, peerNote, specNote].filter(Boolean).join('\n');
     return findingHeading(findings[i], i + 1) + visible.join('\n') + (extras ? `\n${extras}` : '');
   });
 }
@@ -991,6 +1052,7 @@ export function formatReviewFindingsForBuilder(
     preserveWorkingControl = false,
     specText = null,
     specOmissionGrounding = false,
+    acceptedRepairInvariants = [],
   } = {},
 ) {
   if (!reviewResult) return '';
@@ -1004,6 +1066,10 @@ export function formatReviewFindingsForBuilder(
     const peerAnnotations = siblingAssumptionSweep
       ? buildFindingPeerReaderAnnotations(normalizedFindings, cwd, baseSha)
       : null;
+    const priorInvariantAnnotations =
+      Array.isArray(acceptedRepairInvariants) && acceptedRepairInvariants.length > 0
+        ? buildFindingPriorInvariantAnnotations(normalizedFindings, acceptedRepairInvariants)
+        : null;
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
@@ -1012,6 +1078,7 @@ export function formatReviewFindingsForBuilder(
         omitSuggestedCorrection,
         specAnnotations,
         peerAnnotations,
+        priorInvariantAnnotations,
       }),
     );
     if (reviewResult.summary && reviewResult.findings?.length) {

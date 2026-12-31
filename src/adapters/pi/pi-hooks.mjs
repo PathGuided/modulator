@@ -684,6 +684,21 @@ export function createPiHookController({
   let preReviewHoldDelivered = false;
   const reviewRoundTelemetry = [];
   const citedReviewPaths = new Set();
+  const acceptedRepairInvariants = [];
+
+  function recordAcceptedRepairInvariants(items) {
+    if (!Array.isArray(items) || items.length === 0) return;
+    for (const item of items) {
+      if (!item?.path || !item?.summary) continue;
+      if (acceptedRepairInvariants.some((x) => x.path === item.path && x.summary === item.summary)) {
+        continue;
+      }
+      acceptedRepairInvariants.push(item);
+      if (acceptedRepairInvariants.length > 24) {
+        acceptedRepairInvariants.shift();
+      }
+    }
+  }
   const evidenceRevision = git => git?.diff_sha256 ??
     (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
 
@@ -1215,6 +1230,7 @@ export function createPiHookController({
     preReviewHoldDelivered = false;
     reviewRoundTelemetry.length = 0;
     citedReviewPaths.clear();
+    acceptedRepairInvariants.length = 0;
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     passedRepositoryTestSinceEdit = false;
@@ -3464,11 +3480,19 @@ export function createPiHookController({
             .filter((p) => p && !isBaselineTestFilePath(p) && !citedReviewPaths.has(p))
             .sort()
         : [];
+    const currentRoundPriorFindings =
+      answer?.reportedFixes?.length && !answer?.refused
+        ? priorRepairFindings(pendingReview.result, answer.reportedFixes).map((item) => ({
+            ...item,
+            round: reviewRound,
+          }))
+        : [];
     const deliveryCtx = adapter.createDeliveryContext({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
       hasRepairs,
-      priorReviewFindings: answer?.reportedFixes?.length ? priorRepairFindings(pendingReview.result, answer.reportedFixes) : [],
+      priorReviewFindings: currentRoundPriorFindings,
+      acceptedRepairInvariants: [...acceptedRepairInvariants, ...currentRoundPriorFindings],
       uncitedChangedFiles,
       disabledRules: roleDisabledRules(),
     });
@@ -3694,6 +3718,7 @@ export function createPiHookController({
     // A refused preview can be retried with a different revision.
     if (f0Candidate) f0LifecycleSnapshot = f0Candidate;
     if (answer && !answer.refused) {
+      recordAcceptedRepairInvariants(currentRoundPriorFindings);
       const lastRoundEntry = reviewRoundTelemetry.at(-1);
       if (lastRoundEntry && lastRoundEntry.postRepairRevision === undefined) {
         const prSnapAfterRepair = probeRatchet.evaluate({
@@ -4985,6 +5010,7 @@ export function createPiHookController({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
       });
+      exceptionAndCachedDelegate.observeSnapshot(res);
       if (res?.triggered) {
         if (reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered >= 2) {
           return {

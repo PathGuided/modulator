@@ -1134,6 +1134,7 @@ export function createPiAdapter(options = {}) {
             preserveWorkingControl: preserveWorkingControlActive,
             specText: attachedSpec()?.markdown ?? null,
             specOmissionGrounding: specOmissionActive,
+            acceptedRepairInvariants: ctx.acceptedRepairInvariants ?? [],
           }),
         };
 
