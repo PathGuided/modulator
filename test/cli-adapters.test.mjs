@@ -111,7 +111,7 @@ test('package.json exports all four dsh and opencode adapter subpaths cleanly', 
   assert.equal(pkg.bin['pi-modulator'], './src/cli/modulator.mjs');
   assert.deepEqual(pkg.pi, {
     extensions: ['./extensions/modulator.ts'],
-    skills: ['./skills'],
+    skills: ['./pi-skills'],
   });
   assert.ok(Array.isArray(pkg.files) && pkg.files.includes('src') && pkg.files.includes('extensions'));
   assert.equal(pkg.exports['.'], './extensions/modulator.ts');
@@ -265,6 +265,11 @@ test('each headless plugin names the rules it leaves out in one stderr line, unl
       [...OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES, 'ts-typecheck-before-finish']],
   ]) {
     err.mock.resetCalls();
+    setEnv('MODULATOR_ROLE', undefined);
+    await start[adapter]();
+    assert.equal(written(err), '', `${adapter} chat stays dormant`);
+    err.mock.resetCalls();
+    setEnv('MODULATOR_ROLE', 'build');
     await start[adapter]();
     const notice = written(err);
     writeRepoConfig(ws.repo, { disabled_rules: list });

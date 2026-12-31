@@ -282,7 +282,7 @@ test('package.json exports ./distill cleanly alongside intact package metadata',
   assert.equal(pkg.bin['pi-modulator'], './src/cli/modulator.mjs');
   assert.deepEqual(pkg.pi, {
     extensions: ['./extensions/modulator.ts'],
-    skills: ['./skills'],
+    skills: ['./pi-skills'],
   });
   assert.equal(pkg.exports['./distill'], './src/distill/index.mjs');
   assert.equal(pkg.exports['./cli'], './src/cli/modulator.mjs');
