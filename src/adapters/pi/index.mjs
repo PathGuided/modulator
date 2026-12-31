@@ -9,6 +9,7 @@ export {
 export {
   buildFindingPeerReaderAnnotations,
   createIsolatedWorkspace,
+  findingTouchesLookupTraversalOrBranch,
   formatReviewFindingsForBuilder,
   resolveExternalBaseDir,
   runIsolatedReview,
@@ -185,3 +186,11 @@ export {
   diffFailingToPassingTestBlocks,
   formatSetupWeakeningAndMaskingAuditBlock,
 } from './setup-weakening-audit.mjs';
+
+export {
+  analyzeConvergentPathAgreement,
+  createConvergentPathTracker,
+  formatConvergentPathAuditBlock,
+  isDiamondEdgePropagationTested,
+  isMultiPassSharedSinkTested,
+} from './convergent-path-agreement.mjs';

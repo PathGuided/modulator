@@ -810,6 +810,52 @@ export function citesSource(root, evidence, { maxDrift = DEFAULT_CITE_SNAP_DRIFT
   return hits === 1;
 }
 
+const TRAVERSAL_OR_LOOKUP_ANCHOR_RE =
+  /\b(?:while|for)\b[\s\S]{0,180}\b(?:dependants|ancestors|parents?|children|transitive\w*|edges|neighbors|scope_ancestors|ancestor_ids|ancestor_kinds)\b|\.(?:ancestors|dependants|transitive\w*|scope_ancestors|ancestor_ids|ancestor_kinds)\b|\b(?:elif|else\s+if)\b/;
+
+const BRANCH_DECISION_ANCHOR_RE = /\b(?:else|match|switch)\b|\bif\b[\s\S]{0,180}\b(?:return|continue)\b/;
+
+const TRAVERSAL_OR_LOOKUP_FINDING_RE =
+  /\b(?:lookup|walk\w*|travers\w*|propagat\w*|precedence|priority|fallback|early[- ]return|short[- ]circuit|override\w*|ancestor\w*|downstream|upstream)\b/i;
+
+const STATIC_ONLY_FINDING_RE =
+  /\b(?:re-?export|pub\s+use|missing\s+export|type\s+annotation|docstring|comment|changelog)\b/i;
+
+/**
+ * Determine structurally whether a review finding targets a lookup, graph/tree traversal,
+ * propagation rule, or multi-branch decision so positive-control preservation can fire on
+ * sprinters without forcing reproduction rounds on minor or static fixes.
+ */
+export function findingTouchesLookupTraversalOrBranch(finding, cwd = null) {
+  if (!finding || typeof finding !== 'object') return false;
+  const textBlob = [finding.summary, finding.detail, finding.harm, finding.evidence, finding.correction]
+    .filter((v) => typeof v === 'string' && v.trim())
+    .join(' ');
+  const anchor =
+    cwd && finding.path && Number.isInteger(finding.line) && finding.line >= 1
+      ? readDiskAnchor(cwd, finding.path, finding.line, 11)
+      : null;
+
+  if (anchor) {
+    const cleanCode = anchor.body
+      .map((numbered) =>
+        numbered
+          .replace(/^\s*\d+:\s*/, '')
+          .replace(/"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`])*`|(?<![&<A-Za-z0-9_])'(?:\\.|[^'\\\n])*'/g, '""')
+          .replace(/\/\/.*$/, '')
+          .replace(/(?:^|\s)#.*$/, ''),
+      )
+      .join('\n');
+    if (TRAVERSAL_OR_LOOKUP_ANCHOR_RE.test(cleanCode)) return true;
+    if (BRANCH_DECISION_ANCHOR_RE.test(cleanCode) && TRAVERSAL_OR_LOOKUP_FINDING_RE.test(textBlob)) {
+      return !STATIC_ONLY_FINDING_RE.test(textBlob);
+    }
+    return false;
+  }
+
+  return TRAVERSAL_OR_LOOKUP_FINDING_RE.test(textBlob) && !STATIC_ONLY_FINDING_RE.test(textBlob);
+}
+
 /**
  * Build a concise repair prompt from a structured `review_result` for returning
  * findings to the builder session.
@@ -823,6 +869,7 @@ export function formatReviewFindingsForBuilder(
     siblingAssumptionSweep = false,
     baseSha = null,
     reproduceBeforeEdit = false,
+    preserveWorkingControl = false,
     specText = null,
     specOmissionGrounding = false,
   } = {},
@@ -859,6 +906,13 @@ export function formatReviewFindingsForBuilder(
     if (reproduceBeforeEdit) {
       lines.push(
         'For any confirmed behavioral finding, run a failing test or probe reproducing the reported scenario BEFORE editing production source files — and when narrowing or restricting an existing branch, retain a passing positive control on the original caller\'s observable output alongside the new negative case (for purely static, export, or type-declaration fixes, apply and verify directly).',
+      );
+    } else if (
+      preserveWorkingControl &&
+      normalizedFindings.some((f) => findingTouchesLookupTraversalOrBranch(f, cwd))
+    ) {
+      lines.push(
+        'When modifying or replacing an existing lookup, traversal, or decision branch to fix a finding (especially when delegating to a helper that returns a single winner or override), retain every distinct fact the original branch accumulated and keep a passing positive control on the original caller\'s observable output combining an existing working consumer/caller path with the repaired edge alongside the new regression case.',
       );
     }
     lines.push(

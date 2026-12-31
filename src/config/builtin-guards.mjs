@@ -220,6 +220,12 @@ export const BUILTIN_GUARDS = Object.freeze([
     HOOK_HOSTS, {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
+  guard('repair-preserve-working-control',
+    'Require builders to retain accumulated branch facts and a passing positive control when a repair modifies or replaces a lookup, traversal, or decision branch',
+    ['pi', 'harness']),
+  guard('convergent-path-agreement',
+    'Prompt a multi-path or multi-pass convergence test before first finish and audit unverified overlapping passes or diamond graph propagation in review',
+    ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',
