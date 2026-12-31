@@ -1,0 +1,90 @@
+{
+  "planHash": "3a03fcf70e94608d07ae72092590b951a4b30670e7eca80893dbcb6b640453f3",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPFFPP",
+      "usd": 0.040728,
+      "elapsedMs": 348047
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "enclosing-function-sibling-continuation-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.034749,
+      "elapsedMs": 300160
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PPFFFFPP",
+      "usd": 0.094373,
+      "elapsedMs": 352358
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "enclosing-function-sibling-continuation-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.080746,
+      "elapsedMs": 286062
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=6/8 (disc=2/2 Go only (JS/Python unknown), $0.04073, 111t) vs siblingAudit=8/8 (disc=2/2 Go only (JS/Python unknown), gains=2, losses=0, staticFP=0, asymmetry hints=0, $0.03475, 103t).",
+      "next": "Advance the enclosing-function advisory. Evaluate the contribution of dry-run asymmetry separately."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=4/8 (disc=2/2 Go only (JS/Python unknown), $0.09437, 67t) vs siblingAudit=8/8 (disc=2/2 Go only (JS/Python unknown), gains=4, losses=0, staticFP=0, asymmetry hints=0, $0.08075, 53t).",
+      "next": "Advance the enclosing-function advisory. Evaluate the contribution of dry-run asymmetry separately."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "6/8",
+        "targetsFixed": "4/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
+        "controlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 111,
+        "usd": 0.040728
+      },
+      "enclosing-function-sibling-continuation-audit": {
+        "pass": "8/8",
+        "targetsFixed": "6/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
+        "controlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 103,
+        "usd": 0.034749
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "4/8",
+        "targetsFixed": "2/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
+        "controlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 67,
+        "usd": 0.094373
+      },
+      "enclosing-function-sibling-continuation-audit": {
+        "pass": "8/8",
+        "targetsFixed": "6/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
+        "controlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 53,
+        "usd": 0.080746
+      }
+    }
+  },
+  "finding": "Study 20 Enclosing-Function Sibling Continuation Scope Audit (32 episodes, $0.25060): stock=10/16 vs siblingContinuationAudit=16/16.",
+  "next": "Graduate standalone `[sibling-continuation-audit]` for profiles clearing the advance gate with 0 control FP across 009+006/008+005."
+}
