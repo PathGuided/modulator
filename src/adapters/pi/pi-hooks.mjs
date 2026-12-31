@@ -3855,7 +3855,16 @@ export function createPiHookController({
     }
 
     // A refused preview can be retried with a different revision.
-    if (f0Candidate) f0LifecycleSnapshot = f0Candidate;
+    if (f0Candidate) {
+      f0LifecycleSnapshot = f0Candidate;
+      // A passing review can still send the builder back for edits after an extra check.
+      if (guardOn('post-f0-preservation-audit')) {
+        postF0Preservation.snapshotBaseline({
+          cwd: sessionCwd,
+          baseRef: buildStart?.head || 'HEAD',
+        });
+      }
+    }
     if (answer && !answer.refused) {
       recordAcceptedRepairInvariants(currentRoundPriorFindings);
       const lastRoundEntry = reviewRoundTelemetry.at(-1);
@@ -4008,22 +4017,10 @@ export function createPiHookController({
               baseRef: buildStart?.head || 'HEAD',
             });
           }
-          if (guardOn('post-f0-preservation-audit')) {
-            postF0Preservation.snapshotBaseline({
-              cwd: sessionCwd,
-              baseRef: buildStart?.head || 'HEAD',
-            });
-          }
         }
         // Return to builder for repair (needs-fix, failed, timeout, cancelled NEVER count as pass).
         if (rr.verdict === 'cancelled' && (cancellationRecorded || deliveryCtx.signal?.aborted)) {
           return { accepted: false, refused: true, reviewResult: rr, decision, outcomes };
-        }
-        if (guardOn('post-f0-preservation-audit')) {
-          postF0Preservation.snapshotBaseline({
-            cwd: sessionCwd,
-            baseRef: buildStart?.head || 'HEAD',
-          });
         }
         repairRound += 1;
         phase = sanitizePhase(`repair-${repairRound}`);

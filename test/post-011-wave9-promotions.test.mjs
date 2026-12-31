@@ -60,6 +60,7 @@ function buildController(
     detectStacks = false,
     disabledRules = [],
     reviewRunner = null,
+    secondLookRunner = null,
     specText = '',
     maxReviewPasses = 4,
   } = {},
@@ -120,6 +121,7 @@ function buildController(
     fileRules: fileCheckRules(resolved.activeRules),
     ...(repairPackDigest ? { repairReview: { after: 2, packDigest: repairPackDigest } } : {}),
     getSpecText: () => specText,
+    secondLookRunner,
   });
   return { controller, adapter, engine };
 }
@@ -475,6 +477,26 @@ test('Study 28 (post-f0-preservation-audit): snapshots F0 baseline on Ember cont
   );
   assert.equal(r2.accepted, true);
   assert.match(review2Block, /cardinality_collapse_after_f0/);
+});
+
+test('Study 28 detects an F0 validator reverted to its original form after a second look', async t => {
+  const path = 'src/validator.js';
+  const required = 'export function check(v) { return requiredString(v); }\n';
+  const { cwd, scratchDir, stateDir, write } = makeRepo(t, { [path]: required });
+  const { controller } = buildController(cwd, scratchDir, stateDir, {
+    disabledRules: ['rothermel-verify', 'sprinter-closeout-spec-recall', 'reconstructed-verification-evidence'],
+    secondLookRunner: async () => ({ model: 'mock/extra', message: 'Check the validator.' }),
+  });
+  await controller.onSessionStart({ model: { provider: 'openrouter-meta', id: 'meta/muse-ember-1.1' } }, { cwd });
+  write(path, 'export function check(v) { return v === undefined || optionalString(v); }\n');
+  const held = await controller.onFinishAttempt({ summary: 'Allow omitted values' }, { cwd });
+  assert.equal(held.reviewResult?.verdict, 'pass');
+  assert.equal(held.secondLook?.model, 'mock/extra');
+  assert.equal(controller.getState().postF0Preservation.hasBaseline, true);
+  assert.equal(controller.evaluatePostF0Preservation().triggered, false);
+
+  write(path, required);
+  assert.deepEqual(controller.evaluatePostF0Preservation().triggers, ['validator_optionality_tightening_after_f0']);
 });
 
 test('Study 28 (post-f0-preservation-audit pre-recall snapshot): snapshots pre-recall baseline on sprinter-closeout-spec-recall hold (reviewRound = 0) and catches post-recall optionality tightening before and during Review 1', async (t) => {

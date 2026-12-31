@@ -435,6 +435,15 @@ export function analyzePostF0PreservationDelta({
   } else if (baselineFiles instanceof Map && cwd) {
     const current = collectWorkspaceProdAndTestSources(cwd, baseRef);
     testFiles = current.testFiles;
+    // Restoring the build-start version removes a path from Git's diff, but can undo F0 work.
+    for (const relPath of baselineFiles.keys()) {
+      if (current.prodSources.has(relPath) || !resolveInsideCheckout(cwd, relPath).ok) continue;
+      const source = readAuditSource(cwd, relPath);
+      if (source === null) continue;
+      const { prodSource, inlineTestSource } = splitRustInlineTestTail(source, relPath);
+      current.prodSources.set(relPath, prodSource);
+      if (inlineTestSource.trim()) testFiles.push({ path: relPath, isTest: true, added: inlineTestSource });
+    }
     for (const [relPath, afterText] of current.prodSources.entries()) {
       let f0Text = baselineFiles.has(relPath) ? baselineFiles.get(relPath) : null;
       if (f0Text === null && current.prodEntries.get(relPath)?.existedInBase) {
