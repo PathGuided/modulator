@@ -1346,12 +1346,14 @@ export async function runIsolatedReview({
       findings,
       ...(typeof rawResult?.summary === 'string' ? { summary: rawResult.summary } : {}),
     };
-    if (!failure && normalized.verdict === 'needs-fix' && hasOnlyVacuousEffectiveBlockers(normalized)) {
-      failure = 'Incomplete review verdict: blocking finding lacked a defect description';
-    }
-    const grounded = !failure && groundFindings && normalized.verdict === 'needs-fix' && !rawResult.error
+    // Grounding can turn a rejection into a pass or remove its only substantive blocker.
+    const incomplete = !failure && hasOnlyVacuousEffectiveBlockers(normalized);
+    const grounded = !failure && !incomplete && groundFindings && normalized.verdict === 'needs-fix' && !rawResult.error
       ? filterGroundedReviewResult(normalized, { cwd })
       : { reviewResult: normalized, droppedCount: 0 };
+    if (incomplete || (grounded.droppedCount > 0 && hasOnlyVacuousEffectiveBlockers(grounded.reviewResult))) {
+      failure = 'Incomplete review verdict: blocking finding lacked a defect description';
+    }
     if (!failure && (rawResult.verdict === 'pass' || grounded.convertedToPass) && workspace.gitDirty !== undefined) {
       const current = captureGitObservation(cwd);
       if (!current.git || current.missing || current.git.head_sha !== (workspace.headSha ?? undefined) ||

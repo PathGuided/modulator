@@ -687,6 +687,12 @@ export function createPiHookController({
   const evidenceRevision = git => git?.diff_sha256 ??
     (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
 
+  function verifiedSiblingPaths(git) {
+    if (!siblingSearch.getState().ruledOutPaths.length) return [];
+    const current = git ?? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git;
+    return siblingSearch.getState(evidenceRevision(current)).ruledOutPaths;
+  }
+
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
   const observedPassingCommandsSinceLastEdit = new Set();
@@ -2697,7 +2703,7 @@ export function createPiHookController({
             analyzeRepresentationConsumerSweep({
               cwd: sessionCwd,
               baseRef,
-              ruledOutPaths: siblingSearch.getState().ruledOutPaths,
+              ruledOutPaths: verifiedSiblingPaths(observations.git),
             }),
           );
           if (bullets.length > 0) {
@@ -3089,20 +3095,18 @@ export function createPiHookController({
     if (Array.isArray(event.matrix_rows) && event.matrix_rows.length > 0) {
       lastKnownMatrixRows = event.matrix_rows;
     }
-    if (Array.isArray(event.ruled_out_siblings) && event.ruled_out_siblings.length > 0) {
-      const dismissalGit =
-        sessionCwd ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git : null;
-      siblingSearch.recordRuledOutSiblings(sessionCwd, event.ruled_out_siblings, {
-        reasonText: [event.notes, event.summary].filter(Boolean).join('\n'),
-        revision: currentChange(dismissalGit) ?? evidenceRevision(dismissalGit) ?? null,
-        turn,
-      });
-    }
-
     const preFinishGit =
       role === 'build' && currentMode === 'active' && finishKind !== 'review_verdict' && sessionCwd
         ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
         : null;
+
+    const siblingRevision = evidenceRevision(preFinishGit);
+    if (Array.isArray(event.ruled_out_siblings) && event.ruled_out_siblings.length > 0) {
+      siblingSearch.recordRuledOutSiblings(sessionCwd, event.ruled_out_siblings, {
+        reasonText: [event.notes, event.summary].filter(Boolean).join('\n'),
+        revision: siblingRevision,
+      });
+    }
 
     let verificationIntegrityReason, viSnapshot;
     if (
@@ -3254,7 +3258,7 @@ export function createPiHookController({
           cwd: sessionCwd,
           editedPaths: [...allSessionEditedPaths],
           changedFiles: preFinishGit?.changed_files ?? [],
-          ruledOut: event.ruled_out_siblings ?? [],
+          revision: siblingRevision,
         });
         siblingSearchReason = siblingSearch.peekFinishHold(ssSnap);
       }
@@ -4721,6 +4725,7 @@ export function createPiHookController({
         editedPaths: [...allSessionEditedPaths],
         changedFiles: git?.changed_files ?? [],
         ruledOut,
+        revision: evidenceRevision(git),
       });
     },
     evaluateVerificationIntegrity() {
@@ -4779,7 +4784,7 @@ export function createPiHookController({
       const res = analyzeRepresentationConsumerSweep({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
-        ruledOutPaths: [...siblingSearch.getState().ruledOutPaths, ...(ruledOutPaths || [])],
+        ruledOutPaths: [...verifiedSiblingPaths(), ...(ruledOutPaths || [])],
       });
       if (res?.triggered) reviewerAuditTelemetry.representationConsumersDelivered += 1;
       return res;

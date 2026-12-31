@@ -1106,7 +1106,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						if (/^Contradictory\b/i.test(blockText)) activeAuditGuards.push("contradictory-evidence-ledger");
 						else if (/^(?:Pre-review|\[late-edit-branch-scope-gap\])/i.test(blockText)) activeAuditGuards.push("pre-review-probe-ratchet");
 						else if (/^(?:Workbench|\[workbench-soft-failure)/i.test(blockText)) activeAuditGuards.push("workbench-soft-failure-guard");
-						else if (/^(?:Unedited sibling|Sibling)\b/i.test(blockText)) activeAuditGuards.push("sibling-search-tracker");
 						rawBlocks.push(blockText);
 					},
 					join: (sep: string) => rawBlocks.join(sep),
@@ -1199,7 +1198,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					disabledRules: effectiveDisabledRules,
 				})) {
 					const ssBlock = formatSiblingSearchAuditBlock(v2Controller?.evaluateSiblingSearch?.());
-					if (ssBlock) blocks.push(ssBlock);
+					pushAudit("sibling-search-tracker", ssBlock);
 				}
 				const guardOptions = { model: currentModelLabel, disabledRules: effectiveDisabledRules };
 				const integrity = isGuardEnabled("verification-integrity", guardOptions);

@@ -3507,7 +3507,10 @@ test('the study review log attributes a breadth-only audit to the breadth guard'
 });
 
 // node --test --test-name-pattern='study review log attributes a sibling search audit' test/v2-e2e.test.mjs
-test('the study review log attributes a sibling search audit to its guard', async t => {
+test('the study review log attributes a sibling search audit to its guard', t => checkSiblingAudit(t, false));
+test('the study review log attributes a sibling search audit for unread dismissals', t => checkSiblingAudit(t, true));
+
+async function checkSiblingAudit(t, dismiss) {
   const testFile = 'test/routes.test.mjs';
   const ws = makeTempGitRepo({
     'src/legacy-routes.mjs': "export const routes = ['/legacy'];\n",
@@ -3515,9 +3518,13 @@ test('the study review log attributes a sibling search audit to its guard', asyn
   });
   t.after(ws.cleanup);
   const command = 'node --test ' + testFile;
-  const finish = callTools(['modulator_complete_build', { summary: 'Added route', tests_run: [command] }]);
+  const reviewers = scriptReviewers();
+  const finish = callTools(['modulator_complete_build', {
+    summary: 'Added route', tests_run: [command],
+    ...(dismiss && { ruled_out_siblings: ['src/legacy-routes.mjs'], notes: 'Legacy routes are read-only.' }),
+  }]);
   await runV2PiSession({
-    workspace: ws, reviewers: scriptReviewers(), prompts: ['Add a /metrics route'],
+    workspace: ws, reviewers, prompts: ['Add a /metrics route'],
     env: { MODULATOR_ROLE: 'build', PI_MODULATOR_AB_STAGE: 'build' },
     responses: [
       callTools(['bash', { command: 'grep -n routes src/routes.mjs src/legacy-routes.mjs' }]),
@@ -3528,9 +3535,13 @@ test('the study review log attributes a sibling search audit to its guard', asyn
   });
   const rows = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   const review = rows.find(row => row.type === 'review');
-  assert.ok(review, 'expected an isolated review after the sibling-search hold');
+  assert.ok(review, 'expected an isolated review');
   assert.ok(review.audit_guards.includes('sibling-search-tracker'));
-});
+  if (dismiss) {
+    assert.match(reviewers.reviews()[0].prompt, /src\/legacy-routes\.mjs:1/);
+    assert.match(reviewers.reviews()[0].prompt, /Legacy routes are read-only/);
+  }
+}
 
 // node --test --test-name-pattern='v2 evidence-linked certification' test/v2-e2e.test.mjs
 test('v2 evidence-linked certification rejects unverified matrix edge cases and stale or unexecuted runs', async t => {

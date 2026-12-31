@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, constants, copyFileSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { resolveQuietBuildDisabledRules } from '../../config/builtin-guards.mjs';
-import { findingsToAnswer, hasOnlyVacuousEffectiveBlockers } from './isolated-review.mjs';
+import { findingsToAnswer } from './isolated-review.mjs';
 import { checkoutRoot, isPathOutsideCheckout } from './observations.mjs';
 
 const F0_GIT_TIMEOUT_MS = 30_000;
@@ -154,10 +154,8 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
         if (event.review_result && event.review_result.reviewer_session_id !== event.session_id) {
           const { reviewer_session_id, usage, verdict, findings } = event.review_result;
           const rawFindingsCount = findings?.length ?? 0;
-          const actionableFindingsCount =
-            verdict === 'needs-fix' && !hasOnlyVacuousEffectiveBlockers(event.review_result)
-              ? findingsToAnswer(event.review_result).length
-              : 0;
+          // The verdict was validated before the event shed its private finding details.
+          const actionableFindingsCount = verdict === 'needs-fix' ? findingsToAnswer(event.review_result).length : 0;
           const auditMeta = pendingReviewAudit;
           pendingReviewAudit = null;
           log({

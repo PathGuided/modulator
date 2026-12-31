@@ -87,27 +87,27 @@ function sanitizeDismissalReason(rawText) {
   return cleaned.length <= 220 ? cleaned : `${cleaned.slice(0, 217)}...`;
 }
 
-function hasValidSourceCitationForPath(cwd, relPath, text) {
-  if (!cwd || !relPath || typeof text !== 'string' || !text.trim()) return false;
+function citedSourceLines(cwd, relPath, text) {
+  const cited = new Set();
+  if (!cwd || !text.includes(':')) return cited;
   const src = readAuditSource(cwd, relPath);
-  if (typeof src !== 'string' || !src) return false;
+  if (!src) return cited;
   const srcLines = src.split(/\r?\n/);
-  const baseName = posix.basename(relPath);
   for (const rawLine of text.split(/\r?\n/)) {
     for (const m of rawLine.matchAll(/([^\s:`"'()[\]]+):(\d{1,7})\s*:\s*([^\n]{8,})/g)) {
       const citedPath = m[1].replaceAll('\\', '/').replace(/^\.\//, '');
-      if (citedPath !== relPath && citedPath !== baseName && !relPath.endsWith(`/${citedPath}`)) continue;
+      if (citedPath !== relPath) continue;
       const lineNo = Number.parseInt(m[2], 10);
       if (!Number.isInteger(lineNo) || lineNo < 1 || lineNo > srcLines.length) continue;
       const snippet = m[3].trim().replace(/^["'`]|["'`]$/g, '').trim();
       if (snippet.length < 8) continue;
       const diskLine = srcLines[lineNo - 1].trim();
       if (diskLine.includes(snippet) || (diskLine.length >= 8 && snippet.includes(diskLine))) {
-        return true;
+        cited.add(lineNo);
       }
     }
   }
-  return false;
+  return cited;
 }
 
 const RE_SHELL_INSPECT_CMD =
@@ -117,16 +117,15 @@ export function createSiblingSearchTracker() {
   const clusters = [];
   const editedByPath = new Map(); // relPath -> latest edit turn
   const readRangesByPath = new Map(); // relPath -> Array<{ turn, start, end }>
-  const shellInspectedTurnsByPath = new Map(); // relPath -> latest shell inspection turn
-  // relPath -> { dismissedLines: Set<number>, hasBoundLines: boolean, revision: string|null, turn: number, verified: boolean, reason: string }
-  const dismissedByPath = new Map();
+  const dismissedByPath = new Map(); // relPath -> { dismissedLines, verifiedLines, reason }
+  let activeRevision = null;
   let finishHoldsDelivered = 0;
 
   function reset() {
     clusters.length = 0;
     editedByPath.clear();
     readRangesByPath.clear();
-    shellInspectedTurnsByPath.clear();
+    activeRevision = null;
     dismissedByPath.clear();
     finishHoldsDelivered = 0;
   }
@@ -148,10 +147,6 @@ export function createSiblingSearchTracker() {
           for (const ln of info.lines) {
             if (cur.lines.length < 12 && !cur.lines.includes(ln)) cur.lines.push(ln);
           }
-          // If a later search hits a line not covered by an earlier dismissal, point `firstLine` at the uncovered hit.
-          const dism = dismissedByPath.get(rel);
-          const uncovered = cur.lines.find((ln) => !dism?.dismissedLines?.has(ln));
-          if (uncovered !== undefined) cur.firstLine = uncovered;
         }
       }
       return existing;
@@ -186,10 +181,12 @@ export function createSiblingSearchTracker() {
   }
 
   function observeShellInspection({ cwd, turn = 0, command = '', outputText = '' } = {}) {
-    if (!cwd || typeof command !== 'string' || !RE_SHELL_INSPECT_CMD.test(command)) return;
+    if (!clusters.length || !cwd || typeof command !== 'string' || !RE_SHELL_INSPECT_CMD.test(command)) return;
     const outTrim = String(outputText ?? '').trim();
     if (!outTrim) return;
-    const sedRange = /\bsed\s+-n\s+['"]?(\d+)\s*,\s*(\d+)p['"]?/.exec(command);
+    // A command can show only part of a file or pipe the result through another filter.
+    // Match delivered source against observed hits and retain only the coordinates.
+    const outputLines = new Set(outTrim.split(/\r?\n/).map(line => line.trim()));
     const tokens = command
       .replace(/["'`;|&()<>]/g, ' ')
       .split(/\s+/)
@@ -200,16 +197,20 @@ export function createSiblingSearchTracker() {
       if (!res.ok || !res.relPath) continue;
       const rel = res.relPath.replaceAll('\\', '/');
       if (!isProductionSourceRelPath(rel)) continue;
-      if (sedRange) {
-        observeRead({
-          cwd,
-          turn,
-          path: rel,
-          startLine: Number(sedRange[1]),
-          endLine: Number(sedRange[2]),
-        });
-      } else if (outTrim.split(/\r?\n/).length >= 2 || outTrim.length >= 24) {
-        shellInspectedTurnsByPath.set(rel, Math.max(turn, shellInspectedTurnsByPath.get(rel) ?? 0));
+      const hits = new Set(clusters.flatMap(cluster => cluster.hits.get(rel)?.lines ?? []));
+      if (!hits.size) continue;
+      const source = readAuditSource(cwd, rel);
+      if (!source) continue;
+      const lines = source.split(/\r?\n/);
+      const trimmed = lines.map(line => line.trim());
+      for (const line of hits) {
+        const snippet = trimmed[line - 1];
+        if (!snippet) continue;
+        const raw = lines[line - 1].trimEnd();
+        const numbered = outputLines.has(line + '\t' + raw) ||
+          outputLines.has(line + ':' + raw) || outputLines.has(rel + ':' + line + ':' + raw);
+        const unique = outputLines.has(snippet) && trimmed.indexOf(snippet) === trimmed.lastIndexOf(snippet);
+        if (numbered || unique) observeRead({ cwd, turn, path: rel, startLine: line, endLine: line });
       }
     }
   }
@@ -224,25 +225,33 @@ export function createSiblingSearchTracker() {
     dismissedByPath.delete(rel);
   }
 
-  function wasLineReadAfterSearch(relPath, hitLine, searchTurn) {
-    const reads = readRangesByPath.get(relPath);
-    if (reads && reads.some((r) => r.turn >= searchTurn && hitLine >= Math.max(1, r.start - 15) && hitLine <= r.end + 15)) {
-      return true;
-    }
-    const shellTurn = shellInspectedTurnsByPath.get(relPath);
-    return shellTurn !== undefined && shellTurn >= searchTurn;
+  function wasLineReadAfterSearch(relPath, hitLine, searchTurn, margin = 0) {
+    return readRangesByPath.get(relPath)?.some(r =>
+      r.turn >= searchTurn && hitLine >= r.start - margin && hitLine <= r.end + margin,
+    ) ?? false;
   }
 
-  function recordRuledOutSiblings(
-    cwd,
-    paths = [],
-    { reasonText = '', revision = null, turn = 0 } = {},
-  ) {
+  // Bind new reads at the next finish, when the workspace digest is available.
+  // An old read must not re-verify a dismissal submitted again after a repair.
+  function syncRevision(revision) {
+    if (revision !== activeRevision) {
+      dismissedByPath.clear();
+      activeRevision = revision;
+    }
+    for (const [rel, ranges] of readRangesByPath) {
+      const current = ranges.filter(r => r.revision === undefined || r.revision === revision);
+      for (const range of current) range.revision = revision;
+      if (current.length) readRangesByPath.set(rel, current);
+      else readRangesByPath.delete(rel);
+    }
+  }
+
+  function recordRuledOutSiblings(cwd, paths = [], { reasonText = '', revision = activeRevision } = {}) {
+    syncRevision(revision);
     const cleanReason = sanitizeDismissalReason(reasonText);
     for (const raw of Array.isArray(paths) ? paths : []) {
       if (typeof raw !== 'string' || !raw.trim()) continue;
       let rel = null;
-      let inlineEvidence = raw;
       const colonPath = /^([^\s:]+?)(?::\d+.*)?$/.exec(raw.trim())?.[1] ?? raw.trim();
       if (cwd) {
         const res = resolveInsideCheckout(cwd, colonPath);
@@ -254,40 +263,21 @@ export function createSiblingSearchTracker() {
       }
       if (!rel) continue;
 
-      const boundLines = new Set();
-      let matchingClusterCount = 0;
-      let allClusterHitsRead = true;
+      const prev = dismissedByPath.get(rel);
+      const dismissedLines = new Set();
+      const verifiedLines = new Set();
+      const cited = citedSourceLines(cwd, rel, raw + '\n' + reasonText);
       for (const cluster of clusters) {
-        const info = cluster.hits.get(rel);
-        if (!info) continue;
-        matchingClusterCount += 1;
-        for (const ln of info.lines) {
-          boundLines.add(ln);
-          if (!wasLineReadAfterSearch(rel, ln, cluster.turn)) {
-            allClusterHitsRead = false;
+        for (const line of cluster.hits.get(rel)?.lines ?? []) {
+          dismissedLines.add(line);
+          if (prev?.verifiedLines.has(line) || cited.has(line) || wasLineReadAfterSearch(rel, line, cluster.turn)) {
+            verifiedLines.add(line);
           }
         }
       }
-
-      const combinedEvidenceText = [inlineEvidence, reasonText].filter(Boolean).join('\n');
-      const cited = hasValidSourceCitationForPath(cwd, rel, combinedEvidenceText);
-      const anyPriorRead =
-        (readRangesByPath.get(rel)?.length ?? 0) > 0 || shellInspectedTurnsByPath.has(rel);
-      const verified =
-        cited || (matchingClusterCount > 0 ? allClusterHitsRead : anyPriorRead);
-
-      const prev = dismissedByPath.get(rel);
-      if (prev) {
-        for (const ln of prev.dismissedLines) boundLines.add(ln);
+      if (dismissedLines.size) {
+        dismissedByPath.set(rel, { dismissedLines, verifiedLines, reason: cleanReason || prev?.reason || '' });
       }
-      dismissedByPath.set(rel, {
-        dismissedLines: boundLines,
-        hasBoundLines: boundLines.size > 0,
-        revision: revision ?? prev?.revision ?? null,
-        turn: turn || prev?.turn || 0,
-        verified: Boolean(verified || prev?.verified),
-        reason: cleanReason || prev?.reason || '',
-      });
     }
   }
 
@@ -297,12 +287,10 @@ export function createSiblingSearchTracker() {
     changedFiles = [],
     ruledOut = [],
     reasonText = '',
-    revision = null,
-    turn = 0,
+    revision = activeRevision,
   } = {}) {
-    if (ruledOut?.length) {
-      recordRuledOutSiblings(cwd, ruledOut, { reasonText, revision, turn });
-    }
+    if (ruledOut?.length) recordRuledOutSiblings(cwd, ruledOut, { reasonText, revision });
+    else syncRevision(revision);
 
     const allEdited = new Set(editedByPath.keys());
     for (const raw of [...(editedPaths || []), ...(changedFiles || [])]) {
@@ -338,32 +326,24 @@ export function createSiblingSearchTracker() {
 
         const dismissal = dismissedByPath.get(rel);
         if (dismissal) {
-          const allHitLinesDismissed =
-            dismissal.hasBoundLines && info.lines.every((ln) => dismissal.dismissedLines.has(ln));
-          if (allHitLinesDismissed) {
-            const readSinceSearch = info.lines.every((ln) => wasLineReadAfterSearch(rel, ln, cluster.turn));
-            if (readSinceSearch && !dismissal.verified) {
-              dismissal.verified = true;
-            }
-            if (!dismissal.verified) {
-              const entry = {
-                path: rel,
-                firstLine: info.firstLine,
-                lines: [...info.lines],
-                reason: dismissal.reason,
-                revision: dismissal.revision,
-              };
-              unreadDismissedInCluster.push(entry);
-              if (!unverifiedDismissalByPath.has(rel)) {
-                unverifiedDismissalByPath.set(rel, entry);
-              }
-            }
-            continue;
+          const unread = info.lines.filter(line => {
+            if (!dismissal.dismissedLines.has(line)) return false;
+            if (wasLineReadAfterSearch(rel, line, cluster.turn)) dismissal.verifiedLines.add(line);
+            return !dismissal.verifiedLines.has(line);
+          });
+          if (unread.length) {
+            const entry = { path: rel, firstLine: unread[0], lines: unread, reason: dismissal.reason, revision };
+            unreadDismissedInCluster.push(entry);
+            const prior = unverifiedDismissalByPath.get(rel);
+            const lines = prior ? [...new Set([...prior.lines, ...unread])] : unread;
+            unverifiedDismissalByPath.set(rel, { ...entry, firstLine: lines[0], lines });
           }
         }
 
-        const inspected = wasLineReadAfterSearch(rel, info.firstLine, cluster.turn);
-        const item = { path: rel, firstLine: info.firstLine, inspected };
+        const firstLine = info.lines.find(line => !dismissal?.dismissedLines.has(line));
+        if (firstLine === undefined) continue;
+        const inspected = wasLineReadAfterSearch(rel, firstLine, cluster.turn, 15);
+        const item = { path: rel, firstLine, inspected };
         uneditedInCluster.push(item);
         if (!inspected) {
           uninspectedInCluster.push(item);
@@ -461,12 +441,15 @@ export function createSiblingSearchTracker() {
     finishHoldsDelivered += 1;
   }
 
-  function getState() {
+  function getState(revision = activeRevision) {
     const verifiedRuledOut = [];
     const unverifiedRuledOut = [];
     for (const [rel, d] of dismissedByPath.entries()) {
-      if (d.verified) verifiedRuledOut.push(rel);
-      else unverifiedRuledOut.push(rel);
+      if (revision !== activeRevision) continue;
+      if (d.verifiedLines.size < d.dismissedLines.size) unverifiedRuledOut.push(rel);
+      else if (clusters.every(c => c.hits.get(rel)?.lines.every(line => d.verifiedLines.has(line)) ?? true)) {
+        verifiedRuledOut.push(rel);
+      }
     }
     return {
       clusterCount: clusters.length,
@@ -525,8 +508,8 @@ export function formatSiblingSearchAuditBlock(snapshot) {
     for (const c of unreadDismissed.slice(0, 4)) {
       const edited = c.editedFiles.slice(0, 3).map((e) => `${e.path}:${e.firstLine}`).join(', ');
       const dismissed = c.unreadDismissals
+        .flatMap(d => (d.lines ?? [d.firstLine]).map(line => d.path + ':' + line))
         .slice(0, 6)
-        .map((d) => `${d.path}:${d.firstLine}`)
         .join(', ');
       const reason = c.unreadDismissals.find((d) => d.reason)?.reason;
       const reasonPart = reason ? ` (builder rationale: "${reason}")` : '';

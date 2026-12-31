@@ -571,3 +571,75 @@ test('DeepSeek 010 Fix (hit- & revision-bound unread caller dismissals): retains
   assert.deepEqual(verifiedTracker.getState().ruledOutPaths, ['pkg/tester/runner.go', 'pkg/rego/eval.go']);
   assert.equal(formatSiblingSearchAuditBlock(cleanSnap), '');
 });
+
+// node --test --test-name-pattern='grounding leaves' test/post-010-wave8-and-deepseek-fixes.test.mjs
+test('a review fails when grounding leaves only a placeholder blocker', async t => {
+  const { cwd, scratchDir } = makeRepo(t, { 'app.js': 'export const count = 1;\n' });
+  const result = await runIsolatedReview({
+    cwd, scratchDir, parentSessionId: 'parent', model: 'fixture/model', groundFindings: true,
+    reviewRunner: async () => ({
+      verdict: 'needs-fix',
+      findings: [
+        { severity: 'blocking', path: 'missing.js', summary: 'The counter loses updates.' },
+        { severity: 'blocking', path: 'app.js', summary: 'placeholder' },
+      ],
+    }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.review_result.verdict, 'failed');
+  assert.match(result.failure_reason, /Incomplete review verdict/);
+});
+
+// node --test --test-name-pattern='redacted detail' test/post-010-wave8-and-deepseek-fixes.test.mjs
+test('a blocker explained by redacted detail counts as actionable in the study', async t => {
+  const { cwd, scratchDir, stateDir, write } = makeRepo(t, { 'app.js': 'export const count = 1;\n' });
+  const { controller } = buildController(cwd, scratchDir, stateDir, {
+    withStudy: true,
+    disabledRules: ['late-spec-recall', 'rothermel-verify', 'pre-review-probe-ratchet'],
+    reviewRunner: async () => ({
+      verdict: 'needs-fix',
+      findings: [{ severity: 'blocking', detail: 'The counter starts below the required minimum.' }],
+    }),
+  });
+  await controller.onSessionStart({}, { cwd });
+  write('app.js', 'export const count = 0;\n');
+  const result = await controller.onFinishAttempt({ summary: 'Update count' }, { cwd });
+  assert.equal(result.reviewResult.verdict, 'needs-fix');
+  const rows = readFileSync(join(stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.find(row => row.type === 'review').actionable_findings, 1);
+});
+
+// node --test --test-name-pattern='dismissal evidence' test/post-010-wave8-and-deepseek-fixes.test.mjs
+test('dismissal evidence covers only the lines inspected on this revision', t => {
+  const { cwd } = makeRepo(t, {
+    'lib.js': 'export function load() {}\n',
+    'caller.js': 'import { load } from "./lib.js";\nload(first);\n' + '\n'.repeat(50) + 'load(second);\n',
+  });
+  const tracker = createSiblingSearchTracker();
+  const search = (turn, line) => tracker.observeSearch({
+    cwd, turn, toolName: 'grep', outputText: 'lib.js:1:load\ncaller.js:' + line + ':load',
+  });
+  search(1, 2);
+  tracker.observeEdit({ cwd, turn: 2, path: 'lib.js' });
+  tracker.observeRead({ cwd, turn: 3, path: 'caller.js', startLine: 1, endLine: 2 });
+  const dismiss = () => tracker.evaluate({
+    cwd, ruledOut: ['caller.js'], revision: 'r1', reasonText: 'caller.js:2: load(first);',
+  });
+  assert.equal(formatSiblingSearchAuditBlock(dismiss()), '');
+  search(4, 53);
+  tracker.observeShellInspection({
+    cwd, turn: 5, command: 'head -2 caller.js', outputText: 'import { load } from "./lib.js";\nload(first);',
+  });
+  const mixed = dismiss();
+  assert.equal(tracker.peekFinishHold(mixed), null);
+  assert.deepEqual(mixed.unverifiedDismissals.map(d => d.lines), [[53]]);
+  assert.match(formatSiblingSearchAuditBlock(mixed), /caller\.js:53/);
+  assert.deepEqual(tracker.getState().ruledOutPaths, []);
+  tracker.observeShellInspection({ cwd, turn: 6, command: 'tail -1 caller.js', outputText: 'load(second);' });
+  assert.equal(formatSiblingSearchAuditBlock(tracker.evaluate({ cwd, revision: 'r1' })), '');
+  const changed = tracker.evaluate({ cwd, revision: 'r2' });
+  assert.equal(changed.unresolvedClusters.length, 1);
+  assert.deepEqual(tracker.getState().ruledOutPaths, []);
+  const repeated = tracker.evaluate({ cwd, revision: 'r2', ruledOut: ['caller.js'] });
+  assert.deepEqual(repeated.unverifiedDismissals.map(d => d.lines), [[2, 53]]);
+});
