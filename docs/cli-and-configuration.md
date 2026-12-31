@@ -336,7 +336,7 @@ Any choice of stacks replaces detection: a `stacks` list in the config (even an 
 
 ### Built-in guards
 
-Beside the rules in packs, Modulator has built-in guards, for example one that names the clients of an edited HTTP route. They depend on the type of the edited file and not on stack packs, so they also work with `"stacks": []`. Reading and import guards cover many languages. Most contract guards read only JavaScript and TypeScript. Pi, Hermes and `modulator-harness` run most of them.
+Beside the rules in packs, Modulator has built-in guards, for example one that names the clients of an edited HTTP route or holds a finish when affected tests did not run. They depend on the type of the edited file and not on stack packs, so they also work with `"stacks": []`. Reading and import guards cover many languages. Most contract guards read only JavaScript and TypeScript. Every harness runs the built-in guards supported by its capabilities (tell guards everywhere, finish-hold guards on hosts with `refuse_finish`); Pi, Hermes, and `modulator-harness` also include Pi-specific review and input guards.
 
 `modulator explain` lists each guard, its ID and whether it is on. Use the ID in `disabled_rules` to turn a guard off.
 

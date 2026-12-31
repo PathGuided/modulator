@@ -20,6 +20,7 @@ import {
 import { redactText } from '../../packs/record-store.mjs';
 import { parseWorkflowCommand } from '../../workflow/commands.mjs';
 import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
+import { capturePreEditContent, createUniversalBuildGuards } from '../../runtime/build-guards.mjs';
 import { activityLine, describeActivity, describeSkippedChecks, ruleDescriptions } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
@@ -274,6 +275,7 @@ function newState(sessionId, cfg, root) {
     spent: { ms: 0, usd: 0 },
     told: [], // Notices that the user has seen.
     build: cfg.build ?? null, // Set by the build command: `{ spec }`, the path that the user named, or null.
+    guards: null, // Serialized universal build-guards runtime state.
   };
 }
 
@@ -357,6 +359,14 @@ function openSession(st, { cfg, active, payload, build, store }) {
   }, startingBuild ? null : st.stack);
   const diffReads = new Map(st.diff_reads);
   const maxElapsedMs = budgets.parent_task_limits?.max_elapsed_ms ?? null;
+  const guards = createUniversalBuildGuards({
+    cwd: st.root,
+    capabilities: adapter.getCapabilities().capabilities,
+    model: st.model,
+    disabledRules: active.disabledRules,
+    specPath: st.build?.spec ?? null,
+    initialState: startingBuild ? null : st.guards,
+  });
 
   let runningReview = null;
   for (const { event, outcomes = [], subagent: wasSubagent } of st.entries) {
@@ -445,7 +455,7 @@ function openSession(st, { cfg, active, payload, build, store }) {
   }
 
   return {
-    st, engine, stack, diffReads, mode, budgets, submit, observe, ensureStarted, markBuildStart,
+    st, engine, stack, diffReads, mode, budgets, guards, submit, observe, ensureStarted, markBuildStart,
     get runningReview() { return runningReview; },
     settleReview(outcome) {
       st.review = null;
@@ -461,6 +471,7 @@ function openSession(st, { cfg, active, payload, build, store }) {
     save() {
       st.stack = saveStack(stack);
       st.diff_reads = [...diffReads];
+      st.guards = guards.toJSON();
       return st;
     },
   };
@@ -484,7 +495,8 @@ function isFirst(st, key) {
  * the rules repeat the other reminders at their next trigger. The hook does not get the messages that
  * remain, and the transcript can lag behind them, so every earlier reminder counts as lost.
  */
-function onCompacted({ st, engine }) {
+function onCompacted({ st, engine, guards }) {
+  guards?.onCompaction();
   st.compacted_reminders = [...new Set(engine.getRecords()
     .filter(({ opportunity, delivery }) => opportunity.action_type === 'tell' && opportunity.event_type !== 'start' &&
       ['proposed', 'delivered'].includes(delivery.status))
@@ -514,8 +526,9 @@ function onSessionStart(session, payload, { cfg, active, host }) {
  * The build command turns the finish checks on for the rest of the session. What the session did before
  * the command is not part of the build, so the checks start from the files as they are now.
  */
-function startBuild({ st, observe, stack, markBuildStart }, build) {
+function startBuild({ st, observe, stack, markBuildStart, guards }, build) {
   st.build = build;
+  guards?.setSpecPath(build?.spec ?? null);
   if (st.role === 'build') return;
   st.role = 'build';
   st.phase = 'build-1';
@@ -581,9 +594,19 @@ function onPreToolUse(session, payload, { active }) {
     observations: session.observe({ eventType: 'tool_call', cwd: cwd ?? st.root, tool: call.tool, path: call.path, command }),
   });
   if (!ctx.block) {
+    const prevEditContent = capturePreEditContent({
+      cwd: st.root,
+      path: call.path,
+      tool: call.tool,
+      role: st.role,
+      mode: active.mode,
+      model: st.model,
+      disabledRules: active.disabledRules,
+    });
     st.calls[call.callId] = {
       cwd, turn: st.turn, position,
       digests: toJson(session.stack.session.beforeCall(cwd, call.tool, command)),
+      ...(prevEditContent != null ? { prevEditContent } : {}),
     };
   }
   return { contexts: [...contexts, ...ctx.contexts], block: ctx.block, activity };
@@ -628,7 +651,7 @@ function onToolResult(session, payload, { active, host, env }) {
   });
   // Rules read only the parse result of a written file. Its text must not reach the saved session.
   if (!result.isError) for (const excerpt of observations.file_excerpts ?? []) excerpt.content = '';
-  const { ctx, activity } = session.submit('tool_result', {
+  const { decision, ctx, activity } = session.submit('tool_result', {
     turn: started?.turn ?? st.turn,
     call_id: call.callId,
     tool: call.tool,
@@ -647,8 +670,27 @@ function onToolResult(session, payload, { active, host, env }) {
     ...(result.timedOut ? { timed_out: true } : {}),
     observations,
   });
+  session.guards.setModel(st.model);
+  const { notes: guardNotes } = session.guards.onToolResult({
+    role: st.role,
+    mode: session.mode,
+    turn: started?.turn ?? st.turn,
+    seq: st.seq,
+    tool: call.tool,
+    path: call.path,
+    command,
+    input: payload.tool_input,
+    rawText: result.text ?? '',
+    isError: result.isError,
+    exitCode: result.exitCode,
+    timedOut: result.timedOut,
+    cancelled: result.cancelled,
+    prevEditContent: started?.prevEditContent ?? null,
+    observations,
+    packActions: decision.actions,
+  });
   return {
-    contexts: [...contexts, ...ctx.contexts],
+    contexts: [...contexts, ...ctx.contexts, ...guardNotes],
     activity,
   };
 }
@@ -841,6 +883,24 @@ function attemptFinish(session, context, notices) {
   if (ctx.finishRefusal) {
     st.blocks += 1;
     return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null, activity };
+  }
+  if (st.role === 'build') {
+    session.guards.setModel(st.model);
+    const guardHold = session.guards.onFinishAttempt({
+      role: st.role,
+      mode,
+      turn: st.turn,
+      git: observations.git,
+      baseRef: st.head_mark?.head || 'HEAD',
+    });
+    if (guardHold) {
+      st.blocks += 1;
+      return {
+        finishRefusal: { reason: guardHold.reason },
+        notice: notices.filter(Boolean).join('\n') || null,
+        activity: activityLine(`finish held: ${guardHold.ruleIds.join(', ')}`),
+      };
+    }
   }
   if (problem && !unread) {
     notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));

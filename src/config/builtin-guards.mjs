@@ -6,6 +6,17 @@ import { DEFAULT_FAMILY_POLICIES, resolveFamilyPolicy } from './family-policy.mj
 
 // These hosts run the guards of `src/adapters/pi/pi-hooks.mjs`.
 const HOOK_HOSTS = Object.freeze(['pi', 'hermes', 'harness']);
+// Non-Pi hosts wired to the shared universal build-guards runtime (`src/runtime/build-guards.mjs`).
+const UNIVERSAL_TELL_HOSTS = Object.freeze([
+  ...HOOK_HOSTS,
+  'claude-code', 'codex', 'agy', 'cursor', 'cline', 'omp', 'strix',
+  'dsh', 'opencode', 'opencode2', 'kilo',
+]);
+const UNIVERSAL_FINISH_HOSTS = Object.freeze([
+  ...HOOK_HOSTS,
+  'claude-code', 'codex', 'agy', 'cursor', 'cline', 'omp', 'strix',
+  'dsh', 'opencode2',
+]);
 const guard = (id, summary, hosts = HOOK_HOSTS, options = {}) =>
   Object.freeze({
     id,
@@ -21,7 +32,7 @@ const familyGuard = (id, setting, summary, options = {}) =>
     id,
     setting,
     summary,
-    hosts: HOOK_HOSTS,
+    hosts: options.hosts ?? HOOK_HOSTS,
     defaultEnabled: true,
     ...(options.traits ? { traits: options.traits } : {}),
   });
@@ -32,59 +43,59 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('fisheye-read', 'Extend a partial read to whole functions and outline the rest', HOOK_HOSTS, {
     defaultEnabled: false,
   }),
-  guard('diff3-conflict', 'Show the common ancestor of a merge conflict'),
+  guard('diff3-conflict', 'Show the common ancestor of a merge conflict', UNIVERSAL_TELL_HOSTS),
   // Proactive post-edit coupling reminders: effective on sprinters and structured-ledger builders, retired/held on heavy_marathoner.
-  guard('unread-coherence', 'Name unread code in the file that uses the edited state', HOOK_HOSTS, {
+  guard('unread-coherence', 'Name unread code in the file that uses the edited state', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['sprinter', 'heavy_marathoner'] },
   }),
-  guard('exception-contract-guard', 'Show callers when an edit changes how code fails', HOOK_HOSTS, {
+  guard('exception-contract-guard', 'Show callers when an edit changes how code fails', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
   }),
-  guard('json-wire-guard', 'Show values that JSON changes on the way to another process', HOOK_HOSTS, {
+  guard('json-wire-guard', 'Show values that JSON changes on the way to another process', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
   }),
-  guard('http-route-guard', 'Show the clients of an edited HTTP route'),
-  guard('pubsub-contract-guard', 'Show the subscribers of an edited event', HOOK_HOSTS, {
+  guard('http-route-guard', 'Show the clients of an edited HTTP route', UNIVERSAL_TELL_HOSTS),
+  guard('pubsub-contract-guard', 'Show the subscribers of an edited event', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
   }),
-  guard('retry-idempotency-guard', 'Show side effects that a retry would repeat', HOOK_HOSTS, {
+  guard('retry-idempotency-guard', 'Show side effects that a retry would repeat', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
   }),
-  guard('schema-query-guard', 'Show the queries that use an edited table or column', HOOK_HOSTS, {
+  guard('schema-query-guard', 'Show the queries that use an edited table or column', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
   }),
-  guard('acquire-release-guard', 'Show exits that do not release a lock or handle', HOOK_HOSTS, {
+  guard('acquire-release-guard', 'Show exits that do not release a lock or handle', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
   }),
   // Caller-frame reference ownership & retained-reference check (PR #900: Ember 2/10 -> 10/10, HY4.1 3/10 -> 7/10 advisory, DeepSeek 2/10 -> 6/10 advisory).
-  guard('caller-frame-mutation-guard', 'Show caller-owned collections or objects aliased without cloning and mutated across operations or rollbacks'),
+  guard('caller-frame-mutation-guard', 'Show caller-owned collections or objects aliased without cloning and mutated across operations or rollbacks', UNIVERSAL_TELL_HOSTS),
   // Deactivated globally: 0/3 advances across paired DeepSeek, HY4.1 Flash, and Mistral trials.
-  guard('dimensional-guard', 'Show values passed on in another unit', HOOK_HOSTS, {
+  guard('dimensional-guard', 'Show values passed on in another unit', UNIVERSAL_TELL_HOSTS, {
     defaultEnabled: false,
   }),
-  guard('sink-taint-guard', 'Show unchecked input that reaches a dangerous call in another file'),
+  guard('sink-taint-guard', 'Show unchecked input that reaches a dangerous call in another file', UNIVERSAL_TELL_HOSTS),
   // Phase 2 promotion: Liskov return-record width-subtyping consumer slice (advanced on HY4.1 Flash + Mistral; retired on DeepSeek).
-  guard('return-shape-guard', 'Show untouched callers projecting top-level return keys dropped by an edit', HOOK_HOSTS, {
+  guard('return-shape-guard', 'Show untouched callers projecting top-level return keys dropped by an edit', UNIVERSAL_TELL_HOSTS, {
     traits: [{ feedbackStance: 'skeptical' }, { buildTempo: 'sprinter' }],
   }),
   // Phase 2 promotion: Zero-hit grep/rg IDF sub-token symbol fallback (advanced on both marathoner families DeepSeek + HY4.1 Flash).
-  guard('zero-hit-search-fallback', 'Suggest top IDF morphological exported symbols when a grep lookup returns zero hits', HOOK_HOSTS, {
+  guard('zero-hit-search-fallback', 'Suggest top IDF morphological exported symbols when a grep lookup returns zero hits', UNIVERSAL_TELL_HOSTS, {
     traits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
   }),
   // Phase 2 promotion: Ochiai diff-hunk failing-test attribution (advanced on both marathoner families DeepSeek + HY4.1 Flash).
-  guard('ochiai-failing-test-triage', 'Attribute multi-test failures and new regressions to intersecting modified diff hunks', HOOK_HOSTS, {
+  guard('ochiai-failing-test-triage', 'Attribute multi-test failures and new regressions to intersecting modified diff hunks', UNIVERSAL_TELL_HOSTS, {
     traits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
   }),
   // Phase 2 promotion: Timeout in-flight span & modified liveness-hunk triage (advanced 18/30 -> 24/30 on DeepSeek + HY4.1 Flash).
-  guard('timeout-liveness-triage', 'Identify the hung test span and modified loop/promise/timer hunks after a command timeout', HOOK_HOSTS, {
+  guard('timeout-liveness-triage', 'Identify the hung test span and modified loop/promise/timer hunks after a command timeout', UNIVERSAL_TELL_HOSTS, {
     traits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
   }),
   // Phase 2 promotion: Charnov clean worktree fact projection on stuck oscillation cycles (advanced 35/40 -> 39/40 on local_oscillator HY4.1 Flash).
-  guard('charnov-oscillation-reset', 'Project clean worktree diff facts alongside the tabu ledger to break local repair oscillation', HOOK_HOSTS, {
+  guard('charnov-oscillation-reset', 'Project clean worktree diff facts alongside the tabu ledger to break local repair oscillation', UNIVERSAL_TELL_HOSTS, {
     traits: { fixationMode: ['local_oscillator'] },
   }),
   // Phase 2 promotion: Cross-clause stateful instance-reuse pre-closeout check for happy_path_prolific + literal_compartmentalizer sprinters.
-  guard('cross-clause-reuse-check', 'Remind prolific happy-path testers to verify reused-instance state reset after errors', HOOK_HOSTS, {
+  guard('cross-clause-reuse-check', 'Remind prolific happy-path testers to verify reused-instance state reset after errors', UNIVERSAL_TELL_HOSTS, {
     traits: {
       specInterpretation: ['literal_compartmentalizer'],
       selfTestDiscipline: ['happy_path_prolific'],
@@ -110,7 +121,7 @@ export const BUILTIN_GUARDS = Object.freeze([
     }),
   guard('sprinter-closeout-spec-recall',
     'Hold pre-review finish once on long or compacted sprinter builds when the specification was not re-read since early exploration',
-    HOOK_HOSTS, {
+    UNIVERSAL_FINISH_HOSTS, {
       traits: { buildTempo: ['sprinter'] },
     }),
   guard('claim-scope-counterexample-review',
@@ -125,12 +136,13 @@ export const BUILTIN_GUARDS = Object.freeze([
     }),
   guard('workbench-soft-failure-guard',
     'Track workbench and inline scratch probe runs that exit 0 while printing explicit failure markers, holding finish once if left unresolved',
-    HOOK_HOSTS, {
+    UNIVERSAL_FINISH_HOSTS, {
       traits: { buildTempo: ['sprinter'] },
     }),
-  familyGuard('hoare-shared-guard', 'hoare_shared_mutable_guard', 'Show edits that change an object shared between calls'),
-  familyGuard('gray-async-toctou-guard', 'gray_async_toctou_guard', 'Show a check and a write with an unlocked wait between them'),
+  familyGuard('hoare-shared-guard', 'hoare_shared_mutable_guard', 'Show edits that change an object shared between calls', { hosts: UNIVERSAL_TELL_HOSTS }),
+  familyGuard('gray-async-toctou-guard', 'gray_async_toctou_guard', 'Show a check and a write with an unlocked wait between them', { hosts: UNIVERSAL_TELL_HOSTS }),
   familyGuard('stuck-repair-tabu-ledger', 'stuck_repair_tabu_ledger', 'List the failed attempts of a repair that goes in circles', {
+    hosts: UNIVERSAL_TELL_HOSTS,
     traits: { fixationMode: ['local_oscillator', 'thrash_rewriter'] },
   }),
   Object.freeze({
@@ -140,16 +152,16 @@ export const BUILTIN_GUARDS = Object.freeze([
     hosts: Object.freeze(['pi']),
     defaultEnabled: true,
   }),
-  guard('esm-linker-facts', 'Explain a failed import with the exports that exist'),
-  guard('codegen-provenance', 'Name the source and the command of an edited generated file', HOOK_HOSTS, {
+  guard('esm-linker-facts', 'Explain a failed import with the exports that exist', UNIVERSAL_TELL_HOSTS),
+  guard('codegen-provenance', 'Name the source and the command of an edited generated file', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { buildTempo: ['marathoner', 'heavy_marathoner'] },
   }),
   // Non-vacuous test warning advanced on skeptical HY4.1 Flash and retired on deferential DeepSeek.
-  guard('nonvacuous-test-guard', 'Point out a test command that passed without running a test', HOOK_HOSTS, {
+  guard('nonvacuous-test-guard', 'Point out a test command that passed without running a test', UNIVERSAL_TELL_HOSTS, {
     excludeTraits: { feedbackStance: ['deferential'] },
   }),
   // Affected-test finish gate reserves review until affected tests run; suppress only on heavy_marathoner.
-  guard('rothermel-verify', 'Hold a finish once when affected tests did not run after the last edit', HOOK_HOSTS, {
+  guard('rothermel-verify', 'Hold a finish once when affected tests did not run after the last edit', UNIVERSAL_FINISH_HOSTS, {
     excludeTraits: { buildTempo: ['heavy_marathoner'] },
   }),
   guard('trace-test-flaw-slicer', 'Add the call chain to a review finding about a test', HOOK_HOSTS, {
@@ -158,7 +170,7 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('second-look-zero-import-seams',
     'Give the second look code that is linked by routes, events or tables only', ['pi', 'harness']),
   // Prompt marathoner builders with decaying context to re-read external specifications late in the build.
-  guard('late-spec-recall', 'Prompt marathoner builders to re-read the specification late in the build before finishing', HOOK_HOSTS, {
+  guard('late-spec-recall', 'Prompt marathoner builders to re-read the specification late in the build before finishing', UNIVERSAL_FINISH_HOSTS, {
     traits: {
       buildTempo: ['marathoner', 'heavy_marathoner'],
       contextDecayProfile: ['stale_code_cache', 'constraint_dropper'],
@@ -184,7 +196,7 @@ export const BUILTIN_GUARDS = Object.freeze([
     }),
   guard('contradictory-evidence-ledger',
     'Track observed test failures, modified HEAD test expectations, selector narrowing, and unresolved finish checks across build and isolated review',
-    ['pi', 'harness']),
+    UNIVERSAL_FINISH_HOSTS),
   guard('sibling-assumption-sweep',
     'Require reviewers and repairing builders to generalize confirmed structural defects across sibling modules sharing the same assumption',
     ['pi', 'harness']),
@@ -198,15 +210,15 @@ export const BUILTIN_GUARDS = Object.freeze([
     }),
   guard('sibling-search-tracker',
     'Track multi-file production search hits when one matched file is edited and flag uninspected or unaddressed sibling locations',
-    ['pi', 'harness'], {
+    UNIVERSAL_FINISH_HOSTS, {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
   guard('verification-integrity',
     'Distinguish checks run under temporary dependency stubs or path shims from clean verification against the project environment',
-    HOOK_HOSTS),
+    UNIVERSAL_FINISH_HOSTS),
   guard('repetitive-new-test-breadth',
     'Surface unrun pre-existing HEAD regression tests in affected areas when verification repeatedly executes only newly created tests',
-    HOOK_HOSTS),
+    UNIVERSAL_FINISH_HOSTS),
   guard('certification-fanout-challenge',
     'Challenge omnibus tests cited to certify numerous distinct scenarios when assertion density is insufficient and highlight fan-out claims for review',
     ['pi']),
@@ -239,14 +251,14 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness']),
   guard('expected-output-format-validity',
     'Parse newly generated expected, golden, and snapshot outputs when their declared format is unambiguous and require fixing the producer',
-    ['pi', 'harness']),
+    UNIVERSAL_FINISH_HOSTS),
   guard('sibling-continuation-audit',
     'Inspect full enclosing functions when depth tracking or deferred exit is added beside an outer continuation handoff and verify sequential-sibling vs nested-breach test coverage',
     ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',
-    HOOK_HOSTS, {
+    UNIVERSAL_FINISH_HOSTS, {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
   guard('review-spec-omission-grounding',
