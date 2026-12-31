@@ -23,10 +23,14 @@ const CODE_PROBE_EXTS = new Set([
   '.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx',
   '.py', '.go', '.rs', '.rb', '.java', '.kt', '.c', '.cc', '.cpp', '.h', '.hpp',
   '.cs', '.php', '.ex', '.exs', '.dart', '.swift', '.scala', '.lua', '.zig', '.sh',
+  '.test', '.snap',
 ]);
 
+const RE_INLINE_DIAGNOSTIC_EXPECTATION =
+  /\b(?:reveal_type|assert_type)\s*\(|#\s*[ENW]:\s+\S|\/\/\s*(?:ERROR\b|WARN(?:ING)?\b|@ts-expect-error\b|expected-error\b|want\b|~\^)/;
+
 const RE_PROBE_ASSERTION_LINE =
-  /\b(?:assert[\w.]*|expect|expect_\w+|should\b|require\.\w+|check\s*\(|verify\w*\s*\(|deepStrictEqual|deepEqual|strictEqual|notEqual|notDeepEqual|throws|rejects|doesNotThrow|assertEqual|assertNotEqual|assertRaises|assertTrue|assertFalse|assertIn|assertIs|pytest\.raises|t\.(?:Fatal|Fatalf|Error|Errorf|FailNow)|assert_eq!|assert_ne!|matches!|refute[\w_]*)\b|(?<![=!<>])(?:===|!==|==|!=)(?!=)/;
+  /\b(?:assert[\w.]*|expect|expect_\w+|reveal_type|assert_type|should\b|require\.\w+|check\s*\(|verify\w*\s*\(|deepStrictEqual|deepEqual|strictEqual|notEqual|notDeepEqual|throws|rejects|doesNotThrow|assertEqual|assertNotEqual|assertRaises|assertTrue|assertFalse|assertIn|assertIs|pytest\.raises|t\.(?:Fatal|Fatalf|Error|Errorf|FailNow)|assert_eq!|assert_ne!|matches!|refute[\w_]*)\b|(?<![=!<>])(?:===|!==|==|!=)(?!=)|#\s*[ENW]:\s+\S|\/\/\s*(?:ERROR\b|WARN(?:ING)?\b|@ts-expect-error\b|expected-error\b|want\b|~\^)/;
 
 const RE_COMMENT_OR_TRIVIAL =
   /^(?:\/\/|#|\/\*|\*|\*\/|--|<!--|;|\s*$|[{}()[\],;]+$)/;
@@ -56,8 +60,9 @@ export function extractProbeAssertionLines(sourceText) {
   for (const rawLine of sourceText.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
     if (trimmed.length < 6) continue;
-    if (RE_COMMENT_OR_TRIVIAL.test(trimmed)) continue;
-    if (!RE_PROBE_ASSERTION_LINE.test(trimmed)) continue;
+    const isDiagExpectation = RE_INLINE_DIAGNOSTIC_EXPECTATION.test(trimmed);
+    if (!isDiagExpectation && RE_COMMENT_OR_TRIVIAL.test(trimmed)) continue;
+    if (!isDiagExpectation && !RE_PROBE_ASSERTION_LINE.test(trimmed)) continue;
     out.push(trimmed.slice(0, 240));
   }
   return out;
@@ -69,6 +74,7 @@ export function extractProbeSetupLines(sourceText) {
   for (const rawLine of sourceText.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
     if (trimmed.length < 8) continue;
+    if (RE_INLINE_DIAGNOSTIC_EXPECTATION.test(trimmed)) continue;
     if (RE_COMMENT_OR_TRIVIAL.test(trimmed)) continue;
     if (RE_IMPORT_OR_DECL_HEADER.test(trimmed)) continue;
     if (RE_PROBE_ASSERTION_LINE.test(trimmed)) continue;

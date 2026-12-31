@@ -187,6 +187,116 @@ function truncateLineUtf8(line, maxBytes) {
   return line.slice(0, read) + '…';
 }
 
+function parseMultiRangeReadSlices(command, totalLines) {
+  if (typeof command !== 'string' || !command.trim() || totalLines < 4) return null;
+  const rawSteps = command
+    .split(/\s*(?:&&|;)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const slices = [];
+  let rangeCount = 0;
+
+  for (const step of rawSteps) {
+    if (/^cd\s+\S+$/.test(step)) continue;
+    // Redirects or mutations disqualify multi-range read mode.
+    if (/(?:^|\s)\d*>>?\s*\S|\b(?:sed\s+-[A-Za-z]*i|perl\s+-[A-Za-z]*i|tee|rm|mv|cp|mkdir|touch)\b/.test(step)) {
+      return null;
+    }
+    // Form 1: `sed -n '120,150p' path/to/file` (optionally piped from `nl`)
+    const nlSed =
+      /^nl(?:\s+-\S+)*\s+['"]?([^\s|'"`]+)['"]?\s*\|\s*sed\s+-n\s+['"]?(\d+)(?:,(\d+))?p['"]?$/.exec(step);
+    const plainSed =
+      /^sed\s+-n\s+['"]?(\d+)(?:,(\d+))?p['"]?\s+['"]?([^\s|'"`]+)['"]?$/.exec(step);
+    if (nlSed) {
+      const startLine = Number(nlSed[2]);
+      const endLine = Number(nlSed[3] ?? nlSed[2]);
+      if (startLine >= 1 && endLine >= startLine) {
+        slices.push({
+          kind: 'range',
+          path: nlSed[1],
+          startLine,
+          endLine,
+          expectedLines: endLine - startLine + 1,
+        });
+        rangeCount += 1;
+        continue;
+      }
+    }
+    if (plainSed) {
+      const startLine = Number(plainSed[1]);
+      const endLine = Number(plainSed[2] ?? plainSed[1]);
+      if (startLine >= 1 && endLine >= startLine) {
+        slices.push({
+          kind: 'range',
+          path: plainSed[3],
+          startLine,
+          endLine,
+          expectedLines: endLine - startLine + 1,
+        });
+        rangeCount += 1;
+        continue;
+      }
+    }
+    // Allow a trailing read-only `grep -n` / `rg -n` / `head` / `tail` step after >= 1 sed range
+    if (/^(?:grep|rg|head|tail)\b/.test(step)) {
+      slices.push({
+        kind: 'aux',
+        label: step.slice(0, 72),
+        expectedLines: null,
+      });
+      continue;
+    }
+    return null;
+  }
+
+  if (rangeCount < 2) return null;
+  // Map slices sequentially across `[0, totalLines)`. Only allow an `aux` step at the end
+  // (earlier uncounted grep output would shift subsequent range boundaries unpredictably).
+  if (slices.slice(0, -1).some((s) => s.kind !== 'range')) return null;
+
+  // An early EOF shifts every later range. Fall back to an unlabeled
+  // preview when the captured line count contradicts the requested ranges.
+  const expected = slices.reduce((sum, slice) => sum + (slice.expectedLines ?? 0), 0);
+  if (totalLines < expected || (slices.at(-1).kind === 'range' && totalLines !== expected)) return null;
+
+  const mapped = [];
+  let cursor = 0;
+  for (let i = 0; i < slices.length; i += 1) {
+    const sl = slices[i];
+    if (cursor >= totalLines) break;
+    const isLast = i === slices.length - 1;
+    const endIdx =
+      sl.kind === 'aux' || (isLast && sl.expectedLines === null)
+        ? totalLines
+        : Math.min(totalLines, cursor + sl.expectedLines);
+    if (endIdx > cursor) {
+      mapped.push({
+        ...sl,
+        startIdx: cursor,
+        endIdx,
+      });
+      cursor = endIdx;
+    }
+  }
+  return mapped.filter((m) => m.kind === 'range').length >= 2 ? mapped : null;
+}
+
+function lineStructuralPriority(line) {
+  const trimmed = String(line ?? '').trim();
+  if (!trimmed) return 0; // blank line: drop first
+  if (/^[{}()[\];,]+$/.test(trimmed)) return 1; // closing delimiter only
+  if (/^(?:\/\/|#|\/\*|\*)/.test(trimmed)) return 2; // comment
+  // High-priority: method/function calls, branch/loop conditions, declarations, returns/errors
+  if (
+    /\b(?:if|else|for|while|switch|case|match|return|throw|panic|defer|err)\b|[A-Za-z_$][\w$]*(?:\.|->)[A-Za-z_$][\w$]*\s*\(|\b(?:func|fn|def|class)\s+\w+/.test(
+      trimmed,
+    )
+  ) {
+    return 5;
+  }
+  return 3;
+}
+
 /**
  * Deterministically compact verbose tool output while preserving error/diagnostic lines and exit status.
  *
@@ -447,11 +557,91 @@ function clusterRuntimeFailureSyndromes(lines) {
       }
     }
   }
-  const window = Math.min(originalLines, Math.max(headLines, tailLines));
-  for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
-    const tail = originalLines - 1 - i;
-    if (i < headLines && !parsed?.has(i)) keep(i, false);
-    if (i < tailLines && !parsed?.has(tail)) keep(tail, false);
+  const rangeHeaders = new Map();
+  const multiRanges =
+    !isError && !rankedCompiler && !runtimeSyndromes
+      ? parseMultiRangeReadSlices(payload?.command, originalLines)
+      : null;
+
+  const headers = multiRanges?.map((sl, i) => sl.kind === 'range'
+    ? `[range ${i + 1}/${multiRanges.length}: ${sl.path}:${sl.startLine}-${sl.endLine}]`
+    : `[segment ${i + 1}/${multiRanges.length}: ${sl.label}]`);
+  const headerBytes = headers?.reduce((sum, hdr) => sum + Buffer.byteLength(hdr) + 1, 0);
+  if (multiRanges && linesLeft >= multiRanges.length * 3 && bytesLeft >= headerBytes + multiRanges.length * 8) {
+    multiRanges.forEach((sl, i) => rangeHeaders.set(sl.startIdx, headers[i]));
+    linesLeft -= headers.length;
+    bytesLeft -= headerBytes;
+
+    // Give short slices their full contents first. Share the remaining
+    // lines and bytes, including the actual cost of each omission marker.
+    const length = sl => sl.endIdx - sl.startIdx;
+    const shortestFirst = [...multiRanges].sort((a, b) => length(a) - length(b));
+    for (const [i, sl] of shortestFirst.entries()) {
+      const remaining = shortestFirst.length - i;
+      const lineLimit = Math.floor(linesLeft / remaining);
+      const byteLimit = Math.floor(bytesLeft / remaining);
+      const ranked = [];
+      const diagnosticsInSlice = [];
+      for (let idx = sl.startIdx; idx < sl.endIdx; idx++) {
+        (kept.has(idx) ? diagnosticsInSlice : ranked).push(idx);
+      }
+      const priority = idx => idx === sl.startIdx ? 7 : idx === sl.endIdx - 1 ? 6 : lineStructuralPriority(lines[idx]);
+      ranked.sort((a, b) => priority(b) - priority(a) || a - b);
+
+      function plan(count) {
+        const chosen = ranked.slice(0, count);
+        const notes = [];
+        if (sl.kind === 'range') {
+          const visible = [...chosen, ...diagnosticsInSlice].sort((a, b) => a - b);
+          visible.forEach((idx, j) => {
+            const next = visible[j + 1] ?? sl.endIdx;
+            if (next <= idx + 1) return;
+            const start = sl.startLine + idx + 1 - sl.startIdx;
+            const end = sl.startLine + next - 1 - sl.startIdx;
+            notes.push([idx, `  [... omitted ${sl.path}:${start}-${end} ...]`]);
+          });
+        }
+        const noteBytes = notes.reduce((n, [, text]) => n + Buffer.byteLength(text) + 1, 0);
+        const bytes = chosen.reduce((n, idx) => n + Buffer.byteLength(lines[idx]) + 1, noteBytes);
+        return { chosen, notes, noteBytes, fits: count + notes.length <= lineLimit && bytes <= byteLimit };
+      }
+
+      // Prefer complete lines. If even the first line exceeds its share,
+      // truncate it within this slice without consuming the next slice.
+      let high = Math.min(ranked.length, lineLimit);
+      let best = plan(high);
+      if (!best.fits && high > 0) {
+        let low = 1;
+        best = plan(low);
+        while (low + 1 < high) {
+          const mid = Math.floor((low + high) / 2);
+          const candidate = plan(mid);
+          if (candidate.fits) {
+            best = candidate;
+            low = mid;
+          } else high = mid;
+        }
+      }
+      const reservedLines = linesLeft - lineLimit;
+      const reservedBytes = bytesLeft - byteLimit;
+      linesLeft = lineLimit;
+      const reserveNotes = best.noteBytes + 8 <= byteLimit ? best.noteBytes : 0;
+      bytesLeft = byteLimit - reserveNotes;
+      for (const idx of best.chosen) keep(idx, false);
+      bytesLeft += reserveNotes;
+      for (const [idx, note] of best.notes) {
+        if (Buffer.byteLength(note) + 1 <= bytesLeft) keepCascadeNote(idx, note);
+      }
+      linesLeft += reservedLines;
+      bytesLeft += reservedBytes;
+    }
+  } else {
+    const window = Math.min(originalLines, Math.max(headLines, tailLines));
+    for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
+      const tail = originalLines - 1 - i;
+      if (i < headLines && !parsed?.has(i)) keep(i, false);
+      if (i < tailLines && !parsed?.has(tail)) keep(tail, false);
+    }
   }
 
   const sections = [];
@@ -462,10 +652,24 @@ function clusterRuntimeFailureSyndromes(lines) {
     if (parsed?.has(b)) return 1;
     return a - b;
   });
+  let nextRangeHdrIdx = 0;
+  const sortedRangeStarts = [...rangeHeaders.keys()].sort((a, b) => a - b);
   for (const idx of orderedKeys) {
     if (idx === summary) continue;
+    while (
+      nextRangeHdrIdx < sortedRangeStarts.length &&
+      sortedRangeStarts[nextRangeHdrIdx] <= idx &&
+      !parsed?.has(idx)
+    ) {
+      sections.push(rangeHeaders.get(sortedRangeStarts[nextRangeHdrIdx]));
+      nextRangeHdrIdx += 1;
+    }
     sections.push(kept.get(idx));
     if (cascadeNotes.has(idx)) sections.push(cascadeNotes.get(idx));
+  }
+  while (nextRangeHdrIdx < sortedRangeStarts.length) {
+    sections.push(rangeHeaders.get(sortedRangeStarts[nextRangeHdrIdx]));
+    nextRangeHdrIdx += 1;
   }
   if (kept.has(summary)) sections.push(kept.get(summary));
   const outText = sections.join('\n');

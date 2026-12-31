@@ -159,6 +159,7 @@ function transformOutput({ action, transformDef, cwd, scratchDir, event, retaine
       session_id: event.session_id,
       call_id: event.call_id,
       tool: event.tool,
+      ...(typeof event.command === 'string' ? { command: event.command } : {}),
       isError: originalIsError,
       exitCode: event.exit_code ?? null,
       callId: event.call_id,

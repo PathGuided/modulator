@@ -47,6 +47,9 @@ const STATE_DIFF_PERSISTENCE_RE =
 const PERSISTENCE_OP_RE =
   /\b(?:flush\w*|persist\w*|commit\w*|savepoint\w*|refresh\w*|dirty|\w+(?:Flush|Persist|Commit))\b/;
 
+const PARTIAL_COMPOSITE_ID_MAP_RE =
+  /\b(?:snapshotIdentifier\w*|restoreIdentifier\w*|__identifier|\b(?:identifier|primaryKey|pk)s?\b)[\s\S]{0,240}?\.map\s*\(\s*(?:\(\s*)?([A-Za-z_$][\w$]*)(?:\s*(?::[^)=]+)?\))?\s*=>\s*(?!\s*(?:!\1\b|\1\s*[=!]==?\s*(?:null|undefined)|\1\s*\?|\btypeof\s+\1))\1\.(?!\?)/;
+
 function toPosix(p) {
   return String(p ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
 }
@@ -158,6 +161,7 @@ function detectFileSnapshotRollbackHazard(relPath, prodAddedText) {
   const descriptor = DESCRIPTOR_RE.test(clean);
   const selectiveClone = SELECTIVE_CLONE_RE.test(clean);
   const persistence = STATE_DIFF_PERSISTENCE_RE.test(clean) && PERSISTENCE_OP_RE.test(clean);
+  const partialCompositeId = PARTIAL_COMPOSITE_ID_MAP_RE.test(clean);
   if (descriptor || KEY_ACCESS_RE.test(clean)) {
     risks.push('accessor_or_descriptor_read');
   }
@@ -165,8 +169,9 @@ function detectFileSnapshotRollbackHazard(relPath, prodAddedText) {
     risks.push('selective_value_clone');
   }
   if (persistence) risks.push('collection_or_persistence_diff');
+  if (partialCompositeId) risks.push('partial_composite_identifier');
   // Enumeration and generic copy helpers alone are common in unrelated snapshots.
-  if (!descriptor && !selectiveClone && !persistence && risks.length < 2) return null;
+  if (!descriptor && !selectiveClone && !persistence && !partialCompositeId && risks.length < 2) return null;
 
   return {
     path: relPath,
@@ -202,23 +207,49 @@ function findNonEntityCustomClasses(rawText) {
   return names;
 }
 
-// A test may construct only the entity, with the embedded value initialized on its class.
-function findEmbeddedFields(source, nonEntityClasses) {
+// A test may construct or load the entity, with the embedded value initialized or `@Embedded`-typed on its class.
+function findEmbeddedFields(rawSource, nonEntityClasses) {
   const fields = new Map();
-  let owner;
+  let owner = null;
   let depth = 0;
-  for (const line of stripCommentsAndStringsSafe(source).split(/\r?\n/)) {
+  let pendingEmbeddedDecorator = false;
+  const cleanLines = stripCommentsAndStringsSafe(rawSource).split(/\r?\n/);
+  const rawLines = String(rawSource ?? '').split(/\r?\n/);
+  for (let idx = 0; idx < cleanLines.length; idx += 1) {
+    const line = cleanLines[idx];
+    const rawLine = rawLines[idx] ?? '';
     const declaration = /^\s*(?:export\s+)?class\s+(\w+)\b/.exec(line);
     if (declaration) {
       owner = declaration[1];
       depth = 0;
+      pendingEmbeddedDecorator = false;
     }
     if (!owner) continue;
     if (depth === 1) {
-      const field = /^\s*(?:(?:public|private|protected|readonly)\s+)*(\w+)\s*(?::\s*\w+\s*)?=\s*new\s+(\w+)\s*\(/.exec(line);
-      if (field && nonEntityClasses.has(field[2])) {
+      if (/@Embedded\b/.test(rawLine)) {
+        pendingEmbeddedDecorator = true;
+      }
+      const initField =
+        /^\s*(?:(?:public|private|protected|readonly)\s+)*(\w+)\s*[!?]?(?::\s*\w+\s*)?=\s*new\s+(\w+)\s*\(/.exec(
+          line,
+        );
+      const typedField =
+        /^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|protected|readonly)\s+)*(\w+)\s*[!?]?\s*:\s*([A-Z]\w*)\b/.exec(
+          rawLine,
+        );
+      if (initField && nonEntityClasses.has(initField[2])) {
         if (!fields.has(owner)) fields.set(owner, new Set());
-        fields.get(owner).add(field[1]);
+        fields.get(owner).add(initField[1]);
+        pendingEmbeddedDecorator = false;
+      } else if (
+        typedField &&
+        (nonEntityClasses.has(typedField[2]) || pendingEmbeddedDecorator)
+      ) {
+        if (!fields.has(owner)) fields.set(owner, new Set());
+        fields.get(owner).add(typedField[1]);
+        pendingEmbeddedDecorator = false;
+      } else if (line.trim() && !/^\s*@/.test(rawLine)) {
+        pendingEmbeddedDecorator = false;
       }
     }
     for (const brace of line.match(/[{}]/g) ?? []) depth += brace === '{' ? 1 : -1;
@@ -227,10 +258,45 @@ function findEmbeddedFields(source, nonEntityClasses) {
   return fields;
 }
 
+function collectDeclaredGetterNames(rawSource) {
+  const names = new Set();
+  const src = String(rawSource ?? '');
+  for (const m of src.matchAll(/\bget\s+([a-zA-Z_$][\w$]*)\s*\(\s*\)\s*(?::[^{]+)?\{/g)) {
+    names.add(m[1]);
+  }
+  for (const m of src.matchAll(/@property\b[\s\S]{0,120}?\bdef\s+([a-zA-Z_]\w*)\s*\(/g)) {
+    names.add(m[1]);
+  }
+  for (const m of src.matchAll(/\bdefineProperty\s*\([^,]+,\s*['"`]([a-zA-Z_$][\w$]*)['"`]\s*,\s*\{[\s\S]{0,160}?\bget\b/g)) {
+    names.add(m[1]);
+  }
+  return names;
+}
+
+function assertionReferencesProperty(cleanBody, propName) {
+  const esc = propName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const propReadRe = new RegExp(`(?:\\.|\\?\\.)${esc}\\b|\\[\\s*['"\`]?${esc}['"\`]?\\s*\\]`);
+  for (const stmt of cleanBody.split(/[;\n]+/)) {
+    if (!/\b(?:expect|assert\w*|should|toBe\w*|toEqual|toStrictEqual)\b|===|!==/.test(stmt)) continue;
+    if (propReadRe.test(stmt)) return true;
+  }
+  // Also allow `const val = obj.prop; expect(val)...` two-step read-then-assert
+  const aliasMatch = new RegExp(`\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=[^;\\n]*(?:\\.|\\?\\.)${esc}\\b`).exec(
+    cleanBody,
+  );
+  if (aliasMatch) {
+    const vEsc = aliasMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const assertVarRe = new RegExp(`\\b(?:expect|assert\\w*)\\s*\\([^)]*\\b${vEsc}\\b`);
+    if (assertVarRe.test(cleanBody)) return true;
+  }
+  return false;
+}
+
 export function evaluateSnapshotRollbackTestCoverage(testSources) {
   let accessorCovered = false;
   let embeddedInstanceCovered = false;
   let durableRetryNoOpCovered = false;
+  let partialCompositeIdCovered = false;
 
   for (const { path, text } of testSources) {
     const rawText = String(text ?? '');
@@ -238,6 +304,7 @@ export function evaluateSnapshotRollbackTestCoverage(testSources) {
     const candidates = blocks.length > 0 ? blocks : [{ name: 'inline', body: rawText }];
     const nonEntityClasses = findNonEntityCustomClasses(rawText);
     const embeddedFields = findEmbeddedFields(rawText, nonEntityClasses);
+    const fileGetterNames = collectDeclaredGetterNames(rawText);
 
     for (const block of candidates) {
       const body = String(block.body ?? '');
@@ -248,25 +315,40 @@ export function evaluateSnapshotRollbackTestCoverage(testSources) {
         /\b(?:expect|assert\w*|should|toBe|toEqual|toStrictEqual)\b|===|!==/.test(clean);
       if (!hasRollbackOrFailedFlush || !hasAssertion) continue;
 
-      if (
-        /\bdefineProperty\s*\([\s\S]{0,160}\bget\b|\bget\s+[a-zA-Z_$][\w$]*\s*\(\s*\)\s*\{|@property\b/.test(
-          body,
-        )
-      ) {
-        accessorCovered = true;
+      // 1. Accessor restoration requires a FAILED write/flush (rejects/throws/try-catch around flush/commit/save)
+      //    AND an assertion reading a getter-backed property (either defined on a class in the file or via defineProperty).
+      const failedWrite =
+        /(?:\b(?:rejects|throws|pytest\.raises)\b[\s\S]{0,180}\b(?:flush\w*|commit\w*|persist\w*|save\w*)\b|\b(?:flush\w*|commit\w*|persist\w*|save\w*)\s*\([^)]*\)[\s\S]{0,120}\b(?:rejects|throws)\b|\btry\s*\{[\s\S]{0,360}\b(?:flush\w*|commit\w*|persist\w*|save\w*)\s*\([\s\S]{0,360}\bcatch\b)/.exec(clean);
+      if (failedWrite && fileGetterNames.size > 0) {
+        const afterFailure = clean.slice(failedWrite.index + failedWrite[0].length);
+        if ([...fileGetterNames].some((prop) => assertionReferencesProperty(afterFailure, prop))) {
+          accessorCovered = true;
+        }
       }
 
-      const mutatedFields = [...clean.matchAll(/\.([a-zA-Z_$][\w$]*)\.[a-zA-Z_$][\w$]*\s*=(?!=|>)/g)].map(m => m[1]);
+      // 2. Embedded custom class mutation isolation: credits both direct `new ValueClass()` / `new OwnerEntity()`
+      //    AND loaded/hydrated entities (`em.findOne(OwnerEntity, ...)`, `em.getReference(OwnerEntity, ...)`)
+      //    when a non-entity embedded field is mutated in place AND asserted across rollback.
+      const mutatedFields = [...clean.matchAll(/\.([a-zA-Z_$][\w$]*)\.([a-zA-Z_$][\w$]*)\s*=(?!=|>)/g)];
       if (mutatedFields.length) {
-        for (const [, cls] of clean.matchAll(/\b([A-Z]\w*)\s*\(/g)) {
-          const fields = embeddedFields.get(cls);
-          if (nonEntityClasses.has(cls) || (fields && mutatedFields.some(field => fields.has(field)))) {
+        for (const [, fieldName, subProp] of mutatedFields) {
+          if (!assertionReferencesProperty(clean, subProp) && !assertionReferencesProperty(clean, fieldName)) {
+            continue;
+          }
+          const usesNonEntityCtor = [...nonEntityClasses].some((cls) =>
+            new RegExp(`\\b${cls}\\b`).test(clean),
+          );
+          const usesOwnerWithEmbeddedField = [...embeddedFields.entries()].some(
+            ([ownerCls, fSet]) => fSet.has(fieldName) && new RegExp(`\\b${ownerCls}\\b`).test(clean),
+          );
+          if (usesNonEntityCtor || usesOwnerWithEmbeddedField) {
             embeddedInstanceCovered = true;
             break;
           }
         }
       }
 
+      // 3. Durable post-rollback retry + zero-write follow-up unchanged flush
       const flushCalls = (clean.match(/\b(?:flush|commit|persistAndFlush)\s*\(/g) ?? []).length;
       const checksZeroFollowUpWrites =
         /\b(?:queries|statements|sql|executed\w*|logs|mock\w*)\b[\s\S]{0,120}(?:toHaveLength\s*\(\s*0\s*\)|===\s*0|\.length\s*===\s*0|==\s*0|isEmpty\s*\(\s*\))/.test(
@@ -275,6 +357,14 @@ export function evaluateSnapshotRollbackTestCoverage(testSources) {
       if (flushCalls >= 2 && checksZeroFollowUpWrites) {
         durableRetryNoOpCovered = true;
       }
+
+      // 4. Partial / nullable composite identifier component across snapshot/rollback
+      if (
+        /\[[^\]]*\b(?:undefined|null)\b[^\]]*\]/.test(body) ||
+        /\b(?:undefined|null)\b[\s\S]{0,120}\b(?:primaryKey|composite|identifier|pk)\b/i.test(body)
+      ) {
+        partialCompositeIdCovered = true;
+      }
     }
   }
 
@@ -282,6 +372,7 @@ export function evaluateSnapshotRollbackTestCoverage(testSources) {
     accessorCovered,
     embeddedInstanceCovered,
     durableRetryNoOpCovered,
+    partialCompositeIdCovered,
   };
 }
 
@@ -326,6 +417,9 @@ export function analyzeSnapshotRollbackFidelity({
   if (allRisks.has('collection_or_persistence_diff') && !cov.durableRetryNoOpCovered) {
     missingChecks.push('durable_retry_and_noop_flush');
   }
+  if (allRisks.has('partial_composite_identifier') && !cov.partialCompositeIdCovered) {
+    missingChecks.push('partial_composite_identifier');
+  }
 
   if (missingChecks.length === 0) {
     return { triggered: false, hazards: [], missingChecks: [], bullets: [] };
@@ -341,6 +435,9 @@ export function analyzeSnapshotRollbackFidelity({
   }
   if (missingChecks.includes('durable_retry_and_noop_flush')) {
     examples.push('retry a rolled-back collection edit, check persisted state, then flush unchanged and assert zero writes');
+  }
+  if (missingChecks.includes('partial_composite_identifier')) {
+    examples.push('snapshot and restore a partial composite identifier containing an undefined/null component without throwing');
   }
   const bullets = [
     `- Snapshot & rollback representation counterexample (\`${targetPaths}\`): ${examples.join(' · ')}.`,
@@ -376,6 +473,11 @@ export function formatSnapshotRollbackAuditBlock(analysis) {
   if (analysis.missingChecks.includes('durable_retry_and_noop_flush')) {
     lines.push(
       '- Durable retry, join-table & partial-ID fidelity: check whether collection/entity rollback preserves pending durable writes after refresh + edit + rollback + retry, produces zero SQL/storage writes on a subsequent unchanged flush, and handles undefined elements in partial composite identifiers without throwing.',
+    );
+  }
+  if (analysis.missingChecks.includes('partial_composite_identifier')) {
+    lines.push(
+      '- Partial / nullable composite identifiers: check whether identifier snapshotting or restoration maps over composite key arrays assuming every element is defined (`item.getValue()`), throwing when a partial composite primary key contains `undefined` or `null` positions.',
     );
   }
   return lines.join('\n');

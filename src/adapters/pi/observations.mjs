@@ -29,7 +29,7 @@ import {
 import { collectCheckoutInventory, commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
   extractTestFileTargets, filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
-  npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
+  npxCommandIndex, parseJvmTestInvocation, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary, reportsNoJvmTests,
   pytestInvocation, pythonToolInvocation, testCaseName, testCheckKey, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
@@ -2302,6 +2302,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true, isMixCompile: rest[1] === 'compile' };
   }
+  const jvmTest = parseJvmTestInvocation(rest);
+  if (jvmTest) {
+    return { kind: 'test_run', raw: rawText, isJvm: true, jvmRunner: jvmTest.runner };
+  }
   const pytest = pytestInvocation(rest);
   // A project manager can run an unrelated executable named unittest.
   const unittest = pytest ? null : pythonToolInvocation(rest, 'unittest', { moduleOnly: true });
@@ -2883,9 +2887,14 @@ export function extractTestRunObservation({
     }
   }
 
+  const jvmRun = analysis?.testRunSegments.some(run => run.isJvm);
   let passed;
   if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
+  } else if (succeeded && jvmRun && readTestSummary(lines) === false) {
+    passed = false;
+  } else if (succeeded && jvmRun && reportsNoJvmTests(lines)) {
+    passed = null;
   } else if (conclusive) {
     passed = succeeded;
   } else {

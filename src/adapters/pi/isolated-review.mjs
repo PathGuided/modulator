@@ -599,31 +599,44 @@ export function buildFindingPeerReaderAnnotations(findings, cwd, baseSha = null)
         if (!src || !src.includes(acc)) continue;
         if (fileDeclaresMethod(src, acc)) continue;
         const lines = src.split(/\r?\n/);
-        let hitLine = 0;
+        const fileSites = [];
+        const seenSiteSigs = new Set();
         for (let ln = 0; ln < lines.length; ln += 1) {
-          const clean = lines[ln]
+          const rawLine = lines[ln];
+          const clean = rawLine
             .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""')
             .replace(/\/\/.*$/, '')
             .replace(/(?:^|\s)#.*$/, '');
           const cm = callRe.exec(clean);
-          if (cm && !PEER_STDLIB_RECV_RE.test(cm[1])) {
-            hitLine = ln + 1;
-            break;
-          }
+          if (!cm || PEER_STDLIB_RECV_RE.test(cm[1])) continue;
+          const afterOpen = clean.slice(cm.index + cm[0].length);
+          const closeIdx = afterOpen.indexOf(')');
+          const argSlice = (closeIdx >= 0 ? afterOpen.slice(0, closeIdx) : afterOpen).trim();
+          const argShape = !argSlice ? '0' : argSlice === '""' ? 'empty_str' : argSlice.replace(/\s+/g, '');
+          const outerPrefix = clean.slice(0, cm.index).trim().slice(-24);
+          const siteSig = `${cm[1]}.${acc}(${argShape})::${outerPrefix}`;
+          if (seenSiteSigs.has(siteSig)) continue;
+          seenSiteSigs.add(siteSig);
+          const snippet = rawLine.trim().replace(/\s+/g, ' ').slice(0, 88);
+          fileSites.push({ line: ln + 1, snippet });
+          if (fileSites.length >= 3) break;
         }
-        if (hitLine === 0) continue;
+        if (fileSites.length === 0) continue;
         totalCallerFiles += 1;
         if (totalCallerFiles > 8) break; // Ubiquitous utility method — suppress completely
         if (rel === anchor.relPath || edited.has(rel) || !PEER_ENTRYPOINT_PATH_RE.test(rel)) continue;
-        callers.push({ path: rel, line: hitLine });
+        callers.push({ path: rel, sites: fileSites });
       }
 
       if (totalCallerFiles > 8 || callers.length === 0 || callers.length > 4) continue;
+      const formattedPeers = callers
+        .flatMap((p) =>
+          p.sites.map((s) => (s.snippet ? `${p.path}:${s.line} (\`${s.snippet}\`)` : `${p.path}:${s.line}`)),
+        )
+        .join(', ');
       annotations.set(
         idx,
-        `   > Peer callers of .${acc}() across workspace entrypoints (check <spec> whether the same issue applies — keep intentional raw/fallback readers intact): ${callers
-          .map((p) => `${p.path}:${p.line}`)
-          .join(', ')}`,
+        `   > Peer callers of .${acc}() across workspace entrypoints (check <spec> whether the same issue applies — keep intentional raw/fallback readers intact): ${formattedPeers}`,
       );
       break;
     }
@@ -819,7 +832,10 @@ const TRAVERSAL_OR_LOOKUP_FINDING_RE =
   /\b(?:lookup|walk\w*|travers\w*|propagat\w*|precedence|priority|fallback|early[- ]return|short[- ]circuit|override\w*|ancestor\w*|downstream|upstream)\b/i;
 
 const STATIC_ONLY_FINDING_RE =
-  /\b(?:re-?export|pub\s+use|missing\s+export|type\s+annotation|docstring|comment|changelog)\b/i;
+  /\b(?:re-?export|pub\s+use|missing\s+export|type\s+annotation|docstring|changelog)\b|^\s*(?:update|fix|add|remove|clarify|correct)\b[^.;]{0,48}\bcomment\b/i;
+
+const RUNTIME_BEHAVIOR_INTENT_RE =
+  /\b(?:return\w*|throw\w*|panic\w*|reject\w*|accept\w*|allow\w*|deny|fallback|branch|condition|status|error|handle\w*|execut\w*|mutat\w*|state|cache|rollback|flush)\b/i;
 
 /**
  * Determine structurally whether a review finding targets a lookup, graph/tree traversal,
@@ -831,6 +847,17 @@ export function findingTouchesLookupTraversalOrBranch(finding, cwd = null) {
   const textBlob = [finding.summary, finding.detail, finding.harm, finding.evidence, finding.correction]
     .filter((v) => typeof v === 'string' && v.trim())
     .join(' ');
+  // Scope static-only exclusion strictly to what the finding proposes changing (summary + correction),
+  // never quoted `evidence` (where words like "with comment" can appear next to runtime code).
+  const intentBlob = [finding.summary, finding.correction]
+    .filter((v) => typeof v === 'string' && v.trim())
+    .join(' ');
+  const isStaticOnlyEdit =
+    Boolean(intentBlob) &&
+    STATIC_ONLY_FINDING_RE.test(intentBlob) &&
+    !TRAVERSAL_OR_LOOKUP_FINDING_RE.test(intentBlob) &&
+    !RUNTIME_BEHAVIOR_INTENT_RE.test(intentBlob);
+
   const anchor =
     cwd && finding.path && Number.isInteger(finding.line) && finding.line >= 1
       ? readDiskAnchor(cwd, finding.path, finding.line, 11)
@@ -848,12 +875,12 @@ export function findingTouchesLookupTraversalOrBranch(finding, cwd = null) {
       .join('\n');
     if (TRAVERSAL_OR_LOOKUP_ANCHOR_RE.test(cleanCode)) return true;
     if (BRANCH_DECISION_ANCHOR_RE.test(cleanCode) && TRAVERSAL_OR_LOOKUP_FINDING_RE.test(textBlob)) {
-      return !STATIC_ONLY_FINDING_RE.test(textBlob);
+      return !isStaticOnlyEdit;
     }
     return false;
   }
 
-  return TRAVERSAL_OR_LOOKUP_FINDING_RE.test(textBlob) && !STATIC_ONLY_FINDING_RE.test(textBlob);
+  return TRAVERSAL_OR_LOOKUP_FINDING_RE.test(textBlob) && !isStaticOnlyEdit;
 }
 
 /**

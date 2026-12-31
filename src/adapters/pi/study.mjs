@@ -109,6 +109,7 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
     }
   }
   let lastTurn = null;
+  let lastSubmittedRevision = null;
   let appliedPresetLog = null;
   let f0Captured = false;
   let pendingReviewAudit = null;
@@ -143,6 +144,11 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
     hooks: {
       onEvent(event) {
         lastTurn = event.turn;
+        const evGit = event.observations?.git;
+        const evRev = evGit?.review_sha256 ?? evGit?.diff_sha256 ?? null;
+        if (event.type === 'finish' && event.role === 'build' && event.finish_status === 'attempt' && evRev) {
+          lastSubmittedRevision = evRev;
+        }
         if (event.review_result && event.review_result.reviewer_session_id !== event.session_id) {
           const { reviewer_session_id, usage, verdict, findings } = event.review_result;
           const auditMeta = pendingReviewAudit;
@@ -153,6 +159,8 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
             usage,
             verdict,
             findings: findings?.length ?? 0,
+            submitted_revision: lastSubmittedRevision,
+            verdict_revision: evRev ?? lastSubmittedRevision,
             ...(auditMeta ? auditMeta : {}),
             at: event.timestamp,
           });
@@ -194,8 +202,14 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
       },
       // Why a build ended without a review appears nowhere else when it settles without the completion tool.
       onFinishResult(result) {
+        const finalRev =
+          result.event?.observations?.git?.review_sha256 ??
+          result.event?.observations?.git?.diff_sha256 ??
+          lastSubmittedRevision ??
+          null;
         log({
           type: 'finish', turn: lastTurn, accepted: result.accepted,
+          ...(finalRev ? { revision: finalRev } : {}),
           ...(result.stopped ? { stopped: true } : {}),
           ...(Array.isArray(result.openFindings) && result.openFindings.length > 0
             ? { open_findings: result.openFindings }

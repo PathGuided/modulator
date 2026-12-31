@@ -112,6 +112,7 @@ export {
   createVerificationIntegrityTracker,
   detectDependencySubstitutionInCommand,
   formatVerificationIntegrityAuditBlock,
+  invokesTestRunner,
   rankRelevantUnrunHeadTests,
 } from './verification-integrity.mjs';
 
