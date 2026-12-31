@@ -34,7 +34,13 @@ import {
   runGit,
   sha256Prefixed,
 } from './observations.mjs';
-import { citesSource, describeFinding, findingsToAnswer, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import { citesSource, describeFinding, explainSourceCitationFailure, findingsToAnswer, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import {
+  classifyVerificationCommandEvidence,
+  extractVerificationCommandFacts,
+  formatPlannedModeScopeGapHold,
+  reconstructVerificationLedger,
+} from '../../junior-protocol.mjs';
 import { isVacuousBlockingFinding, reviewFinishFields, splitThinking } from './spawn-review.mjs';
 import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { GENERIC_RECHECK_PROMPT } from './spec-verifier.mjs';
@@ -135,6 +141,10 @@ import {
   analyzeRecursionCutoffAndSymbolicStop,
   createRecursionCutoffTracker,
 } from './recursion-cutoff-audit.mjs';
+import {
+  analyzeExpectedOutputFormat,
+  createExpectedOutputFormatTracker,
+} from './expected-output-format.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -275,6 +285,10 @@ function isAuditTestCommand(command, cwd, output) {
     }
     if (tool === 'go' && sub === 'test') {
       return !args.some(arg => /^--?(?:c|n|h|help|list(?:=.*)?)$/.test(arg));
+    }
+    if (tool === 'make') {
+      return !segment.tokens.some(arg => /^(?:-n|--dry-run|--just-print|--recon)$/.test(arg)) &&
+        extractVerificationCommandFacts(segment.raw, { cwd }).some(fact => fact.runner.startsWith('make '));
     }
     if (tool === 'mix' && sub === 'test') return !args.includes('--help');
   }
@@ -601,6 +615,7 @@ export function createPiHookController({
     snapshotRollbackDelivered: 0,
     evaluatorParityDelivered: 0,
     recursionCutoffDelivered: 0,
+    expectedOutputFormatDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -610,6 +625,9 @@ export function createPiHookController({
   const snapshotRollback = createSnapshotRollbackTracker();
   const evaluatorParity = createEvaluatorParityTracker();
   const recursionCutoff = createRecursionCutoffTracker();
+  const expectedOutputFormat = createExpectedOutputFormatTracker();
+  let modeScopeHoldDelivered = false;
+  let lastStoppedFinishKey = null;
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -621,6 +639,7 @@ export function createPiHookController({
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
   const observedPassingCommandsSinceLastEdit = new Set();
+  let passedRepositoryTestSinceEdit = false;
   const allSessionEditedPaths = new Set();
   const reportedReuseClasses = new Set();
   let hasEditedFile = false;
@@ -1106,6 +1125,7 @@ export function createPiHookController({
     reviewerAuditTelemetry.snapshotRollbackDelivered = 0;
     reviewerAuditTelemetry.evaluatorParityDelivered = 0;
     reviewerAuditTelemetry.recursionCutoffDelivered = 0;
+    reviewerAuditTelemetry.expectedOutputFormatDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
@@ -1114,6 +1134,9 @@ export function createPiHookController({
     snapshotRollback.reset();
     evaluatorParity.reset();
     recursionCutoff.reset();
+    expectedOutputFormat.reset();
+    modeScopeHoldDelivered = false;
+    lastStoppedFinishKey = null;
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -1121,6 +1144,7 @@ export function createPiHookController({
     citedReviewPaths.clear();
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
+    passedRepositoryTestSinceEdit = false;
     hasEditedFile = false;
     observedFailedTestCommands.clear();
     adapter.resetSession(sessionId, sessionCwd);
@@ -1860,18 +1884,21 @@ export function createPiHookController({
     let greenTestRun = false;
     const auditCommand = tail ?? shellCommand;
     const isDetectedTestRun = Boolean(auditCommand && isAuditTestCommand(auditCommand, sessionCwd, rawText));
+    const rawLines = rawText.split(/\r?\n/);
     const observedTestFailure = Boolean(
       observations.test_runs?.some((run) => run.passed === false) ||
-      (isDetectedTestRun && readTestSummary(rawText.split(/\r?\n/)) === false),
+      (isDetectedTestRun && readTestSummary(rawLines) === false),
     );
+    const ranZeroTests = isDetectedTestRun && (reportsZeroTests(rawText) || reportsNoJvmTests(rawLines));
     if (role === 'build' && currentMode === 'active' && auditCommand &&
         !cancelled && !timedOut && !withholdPass &&
         (guardOn('test-setup-weakening-audit') || guardOn('falsification-contract-audit') ||
           guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification') ||
           guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity') ||
-          guardOn('evaluator-registration-parity') || guardOn('recursion-cutoff-audit')) &&
+          guardOn('evaluator-registration-parity') || guardOn('recursion-cutoff-audit') ||
+          guardOn('expected-output-format-validity')) &&
         isDetectedTestRun &&
-        !reportsZeroTests(rawText)) {
+        !ranZeroTests) {
       greenTestRun = shellPassed && !observedTestFailure;
       if (guardOn('test-setup-weakening-audit') &&
           (greenTestRun || observedTestFailure || isError || checked.exitCode > 0)) {
@@ -1960,15 +1987,21 @@ export function createPiHookController({
     if (tail !== null || directEdit) {
       hasEditedFile = true;
       observedPassingCommandsSinceLastEdit.clear();
+      passedRepositoryTestSinceEdit = false;
       if (directEdit && pathVal) allSessionEditedPaths.add(pathVal);
     }
-    if (shellPassed && !withholdPass && !observedTestFailure) {
+    if (shellPassed && !withholdPass && !observedTestFailure && !ranZeroTests) {
       for (const cmd of new Set([rawCommand, checked.command])) {
         if (typeof cmd !== 'string' || !cmd.trim()) continue;
         rememberPassingCommand(observedPassingCommands, cmd.trim());
         if (tail === null) rememberPassingCommand(observedPassingCommandsSinceLastEdit, cmd.trim());
       }
       if (tail) rememberPassingCommand(observedPassingCommandsSinceLastEdit, tail);
+      if (greenTestRun && !passedRepositoryTestSinceEdit &&
+          classifyVerificationCommandEvidence(auditCommand, { cwd: sessionCwd, workbenchDir: getWorkbenchDir() }) === 'permanent_test' &&
+          !extractVerificationCommandFacts(auditCommand, { cwd: sessionCwd }).some(fact => fact.skippedAllOrEmpty)) {
+        passedRepositoryTestSinceEdit = true;
+      }
     }
 
     // Silent mode: strictly zero mutations to tool result content, isError, or details.
@@ -2341,6 +2374,21 @@ export function createPiHookController({
       if (greenTestRun && allSessionEditedPaths.size > 0) {
         const baseRef = buildStart?.head || 'HEAD';
         const firstGreenCandidates = [];
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('expected-output-format-validity')) {
+          const bullets = expectedOutputFormat.peekFirstGreenBullets(
+            analyzeExpectedOutputFormat({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'expected-output-format-validity',
+              bullets,
+              commit: () => expectedOutputFormat.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
         if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('convergent-path-agreement')) {
           const bullets = convergentPaths.peekFirstGreenBullets(
             analyzeConvergentPathAgreement({
@@ -2796,6 +2844,58 @@ export function createPiHookController({
       workbenchSoftFailureReason = workbenchSoftFailure.peekFinishHold();
     }
 
+    let expectedOutputFormatHold;
+    if (
+      !rothermelReason &&
+      !verificationIntegrityReason &&
+      !lateSpecRecallReason &&
+      !contradictoryEvidenceReason &&
+      !workbenchSoftFailureReason &&
+      guardOn('expected-output-format-validity') &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict'
+    ) {
+      const eofSnap = analyzeExpectedOutputFormat({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      expectedOutputFormatHold = expectedOutputFormat.peekFinishHold(eofSnap, {
+        hasPassingTestSinceLastEdit: passedRepositoryTestSinceEdit,
+      });
+    }
+
+    let plannedModeScopeReason;
+    if (
+      !rothermelReason &&
+      !verificationIntegrityReason &&
+      !lateSpecRecallReason &&
+      !contradictoryEvidenceReason &&
+      !workbenchSoftFailureReason &&
+      !expectedOutputFormatHold &&
+      !modeScopeHoldDelivered &&
+      hasEditedFile &&
+      (guardOn('reconstructed-verification-evidence') || guardOn('immutable-obligation-ledger')) &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict'
+    ) {
+      const modeLedger = reconstructVerificationLedger({
+        initialMatrixRows: lastKnownMatrixRows,
+        currentMatrixRows: lastKnownMatrixRows,
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+        workbenchDir: getWorkbenchDir(),
+        passingCommands: [...observedPassingCommands],
+        passingCommandsSinceLastEdit: [...observedPassingCommandsSinceLastEdit],
+        editedPaths: [...allSessionEditedPaths],
+        specText: resolveAttachedSpecText(),
+      });
+      if (modeLedger.unsatisfiedModeScopeObligations?.length > 0) {
+        plannedModeScopeReason = formatPlannedModeScopeGapHold(modeLedger.unsatisfiedModeScopeObligations);
+      }
+    }
+
     let probeRatchetReason, prSnapshot;
     if (
       !rothermelReason &&
@@ -2803,6 +2903,8 @@ export function createPiHookController({
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
       !workbenchSoftFailureReason &&
+      !expectedOutputFormatHold &&
+      !plannedModeScopeReason &&
       (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit')) &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -2826,6 +2928,8 @@ export function createPiHookController({
       !lateSpecRecallReason &&
       !contradictoryEvidenceReason &&
       !workbenchSoftFailureReason &&
+      !expectedOutputFormatHold &&
+      !plannedModeScopeReason &&
       !probeRatchetReason &&
       !preReviewHoldDelivered &&
       role === 'build' &&
@@ -2902,6 +3006,8 @@ export function createPiHookController({
       lateSpecRecallReason ||
       contradictoryEvidenceReason ||
       workbenchSoftFailureReason ||
+      expectedOutputFormatHold ||
+      plannedModeScopeReason ||
       probeRatchetReason ||
       consolidatedPreReviewParts.length > 0,
     );
@@ -3180,6 +3286,36 @@ export function createPiHookController({
         hold: 'workbench_soft_failure',
         reason: workbenchSoftFailureReason,
         ruleIds: ['workbench-soft-failure-guard'],
+        decision,
+        outcomes,
+      };
+    }
+
+    if (expectedOutputFormatHold) {
+      expectedOutputFormat.markFinishHoldDelivered(expectedOutputFormatHold.kind);
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'expected_output_format',
+        reason: expectedOutputFormatHold.reason,
+        ruleIds: ['expected-output-format-validity'],
+        decision,
+        outcomes,
+      };
+    }
+
+    if (plannedModeScopeReason) {
+      modeScopeHoldDelivered = true;
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'planned_mode_scope',
+        reason: plannedModeScopeReason,
+        ruleIds: [
+          guardOn('reconstructed-verification-evidence')
+            ? 'reconstructed-verification-evidence'
+            : 'immutable-obligation-ledger',
+        ],
         decision,
         outcomes,
       };
@@ -3858,7 +3994,9 @@ export function createPiHookController({
         } else if (citesSource(checkoutRoot(sessionCwd), evidence)) {
           review.rejected.push({ number, evidence, verified: false });
         } else {
-          problems.push(`Finding ${number}: cite a repository-relative path, line number and at least 8 exact characters from that line.`);
+          problems.push(
+            explainSourceCitationFailure(checkoutRoot(sessionCwd), evidence, { number }).message,
+          );
         }
       } else if (quotesRequirement(requirement, requirements)) {
         review.rejected.push({ number, requirement: String(requirement) });
@@ -3917,6 +4055,7 @@ export function createPiHookController({
     }
     if (!review.stopped) {
       review.stopped = true;
+      lastStoppedFinishKey = `${turn}::${diffSha256 ?? ''}`;
       notify(`modulator: the build stopped and was not accepted. These review findings are still open:\n${list}\nTell the agent to fix them, or which ones to skip.`);
     }
     return {
@@ -4006,6 +4145,16 @@ export function createPiHookController({
         type: 'finish', session_id: sessionId, phase, role, turn, seq,
         finish_status: 'attempt', finish_kind: 'review_verdict', ...review,
       })) review = null;
+    }
+
+    if (role === 'build' && openReview?.stopped) {
+      const gitNow = sessionCwd
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        : null;
+      const nowKey = `${turn}::${currentChange(gitNow) ?? ''}`;
+      if (lastStoppedFinishKey === nowKey) {
+        return undefined;
+      }
     }
 
     const finish = review
@@ -4349,6 +4498,24 @@ export function createPiHookController({
       }
       return res;
     },
+    evaluateExpectedOutputFormat() {
+      const res = analyzeExpectedOutputFormat({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.expectedOutputFormatDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'expected_output_format_advisory_cap_reached',
+            bullets: [],
+          };
+        }
+        reviewerAuditTelemetry.expectedOutputFormatDelivered += 1;
+      }
+      return res;
+    },
     evaluateWorkbenchSoftFailures() {
       return workbenchSoftFailure.evaluate();
     },
@@ -4406,6 +4573,10 @@ export function createPiHookController({
             ...recursionCutoff.getState(),
             reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.recursionCutoffDelivered,
           },
+          expectedOutputFormat: {
+            ...expectedOutputFormat.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.expectedOutputFormatDelivered,
+          },
           verificationIntegrity: verificationIntegrity.getState(),
           repairReproGate: {
             totalBlocks: repairReproGate.getState().totalBlocks,
@@ -4452,6 +4623,8 @@ export function createPiHookController({
         workbenchSoftFailure: workbenchSoftFailure.getState(),
         evaluatorParity: evaluatorParity.getState(),
         recursionCutoff: recursionCutoff.getState(),
+        expectedOutputFormat: expectedOutputFormat.getState(),
+        lastObservedRevision,
         buildLifecycle: {
           f0: f0LifecycleSnapshot,
           reviewRounds: structuredClone(reviewRoundTelemetry),

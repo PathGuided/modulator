@@ -823,6 +823,46 @@ export function citesSource(root, evidence, { maxDrift = DEFAULT_CITE_SNAP_DRIFT
   return hits === 1;
 }
 
+/**
+ * Keep `citesSource` strictly exact while distinguishing unquoted trailing commentary
+ * (`path:line: exact_code -- explanation`) that would match if quoted or stripped of
+ * trailing reasoning from genuinely wrong citations that do not match disk.
+ */
+export function explainSourceCitationFailure(root, evidence, { number = null, maxDrift = DEFAULT_CITE_SNAP_DRIFT } = {}) {
+  const prefix = Number.isInteger(number) ? `Finding ${number}: ` : '';
+  const generic = `${prefix}cite a repository-relative path, line number and at least 8 exact characters from that line.`;
+  if (typeof evidence !== 'string' || /[\x00-\x1f\x7f]/.test(evidence)) {
+    return { reason: 'mismatch', message: generic };
+  }
+  const match = /^[`"' ]*([^:`"']+)[`"' ]*:\s*[Ll]?([1-9]\d*)(?:-\d+)?\s*:(.+)$/.exec(evidence.trim());
+  if (!match) return { reason: 'mismatch', message: generic };
+  const [, rawPath, lineStr, rawFragment] = match;
+  const path = rawPath.trim().replace(/^\.\//, '');
+  const trimmedFrag = rawFragment.trim();
+
+  // Check if unquoted trailing prose (` -- ...`, ` — ...`, ` // ...`, ` # ...`, `; (...)`) follows an exact disk fragment.
+  if (!/^[`"']/.test(trimmedFrag)) {
+    const sepMatch =
+      /^(.{8,}?)\s+(?:--|—|–|\/\/|#)\s+\S[\s\S]*$/.exec(trimmedFrag) ??
+      /^(.{8,}[;}])\s+\([A-Za-z][^()]{8,}\)\s*$/.exec(trimmedFrag);
+    if (sepMatch) {
+      const codeOnly = sepMatch[1].trim();
+      const quotedCandidate = codeOnly.includes('`')
+        ? `${path}:${lineStr}: ${JSON.stringify(codeOnly)}`
+        : `${path}:${lineStr}: \`${codeOnly}\``;
+      if (citesSource(root, quotedCandidate, { maxDrift })) {
+        return {
+          reason: 'trailing_commentary',
+          codeFragment: codeOnly,
+          message: `${prefix}put only the exact source fragment in evidence (e.g. \`${path}:${lineStr}: ${codeOnly}\`) and move your explanation after "--" into notes or summary.`,
+        };
+      }
+    }
+  }
+
+  return { reason: 'mismatch', message: generic };
+}
+
 const TRAVERSAL_OR_LOOKUP_ANCHOR_RE =
   /\b(?:while|for)\b[\s\S]{0,180}\b(?:dependants|ancestors|parents?|children|transitive\w*|edges|neighbors|scope_ancestors|ancestor_ids|ancestor_kinds)\b|\.(?:ancestors|dependants|transitive\w*|scope_ancestors|ancestor_ids|ancestor_kinds)\b|\b(?:elif|else\s+if)\b/;
 

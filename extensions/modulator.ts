@@ -39,6 +39,7 @@ import {
 	formatConvergentPathAuditBlock,
 	formatDiscoveredPathAuditBlock,
 	formatEvaluatorParityAuditBlock,
+	formatExpectedOutputFormatAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
 	formatInteractionCoverageAuditBlock,
@@ -1155,6 +1156,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						passingCommands: evidence?.passingCommands ?? [],
 						passingCommandsSinceLastEdit: evidence?.passingCommandsSinceLastEdit ?? [],
 						editedPaths: evidence?.editedPaths ?? [],
+						specText: activeSpec?.markdown ?? null,
+						patchRevision: controllerState?.lastObservedRevision ?? null,
 					});
 					const obBlock = formatObligationEvidenceAuditBlock(ledger, {
 						certification: v2LastCertification,
@@ -1292,6 +1295,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateRecursionCutoff?.(),
 					);
 					pushAudit("recursion-cutoff-audit", rcAuditBlock);
+				}
+				if (isGuardEnabled("expected-output-format-validity", guardOptions)) {
+					const eofAuditBlock = formatExpectedOutputFormatAuditBlock(
+						v2Controller?.evaluateExpectedOutputFormat?.(),
+					);
+					pushAudit("expected-output-format-validity", eofAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
@@ -2116,6 +2125,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								passingCommands: evidence?.passingCommands ?? [],
 								passingCommandsSinceLastEdit: evidence?.passingCommandsSinceLastEdit ?? [],
 								editedPaths: evidence?.editedPaths ?? [],
+								specText: activeSpec?.markdown ?? null,
 							});
 							const gate = evaluateReconstructedObligationGate(ledger, {
 								hasEditedFile: Boolean(evidence?.hasEditedFile),
