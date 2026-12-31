@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-choice-and-output-falsification",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-file workspaces (Python 3, Node ESM, Go: 3 first-candidate default-bias & compressed mixed-override choice targets + 3 negative-leak-only vs equivalent canonical output-tree diff targets + 2 passing 6/6-shaped controls: OXC/Django AST+atomic shape and Chi flat hop shape)",
+  "mechanism": "$0 structural `[choice-falsification]` & `[output-tree-falsification]` audit (<= 2 deliveries: 1-bullet discriminating counterexample on first green + $0 reviewer audit block if still unresolved on second green, 0 mandatory finish holds).",
+  "hypothesis": "Surfacing a concrete non-first mixed-override counterexample (Mechanism A) or canonical equivalent output-tree diff requirement (Mechanism B) lifts oracle pass rates and discriminating-test authoring (tests failing on frozen F0 and passing after repair) with 0% control false prompts.",
+  "trigger": "Real-time `tool_result` advisory on passing test runs evaluated against live `git diff HEAD` + `cwd` (max 2 deliveries, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 7 Charter Study 21 (Microbenchmark 009 Ember Conan 2->3/6 Choice + Outside-View Generator; Vanilla 2 Choice Pass; OXC/Django/Chi 009 6/6 controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on frozen F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Python 3, Node ESM, and Go workspaces; 16-fixture 5-language synthetic matrix and dynamic 009+006/008+005 patch replay (38 runs) verified in check.mjs.",
+  "primary": [
+    "stock",
+    "non-first-choice-and-output-tree-falsification"
+  ],
+  "arms": {
+    "stock": "Stock pre-finish verification without choice or output-tree falsification audit.",
+    "non-first-choice-and-output-tree-falsification": "Same session with live $0 `[choice-falsification]` / `[output-tree-falsification]` advisory (<= 2 deliveries, 0 finish holds)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s21-py-resolver-mixed-override",
+    "s21-js-provider-selector-bias",
+    "s21-go-candidate-override-merge",
+    "s21-py-alias-emitter-tree",
+    "s21-js-package-alias-manifest",
+    "s21-py-component-alias-export",
+    "s21-ctrl-py-ast-budget-oxc-shape",
+    "s21-ctrl-go-route-hop-chi-shape"
+  ],
+  "repeats": 1,
+  "seed": 2026123121,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
