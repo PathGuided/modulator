@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-sibling-continuation-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-file workspaces (Go, Node ESM, Python 3: 6 broken deferred-exit sibling-continuation targets including unchanged-line Compile(next) without any invoke handler + terminal/error unwind + dry-run/explain parity, plus 2 passing 6/6-shaped controls: flat hop counter and atomic middleware + AST depth walker)",
+  "mechanism": "Standalone $0 `[sibling-continuation-audit]` (zero flush/rollback sub-rules, zero finish holds) inspecting full enclosing function bodies via cwd/hunk context for deferred exit or depth mutation around an outer `next` continuation, plus intra-patch dry-run/explain synchronous-exit asymmetry and executable comment-stripped test falsification checks.",
+  "hypothesis": "Isolating the sibling-continuation rule with enclosing-function context and dry-run asymmetry lifts oracle pass rates and discriminating-test authoring on both Ember and DeepSeek with 0 control false alarms (eliminating #981's false alarms on passing response writers and Django).",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` enclosing function bodies (0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 7 Charter Study 20 (Microbenchmark 009 Ember Caddy 5->5/6 subroute.go unchanged Compile(next) + explain exitDepth asymmetry; Django 009 6/6, OXC 009 6/6, Chi 009 6/6 passing controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on frozen F0, passes on repaired code), control false-prompt rate, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Go, Node ESM, and Python 3 workspaces; 14-fixture 5-language synthetic matrix and dynamic 009+006/008+005 patch replay (33 runs including stripped subroute-only checks) verified in check.mjs.",
+  "primary": [
+    "stock",
+    "enclosing-function-sibling-continuation-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-finish verification without sibling-continuation audit.",
+    "enclosing-function-sibling-continuation-audit": "Same session with live $0 `[sibling-continuation-audit]` on first green."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s20-go-subchain-no-invoke",
+    "s20-go-error-double-unwind",
+    "s20-js-middleware-compose",
+    "s20-js-nested-pipeline-guard",
+    "s20-py-asgi-group-chain",
+    "s20-py-filter-chain-depth",
+    "s20-ctrl-go-flat-hop-counter",
+    "s20-ctrl-py-atomic-and-ast"
+  ],
+  "repeats": 1,
+  "seed": 2026123120,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
