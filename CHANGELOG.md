@@ -118,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- A test command that failed once no longer holds the finish after it passes as one step of a longer `&&` command.
 - Pi no longer asks you to export a class or function that was already internal before the change, unless the specification asks for the export.
 - Pi reports unaudited changes to pre-review assertions when a repair finishes without a follow-up review.
 - Pi now recognizes unittest failures from `runtests.py` during repair, so editing the affected module no longer prompts you to reproduce the same failure.

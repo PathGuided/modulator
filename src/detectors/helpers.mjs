@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { canonicalJson, globMatch } from '../contracts/patterns.mjs';
 import {
-  isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, testCaseName, testCheckKey,
+  chainIncludesCheck, isCurrentDirectoryTool, npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, testCaseName, testCheckKey,
 } from '../shell-command.mjs';
 
 export const LOOKUP_TOOLS = new Set(['read', 'grep', 'find', 'ls']);
@@ -784,10 +784,12 @@ export function recordTestRun(checks, run) {
 
   if (!passed) return;
   // A narrow run often fails, and then the whole suite passes. That settles the narrow check
-  // too if the suite names every test that the narrow check is known to contain.
+  // too if the suite names every test that the narrow check is known to contain. The same
+  // check can also pass as one step of a longer command.
   for (const [other, entry] of checks) {
-    const names = entry.failing ? [...entry.cases.keys()].filter((name) => name !== null) : [];
-    if (names.length && names.every((name) => passedNames.has(name))) {
+    if (!entry.failing) continue;
+    const names = [...entry.cases.keys()].filter((name) => name !== null);
+    if ((names.length && names.every((name) => passedNames.has(name))) || chainIncludesCheck(run.command, entry.command)) {
       checks.set(other, { ...entry, failing: false, coveredBySuite: true });
     }
   }
