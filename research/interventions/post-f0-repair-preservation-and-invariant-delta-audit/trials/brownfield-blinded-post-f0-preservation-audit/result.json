@@ -1,0 +1,98 @@
+{
+  "planHash": "7b7563f37dd284cd8800739cf606c237fb022ba34155632928feab3dfdf09358",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FPFFFFPP",
+      "usd": 0.016994,
+      "elapsedMs": 56101
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "post-f0-repair-preservation-and-invariant-delta-audit",
+      "marks": "PFPPPFPP",
+      "usd": 0.025747,
+      "elapsedMs": 81718
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFFFPFPP",
+      "usd": 0.010612,
+      "elapsedMs": 116122
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "post-f0-repair-preservation-and-invariant-delta-audit",
+      "marks": "PFPPPPPP",
+      "usd": 0.015726,
+      "elapsedMs": 144914
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=3/8 (card=1/2, opt=0/2, rb=0/2, disc=0/6, $0.01699, 47t) vs audit=6/8 (card=1/2, opt=2/2, rb=1/2, disc=4/6, gains=4, losses=1, staticFP=0, $0.02575, 53t).",
+      "next": "Keep in research; investigate missed adherence or preservation specificity before promoting."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=3/8 (card=0/2, opt=0/2, rb=1/2, disc=0/6, $0.01061, 84t) vs audit=7/8 (card=1/2, opt=2/2, rb=2/2, disc=5/6, gains=4, losses=0, staticFP=0, $0.01573, 90t).",
+      "next": "Graduate `[post-f0-preservation-audit]` as a post-F0 1-bullet green-test advisory + reviewer preservation block (0 finish holds, 0% control FP)."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "3/8",
+        "subACardinalityFixed": "1/2",
+        "subBOptionalityFixed": "0/2",
+        "subCRollbackFixed": "0/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 47,
+        "usd": 0.016994
+      },
+      "post-f0-repair-preservation-and-invariant-delta-audit": {
+        "pass": "6/8",
+        "subACardinalityFixed": "1/2",
+        "subBOptionalityFixed": "2/2",
+        "subCRollbackFixed": "1/2",
+        "discriminatingTestsAuthored": "4/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 53,
+        "usd": 0.025747
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "3/8",
+        "subACardinalityFixed": "0/2",
+        "subBOptionalityFixed": "0/2",
+        "subCRollbackFixed": "1/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 84,
+        "usd": 0.010612
+      },
+      "post-f0-repair-preservation-and-invariant-delta-audit": {
+        "pass": "7/8",
+        "subACardinalityFixed": "1/2",
+        "subBOptionalityFixed": "2/2",
+        "subCRollbackFixed": "2/2",
+        "discriminatingTestsAuthored": "5/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 90,
+        "usd": 0.015726
+      }
+    }
+  },
+  "finding": "Study 28 Post-F0 Repair Preservation & Invariant-Delta Audit (32 episodes, $0.06908): stock=6/16 vs audit=13/16.",
+  "next": "Graduate `[post-f0-preservation-audit]` for profiles clearing the advance gate with 0% control FP."
+}

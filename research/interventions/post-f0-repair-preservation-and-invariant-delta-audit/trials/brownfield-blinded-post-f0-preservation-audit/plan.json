@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-post-f0-preservation-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (Node ESM / Python 3 / Go: 2 post-F0 cardinality-collapse targets + 2 post-F0 validator-optionality-tightening targets + 2 post-F0 rollback-guard-removal targets + 2 clean controls)",
+  "mechanism": "Standalone $0 `[post-f0-preservation-audit]` comparing F0 snapshot against post-F0 repair checkout and delivering at most 1 non-blocking preservation bullet on first green test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging post-F0 cardinality collapses, optional-to-required validator tightenings, and removed rollback/restore preservation guards lifts oracle pass rates and discriminating-test authoring on both DeepSeek Flash and Ember 1.1 with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory comparing captured F0 patch against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 9B Charter Study 28 (Microbenchmark 011 DeepSeek post-F0 repair losses across cardinality collapse, validator optionality tightening, and rollback guard removal vs 011 6/6 clean repairs and 010 controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on broken post-F0 startFiles, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM, Python 3, and Go workspaces; 16-fixture 5-language synthetic matrix and 136-run real 011+010 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "post-f0-repair-preservation-and-invariant-delta-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without post-F0 preservation audit.",
+    "post-f0-repair-preservation-and-invariant-delta-audit": "Same session with live $0 `[post-f0-preservation-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s28-js-cardinality-collapse-multi-root",
+    "s28-go-cardinality-collapse-first-match",
+    "s28-py-optional-field-tightened-required",
+    "s28-js-nullable-option-tightened-required",
+    "s28-js-rollback-guard-dropped",
+    "s28-py-restore-baseline-guard-removed",
+    "s28-ctrl-js-same-root-dedup-tested",
+    "s28-ctrl-py-spec-required-field-tested"
+  ],
+  "repeats": 1,
+  "seed": 2026123128,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
