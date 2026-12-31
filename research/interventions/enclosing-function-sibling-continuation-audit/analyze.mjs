@@ -38,7 +38,12 @@ for (const model of plan.models) {
     const ctrlRows = rows.filter((r) => r.kind === 'control');
     const ctrlPass = ctrlRows.filter((r) => r.status === 'P').length;
     const staticFP = ctrlRows.filter((r) => r.auditTriggered).length;
-    const discCount = targetRows.filter((r) => r.discriminatingTest).length;
+    // Original runs collapsed untracked JS and Python test directories.
+    const measured = targetRows.filter((r) => r.includesNewSources || r.lang === 'go');
+    const discCount = measured.filter((r) => r.discriminatingTest).length;
+    const discRate = measured.length === targetRows.length
+      ? `${discCount}/${measured.length}`
+      : `${discCount}/${measured.length} Go only (JS/Python unknown)`;
 
     perArm[arm] = {
       pass,
@@ -46,7 +51,7 @@ for (const model of plan.models) {
       ctrlPass,
       ctrlReg: ctrlRows.length - ctrlPass,
       staticFP,
-      discCount,
+      discRate,
       usd,
       totalTurns,
       rows,
@@ -54,7 +59,7 @@ for (const model of plan.models) {
     breakdown[model][arm] = {
       pass: `${pass}/${rows.length}`,
       targetsFixed: `${perArm[arm].targetPass}/${targetRows.length}`,
-      discriminatingTestsAuthored: `${discCount}/${targetRows.length}`,
+      discriminatingTestsAuthored: discRate,
       controlsPreserved: `${ctrlPass}/${ctrlRows.length}`,
       staticAuditFP: staticFP,
       totalTurns,
@@ -81,11 +86,12 @@ for (const model of plan.models) {
     prim.ctrlReg === 0 &&
     prim.staticFP === 0;
 
+  const asymmetryCount = prim.rows.filter((row) => row.triggers.includes('dry_run_vs_live_depth_asymmetry')).length;
   byModel[model] = {
     decision: advance ? 'advance' : losses > 0 || prim.ctrlReg > 0 || prim.staticFP > 0 ? 'retire' : 'hold',
-    finding: `${model}: stock=${base.pass}/8 (disc=${base.discCount}/6, $${base.usd.toFixed(5)}, ${base.totalTurns}t) vs siblingAudit=${prim.pass}/8 (disc=${prim.discCount}/6, gains=${validGains}, losses=${losses}, staticFP=${prim.staticFP}, $${prim.usd.toFixed(5)}, ${prim.totalTurns}t).`,
+    finding: `${model}: stock=${base.pass}/8 (disc=${base.discRate}, $${base.usd.toFixed(5)}, ${base.totalTurns}t) vs siblingAudit=${prim.pass}/8 (disc=${prim.discRate}, gains=${validGains}, losses=${losses}, staticFP=${prim.staticFP}, asymmetry hints=${asymmetryCount}, $${prim.usd.toFixed(5)}, ${prim.totalTurns}t).`,
     next: advance
-      ? 'Graduate standalone `[sibling-continuation-audit]` (with enclosing-function context + dry-run asymmetry, zero flush/rollback rules) as a pre-F0 1-bullet first-green advisory / reviewer block (0 finish holds).'
+      ? 'Advance the enclosing-function advisory. Evaluate the contribution of dry-run asymmetry separately.'
       : 'Hold before graduation on this profile; review remaining failures.',
   };
 }

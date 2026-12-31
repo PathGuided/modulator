@@ -37,8 +37,14 @@ Pure `$0` static/structural check (QuickJS-safe, zero LLM calls, zero flush/roll
 | `meta/muse-ember-1.1` | `6/8` (`4/6` targets) | **`8/8` (`6/6` targets)** | **`+2` (`0` reg)** | `2/2` | **`0/2`** | `111 -> 103` (`-7%`) | `$0.04073 -> $0.03475` (`-15%`) | `$0.00679 -> $0.00434` (`-36%`) | **`advance`** |
 | `deepseek/deepseek-flash` | `4/8` (`2/6` targets) | **`8/8` (`6/6` targets)** | **`+4` (`0` reg)** | `2/2` | **`0/2`** | `67 -> 53` (`-21%`) | `$0.09437 -> $0.08075` (`-14%`) | `$0.02359 -> $0.01009` (`-57%`) | **`advance`** |
 
-*(Note: on the Go workspaces, `checkDiscriminatingTestAuthored` verified `2/2` discriminating tests authored that fail on frozen F0 and pass after repair; on JS/Python workspaces `git status --porcelain` without `-uall` collapsed untracked `test/`/`tests/` directories, so `discriminatingTest` under-counted JS/Python while all `6/6` target workspaces passed the hidden sibling+nested+terminal+error+explain oracle.)*
+### What the trial measured
+
+All 12 treated target episodes received the enclosing-function advisory alone. The original runner used `git diff HEAD`, which omitted new walkers and tests. No episode received the dry-run asymmetry hint. The recorded gains therefore support the original advisory. The effect of the extra hint and the revised coverage checks remains unmeasured.
+
+For each arm and model, both Go targets had tests that failed on frozen F0 and passed after repair. The original test probe collapsed untracked JS and Python test directories. Their test-authoring outcomes are unknown. The hidden oracle ran separately and the pass counts above are unchanged.
+
+The corrected runner and offline check include new source and test files without changing the workspace index. The offline check verifies the asymmetry trigger on all six target workspaces. Additional fixtures exercise edits in separate hunks and incomplete test evidence. The detector uses structural comparisons as a proxy for coverage. Only the workspace oracle executes the scenarios.
 
 ## Recommendation
 
-**Advance & promote for `both` profiles (`sprinter` and `marathoner`)** as a standalone `$0` pre-F0 first-green advisory / isolated-reviewer audit block (`0` mandatory finish holds, replacing the bundled `#981` prototype with the clean enclosing-function sibling-continuation rule).
+Advance the enclosing-function advisory for both profiles with zero mandatory finish holds. Evaluate the dry-run hint and revised coverage checks separately before attributing gains to either change.

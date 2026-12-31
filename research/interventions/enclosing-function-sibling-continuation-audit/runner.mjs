@@ -13,6 +13,7 @@ import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { detectEnclosingSiblingContinuation } from './prototype/sibling-continuation-audit.mjs';
+import { changedTests, workspacePatch } from './workspace-patch.mjs';
 import { TASKS_20 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -87,12 +88,7 @@ function checkDiscriminatingTestAuthored(task, finalDir) {
   // Materialize a clean copy with F0 production files + the agent's final test files
   const probeDir = materializeF0(task);
   try {
-    const statusOut = execFileSync('git', ['status', '--porcelain'], { cwd: finalDir, encoding: 'utf8' });
-    const changed = statusOut
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .map((l) => l.slice(3).trim())
-      .filter((p) => /(?:^|\/)tests?\/|(?:_test|\.test)\.(?:go|mjs|py)$/i.test(p));
+    const changed = changedTests(finalDir);
     if (changed.length === 0) return false;
     for (const rel of changed) {
       const src = join(finalDir, rel);
@@ -157,7 +153,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
         const exitCode = event.exitCode ?? event.details?.exitCode ?? (isError ? 1 : 0);
         if (isError || exitCode !== 0) return undefined;
 
-        const livePatch = execFileSync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
+        const livePatch = workspacePatch(dir);
         const det = detectEnclosingSiblingContinuation({ patchText: livePatch, cwd: dir });
         if (!det.triggered) return undefined;
 
@@ -190,6 +186,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
 
     return {
       planHash,
+      includesNewSources: true,
       date,
       task: job.task,
       lang: task.lang,
@@ -210,6 +207,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
     const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
     return {
       planHash,
+      includesNewSources: true,
       date,
       task: job.task,
       lang: task.lang,

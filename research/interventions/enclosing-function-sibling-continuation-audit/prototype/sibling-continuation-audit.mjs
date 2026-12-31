@@ -73,6 +73,7 @@ export function parseUnifiedPatchWithHunks(patchText) {
           newCount: hunkMatch[4] === undefined ? 1 : Number(hunkMatch[4]),
           header: hunkMatch[5].trim(),
           addedArr: [],
+          addedLineNumbers: [],
           ctxAddArr: [],
         };
         continue;
@@ -81,6 +82,7 @@ export function parseUnifiedPatchWithHunks(patchText) {
       if (line.startsWith('+')) {
         const text = line.slice(1);
         addedLines.push(text);
+        currentHunk.addedLineNumbers.push(currentHunk.newStart + currentHunk.ctxAddArr.length);
         currentHunk.addedArr.push(text);
         currentHunk.ctxAddArr.push(text);
       } else if (line.startsWith('-')) {
@@ -102,6 +104,7 @@ export function parseUnifiedPatchWithHunks(patchText) {
         newStart: h.newStart,
         newCount: h.newCount,
         header: h.header,
+        addedLineNumbers: h.addedLineNumbers,
         added: h.addedArr.join('\n'),
         contextAndAdded: h.ctxAddArr.join('\n'),
       })),
@@ -181,6 +184,19 @@ const BRACE_FUNC_START_RE =
 
 const PY_FUNC_START_RE = /^(\s*)(?:async\s+)?def\s+[A-Za-z_][A-Za-z0-9_]*\s*\(/;
 
+// A hunk can span several methods, and one method can contain several hunks.
+// Associate additions with their post-image lines before deduplicating functions.
+function additionsWithin(ranges, start, end) {
+  return ranges.flatMap((range) => {
+    if (range.start > end || range.end < start) return [];
+    if (!range.addedLineNumbers) return [range.added];
+    return range.added.split('\n').filter((_, i) => {
+      const line = range.addedLineNumbers[i];
+      return line >= start && line <= end;
+    });
+  }).join('\n');
+}
+
 function extractPythonEnclosingFunctions(source, hunkRanges) {
   const lines = source.split(/\r?\n/);
   const seen = new Set();
@@ -225,7 +241,7 @@ function extractPythonEnclosingFunctions(source, hunkRanges) {
         startLine: defLine + 1,
         endLine: finish,
         body: lines.slice(defLine, finish).join('\n'),
-        addedInRange: range.added,
+        addedInRange: additionsWithin(hunkRanges, defLine + 1, finish),
       });
     }
   }
@@ -266,19 +282,9 @@ function extractBraceEnclosingFunctions(source, hunkRanges) {
     }
   }
 
-  const matched = [];
-  const seen = new Set();
-  for (const range of hunkRanges) {
-    // Pick the tightest enclosing functions overlapping [range.start, range.end]
-    const overlapping = funcs.filter((f) => f.startLine <= range.end && f.endLine >= range.start);
-    for (const f of overlapping) {
-      const key = `${f.startLine}:${f.endLine}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      matched.push({ ...f, addedInRange: range.added });
-    }
-  }
-  return matched;
+  return funcs
+    .filter((f) => hunkRanges.some((range) => f.startLine <= range.end && f.endLine >= range.start))
+    .map((f) => ({ ...f, addedInRange: additionsWithin(hunkRanges, f.startLine, f.endLine) }));
 }
 
 function getModifiedFunctionContexts(prodFile, { cwd = null, fileContents = null } = {}) {
@@ -287,6 +293,7 @@ function getModifiedFunctionContexts(prodFile, { cwd = null, fileContents = null
     end: h.newStart + Math.max(1, h.newCount) - 1,
     oldCount: h.oldCount,
     added: h.added,
+    addedLineNumbers: h.addedLineNumbers,
     header: h.header,
     contextAndAdded: h.contextAndAdded,
   }));
@@ -382,7 +389,7 @@ const EXPLAIN_OR_DRYRUN_PATH_OR_NAME_RE =
   /(?:explain|tracer|dry[-_]?run|simulate|static[-_]?walk|inspect[-_]?route|trace[-_]?branch|trace[-_]?bundle|trace[-_]?chain|trace\.go|trace\.mjs|trace\.py)/i;
 
 const SYNC_DEPTH_EXIT_CALL_RE =
-  /\b(?:exitDepth|exit_depth|exitSubroute|exit_subroute|exitScope|exit_scope|popDepth|pop_depth|popScope|pop_scope|leaveDepth|leave_depth|leaveScope|leave_scope)\s*\(\s*\)/;
+  /\b(?:exitDepth|exit_depth|exitSubroute|exit_subroute|exitScope|exit_scope|popDepth|pop_depth|popScope|pop_scope|leaveDepth|leave_depth|leaveScope|leave_scope)\s*\(\s*\)/i;
 
 function detectDryRunSyncAsymmetry(prodFiles, liveFlaggedPaths) {
   const syncWalkers = [];
@@ -412,49 +419,42 @@ function detectDryRunSyncAsymmetry(prodFiles, liveFlaggedPaths) {
 function evaluateSiblingContinuationTests(testFiles) {
   let hasLegalSequentialSibling = false;
   let hasNestedBreach = false;
-  let hasUnwindOrParityCheck = false;
+  let hasUnwind = false;
+  let hasParity = false;
 
   for (const tf of testFiles) {
     const blocks = splitIntoTestBlocks(tf.added, tf.path);
-    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
-    for (const blk of list) {
-      const cleanName = String(blk.name || '');
-      const cleanCode = stripCommentsAndStrings(blk.body);
-      const combined = `${cleanName}\n${cleanCode}`.replace(/([a-z])([A-Z])/g, '$1 $2');
+    for (const blk of blocks.length ? blocks : [{ body: tf.added }]) {
+      // Quoted test titles and messages are not evidence. Case identifiers can
+      // identify the scenario, but only comparisons can establish its outcome.
+      const code = stripCommentsAndStrings(blk.body);
+      const words = code.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ');
+      const atLimit = /\bmax_?depth\s*[:=]\s*1\b/i.test(code);
+      // Go tests fail on a mismatch. Normalize those guards to the
+      // equality asserted in the JS and Python workspaces.
+      const checks = code.split(/[\n;]/).flatMap((line) => {
+        if (/\bif\b/.test(line) && /\bt\.(?:Fatal|Error|Fail)\w*\b/.test(code)) {
+          return [line.replace(/!=|==/g, (op) => op === '!=' ? '==' : '!=')];
+        }
+        return /\b(?:assert\w*|require|expect|self\.assert\w*)\b/.test(line) ? [line] : [];
+      }).join('\n');
+      const success = /\bstatus(?:_?code)?\s*(?:===?|,)\s*(?:200|(?:http\.)?StatusOK)\b/i.test(checks);
+      const peakOne = /\bpeak_?depth\s*(?:===?|,)\s*1\b/i.test(checks);
+      const restored = /\b(?:current|cur)_?depth\s*(?:===?|,)\s*0\b/i.test(checks);
+      const rejection = /\bstatus(?:_?code)?\s*(?:===?|,)\s*(?:508|(?:http\.)?StatusLoopDetected)\b/i.test(checks)
+        || /\b(?:assertRaises|throws|rejects)\s*\(|\berr\s*!=\s*nil\b/.test(checks);
 
-      const mentionsDepthOrLimit =
-        /\b(?:depth|subroute|nest|nested|nesting|grandchild|limit|max\s*depth|max\s*subroute|scope\s*depth)\b/i.test(combined);
-      if (!mentionsDepthOrLimit) continue;
-
-      const hasAssertion =
-        /\b(?:assert|require|expect|t\.Error|t\.Fatal|t\.Fail|self\.assert|!=|==|===|!==)\b/.test(cleanCode);
-      if (!hasAssertion) continue;
-
-      const isSiblingCase =
-        /\b(?:sibling|siblings|sequential|consecutive|adjacent|side\s*by\s*side|two\s*siblings|parallel\s*subroute)\b/i.test(
-          combined,
-        );
-      const isNestedCase =
-        /\b(?:nested|nesting|grandchild|inner\s*subroute|deep\s*subroute|recursive|cycle|exceed|breach|loop\s*detected)\b/i.test(
-          combined,
-        );
-      const checksSuccess =
-        /\b(?:200|StatusOK|ok|allowed|peak\s*depth|current\s*depth|subroute\s*depth)\b/i.test(combined);
-      const checksRejection =
-        /\b(?:508|LoopDetected|429|500|5\d\d|reject|denied|exceeded|err\s*!=\s*nil|Err|raises|throws|assertRaises|rejects)\b/i.test(
-          combined,
-        );
-      const checksUnwindOrParity =
-        /\b(?:terminal|early\s*return|error\s*child|child\s*error|double\s*dec|underflow|current\s*depth|cur\s*depth|explain|dry\s*run|trace)\b/i.test(
-          combined,
-        );
-
-      if (isSiblingCase && checksSuccess) hasLegalSequentialSibling = true;
-      if (isNestedCase && checksRejection) hasNestedBreach = true;
-      if (checksUnwindOrParity) hasUnwindOrParityCheck = true;
+      if (atLimit && /\b(?:siblings?|sequential|consecutive|adjacent)\b/i.test(words) && success && peakOne && restored) {
+        hasLegalSequentialSibling = true;
+      }
+      if (atLimit && /\b(?:nested|grandchild|recursive)\b/i.test(words) && rejection) hasNestedBreach = true;
+      if (/\b(?:terminal|early return|error child|child error)\b/i.test(words) && restored) hasUnwind = true;
+      if (/\b(?:expl\w*|dry run|trace\w*|parity)\b/i.test(words)
+          && /\bpeak_?depth\s*(?:===?|,)\s*(?:\w+\.)+peak_?depth\b/i.test(checks)) hasParity = true;
     }
   }
 
+  const hasUnwindOrParityCheck = hasUnwind && hasParity;
   return {
     hasLegalSequentialSibling,
     hasNestedBreach,

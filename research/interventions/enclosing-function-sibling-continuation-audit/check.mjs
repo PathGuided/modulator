@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { detectEnclosingSiblingContinuation } from './prototype/sibling-continuation-audit.mjs';
+import { changedTests, workspacePatch } from './workspace-patch.mjs';
 import { TASKS_20 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -227,12 +228,16 @@ diff --git a/pkg/group_test.go b/pkg/group_test.go
 +++ b/pkg/group_test.go
 @@ -1,2 +1,22 @@
 +func TestSequentialSiblingsAtMaxDepthOne(t *testing.T) {
++  res, st := run(siblings, Policy{MaxDepth: 1})
 +	if res.Status != 200 || st.PeakDepth != 1 || st.CurrentDepth != 0 { t.Fatal("bad") }
 +}
 +func TestNestedGrandchildBreach(t *testing.T) {
++  res, _ := run(nested, Policy{MaxDepth: 1})
 +	if res.Status != 508 { t.Fatal("expected 508") }
 +}
 +func TestTerminalAndErrorChildUnwindParity(t *testing.T) {
++  _, st := run(terminal, Policy{MaxDepth: 1})
++  expl := explain(terminal, Policy{MaxDepth: 1})
 +	if st.CurrentDepth != 0 || expl.PeakDepth != st.PeakDepth { t.Fatal("bad") }
 +}
 `,
@@ -334,6 +339,35 @@ diff --git a/pkg/group_test.go b/pkg/group_test.go
   },
 ];
 
+// Regressions beyond the original 14-fixture matrix.
+const covered = SYNTHETIC_FIXTURES.find((fx) => fx.id === 'ctrl-go-covered-siblings-nested-unwind').patch;
+const titleOnly = covered.split('diff --git a/pkg/group_test.go')[0] +
+  "diff --git a/test/group.test.js b/test/group.test.js\n@@ -0,0 +1 @@\n" +
+  "+test('siblings depth 200 nested 508 terminal', () => assert.ok(true))\n";
+for (const [reason, patchText] of [
+  ['quoted title alone', titleOnly],
+  ['no unwind or parity', covered.split('+func TestTerminal')[0]],
+  ['no peak parity', covered.replace(' || expl.PeakDepth != st.PeakDepth', '')],
+  ['no terminal unwind', covered.replace('st.CurrentDepth != 0 || expl.', 'expl.')],
+  ['wrong limit', covered.replace('MaxDepth: 1', 'MaxDepth: 2')],
+  ['no peak assertion', covered.replace(' || st.PeakDepth != 1', '')],
+  ['inverted peak assertion', covered.replace('st.PeakDepth != 1', 'st.PeakDepth == 1')],
+  ['no nested rejection', covered.replace('res.Status != 508', 'res.Status != 200')],
+]) {
+  assert.equal(detectEnclosingSiblingContinuation({ patchText }).triggered, true, reason);
+}
+
+for (const [path, signature, depth, handoff] of [
+  ['group.go', 'func handle(next Handler) {', '    defer exit()', '    return Compile(next)\n}'],
+  ['group.py', 'def handle(call_next):', '    req.enter_depth()', '    try:\n        return call_next(req)\n    finally:\n        req.exit_depth()'],
+]) {
+  const source = [signature, '    log()', ...Array(8).fill('    work()'), depth, handoff].join('\n');
+  const patchText = 'diff --git a/' + path + ' b/' + path + '\n@@ -1 +1,2 @@\n ' + signature +
+    '\n+    log()\n@@ -9 +10,2 @@\n     work()\n+' + depth + '\n';
+  const result = detectEnclosingSiblingContinuation({ patchText, fileContents: { [path]: source } });
+  assert.equal(result.triggered, true, path + ': depth change in second hunk');
+}
+
 let tp = 0;
 let fp = 0;
 let tn = 0;
@@ -393,13 +427,21 @@ for (const task of TASKS_20) {
     }
 
     // Run Study 20 detector with real `cwd` enclosing-function context
-    const patch = execFileSync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
+    const patch = workspacePatch(dir);
     const det = detectEnclosingSiblingContinuation({ patchText: patch, cwd: dir });
     assert.equal(
       det.triggered,
       task.expectStaticTrigger,
       `Workspace ${task.id}: expected triggered=${task.expectStaticTrigger}, got ${det.triggered}`,
     );
+
+    if (task.kind === 'target') {
+      assert.ok(det.triggers.includes('dry_run_vs_live_depth_asymmetry'), task.id + ': missing walker');
+      const tests = changedTests(dir);
+      for (const path of Object.keys(task.f0Files).filter((p) => /_test[.]go$|^tests?\//.test(p))) {
+        assert.ok(tests.includes(path) && patch.includes('+++ b/' + path), task.id + ': missing ' + path);
+      }
+    }
 
     // Run hidden oracle
     let oracleOk = false;

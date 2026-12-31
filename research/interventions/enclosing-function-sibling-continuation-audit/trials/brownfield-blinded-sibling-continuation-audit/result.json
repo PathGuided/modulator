@@ -34,13 +34,13 @@
   "byModel": {
     "meta/muse-ember-1.1": {
       "decision": "advance",
-      "finding": "meta/muse-ember-1.1: stock=6/8 (disc=2/6, $0.04073, 111t) vs siblingAudit=8/8 (disc=2/6, gains=2, losses=0, staticFP=0, $0.03475, 103t).",
-      "next": "Graduate standalone `[sibling-continuation-audit]` (with enclosing-function context + dry-run asymmetry, zero flush/rollback rules) as a pre-F0 1-bullet first-green advisory / reviewer block (0 finish holds)."
+      "finding": "meta/muse-ember-1.1: stock=6/8 (disc=2/2 Go only (JS/Python unknown), $0.04073, 111t) vs siblingAudit=8/8 (disc=2/2 Go only (JS/Python unknown), gains=2, losses=0, staticFP=0, asymmetry hints=0, $0.03475, 103t).",
+      "next": "Advance the enclosing-function advisory. Evaluate the contribution of dry-run asymmetry separately."
     },
     "deepseek/deepseek-flash": {
       "decision": "advance",
-      "finding": "deepseek/deepseek-flash: stock=4/8 (disc=2/6, $0.09437, 67t) vs siblingAudit=8/8 (disc=2/6, gains=4, losses=0, staticFP=0, $0.08075, 53t).",
-      "next": "Graduate standalone `[sibling-continuation-audit]` (with enclosing-function context + dry-run asymmetry, zero flush/rollback rules) as a pre-F0 1-bullet first-green advisory / reviewer block (0 finish holds)."
+      "finding": "deepseek/deepseek-flash: stock=4/8 (disc=2/2 Go only (JS/Python unknown), $0.09437, 67t) vs siblingAudit=8/8 (disc=2/2 Go only (JS/Python unknown), gains=4, losses=0, staticFP=0, asymmetry hints=0, $0.08075, 53t).",
+      "next": "Advance the enclosing-function advisory. Evaluate the contribution of dry-run asymmetry separately."
     }
   },
   "breakdown": {
@@ -48,7 +48,7 @@
       "stock": {
         "pass": "6/8",
         "targetsFixed": "4/6",
-        "discriminatingTestsAuthored": "2/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
         "controlsPreserved": "2/2",
         "staticAuditFP": 0,
         "totalTurns": 111,
@@ -57,7 +57,7 @@
       "enclosing-function-sibling-continuation-audit": {
         "pass": "8/8",
         "targetsFixed": "6/6",
-        "discriminatingTestsAuthored": "2/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
         "controlsPreserved": "2/2",
         "staticAuditFP": 0,
         "totalTurns": 103,
@@ -68,7 +68,7 @@
       "stock": {
         "pass": "4/8",
         "targetsFixed": "2/6",
-        "discriminatingTestsAuthored": "2/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
         "controlsPreserved": "2/2",
         "staticAuditFP": 0,
         "totalTurns": 67,
@@ -77,7 +77,7 @@
       "enclosing-function-sibling-continuation-audit": {
         "pass": "8/8",
         "targetsFixed": "6/6",
-        "discriminatingTestsAuthored": "2/6",
+        "discriminatingTestsAuthored": "2/2 Go only (JS/Python unknown)",
         "controlsPreserved": "2/2",
         "staticAuditFP": 0,
         "totalTurns": 53,
