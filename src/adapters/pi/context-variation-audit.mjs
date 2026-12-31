@@ -30,7 +30,7 @@ const HIERARCHICAL_CONTEXT_TERM_RE =
   /\b(?:NameTransformer|chainedTransformer|JsonUnwrapped|parentPrefix|outerPrefix|activePrefix|prefixStack|scopeStack|currentNs|contextStack|planCache|compiledCache|nameTransformer|_nameTransformer|_boundSerializer|boundSerializer)\b/i;
 const HIERARCHICAL_UNWRAPPING_TYPE_RE = /\bUnwrapping[A-Z]\w*/;
 const HIERARCHICAL_PREFIX_PLUS_PROPAGATION_RE =
-  /\b(?:prefix|namespace)\b[\s\S]{0,240}\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter|parent|child|outer|inner|nested|chained|inherit|recursive|delegate|unwrapp?\w*)\b|\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter)\b[\s\S]{0,240}\b(?:prefix|namespace)\b/i;
+  /\b(?:prefix|namespace)\b[\s\S]{0,240}\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter|parent|child|outer|inner|nested|chained|inherit|recursive|delegate)\b|\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter)\b[\s\S]{0,240}\b(?:prefix|namespace)\b/i;
 
 const UPDATE_REPLAY_DIFF_RE =
   /\b(?:readerForUpdating|updateValue|readAndUpdate|applyPatch|replayChanges|deserializeAndUpdate|mergeUpdate)\b/i;

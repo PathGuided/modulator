@@ -46,7 +46,7 @@ function makeRepo(t, files = {}) {
   return { outer, cwd, scratchDir, workbenchDir, stateDir, write };
 }
 
-function buildController(cwd, scratchDir, stateDir, { model = 'deepseek/deepseek-flash', reviewRunner } = {}) {
+function buildController(cwd, scratchDir, stateDir, { model = 'deepseek/deepseek-flash', reviewRunner, disabledRules = [] } = {}) {
   const registry = createDefaultRegistry();
   const trustStore = createTrustStore({ stateDir });
   const adapter = createPiAdapter({
@@ -82,6 +82,7 @@ function buildController(cwd, scratchDir, stateDir, { model = 'deepseek/deepseek
     scratchDir,
     role: 'build',
     mode: 'active',
+    disabledRules,
   });
   return { controller, adapter, engine };
 }
@@ -98,6 +99,20 @@ test('snapshot-rollback-fidelity registers on Pi and harness and honors disabled
     }),
     false,
   );
+});
+
+// node --test --test-name-pattern='flat prefix' test/post-005-deepseek-rollback-and-selection.test.mjs
+test('a flat prefix near an unwrap call or local variable does not imply propagation', () => {
+  for (const prodDiffOverride of [
+    'const prefix = key.slice(0, 2); const unwrapped = unwrapRelation(value);',
+    'let prefix = input.parse().unwrap();',
+  ]) {
+    const result = analyzeContextVariationFalsification({
+      prodDiffOverride,
+      testFilesOverride: [{ path: 'tests/key.test.ts', text: 'test("key", () => expect(key).toBeDefined());' }],
+    });
+    assert.equal(result.reason, 'flat_or_non_contextual_diff', prodDiffOverride);
+  }
 });
 
 test('Priority 1: bare local `unwrapped` variable in ORM/rollback code stays silent while hierarchical prefix/UnwrappingWriter triggers and caps ALL context-variation advisories at 2 deliveries', async (t) => {
@@ -185,6 +200,60 @@ test('Priority 1: bare local `unwrapped` variable in ORM/rollback code stays sil
   assert.equal(d3.reason, 'single_context_myopia_advisory_cap_reached');
 });
 
+// node --test --test-name-pattern='one representation risk' test/post-005-deepseek-rollback-and-selection.test.mjs
+test('one representation risk prompts only for its own missing rollback check', () => {
+  for (const [expression, missing] of [
+    ['Object.getOwnPropertyDescriptor(value, key)', 'accessor_property_delete_restore'],
+    ['isPlainObject(value) ? { ...value } : value', 'embedded_class_instance_isolation'],
+    ['persist(oldState)', 'durable_retry_and_noop_flush'],
+    ['Object.keys(value)', null],
+  ]) {
+    const result = analyzeSnapshotRollbackFidelity({
+      diffText: [
+        '+++ b/src/state.ts',
+        '+function snapshot(value) { return ' + expression + '; }',
+        '+function restore(value, saved) { Object.assign(value, saved); }',
+      ].join('\n'),
+    });
+    assert.deepEqual(result.missingChecks, missing ? [missing] : [], expression);
+  }
+});
+
+// node --test --test-name-pattern='independent first-green' test/post-005-deepseek-rollback-and-selection.test.mjs
+test('snapshot rollback has an independent first-green note even with other audits disabled', async t => {
+  const path = 'src/journal.ts';
+  const { cwd, scratchDir, stateDir, write } = makeRepo(t, { [path]: 'export class Journal {}\n' });
+  const { controller } = buildController(cwd, scratchDir, stateDir, {
+    disabledRules: [
+      'test-setup-weakening-audit', 'falsification-contract-audit', 'representation-consumer-sweep',
+      'context-variation-falsification', 'convergent-path-agreement',
+    ],
+  });
+  await controller.onSessionStart(
+    { session_id: 'journal', role: 'build', mode: 'active', model: 'deepseek/deepseek-flash' }, { cwd },
+  );
+  const content = [
+    'export class Journal {',
+    '  snapshot(v) { return cloneValue(Object.getOwnPropertyDescriptor(v, "id")); }',
+    '  restore(v, s) { Object.assign(v, s); }',
+    '}',
+  ].join('\n');
+  const edit = { toolName: 'write', toolCallId: 'edit', input: { path, content } };
+  await controller.onToolCall(edit);
+  write(path, content);
+  await controller.onToolResult({ ...edit, isError: false, content: [{ type: 'text', text: 'ok' }] });
+  for (const toolCallId of ['first', 'second']) {
+    const check = { toolName: 'bash', toolCallId, input: { command: 'node --test' } };
+    await controller.onToolCall(check);
+    const result = await controller.onToolResult({
+      ...check, isError: false, exitCode: 0,
+      content: [{ type: 'text', text: '✔ rollback (2ms)\nℹ tests 1\nℹ pass 1\nℹ fail 0\n' }],
+    });
+    const notes = (result?.content ?? []).map(c => c.text).join('\n');
+    assert.equal(notes.includes('snapshot-rollback-fidelity'), toolCallId === 'first');
+  }
+});
+
 test('Priority 2: snapshot-rollback-fidelity detects representation blind spots, rejects partial entity-only clearance, fires pre-F0 once, and stays silent on non-snapshot controls', async (t) => {
   const { cwd, scratchDir, stateDir, write } = makeRepo(t, {
     'src/uow/UnitOfWork.ts': 'export class UnitOfWork { async flush() {} }\n',
@@ -240,6 +309,7 @@ test('Priority 2: snapshot-rollback-fidelity detects representation blind spots,
   write(
     'tests/rollback.test.ts',
     [
+      'class Other {}',
       '@Entity()',
       'class Author {',
       '  name = "Alice";',
@@ -467,6 +537,27 @@ test('Priority 3: Rothermel repeated-selection rotation keeps top broad SQLite s
   assert.equal(hold2.selected.includes('tests/uow/UnitOfWork.test.ts'), true);
   assert.equal(hold2.selected.includes('tests/features/composite-identifier.sqlite.test.ts'), true);
   assert.equal(hold2.selected.includes('tests/features/many-to-many-pivot.sqlite.test.ts'), true);
+});
+
+// node --test --test-name-pattern='Go package recovery' test/post-005-deepseek-rollback-and-selection.test.mjs
+test('Go package recovery keeps regressions open when the passing command omits the failing work', () => {
+  for (const [failed, rerun] of [
+    ['./a -run TestA', './... -count=0'],
+    ['./a -run TestA -count=10', './a'],
+    ['./a -run TestA', './other -v ./a'],
+    ['./a -bench BenchmarkSave', './a'],
+    ['./a -run TestA', './... -short=t'],
+    ['./a -race -run TestA', './... -race -race=false'],
+    ['./a -tags integration -run TestA', './...'],
+  ]) {
+    const checks = new Map();
+    const command = 'go test ' + failed;
+    recordTestRun(checks, { command, passed: true });
+    recordTestRun(checks, { command, passed: false });
+    recordTestRun(checks, { command: 'go test ' + rerun, passed: true });
+    assert.equal([...checks.values()][0].failing, true, failed + ' after ' + rerun);
+  }
+  assert.equal(chainIncludesCheck('go test -count 10 ./a ./b', 'go test ./a -count=10 -run TestA'), true);
 });
 
 test('Priority 4 (OPA T216->T229 replay): lossy piped failure does not overwrite unpiped check command, empty grep pipeline cannot certify recovery, unfiltered Go package superset clears, and invalid final review verdict stays refused', async (t) => {

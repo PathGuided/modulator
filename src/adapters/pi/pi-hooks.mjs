@@ -1845,7 +1845,7 @@ export function createPiHookController({
         !cancelled && !timedOut && !withholdPass &&
         (guardOn('test-setup-weakening-audit') || guardOn('falsification-contract-audit') ||
           guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification') ||
-          guardOn('convergent-path-agreement')) &&
+          guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity')) &&
         isDetectedTestRun &&
         !reportsZeroTests(rawText)) {
       greenTestRun = shellPassed && !observedTestFailure;

@@ -896,7 +896,7 @@ const GO_TEST_SAFE_BOOL_FLAGS = new Set([
 ]);
 const GO_TEST_SAFE_VALUE_FLAGS = new Set([
   '-count', '-timeout', '-p', '-parallel', '-cpu', '-tags', '-vet', '-coverprofile', '-covermode', '-outputdir',
-  '-run', '-skip', '-bench',
+  '-run', '-skip',
 ]);
 const GO_TEST_NON_EXEC_FLAGS = new Set(['-c', '-n', '-o', '-exec', '-h', '--help']);
 
@@ -910,25 +910,29 @@ function parseGoTestInvocation(tokens) {
   let short = false;
   let narrowed = false;
   let tags = '';
-  let count = '';
+  let count = '1';
+  let packagesEnded = false;
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--') return null;
     if (!arg.startsWith('-')) {
+      // Go takes one contiguous package list. Later positional arguments go to the test binary.
+      if (packagesEnded || arg.endsWith('.go')) return null;
       pkgs.push(arg === '.' ? '.' : arg.replace(/\/+$/, '') || '.');
       continue;
     }
+    if (pkgs.length) packagesEnded = true;
     const eq = arg.indexOf('=');
     const flag = eq >= 0 ? arg.slice(0, eq) : arg;
     const normFlag = flag.startsWith('--') ? `-${flag.slice(2)}` : flag;
     if (GO_TEST_NON_EXEC_FLAGS.has(normFlag) || normFlag === '-list') return null;
     if (GO_TEST_SAFE_BOOL_FLAGS.has(normFlag)) {
-      if (eq >= 0 && !/^(?:true|1)$/i.test(arg.slice(eq + 1))) {
-        if (normFlag === '-race' || normFlag === '-short') continue;
-      }
-      if (normFlag === '-race') race = true;
-      if (normFlag === '-short') short = true;
+      const value = eq < 0 ? 'true' : arg.slice(eq + 1);
+      if (!/^(?:true|false|t|f|1|0)$/i.test(value)) return null;
+      const enabled = /^(?:true|t|1)$/i.test(value);
+      if (normFlag === '-race') race = enabled;
+      if (normFlag === '-short') short = enabled;
       continue;
     }
     if (GO_TEST_SAFE_VALUE_FLAGS.has(normFlag)) {
@@ -941,7 +945,10 @@ function parseGoTestInvocation(tokens) {
       }
       if (normFlag === '-run' || normFlag === '-skip') narrowed = true;
       if (normFlag === '-tags') tags = val;
-      if (normFlag === '-count') count = val;
+      if (normFlag === '-count') {
+        if (!/^[1-9]\d*$/.test(val)) return null;
+        count = val;
+      }
       continue;
     }
     return null;
@@ -977,7 +984,7 @@ function goPackagePassCoversStep(passTokens, wantedTokens) {
   if (passGo.short && !wantedGo.short) return false;
   if (wantedGo.race && !passGo.race) return false;
   if (wantedGo.tags !== passGo.tags) return false;
-  if (wantedGo.count === '1' && passGo.count && passGo.count !== '1') return false;
+  if (wantedGo.count !== passGo.count) return false;
   return wantedGo.pkgs.every(w => passGo.pkgs.some(p => goPackageCovers(p, w)));
 }
 

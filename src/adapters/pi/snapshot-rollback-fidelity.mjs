@@ -34,11 +34,12 @@ const SNAPSHOT_FN_RE =
 const ROLLBACK_OR_RESTORE_FN_RE =
   /\b(?:rollback\w*|applyRollback\w*|restore(?:Snapshot|State|Entity|Object)?\w*)\s*\(/;
 
-const DESCRIPTOR_OR_BACKING_SLOT_RE =
-  /\b(?:getOwnPropertyDescriptor|defineProperty|Reflect\.ownKeys|Object\.keys|__dict__|getattr)\b/;
+const DESCRIPTOR_RE = /\b(?:getOwnPropertyDescriptors?|defineProperty)\b/;
+const KEY_ACCESS_RE = /\b(?:Reflect\.ownKeys|Object\.keys|__dict__|getattr)\b/;
 
 const SELECTIVE_CLONE_RE =
-  /\b(?:cloneSnapshot\w*|cloneValue\w*|shallowClone\w*|isPlainObject|Object\.getPrototypeOf|structuredClone)\b/;
+  /\b(?:cloneSnapshot\w*|cloneValue\w*|shallowClone\w*|isPlainObject)\b/;
+const GENERIC_COPY_RE = /\b(?:Object\.getPrototypeOf|structuredClone)\b/;
 
 const STATE_DIFF_PERSISTENCE_RE =
   /\b(?:oldState|newState|oldValue|newValue|beforeState|afterState)\b/;
@@ -154,16 +155,18 @@ function detectFileSnapshotRollbackHazard(relPath, prodAddedText) {
   if (!SNAPSHOT_FN_RE.test(clean) || !ROLLBACK_OR_RESTORE_FN_RE.test(clean)) return null;
 
   const risks = [];
-  if (DESCRIPTOR_OR_BACKING_SLOT_RE.test(clean)) {
+  const descriptor = DESCRIPTOR_RE.test(clean);
+  const selectiveClone = SELECTIVE_CLONE_RE.test(clean);
+  const persistence = STATE_DIFF_PERSISTENCE_RE.test(clean) && PERSISTENCE_OP_RE.test(clean);
+  if (descriptor || KEY_ACCESS_RE.test(clean)) {
     risks.push('accessor_or_descriptor_read');
   }
-  if (SELECTIVE_CLONE_RE.test(clean)) {
+  if (selectiveClone || GENERIC_COPY_RE.test(clean)) {
     risks.push('selective_value_clone');
   }
-  if (STATE_DIFF_PERSISTENCE_RE.test(clean) && PERSISTENCE_OP_RE.test(clean)) {
-    risks.push('collection_or_persistence_diff');
-  }
-  if (risks.length < 2) return null;
+  if (persistence) risks.push('collection_or_persistence_diff');
+  // Enumeration and generic copy helpers alone are common in unrelated snapshots.
+  if (!descriptor && !selectiveClone && !persistence && risks.length < 2) return null;
 
   return {
     path: relPath,
@@ -187,16 +190,41 @@ function findNonEntityCustomClasses(rawText) {
     const m = /^\s*(?:export\s+)?class\s+([A-Z][A-Za-z0-9_]*)\b/.exec(lines[i]);
     if (!m) continue;
     let isEntity = false;
-    for (let j = Math.max(0, i - 4); j < i; j += 1) {
+    for (let j = i - 1; j >= Math.max(0, i - 4); j -= 1) {
       if (/@Entity\b/.test(lines[j])) {
         isEntity = true;
         break;
       }
-      if (j < i - 1 && /\}\s*$/.test(lines[j])) break;
+      if (/\}\s*$/.test(lines[j])) break;
     }
     if (!isEntity) names.add(m[1]);
   }
   return names;
+}
+
+// A test may construct only the entity, with the embedded value initialized on its class.
+function findEmbeddedFields(source, nonEntityClasses) {
+  const fields = new Map();
+  let owner;
+  let depth = 0;
+  for (const line of stripCommentsAndStringsSafe(source).split(/\r?\n/)) {
+    const declaration = /^\s*(?:export\s+)?class\s+(\w+)\b/.exec(line);
+    if (declaration) {
+      owner = declaration[1];
+      depth = 0;
+    }
+    if (!owner) continue;
+    if (depth === 1) {
+      const field = /^\s*(?:(?:public|private|protected|readonly)\s+)*(\w+)\s*(?::\s*\w+\s*)?=\s*new\s+(\w+)\s*\(/.exec(line);
+      if (field && nonEntityClasses.has(field[2])) {
+        if (!fields.has(owner)) fields.set(owner, new Set());
+        fields.get(owner).add(field[1]);
+      }
+    }
+    for (const brace of line.match(/[{}]/g) ?? []) depth += brace === '{' ? 1 : -1;
+    if (depth <= 0) owner = null;
+  }
+  return fields;
 }
 
 export function evaluateSnapshotRollbackTestCoverage(testSources) {
@@ -209,6 +237,7 @@ export function evaluateSnapshotRollbackTestCoverage(testSources) {
     const blocks = splitIntoTestBlocks(rawText, path);
     const candidates = blocks.length > 0 ? blocks : [{ name: 'inline', body: rawText }];
     const nonEntityClasses = findNonEntityCustomClasses(rawText);
+    const embeddedFields = findEmbeddedFields(rawText, nonEntityClasses);
 
     for (const block of candidates) {
       const body = String(block.body ?? '');
@@ -227,14 +256,15 @@ export function evaluateSnapshotRollbackTestCoverage(testSources) {
         accessorCovered = true;
       }
 
-      const instantiatesNonEntityClass = [...nonEntityClasses].some((cls) =>
-        new RegExp(`\\b(?:new\\s+)?${cls}\\s*\\(`).test(clean),
-      );
-      if (
-        instantiatesNonEntityClass &&
-        /\.[a-zA-Z_$][\w$]*\.[a-zA-Z_$][\w$]*\s*=/.test(clean)
-      ) {
-        embeddedInstanceCovered = true;
+      const mutatedFields = [...clean.matchAll(/\.([a-zA-Z_$][\w$]*)\.[a-zA-Z_$][\w$]*\s*=(?!=|>)/g)].map(m => m[1]);
+      if (mutatedFields.length) {
+        for (const [, cls] of clean.matchAll(/\b([A-Z]\w*)\s*\(/g)) {
+          const fields = embeddedFields.get(cls);
+          if (nonEntityClasses.has(cls) || (fields && mutatedFields.some(field => fields.has(field)))) {
+            embeddedInstanceCovered = true;
+            break;
+          }
+        }
       }
 
       const flushCalls = (clean.match(/\b(?:flush|commit|persistAndFlush)\s*\(/g) ?? []).length;
@@ -302,8 +332,18 @@ export function analyzeSnapshotRollbackFidelity({
   }
 
   const targetPaths = hazards.map((h) => h.path).slice(0, 2).join(', ');
+  const examples = [];
+  if (missingChecks.includes('accessor_property_delete_restore')) {
+    examples.push('delete a getter/accessor-backed property during a failed write and assert its public value before retry');
+  }
+  if (missingChecks.includes('embedded_class_instance_isolation')) {
+    examples.push('mutate an embedded class instance in place and verify rollback restores its historical value');
+  }
+  if (missingChecks.includes('durable_retry_and_noop_flush')) {
+    examples.push('retry a rolled-back collection edit, check persisted state, then flush unchanged and assert zero writes');
+  }
   const bullets = [
-    `- Snapshot & rollback representation counterexample (\`${targetPaths}\`): vary storage representation while holding the undo sequence fixed — test (1) a getter/accessor-backed property deleted during a failed write (asserting the public property read immediately after rollback, before retry), (2) an in-place mutation on a non-plain embedded class instance alongside an application edit (verifying the historical snapshot was not aliased), and (3) refresh + collection/join edit + rollback + retry verifying durable persisted state followed by an unchanged flush producing zero writes.`,
+    `- Snapshot & rollback representation counterexample (\`${targetPaths}\`): ${examples.join(' · ')}.`,
   ];
 
   return {
