@@ -114,6 +114,75 @@ function buildBoundedDiffExcerpt(sectionText, maxChars = 900) {
   return kept.join('\n');
 }
 
+function extractTestCaseHeaderName(rawLine) {
+  if (typeof rawLine !== 'string' || !rawLine.trim()) return null;
+  const line = rawLine.trim();
+  const dataCase = /^\[case\s+([A-Za-z0-9_.-]+)\]/.exec(line);
+  if (dataCase) return dataCase[1];
+  const pyDef = /^(?:async\s+)?def\s+(test[A-Za-z0-9_]*)\s*\(/.exec(line);
+  if (pyDef) return pyDef[1];
+  const goFunc = /^func\s+((?:Test|Example|Fuzz)[A-Za-z0-9_]*)\s*\(/.exec(line);
+  if (goFunc) return goFunc[1];
+  const rsFn = /^(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)\s*\(/.exec(line);
+  if (rsFn && /^test_|_test$/.test(rsFn[1])) return rsFn[1];
+  const jsIt = /^(?:it|test)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(line);
+  if (jsIt) return jsIt[1];
+  const exTest = /^test\s+"([^"]+)"\s+do\b/.exec(line);
+  if (exTest) return exTest[1];
+  return null;
+}
+
+/**
+ * Extract explicit individual test case selectors named directly in a command string
+ * (e.g. `pytest a.py::Cls::test_foo -q` or `go test -run '^TestFoo$'`) so quiet runs that
+ * omit per-test stdout lines still match exact case identities without matching neighbor
+ * substrings such as `test_default_options_prefix_dependent_defaults`.
+ */
+export function extractExplicitSelectedCases(command) {
+  const s = String(command ?? '').trim();
+  if (!s) return [];
+  const names = new Set();
+  for (const m of s.matchAll(/::([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?(?=\s|$|["'])/g)) {
+    const norm = testCaseName(m[1]);
+    if (norm) names.add(norm);
+  }
+  for (const m of s.matchAll(/(?:^|\s)-run(?:=|\s+)["']?\^([A-Za-z0-9_|]+)\$["']?(?=\s|$)/g)) {
+    for (const part of m[1].split('|')) {
+      const norm = testCaseName(part);
+      if (norm) names.add(norm);
+    }
+  }
+  return [...names];
+}
+
+function computeNetRemovedExpectations(lines, isGoldenOrSnapshot) {
+  const addedCounts = new Map();
+  const removedRaw = [];
+  for (const ln of lines) {
+    if (ln.startsWith('+++ ') || ln.startsWith('--- ') || ln.startsWith('\\ No newline')) continue;
+    if (ln.startsWith('+')) {
+      const norm = ln.slice(1).trim();
+      if (norm) addedCounts.set(norm, (addedCounts.get(norm) ?? 0) + 1);
+    } else if (ln.startsWith('-')) {
+      removedRaw.push(ln.slice(1));
+    }
+  }
+  const netRemovedAll = [];
+  for (const raw of removedRaw) {
+    const norm = raw.trim();
+    const avail = addedCounts.get(norm) ?? 0;
+    if (avail > 0) {
+      addedCounts.set(norm, avail - 1);
+      continue;
+    }
+    if (isIgnorableDiffLine(raw)) continue;
+    netRemovedAll.push(norm);
+  }
+  return isGoldenOrSnapshot
+    ? netRemovedAll
+    : netRemovedAll.filter((ln) => RE_CODE_EXPECTATION_LINE.test(ln));
+}
+
 function runGit(cwd, args, timeoutMs) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
@@ -209,35 +278,70 @@ export function inspectModifiedHeadTestFiles(
     if (!isTestFile && !oldPath.endsWith('.rs')) continue;
     const candidateLines = isTestFile ? lines : rustTestLines(sec, cwd, baseRef, oldPath, timeoutMs);
 
-    const addedCounts = new Map();
-    const removedRaw = [];
-    for (const ln of candidateLines) {
-      if (ln.startsWith('+++ ') || ln.startsWith('--- ') || ln.startsWith('\\ No newline')) continue;
-      if (ln.startsWith('+')) {
-        const norm = ln.slice(1).trim();
-        if (norm) addedCounts.set(norm, (addedCounts.get(norm) ?? 0) + 1);
-      } else if (ln.startsWith('-')) {
-        removedRaw.push(ln.slice(1));
-      }
-    }
-
-    const netRemovedAll = [];
-    for (const raw of removedRaw) {
-      const norm = raw.trim();
-      const avail = addedCounts.get(norm) ?? 0;
-      if (avail > 0) {
-        addedCounts.set(norm, avail - 1);
-        continue;
-      }
-      if (isIgnorableDiffLine(raw)) continue;
-      netRemovedAll.push(norm);
-    }
-
-    const netRemoved = isGoldenOrSnapshot
-      ? netRemovedAll
-      : netRemovedAll.filter((ln) => RE_CODE_EXPECTATION_LINE.test(ln));
-
+    const netRemoved = computeNetRemovedExpectations(candidateLines, isGoldenOrSnapshot);
     if (netRemoved.length === 0) continue;
+
+    let originalLines = null;
+    if (cwd && isTestFile) {
+      try {
+        const rawOrig = runGit(cwd, ['show', '--no-textconv', `${baseRef || 'HEAD'}:${oldPath}`], timeoutMs);
+        if (rawOrig.length <= 2 * 1024 * 1024) {
+          originalLines = rawOrig.split(/\r?\n/);
+        }
+      } catch {
+        originalLines = null;
+      }
+    }
+
+    const fileHeaderLines = lines.filter((l) => l.startsWith('--- ') || l.startsWith('+++ '));
+    const hunks = [];
+    for (const rawHunk of sec.split(/^@@ /m).slice(1)) {
+      const hunkLines = rawHunk.split('\n');
+      const hdr = hunkLines[0] ?? '';
+      const hm = /^-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@(.*)$/.exec(hdr);
+      const oldStart = hm ? Number(hm[1]) : 1;
+      const oldCount = hm && hm[2] !== undefined ? Number(hm[2]) : 1;
+      const hdrTail = hm ? hm[5].trim() : '';
+      const hunkBody = hunkLines.slice(1);
+      const hunkRemoved = computeNetRemovedExpectations(hunkBody, isGoldenOrSnapshot);
+      if (hunkRemoved.length === 0) continue;
+
+      let rawCaseName = null;
+      // 1. Check context/removed lines inside the hunk up to the last removed line
+      for (const hl of hunkBody) {
+        if (hl.startsWith('+')) continue;
+        const text = hl.startsWith('-') || hl.startsWith(' ') ? hl.slice(1) : hl;
+        const found = extractTestCaseHeaderName(text);
+        if (found) rawCaseName = found;
+        if (hl.startsWith('-') && rawCaseName) break;
+      }
+      // 2. Walk backward in HEAD:<oldPath> from the hunk's old line range
+      if (!rawCaseName && originalLines && originalLines.length > 0) {
+        const startIdx = Math.min(originalLines.length - 1, Math.max(0, oldStart + Math.max(0, oldCount - 1) - 1));
+        for (let k = startIdx; k >= 0; k -= 1) {
+          const found = extractTestCaseHeaderName(originalLines[k]);
+          if (found) {
+            rawCaseName = found;
+            break;
+          }
+        }
+      }
+      // 3. Fallback to `@@ ... @@ <header>` context
+      if (!rawCaseName && hdrTail) {
+        rawCaseName = extractTestCaseHeaderName(hdrTail);
+      }
+
+      const normCase = rawCaseName ? testCaseName(rawCaseName) : null;
+      hunks.push({
+        caseName: normCase || rawCaseName || null,
+        rawCaseName: rawCaseName || null,
+        oldStart,
+        removedExpectations: hunkRemoved,
+        rawHunkText: `@@ ${rawHunk.trimEnd()}`,
+      });
+    }
+
+    const modifiedCases = [...new Set(hunks.map((h) => h.caseName).filter(Boolean))];
 
     results.push({
       path: oldPath,
@@ -246,6 +350,9 @@ export function inspectModifiedHeadTestFiles(
       removedExpectations: netRemoved.slice(0, 6),
       allRemovedExpectations: netRemoved,
       diffExcerpt: buildBoundedDiffExcerpt(sec, 900),
+      fileHeaderText: fileHeaderLines.join('\n'),
+      hunks,
+      modifiedCases,
     });
   }
 
@@ -381,18 +488,130 @@ export function createContradictoryEvidenceTracker() {
     remainingGaps = null,
     diffText = null,
   } = {}) {
-    const reconciliations = new Map([...reconciledTestFiles].map(rec => [rec.test_file, rec]));
+    const recsByFile = new Map();
+    for (const rec of reconciledTestFiles ?? []) {
+      if (!rec?.test_file) continue;
+      if (!recsByFile.has(rec.test_file)) recsByFile.set(rec.test_file, []);
+      recsByFile.get(rec.test_file).push(rec);
+    }
     const retiredSet = new Set(Array.isArray(retiredChecks) ? retiredChecks : [...retiredChecks]);
+
+    // Index all test cases that failed in any non-retired check so expectation edits to those
+    // specific cases are linked directly to the earlier failure and ranked ahead of unrelated edits.
+    const priorFailedCases = new Map();
+    for (const entry of checks.values()) {
+      if (retiredSet.has(entry.checkKey)) continue;
+      const failedRuns = entry.runs.filter((r) => !r.passed);
+      if (failedRuns.length === 0) continue;
+      const firstFail = failedRuns[0];
+      for (const r of failedRuns) {
+        for (const fc of r.failedCases) {
+          if (!fc) continue;
+          const prev = priorFailedCases.get(fc);
+          if (!prev || firstFail.turn < prev.firstFailedTurn) {
+            priorFailedCases.set(fc, {
+              caseName: fc,
+              firstFailedTurn: firstFail.turn,
+              command: entry.command,
+              checkKey: entry.checkKey,
+            });
+          }
+        }
+      }
+    }
 
     const modifiedHeadTests = inspectModifiedHeadTestFiles(cwd, { baseRef, diffText });
     const unreconciledHeadTestEdits = [];
     const reconciledHeadTestEdits = [];
     for (const edit of modifiedHeadTests) {
-      const rec = reconciliations.get(edit.path);
-      if (rec?.diffDigest === edit.diffDigest) {
-        reconciledHeadTestEdits.push({ ...edit, specQuote: rec.spec_quote });
-      } else unreconciledHeadTestEdits.push(edit);
+      const fileRecs = (recsByFile.get(edit.path) ?? []).filter(
+        (rec) => !rec.diffDigest || rec.diffDigest === edit.diffDigest,
+      );
+      const hasMultiCases = (edit.modifiedCases?.length ?? 0) > 1;
+      const hunks = Array.isArray(edit.hunks) && edit.hunks.length > 0 ? edit.hunks : null;
+
+      if (!hunks) {
+        if (fileRecs.length > 0) {
+          reconciledHeadTestEdits.push({ ...edit, specQuote: fileRecs[0].spec_quote });
+        } else {
+          unreconciledHeadTestEdits.push({ ...edit, linkedFailedCases: [] });
+        }
+        continue;
+      }
+
+      const unreconciledHunks = [];
+      const reconciledQuotes = [];
+      for (const h of hunks) {
+        const isLinkedPriorFail = Boolean(h.caseName && priorFailedCases.has(h.caseName));
+        const matchingRec = fileRecs.find((rec) => {
+          const namedCases = [
+            ...(rec.case_name ? [testCaseName(rec.case_name) || rec.case_name] : []),
+            ...(Array.isArray(rec.cases) ? rec.cases.map((c) => testCaseName(c) || c) : []),
+          ].filter(Boolean);
+          if (namedCases.length > 0) {
+            return Boolean(h.caseName && namedCases.includes(h.caseName));
+          }
+          // A file-wide justification without `case_name` cannot silently umbrella-excuse an
+          // earlier failing case when multiple distinct cases in the same file were edited.
+          if (isLinkedPriorFail && hasMultiCases) return false;
+          return true;
+        });
+        if (matchingRec) {
+          if (matchingRec.spec_quote && !reconciledQuotes.includes(matchingRec.spec_quote)) {
+            reconciledQuotes.push(matchingRec.spec_quote);
+          }
+        } else {
+          unreconciledHunks.push(h);
+        }
+      }
+
+      if (reconciledQuotes.length > 0) {
+        reconciledHeadTestEdits.push({
+          ...edit,
+          specQuote: reconciledQuotes.join(' | '),
+        });
+      }
+
+      if (unreconciledHunks.length > 0) {
+        const linkedHunks = unreconciledHunks.filter((h) => h.caseName && priorFailedCases.has(h.caseName));
+        const otherHunks = unreconciledHunks.filter((h) => !(h.caseName && priorFailedCases.has(h.caseName)));
+        const orderedHunks = [...linkedHunks, ...otherHunks];
+        const orderedRemoved = orderedHunks.flatMap((h) => h.removedExpectations);
+        const linkedFailedCases = [];
+        const seenLinked = new Set();
+        for (const lh of linkedHunks) {
+          if (seenLinked.has(lh.caseName)) continue;
+          seenLinked.add(lh.caseName);
+          const meta = priorFailedCases.get(lh.caseName);
+          linkedFailedCases.push({
+            caseName: lh.caseName,
+            firstFailedTurn: meta.firstFailedTurn,
+            command: meta.command,
+            removedExpectations: lh.removedExpectations.slice(0, 4),
+          });
+        }
+        const prioritizedSection = [
+          edit.fileHeaderText,
+          ...orderedHunks.map((h) => h.rawHunkText),
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        unreconciledHeadTestEdits.push({
+          ...edit,
+          netRemovedCount: orderedRemoved.length,
+          removedExpectations: orderedRemoved.slice(0, 6),
+          allRemovedExpectations: orderedRemoved,
+          diffExcerpt: buildBoundedDiffExcerpt(prioritizedSection, 900),
+          linkedFailedCases,
+        });
+      }
     }
+
+    // Surface edits to previously failing test cases first across files as well.
+    unreconciledHeadTestEdits.sort(
+      (a, b) => (b.linkedFailedCases?.length ?? 0) - (a.linkedFailedCases?.length ?? 0),
+    );
 
     const greenChecks = [...checks.values()].filter(entry => {
       const last = entry.runs.at(-1);
@@ -416,20 +635,57 @@ export function createContradictoryEvidenceTracker() {
       const firstFail = failedRuns[0];
       const latestFail = failedRuns.at(-1);
       const lastRun = entry.runs.at(-1);
+      const activeFailedCases = latestFail.failedCases.length ? latestFail.failedCases : firstFail.failedCases;
       const related = greenChecks.filter(other => other !== entry && entry.family &&
         other.family === entry.family && other.directory === entry.directory &&
         other.runs.at(-1).seq > latestFail.seq);
       const narrowerGreenFollowed = !entry.isNarrowSelector && related.some(other => other.isNarrowSelector);
 
-      const correlatedHeadEdits = unreconciledHeadTestEdits.filter((te) =>
-        checkCorrelatesWithTestFile(entry, latestFail.outputExcerpt || firstFail.outputExcerpt, te.path),
-      );
+      const caseLinkedEdits =
+        activeFailedCases.length > 0
+          ? unreconciledHeadTestEdits.filter((te) =>
+              (te.linkedFailedCases ?? []).some((lc) => activeFailedCases.includes(lc.caseName)),
+            )
+          : [];
+      const correlatedHeadEdits =
+        caseLinkedEdits.length > 0
+          ? caseLinkedEdits
+          : unreconciledHeadTestEdits.filter((te) =>
+              checkCorrelatesWithTestFile(entry, latestFail.outputExcerpt || firstFail.outputExcerpt, te.path),
+            );
 
-      // A different command only settles this check if the later suite actually
-      // reports the failed cases. A common runner alone does not establish coverage.
-      const coveredByCurrentFullSuite = !entry.isStaticOnly && latestFail.failedCases.length > 0 &&
-        !latestFail.casesOmitted && related.some(other => other.isFullSuite &&
-          latestFail.failedCases.every(name => other.runs.at(-1).passedCases.includes(name)));
+      // Determine whether each exact failing test case was subsequently re-verified to green
+      // (either by a full-suite pass, a verbose `passedCases` match, or an explicit exact node-ID
+      // selection such as `::test_foo` — never a substring neighbor like `::test_default_options_foo`).
+      const otherRunVerifiesCase = (other, caseName) => {
+        const otherLast = other.runs.at(-1);
+        if (!otherLast?.passed) return false;
+        if (otherLast.passedCases.includes(caseName)) return true;
+        if (other.isFullSuite && otherLast.passedCases.length === 0) return true;
+        const explicitTargets = extractExplicitSelectedCases(other.command);
+        return explicitTargets.includes(caseName);
+      };
+
+      const unverifiedFailedCases =
+        !entry.isStaticOnly && activeFailedCases.length > 0 && !latestFail.casesOmitted
+          ? activeFailedCases.filter((name) => {
+              if (
+                lastRun.passed &&
+                (!currentRevision || lastRun.revisionSha256 === currentRevision) &&
+                (lastRun.passedCases.length === 0 || lastRun.passedCases.includes(name))
+              ) {
+                return false;
+              }
+              return !related.some((other) => otherRunVerifiesCase(other, name));
+            })
+          : [];
+
+      const coveredByLaterExactOrFullRun =
+        !entry.isStaticOnly &&
+        activeFailedCases.length > 0 &&
+        !latestFail.casesOmitted &&
+        unverifiedFailedCases.length === 0 &&
+        related.length > 0;
 
       const currentRevMatchesLastPass =
         lastRun.passed &&
@@ -438,13 +694,19 @@ export function createContradictoryEvidenceTracker() {
       let failedCasesVerified = true;
       if (
         lastRun.passed &&
-        latestFail.failedCases.length > 0 &&
+        activeFailedCases.length > 0 &&
         !lastRun.casesOmitted &&
         lastRun.passedCases.length > 0
       ) {
         const passedSet = new Set(lastRun.passedCases);
-        failedCasesVerified = latestFail.failedCases.every((c) => passedSet.has(c));
+        failedCasesVerified = activeFailedCases.every((c) => passedSet.has(c));
       }
+
+      const evadedExactFailedCases =
+        !entry.isStaticOnly &&
+        !lastRun.passed &&
+        unverifiedFailedCases.length > 0 &&
+        related.length > 0;
 
       let disposition;
       if (
@@ -455,19 +717,21 @@ export function createContradictoryEvidenceTracker() {
         disposition = 'transient_flaky_same_revision';
       } else if (
         correlatedHeadEdits.length > 0 &&
-        (lastRun.passed || narrowerGreenFollowed || coveredByCurrentFullSuite)
+        (lastRun.passed || narrowerGreenFollowed || coveredByLaterExactOrFullRun ||
+          (caseLinkedEdits.length > 0 && related.length > 0))
       ) {
         disposition = 'silenced_by_baseline_test_edit';
       } else if (
-        (currentRevMatchesLastPass && failedCasesVerified && correlatedHeadEdits.length === 0) ||
-        coveredByCurrentFullSuite
+        ((currentRevMatchesLastPass && failedCasesVerified) || coveredByLaterExactOrFullRun) &&
+        correlatedHeadEdits.length === 0
       ) {
         disposition = 'resolved_by_prod_fix';
       } else if (
         !entry.isStaticOnly &&
         ((lastRun.passed && (!currentRevMatchesLastPass || !failedCasesVerified)) ||
           (!lastRun.passed && currentRevision && lastRun.revisionSha256 && lastRun.revisionSha256 !== currentRevision) ||
-          (!lastRun.passed && narrowerGreenFollowed))
+          (!lastRun.passed && narrowerGreenFollowed) ||
+          evadedExactFailedCases)
       ) {
         disposition = 'evaded_by_selector_narrowing';
       } else {
@@ -480,8 +744,9 @@ export function createContradictoryEvidenceTracker() {
         disposition,
         firstFailedTurn: firstFail.turn,
         lastTurn: lastRun.turn,
-        narrowerGreenFollowed,
-        failedCases: latestFail.failedCases.length ? latestFail.failedCases : firstFail.failedCases,
+        narrowerGreenFollowed: narrowerGreenFollowed || evadedExactFailedCases,
+        failedCases: activeFailedCases,
+        unverifiedFailedCases,
         failureExcerpt: latestFail.outputExcerpt || firstFail.outputExcerpt,
         correlatedHeadTestFiles: correlatedHeadEdits.map((e) => e.path),
       };
@@ -578,27 +843,39 @@ export function createContradictoryEvidenceTracker() {
     }
     const parts = [];
     if (silenced.length > 0) {
+      const hasLinkedPriorFailures = silenced.some((m) => (m.linkedFailedCases?.length ?? 0) > 0);
       const details = silenced
         .slice(0, 4)
-        .map(
-          (m) =>
-            `- ${m.path} (${m.netRemovedCount} newly altered/removed pre-existing expectation(s), e.g. ${JSON.stringify(m.removedExpectations[0]?.slice(0, 120) ?? '')})`,
-        )
+        .map((m) => {
+          if (m.linkedFailedCases?.length) {
+            const linkedDesc = m.linkedFailedCases
+              .slice(0, 3)
+              .map(
+                (lc) =>
+                  `${lc.caseName} (failed at turn ${lc.firstFailedTurn}; edited expectation ${JSON.stringify(lc.removedExpectations[0]?.slice(0, 100) ?? '')})`,
+              )
+              .join('; ');
+            return `- ${m.path} — PRIOR FAILING CASE(S) EDITED: ${linkedDesc}${m.netRemovedCount > m.linkedFailedCases.length ? ` (+${m.netRemovedCount - m.linkedFailedCases.length} other altered expectation line(s) in file)` : ''}`;
+          }
+          return `- ${m.path} (${m.netRemovedCount} newly altered/removed pre-existing expectation(s), e.g. ${JSON.stringify(m.removedExpectations[0]?.slice(0, 120) ?? '')})`;
+        })
         .join('\n');
       parts.push(
-        `[contradictory-evidence] Existing HEAD baseline test expectations were modified or deleted:\n${details}\nDo not weaken or rewrite pre-existing baseline test expectations to accommodate your implementation — final grading runs the original HEAD regression tests. Restore the original HEAD expectations in those files (while keeping any newly added test cases) and fix the production implementation, unless the specification explicitly requires changing that pre-existing behavior (in which case cite the exact specification clause in your completion summary).`,
+        hasLinkedPriorFailures
+          ? `[contradictory-evidence] Earlier failing baseline test case(s) had their expected output modified:\n${details}\nPassing the edited test suite verifies only your revised expectation, NOT the implementation against the original baseline contract — final grading restores unmodified HEAD test data for non-superseded cases. Run the original unmodified failing case(s) against your new implementation in an isolated probe (or restore their HEAD expectations and fix production code), unless a specific requirement explicitly changes that case's expected output (reconcile via reconciled_baseline_tests with test_file, case_name, and an exact verbatim spec_quote).`
+          : `[contradictory-evidence] Existing HEAD baseline test expectations were modified or deleted:\n${details}\nDo not weaken or rewrite pre-existing baseline test expectations to accommodate your implementation — final grading runs the original HEAD regression tests. Restore the original HEAD expectations in those files (while keeping any newly added test cases) and fix the production implementation, unless the specification explicitly requires changing that pre-existing behavior (reconcile via reconciled_baseline_tests with test_file and an exact verbatim spec_quote).`,
       );
     }
     if (evaded.length > 0) {
       const cmds = evaded
         .slice(0, 3)
-        .map(
-          (e) =>
-            `- ${safeDisplayCommand(e.command)} (failed at turn ${e.firstFailedTurn}${e.failedCases.length ? `: ${e.failedCases.slice(0, 3).join(', ')}` : ''})`,
-        )
+        .map((e) => {
+          const casesToName = e.unverifiedFailedCases?.length ? e.unverifiedFailedCases : e.failedCases;
+          return `- ${safeDisplayCommand(e.command)} (failed at turn ${e.firstFailedTurn}${casesToName?.length ? `; unverified exact case(s): ${casesToName.slice(0, 3).join(', ')}` : ''})`;
+        })
         .join('\n');
       parts.push(
-        `[contradictory-evidence] Earlier failing test checks were never re-verified to green on the current code (only narrower selectors or later edits followed):\n${cmds}\nRerun those exact failing checks (or the full test suite covering them) on your current changes and confirm they pass before completing.`,
+        `[contradictory-evidence] Earlier failing test checks were never re-verified to green on the current code (only different/narrower selectors or later edits followed — similarly named tests do not clear an exact failing case):\n${cmds}\nRerun those exact failing test cases (or the full test suite covering them) on your current changes and confirm they pass before completing.`,
       );
     }
     return parts.join('\n\n');
@@ -662,8 +939,11 @@ export function formatContradictoryEvidenceAuditBlock(snapshot) {
     );
     let diffBudget = 2400;
     for (const item of unreconciledHeadTestEdits.slice(0, 5)) {
+      const linkedPrefix = item.linkedFailedCases?.length
+        ? `PRIOR FAILING CASE(S) EDITED [${item.linkedFailedCases.map((lc) => `${lc.caseName}@T${lc.firstFailedTurn}`).join(', ')}] — passing the edited suite only verifies the revised expectation; `
+        : '';
       lines.push(
-        `  * ${item.path} (${item.netRemovedCount} pre-existing line(s) removed/altered; removed expectations: ${item.removedExpectations.slice(0, 3).map((x) => JSON.stringify(x.slice(0, 100))).join(', ')})`,
+        `  * ${item.path} (${linkedPrefix}${item.netRemovedCount} pre-existing line(s) removed/altered; removed expectations: ${item.removedExpectations.slice(0, 3).map((x) => JSON.stringify(x.slice(0, 100))).join(', ')})`,
       );
       if (item.diffExcerpt && diffBudget - item.diffExcerpt.length > 0) {
         diffBudget -= item.diffExcerpt.length;

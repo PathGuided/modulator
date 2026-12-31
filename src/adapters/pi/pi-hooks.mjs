@@ -685,6 +685,7 @@ export function createPiHookController({
   const reviewRoundTelemetry = [];
   const citedReviewPaths = new Set();
   const acceptedRepairInvariants = [];
+  let latestFinishBaselineRecs = [];
 
   function recordAcceptedRepairInvariants(items) {
     if (!Array.isArray(items) || items.length === 0) return;
@@ -1231,6 +1232,7 @@ export function createPiHookController({
     reviewRoundTelemetry.length = 0;
     citedReviewPaths.clear();
     acceptedRepairInvariants.length = 0;
+    latestFinishBaselineRecs = [];
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
     passedRepositoryTestSinceEdit = false;
@@ -3152,11 +3154,30 @@ export function createPiHookController({
       currentMode === 'active' &&
       finishKind !== 'review_verdict'
     ) {
+      const rawRecs = Array.isArray(event.reconciled_baseline_tests) ? event.reconciled_baseline_tests : [];
+      const reqSources = [
+        resolveAttachedSpecText(),
+        ...(Array.isArray(event.requirements)
+          ? event.requirements
+          : event.requirements
+            ? [event.requirements]
+            : []),
+      ].filter(Boolean);
+      const verifiedRecs = rawRecs.filter((rec) => {
+        if (!rec || typeof rec.test_file !== 'string' || !rec.test_file.trim()) return false;
+        if (rec.diffDigest) return true;
+        return (
+          typeof rec.spec_quote === 'string' &&
+          reqSources.length > 0 &&
+          quotesRequirement(rec.spec_quote, reqSources)
+        );
+      });
+      latestFinishBaselineRecs = verifiedRecs;
       ceSnapshot = contradictoryEvidence.evaluate({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
         currentRevision: evidenceRevision(preFinishGit),
-        reconciledTestFiles: event.reconciled_baseline_tests ?? [],
+        reconciledTestFiles: verifiedRecs,
         retiredChecks: retiredTestChecks,
       });
       contradictoryEvidenceReason = contradictoryEvidence.evaluateFinishHold(ceSnapshot, { preview: true });
@@ -4370,6 +4391,7 @@ export function createPiHookController({
       review.fixed = [];
     }
     const problems = [];
+    const citationFormatNumbers = new Set();
     // A finding can be rejected even when it does not require an answer.
     const findingCount = listFindings(review.result).length;
     for (const { finding: number, requirement, evidence } of rejections) {
@@ -4381,9 +4403,11 @@ export function createPiHookController({
         } else if (citesSource(checkoutRoot(sessionCwd), evidence)) {
           review.rejected.push({ number, evidence, verified: false });
         } else {
-          problems.push(
-            explainSourceCitationFailure(checkoutRoot(sessionCwd), evidence, { number }).message,
-          );
+          const explained = explainSourceCitationFailure(checkoutRoot(sessionCwd), evidence, { number });
+          problems.push(explained.message);
+          if (explained.reason === 'trailing_commentary') {
+            citationFormatNumbers.add(number);
+          }
         }
       } else if (quotesRequirement(requirement, requirements)) {
         review.rejected.push({ number, requirement: String(requirement) });
@@ -4424,6 +4448,26 @@ export function createPiHookController({
     review.open = open;
     if (changed) review.lastDiff = diffSha256;
     const list = open.map(number => describeFinding(review.result, number)).join('\n');
+    if (
+      !review.citationFormatPrompted &&
+      open.length > 0 &&
+      open.every(number => citationFormatNumbers.has(number)) &&
+      problems.length === citationFormatNumbers.size
+    ) {
+      review.citationFormatPrompted = true;
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'citation_format',
+        openFindings: [...open],
+        reason: [
+          'Cannot finish yet — your factual rejection cited real on-disk source code, but included extra commentary inside the evidence field:',
+          list,
+          ...problems,
+          'Resubmit modulator_complete_build with ONLY `path:line: <exact source text>` in `evidence` (move your explanation into `notes` or `summary`).',
+        ].join('\n'),
+      };
+    }
     if (
       fixes.length === 0 &&
       rejections.length === 0 &&
@@ -4729,7 +4773,7 @@ export function createPiHookController({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
         currentRevision: evidenceRevision(git),
-        reconciledTestFiles,
+        reconciledTestFiles: [...latestFinishBaselineRecs, ...(reconciledTestFiles ?? [])],
         retiredChecks: retired,
         remainingGaps,
       });

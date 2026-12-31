@@ -953,21 +953,61 @@ export function explainSourceCitationFailure(root, evidence, { number = null, ma
   const path = rawPath.trim().replace(/^\.\//, '');
   const trimmedFrag = rawFragment.trim();
 
-  // Check if unquoted trailing prose (` -- ...`, ` — ...`, ` // ...`, ` # ...`, `; (...)`) follows an exact disk fragment.
-  if (!/^[`"']/.test(trimmedFrag)) {
+  // Extract a leading code fragment when followed by trailing explanation prose
+  // (whether wrapped in backticks/quotes like `` `code` -- explanation `` or unquoted `code — explanation`).
+  let codeOnly = null;
+  const quotedWithTail =
+    /^`([^`]{8,})`\s+\S[\s\S]*$/.exec(trimmedFrag) ??
+    /^"([^"]{8,})"\s+\S[\s\S]*$/.exec(trimmedFrag) ??
+    /^'([^']{8,})'\s+\S[\s\S]*$/.exec(trimmedFrag);
+  if (quotedWithTail) {
+    codeOnly = quotedWithTail[1].trim();
+  } else if (!/^[`"']/.test(trimmedFrag)) {
     const sepMatch =
       /^(.{8,}?)\s+(?:--|—|–|\/\/|#)\s+\S[\s\S]*$/.exec(trimmedFrag) ??
-      /^(.{8,}[;}])\s+\([A-Za-z][^()]{8,}\)\s*$/.exec(trimmedFrag);
+      /^(.{8,}[;}])\s+(?:\([A-Za-z][^()]{6,}\)|[A-Z][a-z]+\b[\s\S]{8,})$/.exec(trimmedFrag);
     if (sepMatch) {
-      const codeOnly = sepMatch[1].trim();
-      const quotedCandidate = codeOnly.includes('`')
-        ? `${path}:${lineStr}: ${JSON.stringify(codeOnly)}`
-        : `${path}:${lineStr}: \`${codeOnly}\``;
-      if (citesSource(root, quotedCandidate, { maxDrift })) {
+      codeOnly = sepMatch[1].trim();
+    }
+  }
+
+  if (codeOnly && codeOnly.length >= MIN_QUOTE_LENGTH) {
+    const quotedCandidate = codeOnly.includes('`')
+      ? `${path}:${lineStr}: ${JSON.stringify(codeOnly)}`
+      : `${path}:${lineStr}: \`${codeOnly}\``;
+    if (citesSource(root, quotedCandidate, { maxDrift })) {
+      return {
+        reason: 'trailing_commentary',
+        codeFragment: codeOnly,
+        message: `${prefix}put only the exact source fragment in evidence (e.g. \`${path}:${lineStr}: ${codeOnly}\`) and move your explanation into notes or summary.`,
+      };
+    }
+
+    // Also check if `codeOnly` matches elsewhere in `path` beyond ±maxDrift lines (e.g. line drifted
+    // after builder edits AND includes trailing commentary, as in Svelte 1 T142 -> T144) so the first
+    // refusal immediately surfaces BOTH the current line number and the evidence-only formatting rule.
+    const loaded = root && path && !isAbsolute(path) ? readBoundedCheckoutLines(root, path) : null;
+    if (loaded && loaded.lines.length > 0) {
+      const citedLine = Number(lineStr);
+      const fragNorm = collapseWs(codeOnly);
+      let nearestLine = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < loaded.lines.length; i += 1) {
+        const diskLine = loaded.lines[i];
+        if (diskLine.includes(codeOnly) || (fragNorm.length >= MIN_QUOTE_LENGTH && collapseWs(diskLine).includes(fragNorm))) {
+          const dist = Math.abs(i + 1 - citedLine);
+          if (dist < bestDist) {
+            bestDist = dist;
+            nearestLine = i + 1;
+          }
+        }
+      }
+      if (nearestLine !== null) {
         return {
-          reason: 'trailing_commentary',
+          reason: 'drifted_line_with_commentary',
           codeFragment: codeOnly,
-          message: `${prefix}put only the exact source fragment in evidence (e.g. \`${path}:${lineStr}: ${codeOnly}\`) and move your explanation after "--" into notes or summary.`,
+          nearestLine,
+          message: `${prefix}line ${lineStr} drifted beyond ±${maxDrift} lines in ${path} (nearest matching line is ${nearestLine}) and evidence includes trailing commentary — put only the exact current line and source fragment in evidence (e.g. \`${path}:${nearestLine}: ${codeOnly}\`) and move your explanation into notes or summary.`,
         };
       }
     }

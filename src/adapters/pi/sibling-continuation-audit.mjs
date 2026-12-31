@@ -484,14 +484,18 @@ const DEPTH_HELPER_OR_LEGACY_MUTATION_RE =
 const FINALLY_DEPTH_EXIT_RE =
   /\bfinally\b[\s\S]{0,240}\b(?:(?:exit|leave|pop|dec|release|restore)[A-Za-z0-9_]*(?:Depth|Subroute|Scope|Level|Container)?\s*\(|[A-Za-z0-9_.]*depth[A-Za-z0-9_]*\s*(?:--|-=))/i;
 
-const OUTER_CONTINUATION_HANDOFF_RE =
-  /\b(?:Compile\s*\(\s*next\b|compile[A-Za-z0-9_]*\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler)\b|ServeHTTP\s*\([^()\n]*,\s*next\b|next\.ServeHTTP\s*\(|call_next\s*\(|chain\.doFilter\s*\(|nextHandler\s*\(|next_handler\s*\(|invokeNext\s*\(|dispatch\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler)\b|run[A-Za-z0-9_]*\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler)\b)/;
+const CALL_ARG_SPAN_SRC = '(?:[^()\\n]|\\([^()\\n]*\\))*';
+
+const OUTER_CONTINUATION_HANDOFF_RE = new RegExp(
+  `(?:\\bCompile\\s*\\(\\s*(?:\\(\\s*)*next\\b|\\bcompile[A-Za-z0-9_]*\\s*\\(${CALL_ARG_SPAN_SRC}\\b(?:next|call_next|next_handler|nextHandler)\\b|\\bServeHTTP\\s*\\(${CALL_ARG_SPAN_SRC},\\s*(?:\\(\\s*)*next\\b|(?:\\(\\s*)*\\bnext\\b(?:\\s*\\))*\\s*\\.\\s*ServeHTTP\\s*\\(|(?:\\(\\s*)*\\b(?:call_next|nextHandler|next_handler|invokeNext)\\b(?:\\s*\\))*\\s*\\(|(?:\\(\\s*)*\\b(?:chain|filterChain)\\b(?:\\s*\\))*\\s*\\.\\s*doFilter\\s*\\(|\\b(?:dispatch|run[A-Za-z0-9_]*)\\s*\\(${CALL_ARG_SPAN_SRC}\\b(?:next|call_next|next_handler|nextHandler)\\b)`,
+);
 
 const CONTINUATION_PARAM_RE =
   /\((?:[^()\n]*,)?\s*(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b/;
 
-const CONTINUATION_FORWARD_RE =
-  /\b(?!if\b|for\b|while\b|switch\b|catch\b|return\b|func\b|function\b|def\b|fn\b)[A-Za-z0-9_.]+\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b[^()\n]*\)/;
+const CONTINUATION_FORWARD_RE = new RegExp(
+  `\\b(?!if\\b|for\\b|while\\b|switch\\b|catch\\b|return\\b|func\\b|function\\b|def\\b|fn\\b)[A-Za-z0-9_.]+\\s*\\(${CALL_ARG_SPAN_SRC}\\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\\b${CALL_ARG_SPAN_SRC}\\)`,
+);
 
 const HAS_EXIT_OR_DECREMENT_RE =
   /\b(?:defer\s+[A-Za-z0-9_.]*(?:exit|leave|pop|dec|release|unwind|restore)|(?:exit|leave|pop)_?(?:Subroute|Container|Route_?Scope|Scope_?Depth|Depth|Scope)\s*\(|with\s+[A-Za-z0-9_.]*(?:enter|push|track|scope)[A-Za-z0-9_]*(?:depth|subroute|scope|level|container)|\bfinally\b[\s\S]{0,200}(?:exit|pop|dec|[A-Za-z0-9_.]*depth[A-Za-z0-9_]*\s*(?:--|-=))|[A-Za-z0-9_.]*depth[A-Za-z0-9_]*\s*(?:--|-=\s*1))/i;
@@ -644,19 +648,84 @@ function collectExitCallbackIdents(cleanBody) {
   return idents;
 }
 
+function hasUnwindStatement(snippet, exitIdents) {
+  if (!snippet || !snippet.trim()) return false;
+  if (extractUnwoundDepthCounters(snippet).length > 0) return true;
+  if (/\b(?:exit|leave|unwind|restore|release|pop|dec)[A-Za-z0-9_]*\s*\(/.test(snippet)) return true;
+  return [...exitIdents].some((id) => new RegExp(`\\b${escapeRegExp(id)}\\b`).test(snippet));
+}
+
+/**
+ * Extract only the fallthrough code before `contInvokeIdx` inside a single closure body:
+ * - Drops any nested `{ ... }` block that contains an early exit (`return`, `panic`, `throw`,
+ *   `continue`, `break`) so an error-only branch such as `if breach { rt.exitDepth(); return err }`
+ *   never masquerades as an unwind covering a fallthrough continuation call.
+ * - Keeps top-level statements (`braceDepth === 0`) and fallthrough guard blocks (`if !unwound { unwound = true; exitDepth() }`).
+ */
+function extractFallthroughBeforeInvoke(ownBeforeInvoke) {
+  let out = '';
+  let i = 0;
+  while (i < ownBeforeInvoke.length) {
+    if (ownBeforeInvoke[i] === '{') {
+      const blk = extractBalancedBraceSlice(ownBeforeInvoke, i);
+      const inner = blk.text.slice(1, -1);
+      if (!/\b(?:return|panic|throw|continue|break)\b/.test(inner)) {
+        out += `\n${inner}\n`;
+      }
+      i = blk.end;
+      continue;
+    }
+    out += ownBeforeInvoke[i];
+    i += 1;
+  }
+  return out.replace(/\bdefer\b[^\n;]*/g, '');
+}
+
+const CLOSURE_HEADER_RE =
+  /(?:\bfunc\s*\([^)]*\)(?:\s*[A-Za-z0-9_*[\].,\s()]+)?|\bfunction\s*\([^)]*\)(?:\s*:\s*[^{]+)?|\([^)]*\)(?:\s*:\s*[^=]+)?\s*=>|\b[A-Za-z_][A-Za-z0-9_]*\s*=>)\s*\{/g;
+
+const DIRECT_CONT_INVOKE_RE =
+  /(?:\(\s*)*\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain|chain)\b(?:\s*\))*\s*(?:\.\s*(?:ServeHTTP|doFilter)\s*\(|\s*\()/g;
+
+function blankNestedClosureBodies(innerCode) {
+  const spans = [];
+  let m;
+  CLOSURE_HEADER_RE.lastIndex = 0;
+  while ((m = CLOSURE_HEADER_RE.exec(innerCode)) !== null) {
+    const braceIdx = m.index + m[0].length - 1;
+    const blk = extractBalancedBraceSlice(innerCode, braceIdx);
+    spans.push({ start: m.index, end: blk.end });
+    CLOSURE_HEADER_RE.lastIndex = blk.end;
+  }
+  if (spans.length === 0) return innerCode;
+  let res = innerCode;
+  for (let i = spans.length - 1; i >= 0; i -= 1) {
+    const s = spans[i];
+    res = `${res.slice(0, s.start)} __NESTED_CLOSURE__ ${res.slice(s.end)}`;
+  }
+  return res;
+}
+
+function closureHasOwnDeferredDepthExit(ownCode, exitIdents) {
+  for (const region of extractDeferAndFinallyRegions(ownCode)) {
+    if (hasUnwindStatement(region.text, exitIdents)) return true;
+  }
+  return false;
+}
+
 function maskWrappedContinuations(rawBody, fullCleanBody) {
   const exitIdents = collectExitCallbackIdents(fullCleanBody);
   const contNameRe = /\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b/;
   const exitArgRe = /\b(?:exit|leave|unwind|restore|release|pop|dec)[A-Za-z0-9_]*\b/i;
 
-  // 1. Mask inline non-defer wrapper closures BEFORE stripping `func(...)` headers so Go return
-  // types (`func(w, r) error { ... }`) and original closure parameter names are intact.
-  const closureRe =
-    /(?:\bfunc\s*\([^)]*\)(?:\s*[A-Za-z0-9_*[\].,\s()]+)?|\bfunction\s*\([^)]*\)(?:\s*:\s*[^{]+)?|\([^)]*\)(?:\s*:\s*[^=]+)?\s*=>|\b[A-Za-z_][A-Za-z0-9_]*\s*=>)\s*\{/g;
+  // 1. Collect all non-defer closures (including nested closures) and evaluate them bottom-up
+  // (descending `braceIdx` visits every inner closure before any enclosing outer closure) BEFORE
+  // stripping `func(...)` headers so Go return types (`func(w, r) error { ... }`) stay intact.
   let masked = rawBody;
+  const candidates = [];
   let cm;
-  const replacements = [];
-  while ((cm = closureRe.exec(masked)) !== null) {
+  CLOSURE_HEADER_RE.lastIndex = 0;
+  while ((cm = CLOSURE_HEADER_RE.exec(masked)) !== null) {
     const start = cm.index;
     const prefix = masked.slice(Math.max(0, start - 16), start);
     if (/\bdefer\s*$/.test(prefix)) continue;
@@ -665,25 +734,46 @@ function maskWrappedContinuations(rawBody, fullCleanBody) {
     // If the closure declares its own `next` parameter, it is an outer middleware factory, not a wrapper around an existing `next`.
     if (contNameRe.test(paramList)) continue;
     const braceIdx = start + header.length - 1;
-    const blk = extractBalancedBraceSlice(masked, braceIdx);
-    const inner = blk.text.slice(1, -1);
-    const contInvokeMatch =
-      /\b(?:next\.ServeHTTP|next|call_next|next_handler|nextHandler|nextFunc|filterChain\.doFilter)\s*\(/.exec(inner);
-    if (!contInvokeMatch) continue;
-    const beforeInvoke = inner.slice(0, contInvokeMatch.index);
-    const withoutInnerDefers = beforeInvoke.replace(/\bdefer\b[^\n;]*/g, '');
-    const hasPriorUnwind =
-      extractUnwoundDepthCounters(withoutInnerDefers).length > 0 ||
-      /\b(?:exit|leave|unwind|restore|release|pop|dec)[A-Za-z0-9_]*\s*\(/.test(withoutInnerDefers) ||
-      [...exitIdents].some((id) => new RegExp(`\\b${escapeRegExp(id)}\\b`).test(withoutInnerDefers));
-    if (hasPriorUnwind) {
-      replacements.push({ start: braceIdx, end: blk.end });
-      closureRe.lastIndex = blk.end;
-    }
+    candidates.push({ start, braceIdx });
   }
-  for (let i = replacements.length - 1; i >= 0; i -= 1) {
-    const r = replacements[i];
-    masked = `${masked.slice(0, r.start)}{ __WRAPPED_CONT__(); }${masked.slice(r.end)}`;
+
+  candidates.sort((a, b) => b.braceIdx - a.braceIdx);
+
+  for (const cand of candidates) {
+    if (masked[cand.braceIdx] !== '{') continue;
+    const blk = extractBalancedBraceSlice(masked, cand.braceIdx);
+    const inner = blk.text.slice(1, -1);
+
+    // Inspect only statements at THIS closure's own scope (excluding nested callback bodies).
+    const ownCode = blankNestedClosureBodies(inner);
+
+    // An enclosing handler closure that installs its own `defer <exitDepth>()` is managing scope,
+    // not acting as a pre-unwound continuation wrapper.
+    if (closureHasOwnDeferredDepthExit(ownCode, exitIdents)) continue;
+
+    const invokes = [...ownCode.matchAll(DIRECT_CONT_INVOKE_RE)];
+    if (invokes.length === 0) continue;
+
+    // Every direct continuation invocation in this closure must have a fallthrough unwind before it.
+    const allInvokesUnwound = invokes.every((inv) => {
+      const fallthroughPrefix = extractFallthroughBeforeInvoke(ownCode.slice(0, inv.index));
+      return hasUnwindStatement(fallthroughPrefix, exitIdents);
+    });
+    if (!allInvokesUnwound) continue;
+
+    // Ensure no OTHER branch in this closure forwards raw `next` (e.g. `mh.ServeHTTP(w, r, next)`).
+    const withoutDirectInvokes = ownCode.replace(
+      /(?:\(\s*)*\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain|chain)\b(?:\s*\))*\s*(?:\.\s*(?:ServeHTTP|doFilter)\s*\(|\s*\()/g,
+      '__DIRECT_INVOKE__(',
+    );
+    if (
+      OUTER_CONTINUATION_HANDOFF_RE.test(withoutDirectInvokes) ||
+      CONTINUATION_FORWARD_RE.test(withoutDirectInvokes)
+    ) {
+      continue;
+    }
+
+    masked = `${masked.slice(0, cand.braceIdx)}{ __WRAPPED_CONT__(); }${masked.slice(blk.end)}`;
   }
 
   // 2. Strip function declarations so a method's own `(..., next Handler)` signature never looks like a call.
@@ -710,18 +800,131 @@ function maskWrappedContinuations(rawBody, fullCleanBody) {
   return masked;
 }
 
+function findInnermostEnclosingBraceBlock(code, pos) {
+  const stack = [];
+  for (let i = 0; i < code.length; i += 1) {
+    if (code[i] === '{') {
+      stack.push(i);
+    } else if (code[i] === '}') {
+      const openIdx = stack.pop();
+      if (openIdx !== undefined && openIdx < pos && pos < i) {
+        return { openIdx, closeIdx: i + 1, isOutermost: stack.length === 0 };
+      }
+    }
+  }
+  return null;
+}
+
+function findPrecedingTryBlock(code, finallyPos) {
+  const before = code.slice(0, finallyPos).trimEnd();
+  if (!before.endsWith('}')) return null;
+  const closeBrace = code.lastIndexOf('}', finallyPos);
+  if (closeBrace < 0) return null;
+  let depth = 0;
+  for (let i = closeBrace; i >= 0; i -= 1) {
+    if (code[i] === '}') depth += 1;
+    else if (code[i] === '{') {
+      depth -= 1;
+      if (depth === 0) {
+        const prefix = code.slice(Math.max(0, i - 24), i);
+        if (/\btry\s*$/.test(prefix)) {
+          return code.slice(i, closeBrace + 1);
+        }
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function blockEndsWithTerminalExit(blockBody) {
+  const trimmed = blockBody.trim();
+  if (!trimmed) return false;
+  // Strip outer `{` ... `}` if present
+  const inner = trimmed.startsWith('{') && trimmed.endsWith('}') ? trimmed.slice(1, -1).trim() : trimmed;
+  if (!inner) return false;
+  // Check the final top-level statement in `inner` (blanking nested `{ ... }` blocks)
+  let topLevel = '';
+  let i = 0;
+  while (i < inner.length) {
+    if (inner[i] === '{') {
+      const sub = extractBalancedBraceSlice(inner, i);
+      topLevel += ' { } ';
+      i = sub.end;
+    } else {
+      topLevel += inner[i];
+      i += 1;
+    }
+  }
+  const stmts = topLevel
+    .split(/[;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (stmts.length === 0) return false;
+  return /^(?:return|panic|throw)\b/.test(stmts.at(-1));
+}
+
+/**
+ * Determine the active code slice(s) where a `defer` or `finally` depth exit is live:
+ * - For `try { ... } finally { exitDepth() }`, only calls inside the `try { ... }` block execute
+ *   while depth is still active before `finally` runs.
+ * - For `defer exitDepth()`, calls strictly BEFORE the `defer` (unless inside the same block after
+ *   depth entry) or AFTER an enclosing `if (...) { ... defer exitDepth(); return ... }` block that
+ *   unconditionally returns on every path cannot execute under that `defer`.
+ * - Falls back to the full function body when `with enter_depth():` or non-defer/finally scope
+ *   helpers are used.
+ */
+function extractActiveDeferredScopeSlices(cleanBody) {
+  const exitIdents = collectExitCallbackIdents(cleanBody);
+  const regions = extractDeferAndFinallyRegions(cleanBody).filter((r) =>
+    hasUnwindStatement(r.text, exitIdents),
+  );
+  if (regions.length === 0) return [cleanBody];
+
+  const slices = [];
+  for (const r of regions) {
+    if (/^\s*finally\b/.test(r.text)) {
+      const trySlice = findPrecedingTryBlock(cleanBody, r.start);
+      slices.push(trySlice ?? cleanBody.slice(0, r.start));
+      continue;
+    }
+    const blk = findInnermostEnclosingBraceBlock(cleanBody, r.start);
+    if (blk && !blk.isOutermost) {
+      const blkText = cleanBody.slice(blk.openIdx, blk.closeIdx);
+      if (blockEndsWithTerminalExit(blkText)) {
+        // `defer` is registered inside a conditional block that unconditionally returns at the end
+        // of that block, so sibling branches after `blk.closeIdx` never registered this `defer`.
+        const relDefer = r.start - blk.openIdx;
+        slices.push(blkText.slice(relDefer));
+        continue;
+      }
+    }
+    slices.push(cleanBody.slice(r.start));
+  }
+  return slices.length > 0 ? slices : [cleanBody];
+}
+
 function inspectUnwrappedContinuation(cleanBody, cleanAdded) {
-  const maskedBody = maskWrappedContinuations(cleanBody, cleanBody);
-  const hasDirectHandoff = OUTER_CONTINUATION_HANDOFF_RE.test(maskedBody);
-  const hasForwardedParam =
-    CONTINUATION_PARAM_RE.test(cleanBody) && CONTINUATION_FORWARD_RE.test(maskedBody);
-  if (!hasDirectHandoff && !hasForwardedParam) {
+  const activeSlices = extractActiveDeferredScopeSlices(cleanBody);
+  const hasParam = CONTINUATION_PARAM_RE.test(cleanBody);
+
+  let anyActiveHandoff = false;
+  for (const slice of activeSlices) {
+    const maskedSlice = maskWrappedContinuations(slice, cleanBody);
+    const hasDirectHandoff = OUTER_CONTINUATION_HANDOFF_RE.test(maskedSlice);
+    const hasForwardedParam = hasParam && CONTINUATION_FORWARD_RE.test(maskedSlice);
+    if (hasDirectHandoff || hasForwardedParam) {
+      anyActiveHandoff = true;
+      break;
+    }
+  }
+  if (!anyActiveHandoff) {
     return { hasUnwrappedContinuation: false, continuationWasOnlyInUnchangedContext: false };
   }
   const addedWithoutDecls = maskWrappedContinuations(cleanAdded, cleanBody);
   const inAdded =
     OUTER_CONTINUATION_HANDOFF_RE.test(addedWithoutDecls) ||
-    (CONTINUATION_PARAM_RE.test(cleanBody) && CONTINUATION_FORWARD_RE.test(addedWithoutDecls));
+    (hasParam && CONTINUATION_FORWARD_RE.test(addedWithoutDecls));
   return {
     hasUnwrappedContinuation: true,
     continuationWasOnlyInUnchangedContext: !inAdded,
