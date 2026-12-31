@@ -949,7 +949,11 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
         // The screen never answers, which must not hold up the session.
         const client = { tui: { showToast: ({ body }) => { toasts.push(body.message); return new Promise(() => {}); } } };
         const hooks = await plugin({ directory: workerData.root, client }, { stateDir: workerData.stateDir });
+        const config = {};
+        await hooks.config(config);
+        await hooks['chat.message']({ sessionID: 's1' }, { message: { id: 'chat' }, parts: [] });
         const atStart = toasts.length;
+        await hooks['command.execute.before']({ command: 'modulator-review', sessionID: 's1' });
         for (const id of ['m1', 'm2']) await hooks['chat.message']({ sessionID: 's1' }, { message: { id }, parts: [] });
         parentPort.postMessage({ atStart, toasts });
       })();
@@ -963,7 +967,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     worker.stderr.on('data', (text) => { stderr += text; });
     const [{ atStart, toasts }] = await once(worker, 'message');
     await worker.terminate();
-    assert.equal(atStart, 0, 'the UI drops a toast sent before its screen is up');
+    assert.equal(atStart, 0, 'ordinary chat must not show activation notices');
     assert.equal(toasts.length, 1);
     assert.match(toasts[0], /OpenCode cannot run these rules.*green-checkpoint/);
     assert.equal(stderr, '');

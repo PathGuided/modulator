@@ -71,6 +71,18 @@ def _child_env(settings):
     return env
 
 
+def _has_user_config(env):
+    """Only a user config can select build when the plugin and environment leave role unset."""
+    if "MODULATOR_USER_CONFIG" in env:
+        return bool(env["MODULATOR_USER_CONFIG"].strip())
+    xdg = Path(env.get("XDG_CONFIG_HOME", ""))
+    roots = [xdg] if xdg.is_absolute() else [Path.home() / ".config"]
+    if os.name == "nt":
+        roots.append(Path(env.get("APPDATA") or Path.home() / "AppData" / "Roaming"))
+    return any((root / "modulator" / name).exists() for root in roots
+               for name in ("config.yaml", "config.yml", "config.json"))
+
+
 def _bridge_argument(settings):
     """The settings of the plugin that the bridge takes as its argument."""
     options = {name: _text(settings.get(key)) for key, name in _BRIDGE_SETTINGS.items()}
@@ -259,6 +271,23 @@ class _State:
         for sessions in (self.builds, self.dormant, self.off, self.told):
             sessions.discard(session_id)
 
+    def chat(self, ctx, session_id):
+        if session_id in self.builds or self.reviewers.guard(session_id):
+            return False
+        if session_id in self.dormant:
+            return True
+        role = self.setting("ROLE", "")
+        if not role and _has_user_config(self.env):
+            # Let the shared config reader enforce checkout boundaries. Never send a chat prompt to resolve role.
+            role = self.send(ctx, "role", session_id).get("role", "chat")
+        if role and role != "chat":
+            return False
+        # Release a completed review or settings lookup before a dormant compaction can rename the session.
+        if session_id in self.bridges.folders:
+            self.send(ctx, "end", session_id)
+        self.dormant.add(session_id)
+        return True
+
     def send(self, ctx, event, session_id, **fields):
         if not session_id or session_id in self.off:
             return {}
@@ -318,7 +347,7 @@ def start(ctx: HookContext, event: TurnInput):
         _state.builds.add(event.session_id)
     elif prompt.startswith(_REVIEW) and event.session_id:
         _state.dormant.discard(event.session_id)
-    elif event.session_id in _state.dormant:
+    elif _state.chat(ctx, event.session_id):
         return None
     reply = _state.send(ctx, "start", event.session_id, model=event.model or "", prompt=prompt,
                         is_new=event.is_first_turn and not event.parent_session_id)
@@ -332,11 +361,13 @@ def start(ctx: HookContext, event: TurnInput):
 
 @plugin.on(tool.before_call)
 def tool_call(ctx: HookContext, event: ToolProposed):
-    if _state is None or event.session_id in _state.dormant:
+    if _state is None:
         return None
     if guard := _state.reviewers.guard(event.session_id):
         refusal = guard.refusal(event.tool_name, event.args)
         return ToolBlock(refusal) if refusal else None
+    if event.session_id in _state.dormant:
+        return None
     reply = _state.send(ctx, "tool_call", event.session_id, tool_name=event.tool_name, args=dict(event.args),
                         tool_call_id=event.tool_call_id or "")
     return ToolBlock(reply.get("message") or "Blocked by Modulator.") if reply.get("block") else None
@@ -409,7 +440,7 @@ def compact(ctx: HookContext, event: Compacted):
             if old in sessions:
                 sessions.discard(old)
                 sessions.add(event.session_id)
-    if event.session_id in _state.dormant:
+    if event.session_id in _state.dormant and (old or event.session_id) not in _state.bridges.folders:
         return
     _state.send(ctx, "compact", event.session_id, old_session_id=old or "", kind=event.kind or "")
 

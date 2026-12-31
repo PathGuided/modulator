@@ -53,7 +53,6 @@ import {
 	formatVerificationIntegrityAuditBlock,
 	formatWorkbenchSoftFailureAuditBlock,
 	inspectModifiedHeadTestFiles,
-	isChangedInGit,
 	isPathOutsideCheckout,
 	sha256Prefixed,
 } from "../src/adapters/pi/index.mjs";
@@ -62,7 +61,6 @@ import { effectiveReviewVerdict } from "../src/adapters/pi/isolated-review.mjs";
 import {
 	createPiEventStore,
 	defaultEventsDir,
-	extractPathFromInput,
 	roleAndPhase,
 } from "../src/adapters/pi/pi-hooks.mjs";
 import {
@@ -91,7 +89,6 @@ import { resolveSessionConfig } from "../src/config/resolve-config.mjs";
 import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
 import { computePackDigest } from "../src/contracts/index.mjs";
 import { createEngine } from "../src/core/index.mjs";
-import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
 import { createModulatorSession } from "../src/engine.mjs";
 import {
@@ -604,7 +601,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// v2 runtime state
 		let v2Role: V2Role = "chat";
-		let v2ChatChosen = false; // The user asked for chat, so it is not just the default.
 		let v2Mode: V2Mode = "active";
 		let v2Stacks: string[] | null = null; // Null when nobody chose, so detection applies.
 		let v2AllowReviewCalls = true;
@@ -796,7 +792,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					ctx.ui.setStatus("modulator", "modulator: off");
 					return;
 				}
-				if (v2Role === "chat" && !v2Controller) {
+				if (v2Role === "chat") {
 					shownStatus = "";
 					ctx.ui.setStatus("modulator", undefined);
 					return;
@@ -1430,6 +1426,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				sessionId,
 			});
 			v2Resolution = resolution;
+			// Explain and configuration commands may resolve packs without activating chat.
+			if (v2Role === "chat") {
+				if (!discovered.ok || !resolution.ok) {
+					throw new Error([...new Set([...discovered.errors, ...resolution.errors])].join("; ") || "Pack activation failed");
+				}
+				return;
+			}
 
 			const stopRecords = (err: unknown) => {
 				v2RecordsProblem = `${recordsDir} (${(err as Error).message})`;
@@ -1778,7 +1781,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				const lines = [
 					`engine: v2`,
 					`mode: ${v2Mode}${v2AllowReviewCalls ? "" : " (review calls disabled)"}`,
-					`role: ${st?.role ?? v2Role} (${!st && v2Role === "chat" ? "dormant; invoke /skill:modulator-build or /modulator build to activate" : `phase: ${st?.phase ?? v2Role}`})`,
+					`role: ${st?.role ?? v2Role} (${v2Role === "chat" ? "dormant; invoke /skill:modulator-build or /modulator build to activate" : `phase: ${st?.phase ?? v2Role}`})`,
 					`model: ${modelLabel}`,
 					...(getReviewModel() ? [`review_model: ${getReviewModel()}`] : []),
 					...(reviewShellEnabled() ? [`review_shell: on`] : []),
@@ -2461,7 +2464,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					explicitModelSuffix || cliFlagWasPassed(argv, "thinking") ||
 					hasReviewThinkingSuffix(piAgent, ctx.modelRegistry, ctx.model, argv)
 				);
-				v2ChatChosen = parseV2Role(chosenRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
 				if (roleLower === "off" || rawProfile.toLowerCase() === "off") {
@@ -2559,7 +2561,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					if (v2BuildDisabledRules) refreshV2ExplainForModel(ctx);
 					syncRoleThinking(ctx);
 					tellUserConfigProblems(ctx);
-					if (targetRole === "build" && v2Mode === "active" && v2ReviewDepth === 0 && !wasShown(ctx, "build-on")) {
+					if (v2Controller && targetRole === "build" && v2Mode === "active" && v2ReviewDepth === 0 && !wasShown(ctx, "build-on")) {
 						showLine(activityLine("checks are on. A finish is held until they pass"), { once: "build-on" });
 					}
 					tellReviewBilled(ctx);
@@ -2586,7 +2588,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("before_agent_start", async (event, ctx) => {
 			if (engineKind === "v2") {
-				if (!v2Controller) return;
+				if (v2Role === "chat" || !v2Controller) return;
 				tellReviewBilled(ctx);
 				return await v2Controller.onBeforeAgentStart(event, ctx);
 			}
@@ -2616,7 +2618,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("turn_start", async (event, ctx) => {
 			if (engineKind === "v2") {
-				await v2Controller?.onTurnStart(event, ctx);
+				if (v2Role !== "chat") await v2Controller?.onTurnStart(event, ctx);
 				return;
 			}
 			v1Session?.startTurn();
@@ -2624,13 +2626,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("message_end", async (event) => {
 			if (engineKind === "v2") {
-				v2Controller?.onMessageEnd(event);
+				if (v2Role !== "chat") v2Controller?.onMessageEnd(event);
 			}
 		});
 
 		pi.on("turn_end", async (event) => {
 			if (engineKind === "v2") {
-				v2Controller?.onTurnEnd();
+				if (v2Role !== "chat") v2Controller?.onTurnEnd();
 				return;
 			}
 			if (!v1Session) return;
@@ -2651,7 +2653,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				if (v2ReviewDepth > 0 && (!v2Controller || v2Mode !== "active" || !reviewTools.includes(event.toolName))) {
 					return { block: true, reason: "Tool unavailable in isolated review." };
 				}
-				if (!v2Controller) return;
+				if (v2Role === "chat" || !v2Controller) return;
 				if ((ALL_MODULATOR_TOOLS as readonly string[]).includes(event.toolName)) {
 					return;
 				}
@@ -2689,7 +2691,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("tool_result", async (event, ctx) => {
 			if (engineKind === "v2") {
-				if (!v2Controller) return;
+				if (v2Role === "chat" || !v2Controller) return;
 				if ((ALL_MODULATOR_TOOLS as readonly string[]).includes(event.toolName)) {
 					return;
 				}
@@ -2749,7 +2751,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("agent_before_settle", async (event, ctx) => {
 			lastCtx = ctx;
 			if (engineKind === "v2") {
-				if (!v2Controller || v2FinishAccepted) return;
+				if (v2Role === "chat" || !v2Controller || v2FinishAccepted) return;
 				return await v2Controller.onAgentBeforeSettle(event, ctx);
 			}
 
@@ -2772,7 +2774,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("agent_settled", async (event, ctx) => {
 			lastCtx = ctx;
-			if (engineKind === "v2" && (event as any)?.aborted && v2Controller) {
+			if (engineKind === "v2" && v2Role !== "chat" && (event as any)?.aborted && v2Controller) {
 				await v2Controller.onCancelOrTimeout({ reason: "Agent aborted" });
 			}
 			if (ctx.mode === "print") printBuildSummary(ctx);
@@ -3075,17 +3077,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;
-						v2ChatChosen = v2Role === "chat";
 						v2FinishAccepted = false;
-						if (v2Role === "chat") {
-							stopV2();
-							v2Resolution = null;
-							v2ActivationError = null;
-						} else if (v2Controller) {
+						// Keep pending findings and the commit baseline across a pause in chat.
+						if (v2Controller) {
 							await v2Controller.handleCommand(v2Role, ctx);
 							if (v2BuildDisabledRules) refreshV2ExplainForModel(ctx);
 							syncRoleThinking(ctx);
-						} else {
+						} else if (v2Role !== "chat") {
 							await initializeV2(ctx, { explicitMode: v2Mode, switchedFromChat: true });
 						}
 						tellUserConfigProblems(ctx);

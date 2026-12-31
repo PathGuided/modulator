@@ -41,7 +41,7 @@ import { createRecordStore, createTrustStore, loadBundledPacks } from '../src/pa
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
-const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));
+const SKILLS_DIR = fileURLToPath(new URL('../pi-skills', import.meta.url));
 const CLI_PATH = fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url));
 const PG17_REPORT = fileURLToPath(new URL('../docs/pg17-sysver/index.html', import.meta.url));
 
@@ -4223,7 +4223,19 @@ test('the user is told once per session when a build activates and when it can s
   }
 });
 
-// node --test --test-name-pattern='default chat role' test/v2-e2e.test.mjs
+// node --test --test-name-pattern='Pi diagnostics|default chat role' test/v2-e2e.test.mjs
+test('Pi diagnostics leave ordinary chat dormant until build', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const run = await runV2PiSession({
+    workspace, config: { capture_events: true },
+    prompts: ['/modulator explain', '/modulator stack typescript-node', 'one'],
+    responses: [writes('src/a.mjs'), reply],
+  });
+  assert.deepEqual(run.records, []);
+  assert.equal(existsSync(join(workspace.stateDir, 'events')), false);
+});
+
 test('the default chat role stays completely dormant on source edits with zero notices or entries', async (t) => {
   const workspace = makeTempGitRepo();
   t.after(workspace.cleanup);

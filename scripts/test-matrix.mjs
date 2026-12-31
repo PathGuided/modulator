@@ -9,14 +9,16 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const IMAGE_LINUX = 'localhost/modulator-test-linux:latest';
-const IMAGE_WINDOWS = 'modulator-test-windows:latest';
+// Clean guests receive the checkout without node_modules. Only the full suite imports agent-eval.
+const INSTALL = 'install --omit=peer --ignore-scripts --no-package-lock --no-audit --no-fund --prefer-offline';
 
 function parseArgs(argv) {
   const opts = {
@@ -37,7 +39,10 @@ function parseArgs(argv) {
     else if (arg === '--targets') opts.targets = (argv[++i] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     else if (arg === '--podman-vm') opts.podmanVm = argv[++i];
     else if (arg === '--win-vm') opts.winVm = argv[++i];
-    else if (arg === '--win-lima-home') opts.winLimaHome = argv[++i];
+    else if (arg === '--win-lima-home') {
+      opts.winLimaHome = argv[++i];
+      if (!opts.winLimaHome || opts.winLimaHome.startsWith('--')) throw new Error('Supply a directory for --win-lima-home');
+    }
     else if (arg === '-h' || arg === '--help') {
       process.stdout.write(
         'Usage: node scripts/test-matrix.mjs [options]\n\n' +
@@ -112,8 +117,9 @@ function createSourceTarball(tmpDir) {
     cwd: ROOT, encoding: 'utf8',
   }).split('\0').filter((f) => f && existsSync(join(ROOT, f)));
   const listPath = join(tmpDir, 'files.txt');
-  execFileSync(process.execPath, ['-e', 'require("fs").writeFileSync(process.argv[1], process.argv.slice(2).join("\\n") + "\\n")', listPath, ...files]);
-  const tarArgs = platform() === 'darwin' ? ['--no-xattrs', '--no-mac-metadata', '-cf', tarPath, '-T', listPath] : ['-cf', tarPath, '-T', listPath];
+  writeFileSync(listPath, files.join('\0') + '\0');
+  const tarArgs = [...(platform() === 'darwin' ? ['--no-xattrs', '--no-mac-metadata'] : []),
+    '-cf', tarPath, '--null', '-T', listPath];
   execFileSync('tar', tarArgs, { cwd: ROOT, env: { ...process.env, COPYFILE_DISABLE: '1' }, stdio: 'pipe' });
   return tarPath;
 }
@@ -148,9 +154,10 @@ function runLinux(opts) {
   const scratch = mkdtempSync(join(tmpdir(), 'modulator-linux-tar-'));
   try {
     const tarPath = createSourceTarball(scratch);
+    const install = opts.full && !opts.skipUnit ? `npm ${INSTALL} && ` : '';
     const nodeCmd = ['node', ...pluginTestArgs(opts)].join(' ');
     // Stream the clean checkout tarball over stdin so Podman works over any remote/Lima socket with zero mount assumptions.
-    const containerCmd = `mkdir -p /work && tar -xf - -C /work && cd /work && ${nodeCmd}`;
+    const containerCmd = `mkdir -p /work && tar -xf - -C /work && cd /work && ${install}${nodeCmd}`;
     const res = spawnSync('podman', [
       'run', '--rm', '-i',
       IMAGE_LINUX,
@@ -172,11 +179,7 @@ function runWindows(opts) {
   }
 
   // On macOS / Linux: run inside a Lima Windows VM (zero Docker Desktop, real Windows kernel).
-  const limaHomes = [
-    ...(opts.winLimaHome ? [opts.winLimaHome] : []),
-    null,
-    '/Volumes/modulator-lima-windows/lima',
-  ];
+  const limaHomes = opts.winLimaHome ? [opts.winLimaHome] : [null, '/Volumes/modulator-lima-windows/lima'];
   const candidates = opts.winVm ? [opts.winVm] : ['modulator-win11', 'modulator-win2025'];
   let vm = null;
   let winLimaHome = null;
@@ -191,6 +194,7 @@ function runWindows(opts) {
     }
   }
   if (!vm) {
+    if (opts.winLimaHome) throw new Error(`No matching Windows VM available in ${opts.winLimaHome} (${candidates.join(', ')})`);
     throw new Error(
       'No Lima Windows VM found (checked: ' + candidates.join(', ') + ').\n' +
       'Windows containers require a Windows kernel and cannot run inside Linux Podman.\n' +
@@ -211,19 +215,32 @@ function runWindows(opts) {
   const scratch = mkdtempSync(join(tmpdir(), 'modulator-win-tar-'));
   try {
     const tarPath = createSourceTarball(scratch);
-    const remoteTar = 'C:/Users/Public/modulator-src.tar';
-    const remoteWork = 'C:/Users/Public/modulator-work';
-    runInherited('limactl', ['copy', tarPath, `${vm.name}:${remoteTar}`], { env: winEnv });
-    const psArgs = pluginTestArgs(opts).join(' ');
-    const psScript = [
-      `$ErrorActionPreference = 'Stop'`,
-      `if (Test-Path '${remoteWork}') { Remove-Item -Recurse -Force '${remoteWork}' }`,
-      `New-Item -ItemType Directory -Force -Path '${remoteWork}' | Out-Null`,
-      `tar.exe -xf '${remoteTar}' -C '${remoteWork}'`,
-      `Set-Location '${remoteWork}'`,
-      `node ${psArgs}`,
-    ].join('; ');
-    runInherited('limactl', ['shell', vm.name, 'powershell', '-NoProfile', '-Command', psScript], { env: winEnv });
+    // SCP's relative destination is the guest user's home. Never remove a pre-existing directory.
+    const run = `modulator-${randomUUID()}`;
+    const psScript = `
+      $ErrorActionPreference = 'Stop'
+      $archive = Join-Path $env:USERPROFILE '${run}.tar'
+      $work = Join-Path $env:USERPROFILE '${run}'
+      $created = $false
+      try {
+        New-Item -ItemType Directory -Path $work | Out-Null
+        $created = $true
+        tar.exe -xf $archive -C $work
+        if ($LASTEXITCODE) { throw 'Source extraction failed' }
+        Push-Location -LiteralPath $work
+        try {
+          ${opts.full && !opts.skipUnit ? `npm.cmd ${INSTALL}
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }` : ''}
+          node ${pluginTestArgs(opts).join(' ')}
+          if ($LASTEXITCODE) { throw 'Plugin tests failed' }
+        } finally { Pop-Location }
+      } finally {
+        Remove-Item -LiteralPath $archive -Force
+        if ($created) { Remove-Item -LiteralPath $work -Recurse -Force }
+      }`;
+    runInherited('limactl', ['copy', '--backend=scp', tarPath, `${vm.name}:${run}.tar`], { env: winEnv });
+    runInherited('limactl', ['shell', vm.name, 'powershell', '-NoProfile', '-EncodedCommand',
+      Buffer.from(psScript, 'utf16le').toString('base64')], { env: winEnv });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

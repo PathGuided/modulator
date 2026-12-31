@@ -1317,6 +1317,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const chatHandle = attachDshModulator(cordisChat.ctx, {
       cwd: ws.repoDir,
       stateDir: chatStateDir,
+      captureEvents: true,
       role: 'chat',
       mode: 'active',
       stacks: ['typescript-node'],
@@ -1326,8 +1327,10 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const chatAgent = cordisChat.makeAgent('sess-chat-1');
     await cordisChat.emitSerial('agent/created', { agent: chatAgent });
     await cordisChat.preStep(chatAgent);
+    cordisChat.guards[0]({ agent: chatAgent, name: 'read', arguments: { path: 'a.ts' }, callId: 'read' });
     const chatSteered = await cordisChat.turnStopping(chatAgent, 1);
     assert.equal(chatSteered.length, 0);
+    assert.deepEqual(chatHandle.getEmittedEvents(), []);
     chatHandle.dispose();
   });
 

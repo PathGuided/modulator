@@ -11,7 +11,7 @@ import { metricsFromEvents } from '../src/run-metrics.mjs';
 
 const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
 const CLI = fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url));
-const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));
+const SKILLS_DIR = fileURLToPath(new URL('../pi-skills', import.meta.url));
 
 const { piAgent, piAi } = await loadHostPi();
 

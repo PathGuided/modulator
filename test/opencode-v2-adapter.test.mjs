@@ -313,6 +313,21 @@ test('OpenCode 2.x: a build whose check cannot run is told that nothing checked 
   assert.deepEqual(host.lines.map(({ text }) => /finish not checked/.test(text)), [true]);
 });
 
+// node --test --test-name-pattern='defers trust' test/opencode-v2-adapter.test.mjs
+test('OpenCode 2.x defers trust records until a command starts checks', async t => {
+  const files = makeRepo(t);
+  writeTeamPack(files.repo, [
+    { id: 'note', when: { event: 'start', role: 'build', detector: 'always' }, do: { tell: 'team note' } },
+  ]);
+  const host = await startPlugin(t, files, { role: 'chat' });
+  await host.step();
+  assert.deepEqual(readRecords(files.stateDir), []);
+  await host.command('modulator-build', 'spec.md');
+  await host.step();
+  await host.step();
+  assert.equal(readRecords(files.stateDir).filter(r => r.decision.suppression_reason === 'unapproved_pack').length, 1);
+});
+
 test('OpenCode 2.x: a session without the build command stays completely dormant with zero notices or holds', async (t) => {
   const files = makeTypeScriptRepo(t);
   const host = await startPlugin(t, files, { role: 'chat' });

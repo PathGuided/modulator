@@ -159,6 +159,36 @@ test('Hermes rejects in-project state without blocking a silent session', async 
   assert.equal(existsSync(state), false);
 });
 
+// node --test --test-name-pattern='Hermes chat' test/hermes-adapter.test.mjs
+test('Hermes chat skips the bridge across compaction and wakes for build or a configured build role', t => {
+  const { cwd, env } = workspace(t, { MODULATOR_ROLE: '' });
+  const config = join(cwd, '..', 'config.yaml');
+  writeFileSync(config, 'role: build\n');
+  runPlugin(t, `
+load()
+state = sys.modules["plugin_under_test"]._state
+assert not fire("turn.before_start", session_id="one", user_message="hello")
+assert not state.bridges.bridges
+fire("session.compacted", old_session_id="one", session_id="two", kind="summarize")
+assert not fire("tool.before_call", session_id="two", tool_name="search_files", args={"path": "/"})
+assert not state.bridges.bridges
+build = '[IMPORTANT: The user has invoked the "modulator:build" skill, so follow it.]'
+assert fire("turn.before_start", session_id="two", user_message=build, model="offline")
+fire("session.close", session_id="two")
+assert not state.bridges.bridges
+assert not fire("turn.before_start", session_id="a", user_message="hello")
+commands["modulator"](context("a"), "status")
+assert "a" in state.bridges.folders
+fire("session.compacted", old_session_id="a", session_id="b", kind="summarize")
+fire("session.close", session_id="b")
+assert not state.bridges.bridges and not state.bridges.folders
+state.env["MODULATOR_USER_CONFIG"] = sys.argv[2]
+assert fire("turn.before_start", session_id="three", user_message="hello", model="offline")
+fire("session.close", session_id="three")
+assert not state.bridges.bridges
+`, { cwd, env, args: [config] });
+});
+
 test('Hermes stays completely dormant in chat until build is invoked', async t => {
   const { cwd, env } = workspace(t);
   const handle = createHermesHandler({ ...env, MODULATOR_ROLE: 'chat' });

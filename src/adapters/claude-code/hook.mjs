@@ -20,7 +20,6 @@ import {
 import { redactText } from '../../packs/record-store.mjs';
 import { parseWorkflowCommand } from '../../workflow/commands.mjs';
 import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
-import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
 import { activityLine, describeActivity, describeSkippedChecks, ruleDescriptions } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
@@ -530,7 +529,10 @@ function onUserPromptSubmit(session, payload, context) {
   st.reviewCommand = parseWorkflowCommand(payload.prompt)?.command === 'review';
   if (build) startBuild(session, build);
   const activity = build && activityLine('checks are on. A finish is held until they pass');
-  const contexts = session.ensureStarted().filter((text) => !earlierStart.includes(text));
+  // The first workflow command may be the first active hook in a chat session.
+  if (!st.started) context.pruneOnStart = true;
+  const { contexts: start, notice } = onSessionStart(session, payload, context);
+  const contexts = start.filter((text) => !earlierStart.includes(text));
   const workflowContext = active.mode === 'active' ? host.workflowPromptContext?.(payload.prompt) : null;
   if (workflowContext) contexts.unshift(workflowContext);
   st.turn += 1;
@@ -540,7 +542,7 @@ function onUserPromptSubmit(session, payload, context) {
   if (hasExtraChecks(cfg) && typeof payload.prompt === 'string' && payload.prompt.trim()) {
     st.prompts = [...st.prompts, payload.prompt.slice(0, MAX_PROMPT_CHARS)].slice(-MAX_PROMPTS);
   }
-  return { contexts, activity };
+  return { contexts, activity, notice };
 }
 
 /** The folder of a shell command. Claude Code keeps a `cd` into a subfolder for the next command. */
@@ -1055,12 +1057,6 @@ function mergeAnswers(answers) {
   };
 }
 
-/** Read the build command from a prompt: `{ spec }` with the path that the user named, or null for another prompt. */
-function readBuildCommand({ hook_event_name: name, prompt }) {
-  const command = name === 'UserPromptSubmit' ? parseWorkflowCommand(prompt) : null;
-  return command?.command === 'build' ? { spec: command.specPath } : null;
-}
-
 /** Add the line about what Modulator did. `host.activity` names the field that the host shows to the user only. */
 function withActivity(output, activity, host, notices) {
   if (!activity || !host.activity || notices !== 'on') return output;
@@ -1143,7 +1139,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
         const answer = HANDLERS[event.hook_event_name](session, event, context);
         return event.problem ? { ...answer, notice: noticeOnce(session.st, 'event-problem', event.problem) } : answer;
       })));
-    if (eventName === 'SessionStart') {
+    if (eventName === 'SessionStart' || context.pruneOnStart) {
       store.prune();
       pruneWitnessDirs(cfg.stateDir);
     }

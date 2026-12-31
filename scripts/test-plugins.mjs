@@ -81,7 +81,7 @@ function makeIsolatedEnv(workDir, extra = {}) {
   const piDir = join(workDir, 'pi-agent');
   for (const dir of [home, xdgConfig, xdgState, piDir]) mkdirSync(dir, { recursive: true });
   return {
-    ...process.env,
+    ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:[A-Z]+_)*MODULATOR_/i.test(name))),
     HOME: home,
     USERPROFILE: home,
     XDG_CONFIG_HOME: xdgConfig,
@@ -99,7 +99,7 @@ function initFixtureRepo(dir) {
   writeFileSync(join(dir, 'app.py'), 'x = 1\n');
   writeFileSync(join(dir, 'spec.md'), '# Spec\n\n- REQ-1: Set x to 2.\n');
   const git = (...args) => execFileSync('git', ['-c', 'user.name=modulator-test', '-c', 'user.email=test@example.com', ...args], {
-    cwd: dir, stdio: 'pipe',
+    cwd: dir, env: isolatedEnv, stdio: 'pipe',
   });
   git('init', '-q', '-b', 'main');
   git('add', '-A');
@@ -305,7 +305,7 @@ try {
   });
 
   runStep('Pi CLI smoke (if pi is on PATH)', () => {
-    const probe = spawnSync('pi', ['--version'], { encoding: 'utf8', shell: platform() === 'win32' });
+    const probe = spawnSync('pi', ['--version'], { env: isolatedEnv, encoding: 'utf8', shell: platform() === 'win32' });
     if (probe.error || probe.status !== 0) {
       return 'skipped (pi CLI not installed in this environment)';
     }
@@ -327,7 +327,7 @@ try {
       const args = FULL ? ['--test', 'test/*.test.mjs'] : ['--test', ...CORE_ADAPTER_TESTS];
       const res = spawnSync(process.execPath, args, {
         cwd: ROOT,
-        env: { ...process.env, MODULATOR_USER_CONFIG: '' },
+        env: isolatedEnv,
         encoding: 'utf8',
         maxBuffer: 32 * 1024 * 1024,
       });

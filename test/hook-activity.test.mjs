@@ -1,7 +1,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -125,6 +125,19 @@ describe('the build command in the hooks', () => {
     assert.equal((await session.stop()).decision, undefined);
     await session.edit('app.py', 'x = 3\n');
     assert.equal((await session.stop()).decision, 'block');
+  });
+
+  it('prunes expired sessions only when a command activates the hooks', async t => {
+    const session = createSession(t);
+    const dir = join(session.settings.MODULATOR_STATE_DIR, 'claude-code-sessions');
+    mkdirSync(dir, { recursive: true });
+    const stale = join(dir, 'expired.json');
+    writeFileSync(stale, '{}');
+    utimesSync(stale, 1, 1);
+    await session.start();
+    assert.ok(existsSync(stale));
+    await session.prompt('/modulator:build spec.md');
+    assert.equal(existsSync(stale), false);
   });
 
   it('gives the start text of a build when it is the first prompt', async (t) => {

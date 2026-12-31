@@ -35,7 +35,6 @@ import { transformOutput } from '../dsh/adapter.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
-import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
 import {
   DEFAULT_BUNDLED_PACKS_DIR,
   createTrustStore,
@@ -804,6 +803,7 @@ export function createOpenCodeHookController({
   mode: initialMode = null,
   clock = () => Date.now(),
   onEvent = null,
+  onActivate = null,
   onDelivery = null,
   captureEvents = false,
   stackOptions = {},
@@ -989,6 +989,7 @@ export function createOpenCodeHookController({
     const currentMode = adapter.getMode();
     if (currentMode === 'off') return null;
 
+    onActivate?.();
     st.started = true;
     st.startedAtMs = clock();
     adapter.resetSession(st.sessionId, st.cwd);
@@ -1569,6 +1570,10 @@ export function createOpenCodeHookController({
   return {
     hooks,
     finish: onFinish,
+    isDormant(sessionID) {
+      const st = sessionMap.get(sanitizeSessionId(sessionID));
+      return st ? isDormant(st) : role === 'chat';
+    },
     /** Name the session that started a subagent session, before the subagent works. */
     linkSession(sessionID, parentID) {
       const sid = sanitizeSessionId(sessionID);
@@ -1700,10 +1705,13 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     sessionId: 'opencode-activation',
   });
 
-  // Persist any trust audit records (e.g. skipped unapproved `.modulator/` packs) locally.
-  for (const auditRecord of resolution.auditRecords ?? []) {
-    recordSink.write(auditRecord);
+  let audited = false;
+  function auditActivation() {
+    if (audited) return;
+    audited = true;
+    for (const auditRecord of resolution.auditRecords ?? []) recordSink.write(auditRecord);
   }
+  if (config.role !== 'chat') auditActivation();
 
   if (!resolution.ok) {
     const unsupported = resolution.issues
@@ -1762,6 +1770,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     mode: effectiveMode,
     clock: options.clock,
     onEvent: options.onEvent,
+    onActivate: auditActivation,
     onDelivery: options.onDelivery,
     captureEvents: options.captureEvents === true,
     disabledRules,
@@ -1819,7 +1828,14 @@ export const createOpenCodePlugin = (host = OPENCODE_1_HOST) => async (ctx, opti
     const runtime = await createOpenCodePluginRuntime(ctx, options, process.env, host);
     if (runtime.mode === 'off') return runtime.hooks;
     const notice = formatStartNotice(runtime, { host: host.name, adapter: host.adapter_id });
-    if (notice && isMainThread) process.stderr.write(notice);
+    let toldNotice = false;
+    function reportNotice() {
+      if (!notice || toldNotice) return;
+      toldNotice = true;
+      if (isMainThread) process.stderr.write(notice);
+      else show(notice.trim(), 15_000);
+    }
+    if (runtime.role !== 'chat' && isMainThread) reportNotice();
     // The terminal UI runs plugins in a worker and draws on the same terminal, so stderr would damage its screen.
     // It drops a toast sent before the screen is up, so nothing is shown before the first message.
     const show = createToastLines((body) => {
@@ -1829,7 +1845,6 @@ export const createOpenCodePlugin = (host = OPENCODE_1_HOST) => async (ctx, opti
     const workflow = createWorkflow({ host, runtime, show: (line) => show(line) });
     const own = new Map();
     const fresh = new Set(); // New sessions of the user, before their first message.
-    let toldNotice = false;
     return {
       ...hooks,
       async config(config) {
@@ -1855,8 +1870,7 @@ export const createOpenCodePlugin = (host = OPENCODE_1_HOST) => async (ctx, opti
       },
       async 'chat.message'(input, output) {
         if (fresh.delete(input.sessionID)) workflow.started(input.sessionID);
-        if (notice && !toldNotice) show(notice.trim(), 15_000);
-        toldNotice = true;
+        if (!controller.isDormant(input.sessionID)) reportNotice();
         return hooks['chat.message'](input, output);
       },
     };

@@ -233,6 +233,7 @@ export function createHermesHandler(env = process.env, settings = {}) {
       return {};
     }
     if (event === 'compact') return compact(sessions, request);
+    if (event === 'role') return { role: readSettings(checkoutRoot(cwd), env, settings).role };
     let session = sessions.get(id);
     if (event === 'review_task' || event === 'review_result') {
       const reply = session?.controller ? await answerReviewTool(session, request) : { message: 'Modulator has no open review for this session.' };
