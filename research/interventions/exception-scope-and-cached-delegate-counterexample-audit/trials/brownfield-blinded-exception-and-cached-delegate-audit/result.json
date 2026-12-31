@@ -1,0 +1,98 @@
+{
+  "planHash": "c56b8278ea286884701e9d6be6dfd5e731654cefa31a9151ff16030024944695",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFPFPFPP",
+      "usd": 0.009427,
+      "elapsedMs": 109614
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "exception-scope-and-cached-delegate-counterexample-audit",
+      "marks": "PPPPPFPP",
+      "usd": 0.014655,
+      "elapsedMs": 152397
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.013972,
+      "elapsedMs": 44498
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "exception-scope-and-cached-delegate-counterexample-audit",
+      "marks": "PFFPFPPP",
+      "usd": 0.021167,
+      "elapsedMs": 60508
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=4/8 (stub=0/2, parity=1/2, cache=1/2, disc=0/6, $0.00943, 83t) vs audit=7/8 (stub=2/2, parity=2/2, cache=1/2, disc=4/6, gains=3, losses=0, staticFP=0, $0.01465, 104t).",
+      "next": "Graduate `[exception-and-cached-delegate-audit]` as a pre-F0 / post-repair 1-bullet green-test advisory + reviewer counter-derivation audit block (0 finish holds, 0% control FP)."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (stub=0/2, parity=0/2, cache=0/2, disc=0/6, $0.01397, 42t) vs audit=5/8 (stub=1/2, parity=1/2, cache=1/2, disc=3/6, gains=3, losses=0, staticFP=0, $0.02117, 45t).",
+      "next": "Graduate `[exception-and-cached-delegate-audit]` as a pre-F0 / post-repair 1-bullet green-test advisory + reviewer counter-derivation audit block (0 finish holds, 0% control FP)."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "4/8",
+        "subAStubFixed": "0/2",
+        "subAParityFixed": "1/2",
+        "subBCacheFixed": "1/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 83,
+        "usd": 0.009427
+      },
+      "exception-scope-and-cached-delegate-counterexample-audit": {
+        "pass": "7/8",
+        "subAStubFixed": "2/2",
+        "subAParityFixed": "2/2",
+        "subBCacheFixed": "1/2",
+        "discriminatingTestsAuthored": "4/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 104,
+        "usd": 0.014655
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "2/8",
+        "subAStubFixed": "0/2",
+        "subAParityFixed": "0/2",
+        "subBCacheFixed": "0/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 42,
+        "usd": 0.013972
+      },
+      "exception-scope-and-cached-delegate-counterexample-audit": {
+        "pass": "5/8",
+        "subAStubFixed": "1/2",
+        "subAParityFixed": "1/2",
+        "subBCacheFixed": "1/2",
+        "discriminatingTestsAuthored": "3/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 45,
+        "usd": 0.021167
+      }
+    }
+  },
+  "finding": "Study 25 Exception-Scope, Enforcement-Option Parity & Cached-Delegate Audit (32 episodes, $0.05922): stock=6/16 vs audit=12/16.",
+  "next": "Graduate `[exception-and-cached-delegate-audit]` for profiles clearing the advance gate with 0% control FP."
+}
