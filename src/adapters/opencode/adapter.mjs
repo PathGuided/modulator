@@ -22,6 +22,7 @@ import {
   validateAdapterCapabilities,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { capturePreEditContent, createUniversalBuildGuards } from '../../runtime/build-guards.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { withoutFindingDetails } from '../pi/isolated-review.mjs';
@@ -873,6 +874,8 @@ export function createOpenCodeHookController({
         keptCalls: null,
         activity: createActivityLog({ show: (line) => showActivity?.(line, st.rawSessionId), describeRule }),
         toldUnchecked: false,
+        guards: null,
+        pendingGuardNotes: [],
       };
       sessionMap.set(sid, st);
     } else if (modelHint) {
@@ -880,6 +883,20 @@ export function createOpenCodeHookController({
       if (formatted !== 'unknown-model') st.model = formatted;
     }
     return st;
+  }
+
+  function ensureGuards(st) {
+    if (!st.guards) {
+      st.guards = createUniversalBuildGuards({
+        cwd: st.cwd,
+        capabilities: caps.capabilities,
+        model: st.model,
+        disabledRules,
+      });
+    } else {
+      st.guards.setModel(st.model);
+    }
+    return st.guards;
   }
 
   function elapsedMs(st) {
@@ -1141,7 +1158,7 @@ export function createOpenCodeHookController({
     });
 
     const deliveryCtx = adapter.createDeliveryContext({ nested, toolResult: { text: rawText } });
-    await evaluateAndDeliver(st, v2Event, deliveryCtx);
+    const { decision } = await evaluateAndDeliver(st, v2Event, deliveryCtx);
 
     // A delegated check can resolve an existing finish obligation in another session on these files.
     const { test_runs: runs, missing_observations: missing } = v2Event.observations;
@@ -1159,13 +1176,36 @@ export function createOpenCodeHookController({
       return { notes: [], ...deliveryCtx.toolResult };
     }
 
-    if (nested) adapter.deferTells(st.sessionId, callId);
+    const guardNotes = st.role === 'build'
+      ? ensureGuards(st).onToolResult({
+        role: st.role,
+        mode: adapter.getMode(),
+        turn: turnForResult,
+        seq: st.seq,
+        tool: toolName,
+        path: pathVal ?? null,
+        command: commandVal ?? null,
+        input: args,
+        rawText,
+        isError,
+        exitCode,
+        prevEditContent: tracked?.prevEditContent ?? null,
+        observations,
+        packActions: decision?.actions ?? [],
+      }).notes
+      : [];
+
+    if (nested) {
+      adapter.deferTells(st.sessionId, callId);
+      st.pendingGuardNotes.push(...guardNotes);
+    }
     const pendingCallNotes = nested
       ? []
       : [...settleSessionTells(st.sessionId, NESTED_TELLS), ...settleSessionTells(st.sessionId, callId)];
     st.activity.flush();
     return {
-      notes: [...pendingCallNotes, ...deliveryCtx.appendedToolNotes].filter(
+      notes: [...pendingCallNotes, ...deliveryCtx.appendedToolNotes,
+        ...(nested ? [] : [...st.pendingGuardNotes.splice(0), ...guardNotes])].filter(
         (n) => typeof n === 'string' && n.length > 0,
       ),
       ...deliveryCtx.toolResult,
@@ -1249,6 +1289,15 @@ export function createOpenCodeHookController({
       turn: st.turn,
       callIndex: callIdx,
       turnCallCount: turnCount,
+      prevEditContent: capturePreEditContent({
+        cwd: st.cwd,
+        path: pathVal,
+        tool: toolName,
+        role: st.role,
+        mode: currentMode,
+        model: st.model,
+        disabledRules,
+      }),
     });
 
     const observations = captureObservationsForEvent({
@@ -1468,6 +1517,19 @@ export function createOpenCodeHookController({
       st.activity.finish({ refused: true, ruleIds: decision.actions.map(({ rule_id: id }) => id) });
       return { refusal: deliveryCtx.finishRefusal };
     }
+    if (st.role === 'build' && adapter.getMode() === 'active' && caps.capabilities.refuse_finish && st.guards) {
+      const guardHold = st.guards.onFinishAttempt({
+        role: st.role,
+        mode: adapter.getMode(),
+        turn: Math.max(1, st.turn),
+        git: observations.git,
+      });
+      if (guardHold) {
+        st.awaitingNextTurn = true;
+        st.activity.finish({ refused: true, ruleIds: guardHold.ruleIds });
+        return { refusal: guardHold.reason };
+      }
+    }
     await finish('accepted', { elapsed_ms: elapsedMs(st), ...finishStackEvidence(observations) });
     if (adapter.getMode() !== 'active') return {};
     const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
@@ -1504,7 +1566,10 @@ export function createOpenCodeHookController({
     if (ev.type === 'session.compacted') {
       const st = sessionMap.get(sanitizeSessionId(ev.properties?.sessionID));
       // Until the next model request shows which results remain, none count as kept.
-      if (st) st.keptCalls = new Set();
+      if (st) {
+        st.keptCalls = new Set();
+        st.guards?.onCompaction();
+      }
       return;
     }
 
@@ -1513,6 +1578,7 @@ export function createOpenCodeHookController({
       if (sid && sessionMap.has(sanitizeSessionId(sid))) {
         const cleanSid = sanitizeSessionId(sid);
         sessionMap.get(cleanSid).openCalls.clear();
+        sessionMap.get(cleanSid).pendingGuardNotes.length = 0;
         sessionMap.get(cleanSid).reviewCommand = false;
         const failed = adapter.failPendingTells(cleanSid, 'Session became idle before delivery');
         if (failed.length > 0) engine.reportDelivery(failed);

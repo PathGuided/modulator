@@ -16,6 +16,7 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
+import { capturePreEditContent, createUniversalBuildGuards } from '../../runtime/build-guards.mjs';
 import { activityLine, ruleDescriptions } from '../activity-line.mjs';
 import { parseStackChoice } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
@@ -581,6 +582,7 @@ export function attachDshModulator(ctx, options = {}) {
         unresolvedTold: null,
         finalMessage: null,
         startSettled: false,
+        guards: null,
       };
       sessionStates.set(id, st);
       adapter.resetSession(id, sessionCwd);
@@ -592,6 +594,22 @@ export function attachDshModulator(ctx, options = {}) {
       }
     }
     return st;
+  }
+
+  function ensureGuards(st) {
+    if (!st.guards) {
+      st.guards = createUniversalBuildGuards({
+        cwd: st.cwd,
+        capabilities: adapter.getCapabilities().capabilities,
+        model: st.model,
+        disabledRules,
+        specPath: st.spec?.path ?? cfg.specPath ?? null,
+      });
+    } else {
+      st.guards.setModel(st.model);
+      if (st.spec?.path) st.guards.setSpecPath(st.spec.path);
+    }
+    return st.guards;
   }
 
   function nextSeq(st) {
@@ -1167,6 +1185,18 @@ export function attachDshModulator(ctx, options = {}) {
       callId,
       tool: toolName,
       calls,
+      prevByCallId: new Map(calls.map((call) => [
+        call.callId,
+        capturePreEditContent({
+          cwd: st.cwd,
+          path: call.path,
+          tool: toolName,
+          role: st.role,
+          mode: effectiveMode,
+          model: st.model,
+          disabledRules,
+        }),
+      ])),
       command: commandVal,
       readable,
       startDigests: st.stackSession.beforeCall(st.cwd, toolName, readable, powerShell),
@@ -1375,6 +1405,7 @@ export function attachDshModulator(ctx, options = {}) {
         },
       });
       const applied = exec.name === 'apply_patch' ? appliedPatchPaths(result?.value, st.cwd) : null;
+      const guardNotes = [];
       for (const call of tracked?.calls ?? readCalls(exec.name, inputObj, callId, st.cwd)) {
         const fileError = applied && call.path ? !applied.has(call.path) : isError;
         const observations = captureObservationsForEvent({
@@ -1429,8 +1460,27 @@ export function attachDshModulator(ctx, options = {}) {
           timestamp: makeTimestamp(),
         });
 
-        evaluateAndDeliver(v2Event, deliveryCtx);
+        const { decision } = evaluateAndDeliver(v2Event, deliveryCtx);
         shareCheck(st, v2Event);
+        if (st.role === 'build' && effectiveMode === 'active') {
+          const { notes: gn } = ensureGuards(st).onToolResult({
+            role: st.role,
+            mode: effectiveMode,
+            turn: st.turn,
+            seq: st.seq,
+            tool: toolName,
+            path: call.path ?? null,
+            command: checked.command,
+            input: call.input,
+            rawText,
+            isError: fileError,
+            exitCode: checked.exitCode,
+            prevEditContent: tracked?.prevByCallId?.get(call.callId) ?? null,
+            observations,
+            packActions: decision?.actions ?? [],
+          });
+          guardNotes.push(...gn);
+        }
       }
 
       // Strict silent-mode zero-mutation guarantee.
@@ -1440,7 +1490,7 @@ export function attachDshModulator(ctx, options = {}) {
 
       const allowedCallNotes = settleCalls();
       st.activity.flush();
-      const allNoteTexts = [...allowedCallNotes, ...deliveryCtx.additionalContexts].filter(
+      const allNoteTexts = [...allowedCallNotes, ...deliveryCtx.additionalContexts, ...guardNotes].filter(
         (t) => typeof t === 'string' && t.length > 0,
       );
       const additionalMessages = allNoteTexts.map((text) =>
@@ -1508,6 +1558,11 @@ export function attachDshModulator(ctx, options = {}) {
       if (st.failedReviewRevision !== undefined && buildRevision(observations.git) === st.failedReviewRevision) {
         observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
       }
+      const guardHold = !st.parentId && st.guards?.peekFinishHold({
+        role: st.role, mode: effectiveMode, turn: st.turn, git: observations.git,
+        baseRef: st.buildStart?.head || 'HEAD',
+      });
+      if (guardHold) observations.facts = { ...observations.facts, reviews_disabled: true };
       st.pendingFinishObservations = observations;
 
       // Without a valid verdict the review checks do not run: prose is neither a pass nor a finding.
@@ -1552,6 +1607,11 @@ export function attachDshModulator(ctx, options = {}) {
       if (deliveryCtx.finishRefusal?.refused) {
         continueWith(deliveryCtx.finishRefusal.reason, 'Finish refused by Modulator',
           { ruleIds: decision.actions.map(({ rule_id: id }) => id) });
+        return;
+      }
+      if (guardHold) {
+        guardHold.deliver();
+        continueWith(guardHold.reason, 'Finish held by Modulator build guard', { ruleIds: guardHold.ruleIds });
         return;
       }
       if (!reviewsBuild(st)) return;

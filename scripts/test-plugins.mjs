@@ -37,6 +37,7 @@ const CORE_ADAPTER_TESTS = [
   'test/strix-adapter.test.mjs',
   'test/pi-activity-log.test.mjs',
   'test/skill-rule-author.test.mjs',
+  'test/universal-build-guards.test.mjs',
 ];
 
 const results = [];
