@@ -11,7 +11,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { arch, homedir, platform, tmpdir } from 'node:os';
+import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,34 +20,15 @@ const IMAGE_LINUX = 'localhost/modulator-test-linux:latest';
 // Clean guests receive the checkout without node_modules. Only the full suite imports agent-eval.
 const INSTALL = 'install --omit=peer --ignore-scripts --no-package-lock --no-audit --no-fund --prefer-offline';
 
-/** Read optional local runner config (e.g. `{ "podmanVm": "...", "winVm": "...", "winLimaHome": "..." }`). */
-function loadMatrixConfig() {
-  const candidates = [
-    join(ROOT, '.modulator-test-matrix.json'),
-    join(homedir(), '.config', 'modulator', 'test-matrix.json'),
-  ];
-  for (const file of candidates) {
-    if (!existsSync(file)) continue;
-    try {
-      const parsed = JSON.parse(readFileSync(file, 'utf8'));
-      if (parsed && typeof parsed === 'object') return parsed;
-    } catch (error) {
-      throw new Error(`Invalid test-matrix config ${file}: ${error.message}`);
-    }
-  }
-  return {};
-}
-
 function parseArgs(argv) {
-  const cfg = loadMatrixConfig();
   const opts = {
     targets: null,
     full: false,
     skipUnit: false,
     rebuild: false,
-    podmanVm: cfg.podmanVm ?? 'modulator-podman',
-    winVm: cfg.winVm ?? null,
-    winLimaHome: cfg.winLimaHome ?? null,
+    podmanVm: 'modulator-podman',
+    winVm: null,
+    winLimaHome: process.env.MODULATOR_WIN_LIMA_HOME || null,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -73,7 +54,7 @@ function parseArgs(argv) {
         '  --rebuild              Force rebuilding the Linux/Windows container image\n' +
         '  --podman-vm <name>     Lima VM name hosting rootless Podman (default: modulator-podman)\n' +
         '  --win-vm <name>        Lima Windows VM name (default: auto-detect modulator-win11 or modulator-win2025)\n' +
-        '  --win-lima-home <dir>  Optional Lima home dir for Windows VMs (or set winLimaHome in ~/.config/modulator/test-matrix.json)\n',
+        '  --win-lima-home <dir>  Optional LIMA_HOME for Windows VMs (e.g. external sparsebundle volume)\n',
       );
       process.exit(0);
     } else {
@@ -129,13 +110,10 @@ function pluginTestArgs(opts) {
   return args;
 }
 
-/** Create a clean tarball of the tracked + untracked non-ignored files (excluding node_modules, .git, and large research archives). */
+/** Create a clean tarball of the tracked + untracked non-ignored files (excluding node_modules and .git). */
 function createSourceTarball(tmpDir) {
   const tarPath = join(tmpDir, 'modulator-src.tar');
-  const files = execFileSync('git', [
-    'ls-files', '-z', '--cached', '--others', '--exclude-standard',
-    '--', '.', ':!research', ':!docs/pg17-sysver',
-  ], {
+  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: ROOT, encoding: 'utf8',
   }).split('\0').filter((f) => f && existsSync(join(ROOT, f)));
   const listPath = join(tmpDir, 'files.txt');
@@ -225,7 +203,7 @@ function runWindows(opts) {
       '    limactl start --name=modulator-win11 containers/lima-windows-11.yaml\n' +
       '  Option B (Auto-download Windows Server 2025 x86_64): \n' +
       '    limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml\n' +
-      'Tip: pass --win-lima-home <dir> or set "winLimaHome" in ~/.config/modulator/test-matrix.json to store the VM on an external APFS volume.\n' +
+      'Tip: set MODULATOR_WIN_LIMA_HOME or --win-lima-home to store the VM on an external APFS volume.\n' +
       'See docs/cross-os-testing.md for full setup and Windows Containerfile (mcr.microsoft.com/windows/servercore:ltsc2025) usage.',
     );
   }
@@ -237,45 +215,32 @@ function runWindows(opts) {
   const scratch = mkdtempSync(join(tmpdir(), 'modulator-win-tar-'));
   try {
     const tarPath = createSourceTarball(scratch);
-    const sshConfig = join(vm.dir || join(winLimaHome || join(homedir(), '.lima'), vm.name), 'ssh.config');
-    const sshHost = `lima-${vm.name}`;
     // SCP's relative destination is the guest user's home. Never remove a pre-existing directory.
     const run = `modulator-${randomUUID()}`;
-    const isEmulatedX64 = vm.arch === 'x86_64' && arch() === 'arm64';
     const psScript = `
       $ErrorActionPreference = 'Stop'
-      $ProgressPreference = 'SilentlyContinue'
-      $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-      ${isEmulatedX64 ? "$env:NODE_OPTIONS = '--jitless'" : ''}
       $archive = Join-Path $env:USERPROFILE '${run}.tar'
       $work = Join-Path $env:USERPROFILE '${run}'
       $created = $false
-      $exitCode = 0
       try {
         New-Item -ItemType Directory -Path $work | Out-Null
         $created = $true
         tar.exe -xf $archive -C $work
-        if ($LASTEXITCODE) { throw "Source extraction failed (exit $LASTEXITCODE)" }
+        if ($LASTEXITCODE) { throw 'Source extraction failed' }
         Push-Location -LiteralPath $work
         try {
           ${opts.full && !opts.skipUnit ? `npm.cmd ${INSTALL}
-          if ($LASTEXITCODE) { throw "Dependency installation failed (exit $LASTEXITCODE)" }` : ''}
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }` : ''}
           node ${pluginTestArgs(opts).join(' ')}
-          if ($LASTEXITCODE) { $exitCode = $LASTEXITCODE }
+          if ($LASTEXITCODE) { throw 'Plugin tests failed' }
         } finally { Pop-Location }
-      } catch {
-        Write-Error $_
-        if ($exitCode -eq 0) { $exitCode = 1 }
       } finally {
-        Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
-        if ($created) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
-      }
-      exit $exitCode`;
-    runInherited('scp', ['-F', sshConfig, tarPath, `${sshHost}:${run}.tar`], { env: winEnv });
-    const res = spawnSync('ssh', ['-F', sshConfig, sshHost, 'PowerShell.exe', '-NoProfile', '-NonInteractive', '-EncodedCommand',
-      Buffer.from(psScript, 'utf16le').toString('base64')], { cwd: ROOT, env: winEnv, stdio: 'inherit' });
-    if (res.error) throw res.error;
-    if (res.status !== 0) throw new Error(`Windows VM verification exited with code ${res.status}`);
+        Remove-Item -LiteralPath $archive -Force
+        if ($created) { Remove-Item -LiteralPath $work -Recurse -Force }
+      }`;
+    runInherited('limactl', ['copy', '--backend=scp', tarPath, `${vm.name}:${run}.tar`], { env: winEnv });
+    runInherited('limactl', ['shell', vm.name, 'powershell', '-NoProfile', '-EncodedCommand',
+      Buffer.from(psScript, 'utf16le').toString('base64')], { env: winEnv });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

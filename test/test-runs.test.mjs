@@ -94,6 +94,7 @@ test('a masked exit code needs runner totals at the end of the output', () => {
     ['cargo test | tail', 'test result: ok. 5 passed; 0 failed; 0 ignored', true],
     ['cargo test --no-fail-fast | tail', 'test result: ok. 5 passed; 0 failed; 0 ignored', null],
     ['go test ./... | tail', 'ok  \tx/b\t0.184s', true],
+    ['go test ./... | tail', 'FAIL\tx/a\t0.002s\nok  \tx/b\t0.184s', false],
     ['go test ./... | tail', 'ok  \tx/b\t0.184s\nFAIL', false],
   ]) assert.equal(result(command, output), expected, `${command}: ${output}`);
 

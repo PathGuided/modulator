@@ -97,7 +97,7 @@ Then start `pi` in your repository. Write a spec, read and correct it, build it,
 /skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md
 ```
 
-The build command turns the finish checks, the [stack rules](cli-and-configuration.md#automatic-stack-packs) and automatic self-review on for the session. Before that, Modulator stays completely dormant in the `chat` role (zero rules, zero notices, zero records). For work without a spec, use `/modulator build`, `/skill:modulator-build <task>`, or start Pi with `pi --modulator-role build`. To make `build` the default in your user config, run `modulator config set role build`.
+The build command turns the finish checks, the [stack rules](cli-and-configuration.md#automatic-stack-packs) and automatic self-review on for the session. Before that, Modulator is in the `chat` role: it only helps after failed tool calls and shortens long output. For work without a spec, use `/modulator build`, or start Pi with `pi --modulator-role build`. To make `build` the default, run `modulator config set role build`.
 
 > **Cost:** finishing a `build` on an eligible workhorse model can start up to two isolated reviews per session with the same model. Pi reserves a third review for changes that address findings from the second review. Your provider bills each review. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). To skip the review, run `/modulator review-off`, or pass `--modulator-no-review`.
 
@@ -135,16 +135,16 @@ OpenCode 1.x and Kilo Code cannot hold a finish. They leave out the finish check
 
 | Setup | What runs in a coding session | Hooks checked on | Extra billed requests |
 | --- | --- | --- | --- |
-| Pi, as installed (`chat`) | Completely dormant: zero rules, zero notices, zero records until you invoke `/skill:modulator-build`, `/skill:modulator-review`, or `/modulator build`. | Pi `1.10.0` | None |
-| Pi with `--modulator-role build` | Workspace facts, tool recovery, output compaction, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, optional second look and witness check, held finishes, cut-off replies |
+| Pi, as installed (`chat`) | Help after a failed edit, a missing path or a cut-off write, and shorter long output. Failing tests do not hold a finish. | Pi `1.10.0` | None |
+| Pi with `--modulator-role build` | Also workspace facts, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, optional second look and witness check, held finishes, cut-off replies |
 | Pi with `/skill:modulator-build` | The same rules, because the skill switches the session to `build`. The skill also puts its own instructions, about 6.5 KB, in your prompt. They ask for a requirements matrix on complex specs. | Pi `1.10.0` | The same as `build` |
-| `dsh` with `/modulator-build` or the `build` role | Build checks and self-review with the host's command time limits | `dsh` `0.4.0-rc.1`, headless or web | Self-review, optional second look and witness check, held finishes |
+| `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.4.0-rc.1`, headless or web | Self-review, optional second look and witness check, held finishes |
 | Claude Code with the hooks and the `build` role | Workspace facts, help after failed calls, reminders, stack checks and held finishes. It cannot shorten output. | `2.1.358`, `claude -p` | Held finishes; self-review, second look and witness check only if you turn them on |
 | Codex with the hooks and the `build` role | Workspace facts, help after failed commands, reminders, refused searches, stack checks, held finishes, and reviews if you choose a reviewer. It cannot shorten output. | `0.180.0` | Held finishes |
 | Antigravity CLI with the plugin and the `build` role | Workspace facts, help after failed calls, reminders, refused searches, stack checks and held finishes. It cannot shorten output or review a build. | `1.6.4` | Held finishes |
 | Hermes Agent with the `build` role | Workspace facts, reminders, shorter long output, refused searches, stack checks, held finishes and self-review | `1.1.1` | Self-review, held finishes |
-| OpenCode 1.x with `/modulator-build` or the `build` role | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
-| OpenCode 2.x with `/modulator-build` or the `build` role | The same as 1.x, and shorter long output, stack checks and held finishes | `2.6.7` | Held finishes |
+| OpenCode 1.x with `MODULATOR_ROLE=build` | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
+| OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output, stack checks and held finishes | `2.6.7` | Held finishes |
 
 This table says which rules run. It does not say how much a setup improves results.
 

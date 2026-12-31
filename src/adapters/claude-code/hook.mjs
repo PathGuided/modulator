@@ -26,7 +26,7 @@ import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
 import {
-  captureObservationsForEvent, checkoutRoot, isGitDiffCommand, isPathOutsideCheckout, resolveInsideCheckout, sha256Prefixed,
+  captureObservationsForEvent, checkoutRoot, isGitDiffCommand, isPathOutsideCheckout, resolveInsideCheckout, runGit, sha256Prefixed,
 } from '../pi/observations.mjs';
 import { captureBuildBaseline, captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
@@ -43,7 +43,7 @@ import {
 } from './adapter.mjs';
 import {
   HOOK_EVENTS, normalizeClaudeToolName, normalizeSessionId, readClaudeCall, readClaudeModel, readClaudeResult,
-  readTranscriptPrompts,
+  readTranscriptPrompts, transientToolText,
 } from './observations.mjs';
 import {
   buildReviewTask, isInsideReview, readSpec, reviewerForModel, runClaudeCodeReview,
@@ -365,7 +365,7 @@ function openSession(st, { cfg, active, payload, build, store }) {
     model: st.model,
     disabledRules: active.disabledRules,
     specPath: st.build?.spec ?? null,
-    initialState: startingBuild ? null : st.guards,
+    initialState: !startingBuild && st.role === 'build' && mode === 'active' ? st.guards : null,
   });
 
   let runningReview = null;
@@ -471,7 +471,7 @@ function openSession(st, { cfg, active, payload, build, store }) {
     save() {
       st.stack = saveStack(stack);
       st.diff_reads = [...diffReads];
-      st.guards = guards.toJSON();
+      if (st.role === 'build' && mode === 'active') st.guards = guards.toJSON();
       return st;
     },
   };
@@ -564,6 +564,39 @@ function shellFolder(st, payload, active) {
   return isPathOutsideCheckout(cwd, active.repoRoot) ? null : cwd;
 }
 
+// Adjacent hook processes share a digest, never the original file. An edit can
+// describe a dirty file that Git does not know, so try reversing its hunks first.
+function previousEditText(st, call, payload, digest) {
+  if (!digest || !call.path) return null;
+  const matches = text => typeof text === 'string' && sha256Prefixed(text) === digest;
+  const original = payload.tool_response?.originalFile;
+  if (matches(original)) return original;
+  const input = payload.tool_input;
+  const edits = Array.isArray(input?.edits) ? input.edits : [input];
+  if (call.tool === 'edit' && edits.length <= 100) {
+    let text = capturePreEditContent({ cwd: st.root, path: call.path, tool: call.tool, role: st.role });
+    for (const edit of edits.toReversed()) {
+      const next = edit?.new_string;
+      const old = edit?.old_string;
+      if (text == null || typeof next !== 'string' || !next || typeof old !== 'string' ||
+          text.length + old.length > 1024 * 1024) break;
+      const at = text.indexOf(next);
+      if (at < 0) break;
+      text = text.slice(0, at) + old + text.slice(at + next.length);
+    }
+    if (matches(text)) return text;
+  }
+  // Some hosts report only the path. Use the index only for an exact match.
+  const file = resolveInsideCheckout(st.root, call.path);
+  if (file.ok) {
+    try {
+      const indexed = runGit(st.root, ['cat-file', 'blob', `:./${file.relPath}`]);
+      if (matches(indexed)) return indexed;
+    } catch { /* No indexed version. */ }
+  }
+  return null;
+}
+
 function onPreToolUse(session, payload, { active }) {
   const { st } = session;
   const contexts = session.ensureStarted();
@@ -606,7 +639,7 @@ function onPreToolUse(session, payload, { active }) {
     st.calls[call.callId] = {
       cwd, turn: st.turn, position,
       digests: toJson(session.stack.session.beforeCall(cwd, call.tool, command)),
-      ...(prevEditContent != null ? { prevEditContent } : {}),
+      ...(prevEditContent != null ? { beforeDigest: sha256Prefixed(prevEditContent) } : {}),
     };
   }
   return { contexts: [...contexts, ...ctx.contexts], block: ctx.block, activity };
@@ -680,12 +713,15 @@ function onToolResult(session, payload, { active, host, env }) {
     path: call.path,
     command,
     input: payload.tool_input,
-    rawText: result.text ?? '',
+    rawText: st.role === 'build' && session.mode === 'active' && !result.isError &&
+      ['read', 'grep', 'find'].includes(call.tool)
+      ? redactText(transientToolText(payload.tool_response)).text : result.text ?? '',
     isError: result.isError,
     exitCode: result.exitCode,
     timedOut: result.timedOut,
     cancelled: result.cancelled,
-    prevEditContent: started?.prevEditContent ?? null,
+    prevEditContent: !result.isError && session.mode === 'active' && st.role === 'build'
+      ? previousEditText(st, call, payload, started?.beforeDigest) : null,
     observations,
     packActions: decision.actions,
   });
@@ -875,6 +911,12 @@ function attemptFinish(session, context, notices) {
   }
 
   const { observations, problem, change, unread, baseline } = observeFinish(session, context);
+  session.guards.setModel(st.model);
+  const guardHold = session.guards.peekFinishHold({
+    role: st.role, mode, turn: st.turn, git: observations.git,
+    baseRef: st.head_mark?.head || st.start_head || 'HEAD',
+  });
+  if (guardHold) observations.facts = { ...observations.facts, reviews_disabled: true };
   const { event, decision, ctx, activity } = session.submit('finish', {
     finish_status: 'attempt', finish_kind: finishKind(st), observations,
   });
@@ -884,23 +926,14 @@ function attemptFinish(session, context, notices) {
     st.blocks += 1;
     return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null, activity };
   }
-  if (st.role === 'build') {
-    session.guards.setModel(st.model);
-    const guardHold = session.guards.onFinishAttempt({
-      role: st.role,
-      mode,
-      turn: st.turn,
-      git: observations.git,
-      baseRef: st.head_mark?.head || 'HEAD',
-    });
-    if (guardHold) {
-      st.blocks += 1;
-      return {
-        finishRefusal: { reason: guardHold.reason },
-        notice: notices.filter(Boolean).join('\n') || null,
-        activity: activityLine(`finish held: ${guardHold.ruleIds.join(', ')}`),
-      };
-    }
+  if (guardHold) {
+    guardHold.deliver();
+    st.blocks += 1;
+    return {
+      finishRefusal: { reason: guardHold.reason },
+      notice: notices.filter(Boolean).join('\n') || null,
+      activity: activityLine(`finish held: ${guardHold.ruleIds.join(', ')}`),
+    };
   }
   if (problem && !unread) {
     notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));

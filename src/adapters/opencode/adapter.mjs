@@ -875,6 +875,7 @@ export function createOpenCodeHookController({
         activity: createActivityLog({ show: (line) => showActivity?.(line, st.rawSessionId), describeRule }),
         toldUnchecked: false,
         guards: null,
+        pendingGuardNotes: [],
       };
       sessionMap.set(sid, st);
     } else if (modelHint) {
@@ -1194,13 +1195,17 @@ export function createOpenCodeHookController({
       }).notes
       : [];
 
-    if (nested) adapter.deferTells(st.sessionId, callId);
+    if (nested) {
+      adapter.deferTells(st.sessionId, callId);
+      st.pendingGuardNotes.push(...guardNotes);
+    }
     const pendingCallNotes = nested
       ? []
       : [...settleSessionTells(st.sessionId, NESTED_TELLS), ...settleSessionTells(st.sessionId, callId)];
     st.activity.flush();
     return {
-      notes: [...pendingCallNotes, ...deliveryCtx.appendedToolNotes, ...guardNotes].filter(
+      notes: [...pendingCallNotes, ...deliveryCtx.appendedToolNotes,
+        ...(nested ? [] : [...st.pendingGuardNotes.splice(0), ...guardNotes])].filter(
         (n) => typeof n === 'string' && n.length > 0,
       ),
       ...deliveryCtx.toolResult,
@@ -1573,6 +1578,7 @@ export function createOpenCodeHookController({
       if (sid && sessionMap.has(sanitizeSessionId(sid))) {
         const cleanSid = sanitizeSessionId(sid);
         sessionMap.get(cleanSid).openCalls.clear();
+        sessionMap.get(cleanSid).pendingGuardNotes.length = 0;
         sessionMap.get(cleanSid).reviewCommand = false;
         const failed = adapter.failPendingTells(cleanSid, 'Session became idle before delivery');
         if (failed.length > 0) engine.reportDelivery(failed);

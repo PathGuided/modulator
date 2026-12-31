@@ -3133,6 +3133,8 @@ async function buildWithOpenFindings(t, { requirements = REVIEW_REQUEST, reviewL
 // node --test --test-name-pattern='repair probe' test/pi-adapter.test.mjs
 for (const { name, command, text, exitCode = 0, failures, passes, reminder } of [
   { name: 'filtered failure', command: 'go test ./cart | tail', text: 'FAIL\texample/cart', failures: 1, passes: 0, reminder: false },
+  { name: 'stray FAIL before a Go pass', command: 'go test ./cart | tail', text: 'FAIL\nok\texample/cart\t0.003s', failures: 0, passes: 1, reminder: true },
+  { name: 'a failed pipeline filter', command: 'node cart/probe.mjs | grep ERROR', text: '', exitCode: 1, failures: 0, passes: 0, reminder: true },
   { name: 'inconclusive output', command: 'go test ./cart | tail', text: 'starting tests', failures: 0, passes: 0, reminder: true },
   { name: 'passing tests', command: 'go test ./cart', text: 'ok\texample/cart', failures: 0, passes: 1, reminder: true },
   { name: 'standalone failure', command: 'node cart/probe.mjs', text: 'AssertionError', exitCode: 1, failures: 1, passes: 0, reminder: false },
@@ -5403,7 +5405,7 @@ test('a multiline filename cannot start another labeled steer reminder', { skip:
   const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active', disabledRules: ['fresh-self-review'] });
   const notes = [];
   const controller = createPiHookController({
-    adapter, engine, cwd: repoDir, role: 'chat', onUserSteer: text => notes.push(text),
+    adapter, engine, cwd: repoDir, role: 'build', onUserSteer: text => notes.push(text),
   });
   await controller.onToolResult({
     toolName: 'read', toolCallId: 'missing', input: { path: 'missing.txt' },
@@ -5428,7 +5430,7 @@ for (const retry of [false, true]) {
     });
     const steers = [];
     const controller = createPiHookController({
-      adapter, engine, cwd, role: 'chat', onUserSteer: text => steers.push(text),
+      adapter, engine, cwd, role: 'build', onUserSteer: text => steers.push(text),
     });
     const rt = createScriptedPiRuntime({ cwd });
     controller.attachToPi(rt.pi);

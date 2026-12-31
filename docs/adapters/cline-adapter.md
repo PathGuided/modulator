@@ -89,11 +89,11 @@ A held finish makes the model continue, which your provider bills like any other
 
 ## Build without a spec
 
-`/modulator-build` also takes a plain task description in place of a spec path. To turn the checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config).
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Cline with `MODULATOR_ROLE=build cline`.
 
 ## Turn off or remove
 
-By default (`role: chat`), Modulator stays dormant until you run `/modulator-build`. To pause the hooks in config, set `modulator config set mode off` (or `"mode": "off"` in `.modulator/config.json`). Commands that you type in the terminal UI still give their skill. To uninstall the plugin:
+`MODULATOR_MODE=off cline` turns the hooks off for one session. That includes the checks and the skill that a command-line prompt gets. Commands that you type in the terminal UI still give their skill.
 
 ```sh
 cline plugin uninstall modulator

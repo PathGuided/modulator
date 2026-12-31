@@ -25,16 +25,16 @@ after(() => rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
 const readJson = (...path) => JSON.parse(readFileSync(join(out, ...path), 'utf8'));
 
 /** Start the command that the plugin registers, the way its host does, and return the answer. */
-function runHook(host, { command, args }, variable, payload, { role = 'build', stateSuffix = host } = {}) {
+function runHook(host, { command, args }, variable, payload) {
   const root = join(out, host);
   const fill = (text) => variable ? text.replace(`\${${variable}}`, root) : text;
-  const env = {
-    ...process.env, HOME: base, MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: join(base, `state-${stateSuffix}`),
-    CLAUDE_PROJECT_DIR: repo, CURSOR_PROJECT_DIR: repo, ...(variable ? { [variable]: root } : {}),
+  const options = {
+    cwd: variable ? repo : root, input: JSON.stringify(payload), encoding: 'utf8',
+    env: {
+      ...process.env, HOME: base, MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: join(base, `state-${host}`),
+      CLAUDE_PROJECT_DIR: repo, CURSOR_PROJECT_DIR: repo, ...(variable ? { [variable]: root } : {}),
+    },
   };
-  if (role) env.MODULATOR_ROLE = role;
-  else delete env.MODULATOR_ROLE;
-  const options = { cwd: variable ? repo : root, input: JSON.stringify(payload), encoding: 'utf8', env };
   return JSON.parse(args ? execFileSync(command, args.map(fill), options) : execSync(fill(command), options));
 }
 
@@ -67,12 +67,6 @@ const START = {
 
 describe('the built plugins', () => {
   for (const [host, { hook, variable, payload, text }] of Object.entries(START)) {
-    it(`stay completely dormant by default for ${host} until explicitly invoked`, () => {
-      const stateSuffix = `${host}-dormant`;
-      assert.deepEqual(runHook(host, hook(), variable, payload(), { role: null, stateSuffix }), {});
-      assert.equal(existsSync(join(base, `state-${stateSuffix}`)), false, `${host} dormant start must not create state dir`);
-    });
-
     it(`start their hook program for ${host} from a folder with a space`, () => {
       assert.ok(text(runHook(host, hook(), variable, payload())));
     });

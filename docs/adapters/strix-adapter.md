@@ -62,7 +62,7 @@ The adapter observes `exec_command` and `apply_patch`. It does not observe other
 
 ## Configuration
 
-The configuration files and settings are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration), except that a scan defaults to `role: build` unless `--modulator-role` or your user config sets otherwise. `modulator explain --adapter strix` shows the rules that apply.
+The settings and the optional variables are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration), except that the role of a scan is `build` unless `--modulator-role`, `MODULATOR_ROLE` or your user config says otherwise. `modulator explain --adapter strix` shows the rules that apply.
 
 A scan writes nothing of Modulator inside the checkout. `strix-sessions/` in the state folder holds one private JSON file per scan. [What it contains](./claude-code-adapter.md#storage) is the same as for Claude Code.
 

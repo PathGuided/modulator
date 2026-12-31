@@ -715,6 +715,25 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.equal(session.git('status', '--porcelain', '-uall'), '');
   });
 
+  // node --test --test-name-pattern='reserves both review passes' test/claude-code-adapter.test.mjs
+  it('reserves both review passes when a build guard holds the first finish', { skip: NOT_WINDOWS }, async t => {
+    const session = createSession(t, { ...REVIEW, files: {
+      ...REVIEW.files,
+      'src/load.mjs': 'export const load = () => 1;\n',
+      'test/load.test.mjs': "import { load } from '../src/load.mjs';\nload();\n",
+    } });
+    const reviews = installReviewer(session, [NEEDS_FIX, PASS]);
+    await session.start();
+    await session.edit('src/load.mjs', 'export const load = () => 2;\n');
+    assert.match((await session.stop()).reason ?? '', /test\/load.test.mjs/);
+    assert.equal(reviews().length, 0);
+    await session.bash('node --test test/load.test.mjs', { output: '1 passed' });
+    assert.match((await session.stop(true)).reason ?? '', /needs-fix/);
+    await session.edit('app.py', 'x = 2\n');
+    await session.stop(true);
+    assert.equal(reviews().length, 2);
+  });
+
   it('reviews a frozen copy, returns the findings and accepts the repair', { skip: NOT_WINDOWS }, async (t) => {
     const session = createSession(t, REVIEW);
     const reviews = installReviewer(session, [NEEDS_FIX, PASS]);

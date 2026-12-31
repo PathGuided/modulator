@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { readSessionState } from '../src/adapters/claude-code/adapter.mjs';
 import { CLAUDE_CODE_HOST, handleHook } from '../src/adapters/claude-code/hook.mjs';
 import { attachDshModulator } from '../src/adapters/dsh/plugin.mjs';
 import {
@@ -152,6 +153,51 @@ describe('universal non-Pi build-guards runtime', () => {
     assert.equal(g3.onFinishAttempt({ role: 'build', mode: 'active', turn: 3 }), null);
   });
 
+  // node --test --test-name-pattern='requires a proven pass' test/universal-build-guards.test.mjs
+  it('requires a proven pass covering the affected test after an edit', (t) => {
+    const { cwd, write } = makeRepo(t, {
+      'src/load.mjs': BEFORE_LOAD,
+      'test/load.test.mjs': "import { load } from '../src/load.mjs';\nload(1);\n",
+      'test/other.test.mjs': "import assert from 'node:assert/strict';\nassert.ok(true);\n",
+    });
+    write('src/load.mjs', AFTER_LOAD);
+    const guards = createUniversalBuildGuards({ cwd, disabledRules: ['discovered-path-radar'] });
+    const role = 'build';
+    guards.onToolResult({ role, tool: 'edit', path: 'src/load.mjs', prevEditContent: BEFORE_LOAD });
+    guards.onToolResult({ role, tool: 'bash', command: 'node --test test/other.test.mjs', exitCode: 0 });
+    assert.match(guards.peekFinishHold({ role })?.reason ?? '', /test\/load.test.mjs/);
+    const command = 'node --test test/load.test.mjs';
+    guards.onToolResult({ role, tool: 'bash', command, exitCode: null });
+    assert.deepEqual(guards.peekFinishHold({ role })?.ruleIds, ['rothermel-verify']);
+    guards.onToolResult({ role, tool: 'bash', command, exitCode: 0 });
+    assert.equal(guards.onFinishAttempt({ role }), null);
+  });
+
+  // node --test --test-name-pattern='keeps source' test/universal-build-guards.test.mjs
+  it('keeps source and search text out of hook state while tracking reads and dirty edits', async (t) => {
+    const { cwd, stateDir, write } = makeRepo(t, { 'src/load.mjs': BEFORE_LOAD, 'src/use.mjs': CALLER_USE });
+    const env = { ...process.env, MODULATOR_STATE_DIR: stateDir, MODULATOR_ROLE: 'build', CLAUDE_PROJECT_DIR: cwd };
+    const sessionId = 'private';
+    const state = () => readSessionState({ stateDir, sessionId });
+    const hook = (hook_event_name, tool_name, tool_input, tool_response) => handleHook({
+      session_id: sessionId, cwd, hook_event_name, tool_name, tool_input, tool_response, tool_use_id: tool_name,
+    }, env, CLAUDE_CODE_HOST);
+    const file_path = 'src/load.mjs';
+    const dirty = '// private source\n' + BEFORE_LOAD;
+    write(file_path, dirty);
+    await hook('SessionStart');
+    await hook('PostToolUse', 'Read', { file_path, offset: 2 }, { file: { content: 'private read\nline two' } });
+    await hook('PostToolUse', 'Grep', { pattern: 'load' }, { content: 'src/load.mjs:3:private match\nsrc/use.mjs:1:private match' });
+    const edit = { file_path, old_string: 'return null', new_string: 'throw new MissingIdError(id)' };
+    await hook('PreToolUse', 'Edit', edit);
+    assert.doesNotMatch(JSON.stringify(state()), /private (source|read|match)|return null|MissingIdError/);
+    assert.deepEqual(state().guards.readDirectory[file_path], [[2, 3]]);
+    write(file_path, dirty.replace(edit.old_string, edit.new_string));
+    const post = await hook('PostToolUse', 'Edit', edit, 'ok');
+    assert.match(post.hookSpecificOutput?.additionalContext ?? '', /Nullable->Throw/);
+    assert.doesNotMatch(JSON.stringify(state()), /private (source|read|match)/);
+  });
+
   it('wires into claude-code/hook.mjs (7 hook hosts) with cross-process persistence and dormant chat', async (t) => {
     const { cwd, stateDir, write } = makeRepo(t, {
       'package.json': JSON.stringify({ name: 'fixture', type: 'module' }),
@@ -280,6 +326,25 @@ describe('universal non-Pi build-guards runtime', () => {
         assert.equal(finishRes.refusal, undefined, 'OpenCode 1.x lacks refuse_finish and must not hold finish');
       }
     }
+  });
+
+  // node --test --test-name-pattern='defers nested' test/universal-build-guards.test.mjs
+  it('defers nested OpenCode guard notes until a model-facing result', async (t) => {
+    const { cwd, stateDir } = makeRepo(t, { 'src/load.mjs': BEFORE_LOAD });
+    const { controller } = await createOpenCodePluginRuntime(
+      { directory: cwd }, { role: 'build', mode: 'active', stateDir }, { MODULATOR_USER_CONFIG: '' },
+    );
+    const run = async (callID, command, nested, output) => {
+      const input = { sessionID: 'nested', callID, tool: 'bash', args: { command }, nested };
+      await controller.hooks['tool.execute.before'](input, { args: input.args });
+      const result = { output, metadata: { exit: 0 } };
+      await controller.hooks['tool.execute.after'](input, result);
+      return result.output;
+    };
+    const raw = 'collected 4 items / 4 deselected / 0 selected\nno tests ran in 0.01s';
+    assert.equal(await run('a', 'pytest -k nonexistent', true, raw), raw);
+    assert.match(await run('b', 'pwd', false, cwd), /0 tests|no tests ran|vacuous/i);
+    assert.doesNotMatch(await run('c', 'pwd', false, cwd), /0 tests|no tests ran|vacuous/i);
   });
 
   it('registers universal guards in describeGuards per host capability', () => {

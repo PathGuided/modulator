@@ -93,9 +93,9 @@ A held finish makes the model continue, which uses your quota like any other tur
 
 ## Build without a spec
 
-`/modulator:build` also takes a plain task description in place of a spec path. To turn the checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config; works in both `agy` and the Antigravity app, which does not inherit shell variables).
+`modulator config set role build` turns the checks on in every session, also without a build command. That also works in the Antigravity app, which may not get the variables of your shell. For one session, start `MODULATOR_ROLE=build agy`.
 
-Your user config setting takes precedence over any role argument in the plugin's `hooks.json`.
+`MODULATOR_ROLE` takes precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
 
 ## Update
 
@@ -172,7 +172,7 @@ Your own settings for every project are in the user config, which `modulator con
 | `disabled_rules` | Either file | Turns rules off |
 | `stacks` | Project config | Loads these [stack packs](../cli-and-configuration.md#automatic-stack-packs) in place of the detected ones |
 
-For normal use, prefer `modulator config set` or `.modulator/config.json`. Optional environment-variable overrides (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STATE_DIR`, `MODULATOR_USER_CONFIG`) are available for CI or isolated scripts when a config file is impractical.
+Four variables are optional. `MODULATOR_ROLE` and `MODULATOR_MODE` set the role and the mode of one session. `MODULATOR_STATE_DIR` moves the state folder, which is `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator`. `MODULATOR_USER_CONFIG` names another user config, for example in CI. Set them in the shell that starts `agy`.
 
 `modulator explain --adapter agy` shows the rules that apply.
 

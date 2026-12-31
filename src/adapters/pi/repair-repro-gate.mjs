@@ -314,8 +314,7 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
     command = '',
     exitCode = 0,
     isError = false,
-    // Only fall back to shell status for probes without a test observation.
-    testPassed = exitCode === 0 && !isError,
+    testPassed,
     outputText = '',
   } = {}) {
     if (!active || testPassed === null) return;
@@ -337,16 +336,16 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
 
     const out = String(outputText ?? '');
     const cleanLines = out.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
-    const summaryVerdict = readTestSummary(cleanLines);
-    if (jvmInvocations.length && testPassed && summaryVerdict !== false && reportsNoJvmTests(cleanLines)) return;
+    const rawSummaryVerdict = readTestSummary(cleanLines);
+    const goPkgFailed = rawSummaryVerdict === null && /\bgo\s+test\b/.test(command) &&
+      cleanLines.some((l) => /^FAIL(?:\t\S+|\s+\S+\s+(?:\[[^\]]+\]|[\d.]+s))/.test(l.trim()));
+    const summaryVerdict = goPkgFailed ? false : rawSummaryVerdict;
     const isMaskedPipeline = Boolean(parseShellCommand(command)?.segments?.some((s) => s.masked));
-    const effectivePassed =
-      summaryVerdict === false
-        ? false
-        : isMaskedPipeline && summaryVerdict === null
-          ? null
-          : testPassed;
-    if (effectivePassed === null) return;
+    // A failed filter supplies no evidence about the probe it read from.
+    if (isMaskedPipeline && summaryVerdict === null && testPassed !== false) return;
+    const passed = testPassed ?? (isMaskedPipeline ? summaryVerdict : exitCode === 0 && !isError);
+    const effectivePassed = summaryVerdict !== false && passed;
+    if (jvmInvocations.length && effectivePassed && reportsNoJvmTests(cleanLines)) return;
 
     if (effectivePassed) {
       roundPassingProbes += 1;

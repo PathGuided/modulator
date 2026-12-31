@@ -1,6 +1,6 @@
 # Roles, Model Billing, and Cross-Model Verification
 
-Modulator stays completely dormant in `chat` until you explicitly invoke a build or review (`build` and `review`). Rules that only supply reminders or shorten local tool output make zero extra model calls. Isolated reviews, second looks, witness checks, and output-limit continuations make extra requests that your model provider bills.
+Modulator separates lightweight tool recovery (`chat`) from completion gates and isolated reviews (`build` and `review`). Rules that only supply reminders or shorten local tool output make zero extra model calls. Isolated reviews, second looks, witness checks, and output-limit continuations make extra requests that your model provider bills.
 
 **Contents**
 - [Roles (`chat`, `build`, `review`)](#roles-chat-build-review)
@@ -14,20 +14,23 @@ Modulator stays completely dormant in `chat` until you explicitly invoke a build
 
 ## Roles (`chat`, `build`, `review`)
 
-- **`chat` (default)** is completely dormant: zero rules run, zero notices appear, zero state/record files are written, and zero start-prompt bytes or extra sessions are added.
-- **`build`** turns on workspace facts (`environment-facts`), tool recovery and output hygiene (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`), [time limits for shell commands](../packs/universal/README.md#time-limits-for-commands), regression and diff-hygiene gates (`green-checkpoint`, `diff-hygiene`), workhorse batching and edit habits, [detected stack checks](cli-and-configuration.md#automatic-stack-packs), and `fresh-self-review`.
+- **`chat` (default)** runs only lightweight ergonomics and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`). It adds zero start-prompt bytes and zero extra sessions.
+- **`build`** adds workspace facts (`environment-facts`), [time limits for shell commands](../packs/universal/README.md#time-limits-for-commands), regression and diff-hygiene gates (`green-checkpoint`, `diff-hygiene`), workhorse batching and edit habits, [detected stack checks](cli-and-configuration.md#automatic-stack-packs), and `fresh-self-review`.
 - **`review`** gives the reviewer a [short brief](cli-and-configuration.md#review-brief) of the changed files and attached spec (Pi only), and runs caller tracing, live-probe reminders, and verdict-consistency gates (`escalate-advisory`, `trace-test-flaw`, `triage-findings`).
 
 ### Selecting or switching roles
 
-Invoke Modulator explicitly when you start coding work:
+For coding work, start in `build`:
 
-- In any harness, run the build or review skill command (for example `/skill:modulator-build`, `/modulator:build`, `/modulator-build`, or `$modulator:build`).
-- In Pi, you can also switch an open session with `/modulator build`, or start in `build` directly with `pi --modulator-role build`.
+```sh
+pi --modulator-role build
+```
 
-To start in `build` every time without invoking a build command, save it in your user config with `modulator config set role build` (applies to every harness). Run `modulator config set role chat` to return to the dormant default.
+To start in `build` every time, run `modulator config set role build`. It applies to every harness. `MODULATOR_ROLE=chat` turns it off for one session.
 
-When a session starts in `build` (via user config or `--modulator-role build`), `start` rules run on Turn 0. If you switch an already-open Pi session from dormant `chat` with `/skill:modulator-build` or `/modulator build`, `start` rules arrive [with your next prompt](cli-and-configuration.md#start-rules-after-a-role-switch) so the existing system prompt cache stays valid. A new session returns to the startup role.
+When a session starts with `--modulator-role build` or `MODULATOR_ROLE=build`, `start` rules run on Turn 0. If you switch an already-open Pi session with `/modulator build`, `start` rules arrive [with your next prompt](cli-and-configuration.md#start-rules-after-a-role-switch) so the existing system prompt cache stays valid. A new session returns to the startup role.
+
+If you did not choose a role, Pi shows one notice per session when the agent first edits a source file in a Git repository, because `chat` does not check that code. Start with `--modulator-role chat` or `MODULATOR_ROLE=chat` to stay in `chat` without the notice. See [notice in the default role](cli-and-configuration.md#notice-in-the-default-role).
 
 ---
 

@@ -3,6 +3,7 @@
 // harness-neutral, JSON-serializable session controller for hook-based and long-lived adapters.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
+import { existsSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { isGuardEnabled } from '../config/builtin-guards.mjs';
 import { readShellCommand } from '../detectors/helpers.mjs';
@@ -35,6 +36,7 @@ import {
   analyzeVerificationCommand,
   checkoutRoot,
   isPathOutsideCheckout,
+  resolveInsideCheckout,
   sha256Prefixed,
 } from '../adapters/pi/observations.mjs';
 import { buildOchiaiFailingTestNote } from '../adapters/pi/ochiai-test-triage.mjs';
@@ -49,7 +51,7 @@ import {
   extractSearchTestHitPaths,
 } from '../adapters/pi/rothermel-verify.mjs';
 import { buildSchemaQueryCouplingNote } from '../adapters/pi/schema-query-guard.mjs';
-import { createSiblingSearchTracker } from '../adapters/pi/search-ledger.mjs';
+import { createSiblingSearchTracker, parseProductionSearchHits } from '../adapters/pi/search-ledger.mjs';
 import { buildCrossFileSinkTaintNote } from '../adapters/pi/sink-taint-guard.mjs';
 import { buildTimeoutLivenessNote } from '../adapters/pi/timeout-liveness-triage.mjs';
 import {
@@ -155,6 +157,18 @@ function normalizeRelPath(cwd, rawPath) {
   return rel && !rel.startsWith('..') ? rel : null;
 }
 
+function searchCoordinates(cwd, text) {
+  const hits = parseProductionSearchHits(cwd, text);
+  const paths = [...hits.values()].flatMap(({ path, lines }) => lines.map(line => path + ':' + line));
+  for (const line of text.split(/\r?\n/)) {
+    const candidate = line.trim();
+    if (!candidate || candidate.length > 512 || /:\d+:/.test(candidate) || hits.has(candidate)) continue;
+    const file = resolveInsideCheckout(cwd, candidate);
+    if (file.ok && existsSync(file.absPath)) paths.push(file.relPath);
+  }
+  return paths.join('\n');
+}
+
 function evidenceRevision(git) {
   return git?.diff_sha256 ?? (git?.dirty === false && git?.head_sha ? sha256Prefixed(git.head_sha) : null);
 }
@@ -217,7 +231,7 @@ export function createUniversalBuildGuards({
   // Restorable scalar & collection state
   const guardKeysSeen = new Map();
   const readDirectory = new Map();
-  const storedReads = new Set();
+  const storedReads = new Map();
   const passedCaseHistory = new Set();
   const reportedReuseClasses = new Set();
   const allSessionEditedPaths = new Set();
@@ -268,8 +282,11 @@ export function createUniversalBuildGuards({
     const seen = guardKeysSeen.get(id) ?? new Set();
     if (seen.size >= MAX_GUARD_NOTES || !guardOn(id)) return;
     const hit = safeCall(build, null);
-    if (!hit || !hit.text || seen.has(hit.key)) return;
-    seen.add(hit.key);
+    if (!hit?.text) return;
+    // Analyzer keys can include expressions or queries. Replay needs only equality.
+    const key = sha256Prefixed(String(hit.key));
+    if (seen.has(key)) return;
+    seen.add(key);
     guardKeysSeen.set(id, seen);
     notes.push(hit.text);
   }
@@ -424,7 +441,7 @@ export function createUniversalBuildGuards({
     let count = 0;
     for (const [k, v] of readDirectory.entries()) {
       if (++count > MAX_READ_FILES) break;
-      readDirObj[k] = v;
+      readDirObj[k] = v.slice(-MAX_TRACKER_EVENTS);
     }
     return {
       guardKeysSeen: Object.fromEntries([...guardKeysSeen.entries()].map(([k, v]) => [k, [...v]])),
@@ -433,7 +450,7 @@ export function createUniversalBuildGuards({
       reportedReuseClasses: [...reportedReuseClasses],
       allSessionEditedPaths: trimArray([...allSessionEditedPaths], MAX_EDITED_PATHS),
       packCoveredBanners: [...packCoveredBanners],
-      editedFilesSinceLastVerify: [...editedFilesSinceLastVerify],
+      editedFilesSinceLastVerify: trimArray([...editedFilesSinceLastVerify], MAX_EDITED_PATHS),
       failedVerifyAttempts: failedVerifyAttempts.slice(-6),
       attemptCount,
       tabuDeliveries,
@@ -441,11 +458,11 @@ export function createUniversalBuildGuards({
       hasEditedFile,
       passedRepositoryTestSinceEdit,
       rothermel: {
-        editedSinceCheck: [...rothermelEditedSinceCheck],
+        editedSinceCheck: trimArray([...rothermelEditedSinceCheck], MAX_EDITED_PATHS),
         allEditedSources: trimArray([...rothermelAllEditedSources], MAX_EDITED_PATHS),
-        verifiedTests: [...rothermelVerifiedTests],
-        everVerifiedTests: [...rothermelEverVerifiedTests],
-        pendingModules: [...rothermelPendingModules],
+        verifiedTests: trimArray([...rothermelVerifiedTests], MAX_EDITED_PATHS),
+        everVerifiedTests: trimArray([...rothermelEverVerifiedTests], MAX_EDITED_PATHS),
+        pendingModules: trimArray([...rothermelPendingModules], MAX_EDITED_PATHS),
         unavailableDrivers: [...rothermelUnavailableDrivers],
         unavailableSuites: [...rothermelUnavailableSuites],
         searchHitTests: trimArray([...rothermelSearchHitTests], MAX_SEARCH_TESTS),
@@ -509,14 +526,15 @@ export function createUniversalBuildGuards({
     const shellCmd = isShell && typeof command === 'string' ? command.trim() : null;
     const tail = shellCmd ? safeCall(() => passingTailAfterEdit(shellCmd, cwd), null) : null;
     const directEdit = succeeded && (tool === 'edit' || tool === 'write') && inCheckout;
-    const shellPassed = succeeded && Boolean(shellCmd) && (exitCode === 0 || exitCode === null);
+    const shellPassed = succeeded && Boolean(shellCmd) && exitCode === 0;
     const testRuns = Array.isArray(observations?.test_runs) ? observations.test_runs : [];
     const observedTestFailure = testRuns.some((tr) => tr?.passed === false);
-    const ranZeroTests = isShell && shellPassed && Boolean(shellCmd) && safeCall(() => reportsZeroTests(rawText), false);
+    const ranZeroTests = shellPassed && safeCall(() => reportsZeroTests(rawText), false);
+    const verified = shellPassed && !observedTestFailure && !ranZeroTests;
 
     // 1. Stateful tracker observations
     if (!cancelled && !timedOut && (guardOn('verification-integrity') || guardOn('repetitive-new-test-breadth'))) {
-      const viEv = { k: 'vi', tool, path: relPath, cmd: shellCmd ?? '', passed: Boolean(shellPassed && !observedTestFailure), emptyJvm: false };
+      const viEv = { k: 'vi', tool, path: relPath, cmd: shellCmd ?? '', passed: verified, emptyJvm: false };
       replayTrackerEvent(viEv);
       pushTrackerEvent(viEv);
     }
@@ -577,11 +595,11 @@ export function createUniversalBuildGuards({
     }
 
     if (!cancelled && !timedOut && isShell && shellCmd) {
-      if (guardOn('workbench-soft-failure-guard')) {
+      if (exitCode !== null && guardOn('workbench-soft-failure-guard')) {
         const wsfEv = {
           k: 'wsf',
           cmd: shellCmd,
-          exitCode: exitCode ?? (isError ? 1 : 0),
+          exitCode,
           isError,
           out: String(rawText).slice(0, 2000),
           turn,
@@ -590,7 +608,7 @@ export function createUniversalBuildGuards({
         pushTrackerEvent(wsfEv);
       }
       if (guardOn('discovered-path-radar')) {
-        const dpTest = { k: 'dp_test', cmd: shellCmd, passed: Boolean(shellPassed && !observedTestFailure) };
+        const dpTest = { k: 'dp_test', cmd: shellCmd, passed: verified };
         replayTrackerEvent(dpTest);
         pushTrackerEvent(dpTest);
       }
@@ -610,7 +628,7 @@ export function createUniversalBuildGuards({
         for (const st of svc.suites ?? []) rothermelUnavailableSuites.add(st);
       }
     }
-    const verifiedCommand = shellPassed && !observedTestFailure && !ranZeroTests && (tail ?? shellCmd);
+    const verifiedCommand = verified && (tail ?? shellCmd);
     if (verifiedCommand) {
       const scope = safeCall(() => classifyModuleVerificationScope(verifiedCommand, cwd), null);
       if (scope && (scope.isFullSuite || scope.unfilteredTestPaths?.length || scope.directories?.length)) {
@@ -803,8 +821,9 @@ export function createUniversalBuildGuards({
 
     // 6. Search / find fallback & discovery tracking
     if (!cancelled && !timedOut && (tool === 'find' || tool === 'grep' || isShell)) {
-      if (!isError && rawText) {
-        const snippet = String(rawText).slice(0, 4000);
+      if (!isError && rawText && (!isShell || RE_SEARCH_OR_LIST_SHELL_CMD.test(shellCmd ?? ''))) {
+        // Persist search coordinates only. Native search responses can contain private source.
+        const snippet = searchCoordinates(cwd, String(rawText).slice(0, 4000));
         if (tool === 'grep' || isShell) {
           const ssSearch = { k: 'ss_search', turn, tool, cmd: shellCmd ?? '', out: snippet };
           replayTrackerEvent(ssSearch);
@@ -841,11 +860,9 @@ export function createUniversalBuildGuards({
     return { notes };
   }
 
-  /**
-   * Evaluate finish-time verification gates for `build` role when the host supports `refuse_finish`.
-   * Returns `{ ruleIds, reason }` when a gate holds the finish, or `null` when clear.
-   */
-  function onFinishAttempt({
+  // A pack refusal takes precedence. Reserve the review pass before evaluating the pack,
+  // but consume the guard only when the adapter actually delivers its hold.
+  function peekFinishHold({
     role,
     mode = 'active',
     turn = 1,
@@ -857,7 +874,7 @@ export function createUniversalBuildGuards({
     }
 
     // 1. Rothermel affected-test verification gate (1-shot per build)
-    if (guardOn('rothermel-verify') && !deliveredHolds.rothermel && rothermelRefusals < 1 && rothermelEditedSinceCheck.size > 0) {
+    if (guardOn('rothermel-verify') && !deliveredHolds.rothermel && rothermelRefusals < 1 && rothermelAllEditedSources.size > 0) {
       const gateEval = safeCall(() => explainRothermelVerifyGate({
         cwd,
         editedSinceCheck: rothermelEditedSinceCheck,
@@ -873,9 +890,10 @@ export function createUniversalBuildGuards({
         searchHitPaths: rothermelSearchHitTests,
       }), null);
       if (gateEval?.reason) {
-        rothermelRefusals += 1;
-        deliveredHolds.rothermel = true;
-        return { ruleIds: ['rothermel-verify'], reason: gateEval.reason };
+        return { ruleIds: ['rothermel-verify'], reason: gateEval.reason, deliver() {
+          rothermelRefusals += 1;
+          deliveredHolds.rothermel = true;
+        } };
       }
     }
 
@@ -888,9 +906,10 @@ export function createUniversalBuildGuards({
     if (closeoutSpecRuleId && !deliveredHolds.lateSpecRecall) {
       const reason = safeCall(() => lateSpecRecall.evaluateFinishHold({ cwd, turn }), null);
       if (reason) {
-        deliveredHolds.lateSpecRecall = true;
-        safeCall(() => lateSpecRecall.markFinishHoldDelivered());
-        return { ruleIds: [closeoutSpecRuleId], reason };
+        return { ruleIds: [closeoutSpecRuleId], reason, deliver() {
+          deliveredHolds.lateSpecRecall = true;
+          safeCall(() => lateSpecRecall.markFinishHoldDelivered());
+        } };
       }
     }
 
@@ -905,9 +924,10 @@ export function createUniversalBuildGuards({
       if (guardOn('verification-integrity') && !deliveredHolds.verificationIntegrity && viSnapshot) {
         const reason = safeCall(() => verificationIntegrity.peekIntegrityFinishHold(viSnapshot), null);
         if (reason) {
-          deliveredHolds.verificationIntegrity = true;
-          safeCall(() => verificationIntegrity.markIntegrityFinishHoldDelivered());
-          return { ruleIds: ['verification-integrity'], reason };
+          return { ruleIds: ['verification-integrity'], reason, deliver() {
+            deliveredHolds.verificationIntegrity = true;
+            safeCall(() => verificationIntegrity.markIntegrityFinishHoldDelivered());
+          } };
         }
       }
     }
@@ -921,10 +941,11 @@ export function createUniversalBuildGuards({
         reconciledTestFiles: [],
         retiredChecks: [],
       }), null);
-      const reason = ceSnap ? safeCall(() => contradictoryEvidence.evaluateFinishHold(ceSnap, { preview: false }), null) : null;
+      const reason = ceSnap ? safeCall(() => contradictoryEvidence.evaluateFinishHold(ceSnap, { preview: true }), null) : null;
       if (reason) {
-        deliveredHolds.contradictoryEvidence = true;
-        return { ruleIds: ['contradictory-evidence-ledger'], reason };
+        return { ruleIds: ['contradictory-evidence-ledger'], reason, deliver() {
+          deliveredHolds.contradictoryEvidence = true;
+        } };
       }
     }
 
@@ -932,8 +953,9 @@ export function createUniversalBuildGuards({
     if (guardOn('workbench-soft-failure-guard') && !deliveredHolds.workbenchSoftFailure) {
       const reason = safeCall(() => workbenchSoftFailure.peekFinishHold(), null);
       if (reason) {
-        deliveredHolds.workbenchSoftFailure = true;
-        return { ruleIds: ['workbench-soft-failure-guard'], reason };
+        return { ruleIds: ['workbench-soft-failure-guard'], reason, deliver() {
+          deliveredHolds.workbenchSoftFailure = true;
+        } };
       }
     }
 
@@ -944,8 +966,9 @@ export function createUniversalBuildGuards({
         hasPassingTestSinceLastEdit: passedRepositoryTestSinceEdit,
       }), null) : null;
       if (hold?.reason) {
-        deliveredHolds.expectedOutputFormat = true;
-        return { ruleIds: ['expected-output-format-validity'], reason: hold.reason };
+        return { ruleIds: ['expected-output-format-validity'], reason: hold.reason, deliver() {
+          deliveredHolds.expectedOutputFormat = true;
+        } };
       }
     }
 
@@ -991,11 +1014,13 @@ export function createUniversalBuildGuards({
         if (reason) parts.push({ id: 'repetitive-new-test-breadth', text: reason });
       }
       if (parts.length > 0) {
-        deliveredHolds.preReview = true;
-        safeCall(() => siblingSearch.markFinishHoldDelivered());
-        safeCall(() => discoveredPathRadar.markFinishHoldDelivered());
-        safeCall(() => verificationIntegrity.markBreadthFinishHoldDelivered());
         return {
+          deliver() {
+            deliveredHolds.preReview = true;
+            safeCall(() => siblingSearch.markFinishHoldDelivered());
+            safeCall(() => discoveredPathRadar.markFinishHoldDelivered());
+            safeCall(() => verificationIntegrity.markBreadthFinishHoldDelivered());
+          },
           ruleIds: parts.map((p) => p.id),
           reason: parts.map((p) => p.text).join('\n\n'),
         };
@@ -1005,8 +1030,16 @@ export function createUniversalBuildGuards({
     return null;
   }
 
+  function onFinishAttempt(options) {
+    const hold = peekFinishHold(options);
+    if (!hold) return null;
+    hold.deliver();
+    return { ruleIds: hold.ruleIds, reason: hold.reason };
+  }
+
   return {
     onToolResult,
+    peekFinishHold,
     onFinishAttempt,
     onCompaction,
     setModel,

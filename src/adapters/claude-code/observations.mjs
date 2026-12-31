@@ -103,6 +103,14 @@ function textOf(value) {
   return '';
 }
 
+// Only the live guard evaluation sees this text. Never put it on a replay event.
+export function transientToolText(response) {
+  const value = response?.file?.content ?? response?.content ?? response;
+  if (Array.isArray(value) && value.every(line => typeof line === 'string')) return value.join('\n');
+  if (Array.isArray(response?.filenames) && !value?.length) return response.filenames.join('\n');
+  return textOf(value);
+}
+
 // Keep the original size for output limits. Redact before clipping so a cut through a token
 // cannot hide its format from the redactor. Observations and replay use the same safe text.
 function commandOutput(raw) {

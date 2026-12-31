@@ -98,7 +98,7 @@ A held finish makes the model continue, which uses your plan or API credit like 
 
 ## Build without a spec
 
-`/modulator:build` also takes a plain task description in place of a spec path. To turn the checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config).
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Claude Code with `MODULATOR_ROLE=build claude`.
 
 ## Update
 
@@ -114,7 +114,7 @@ There is no command to run in Claude Code. The next session uses the new files. 
 
 ## Turn off or remove
 
-By default (`role: chat`), Modulator stays dormant until you run `/modulator:build`. If you enabled `role: build` in config and want to pause Modulator, set `modulator config set mode off` (or `"mode": "off"` in `.modulator/config.json`). To uninstall the plugin:
+`MODULATOR_MODE=off claude` turns Modulator off for one session.
 
 ```sh
 claude plugin uninstall modulator@pathguided
@@ -229,7 +229,7 @@ Your own settings for every project are in the user config, which `modulator con
 | `disabled_rules` | Either file | Turns rules off |
 | `stacks` | Project config | Loads these [stack packs](../cli-and-configuration.md#automatic-stack-packs) in place of the detected ones |
 
-Optional environment-variable overrides exist for CI or isolated scripts where editing a config file is impractical (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STATE_DIR`, `MODULATOR_USER_CONFIG`); for normal use, prefer `modulator config set` or `.modulator/config.json`.
+Four variables are optional. `MODULATOR_ROLE` and `MODULATOR_MODE` set the role and the mode of one session. `MODULATOR_STATE_DIR` moves the [state folder](#storage), and `MODULATOR_USER_CONFIG` names another user config, for example in CI. Set them in the `env` block of the settings file or in your shell.
 
 A finish is refused at most 3 times in a row, and each review has 4 minutes.
 

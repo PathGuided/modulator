@@ -1470,7 +1470,7 @@ export function attachDshModulator(ctx, options = {}) {
             seq: st.seq,
             tool: toolName,
             path: call.path ?? null,
-            command: checked.command ?? commandVal ?? null,
+            command: checked.command,
             input: call.input,
             rawText,
             isError: fileError,
@@ -1558,6 +1558,11 @@ export function attachDshModulator(ctx, options = {}) {
       if (st.failedReviewRevision !== undefined && buildRevision(observations.git) === st.failedReviewRevision) {
         observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
       }
+      const guardHold = !st.parentId && st.guards?.peekFinishHold({
+        role: st.role, mode: effectiveMode, turn: st.turn, git: observations.git,
+        baseRef: st.buildStart?.head || 'HEAD',
+      });
+      if (guardHold) observations.facts = { ...observations.facts, reviews_disabled: true };
       st.pendingFinishObservations = observations;
 
       // Without a valid verdict the review checks do not run: prose is neither a pass nor a finding.
@@ -1604,18 +1609,10 @@ export function attachDshModulator(ctx, options = {}) {
           { ruleIds: decision.actions.map(({ rule_id: id }) => id) });
         return;
       }
-      if (st.role === 'build' && !st.parentId && st.guards) {
-        const guardHold = st.guards.onFinishAttempt({
-          role: st.role,
-          mode: effectiveMode,
-          turn: st.turn,
-          git: observations.git,
-          baseRef: st.buildStart?.head || 'HEAD',
-        });
-        if (guardHold) {
-          continueWith(guardHold.reason, 'Finish held by Modulator build guard', { ruleIds: guardHold.ruleIds });
-          return;
-        }
+      if (guardHold) {
+        guardHold.deliver();
+        continueWith(guardHold.reason, 'Finish held by Modulator build guard', { ruleIds: guardHold.ruleIds });
+        return;
       }
       if (!reviewsBuild(st)) return;
 

@@ -98,7 +98,7 @@ When a build with changes finishes, Modulator can start [up to two reviews per s
 
 ## Build without a spec
 
-`/modulator-build` also takes a plain task description in place of a spec path. To turn the checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config) or set `role: build` in the [plugin settings](#plugin-settings) or [settings form](#settings-form).
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, use `MODULATOR_ROLE=build dsh --profile headless "<task>"`.
 
 ## Update
 
@@ -114,7 +114,7 @@ There is no command to run in `dsh`, because the profiles link to this folder. R
 
 ## Turn off or remove
 
-By default (`role: chat`), Modulator stays dormant until you run `/modulator-build`. To disable Modulator in config, run `modulator config set mode off`, set `"mode": "off"` in `.modulator/config.json`, or set `mode: off` in the plugin settings. To remove the plugin:
+`MODULATOR_MODE=off` turns Modulator off for one session.
 
 ```sh
 dsh plugin --profile web remove dsh-modulator
@@ -185,7 +185,7 @@ Set these under `config:` on the plugin entry of the overlay:
 
 | Setting | Values / default | Behavior |
 | --- | --- | --- |
-| `role` | `chat` (default), `build`, `review` | `chat` stays completely dormant until you invoke `/modulator-build` or `/modulator-review`; `build` and `review` enable build- or review-scoped rules from session start. |
+| `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
 | `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
 | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`), or `none`. Default: [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>/`. |
 | `disabled_rules` | Comma-separated rule IDs (e.g. `batch-calls`) | Explicitly disables named rules. |
@@ -197,7 +197,7 @@ Set these under `config:` on the plugin entry of the overlay:
 | `spec` | Path, relative to the working directory. Default: the file of `/modulator-build` | Spec that the review, the second look and the witness check compare the change with. |
 | `bin` | The [running `dsh`](#which-dsh-the-checks-start) | Command that starts reviews and witness checks. |
 
-For normal use, prefer plugin settings, `modulator config set`, or `.modulator/config.json`. Optional environment-variable overrides (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STATE_DIR`, `MODULATOR_USER_CONFIG`) remain available for CI or scripts; plugin settings take precedence over them. Each witness model has 10 minutes.
+`MODULATOR_ROLE`, `MODULATOR_MODE` and `MODULATOR_STATE_DIR` set the role, the mode and the state folder of one session, and `MODULATOR_USER_CONFIG` names another user config. All four are optional. A plugin setting wins over them. Each witness model has 10 minutes.
 
 The repository config (`.modulator/config.json`) accepts `mode`, `stacks` and `disabled_rules`. This config loads the TypeScript stack and disables one rule.
 

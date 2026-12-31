@@ -29,12 +29,10 @@ brew install lima podman qemu swtpm
 limactl start --name=modulator-podman --tty=false --cpus=4 --memory=6 --disk=30 template:podman
 ```
 
-Register the Lima socket as Podman's default connection (saved in Podman's config file, no shell environment variables needed):
+Verify Podman connects to the Lima socket:
 
 ```sh
-podman system connection add lima-modulator-podman "unix://$(limactl list modulator-podman --format '{{.Dir}}')/sock/podman.sock"
-podman system connection default lima-modulator-podman
-podman info
+CONTAINER_HOST="unix://$(limactl list modulator-podman --format '{{.Dir}}')/sock/podman.sock" podman info
 ```
 
 ### 3. Run macOS + Linux verification
@@ -78,8 +76,7 @@ Choose one of two options:
   hdiutil attach /Volumes/EXTERNAL/modulator-lima-windows.sparsebundle
   LIMA_HOME=/Volumes/modulator-lima-windows/lima limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml
   ```
-  `scripts/test-matrix.mjs` automatically checks `/Volumes/modulator-lima-windows/lima`, or you can save `"winLimaHome"` in `~/.config/modulator/test-matrix.json` (or pass `--win-lima-home <dir>`).
-  When running x86_64 Windows Server 2025 on Apple Silicon under QEMU TCG, `containers/lima-windows-2025.yaml` pins `cpus: 1` and `vmOpts.qemu.cpuType.x86_64: "Haswell-v4"` (and `scripts/test-matrix.mjs` enables `--jitless` for cross-arch `x86_64`-on-`arm64` emulation) to eliminate QEMU TCG crashes (`0xC0000005`) in V8/.NET. `scripts/test-matrix.mjs` connects via Lima's generated `ssh.config` (`ssh -F` / `scp -F`) so Windows exit codes propagate reliably.
+  `scripts/test-matrix.mjs` automatically checks `/Volumes/modulator-lima-windows/lima` (or pass `--win-lima-home <dir>` / `MODULATOR_WIN_LIMA_HOME`).
 
 Once the VM is provisioned, run all three platforms with one command:
 

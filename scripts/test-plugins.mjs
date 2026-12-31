@@ -45,17 +45,6 @@ function log(line) {
   if (!JSON_OUT) process.stdout.write(`${line}\n`);
 }
 
-function formatError(error) {
-  const parts = [];
-  if (error?.message) parts.push(error.message);
-  if (error?.status != null) parts.push(`exit=${error.status}`);
-  const stderr = error?.stderr?.toString?.().trim();
-  const stdout = error?.stdout?.toString?.().trim();
-  if (stderr) parts.push(`stderr: ${stderr}`);
-  if (stdout && !stderr) parts.push(`stdout: ${stdout.slice(0, 600)}`);
-  return parts.join('\n') || String(error);
-}
-
 function runStep(name, fn) {
   const started = Date.now();
   try {
@@ -65,7 +54,7 @@ function runStep(name, fn) {
     log(`PASS [${ms}ms] ${name}${typeof detail === 'string' && detail !== 'ok' ? ` — ${detail}` : ''}`);
   } catch (error) {
     const ms = Date.now() - started;
-    const message = formatError(error);
+    const message = error?.stderr?.toString?.().trim() || error?.message || String(error);
     results.push({ name, status: 'fail', ms, error: message });
     log(`FAIL [${ms}ms] ${name}\n${message}`);
   }
@@ -80,25 +69,10 @@ async function runStepAsync(name, fn) {
     log(`PASS [${ms}ms] ${name}${typeof detail === 'string' && detail !== 'ok' ? ` — ${detail}` : ''}`);
   } catch (error) {
     const ms = Date.now() - started;
-    const message = formatError(error);
+    const message = error?.stderr?.toString?.().trim() || error?.message || String(error);
     results.push({ name, status: 'fail', ms, error: message });
     log(`FAIL [${ms}ms] ${name}\n${message}`);
   }
-}
-
-function withPath(env, prefixDir = null) {
-  const out = {};
-  let existing = '';
-  for (const [k, v] of Object.entries(env)) {
-    if (/^path$/i.test(k)) {
-      if (v && !existing) existing = v;
-    } else {
-      out[k] = v;
-    }
-  }
-  const key = platform() === 'win32' ? 'Path' : 'PATH';
-  out[key] = prefixDir ? `${prefixDir}${delimiter}${existing}` : existing;
-  return out;
 }
 
 function makeIsolatedEnv(workDir, extra = {}) {
@@ -107,7 +81,7 @@ function makeIsolatedEnv(workDir, extra = {}) {
   const xdgState = join(workDir, 'xdg-state');
   const piDir = join(workDir, 'pi-agent');
   for (const dir of [home, xdgConfig, xdgState, piDir]) mkdirSync(dir, { recursive: true });
-  return withPath({
+  return {
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:[A-Z]+_)*MODULATOR_/i.test(name))),
     HOME: home,
     USERPROFILE: home,
@@ -117,7 +91,7 @@ function makeIsolatedEnv(workDir, extra = {}) {
     MODULATOR_USER_CONFIG: '',
     MODULATOR_STATE_DIR: join(workDir, 'state'),
     ...extra,
-  });
+  };
 }
 
 function initFixtureRepo(dir) {
@@ -142,7 +116,7 @@ function addFakePytest(binDir) {
   }
 }
 
-function runHookProcess(scriptPath, payload, { cwd, env, args = [], label = '' }) {
+function runHookProcess(scriptPath, payload, { cwd, env, args = [] }) {
   const res = spawnSync(process.execPath, [scriptPath, ...args], {
     cwd,
     env,
@@ -151,7 +125,7 @@ function runHookProcess(scriptPath, payload, { cwd, env, args = [], label = '' }
     windowsHide: true,
   });
   if (res.status !== 0) {
-    throw new Error(`${label ? `[${label}] ` : ''}Hook exited ${res.status}: ${res.stderr || res.stdout}`);
+    throw new Error(`Hook exited ${res.status}: ${res.stderr || res.stdout}`);
   }
   return JSON.parse(res.stdout.trim() || '{}');
 }
@@ -193,15 +167,16 @@ try {
   runStep('dormant chat + explicit build lifecycle across built hook plugins', () => {
     const binDir = join(workDir, 'bin');
     addFakePytest(binDir);
+    const basePath = `${binDir}${delimiter}${process.env.PATH ?? ''}`;
 
     const hosts = [
       {
         id: 'claude-code',
         script: join(pluginDir, 'claude-code/src/adapters/claude-code/hook.mjs'),
-        envFor: (repo, stateDir) => withPath({
-          ...isolatedEnv, MODULATOR_STATE_DIR: stateDir,
+        envFor: (repo, stateDir) => ({
+          ...isolatedEnv, PATH: basePath, MODULATOR_STATE_DIR: stateDir,
           CLAUDE_PROJECT_DIR: repo, CLAUDE_PLUGIN_ROOT: join(pluginDir, 'claude-code'),
-        }, binDir),
+        }),
         start: (repo) => ({ hook_event_name: 'SessionStart', session_id: 's1', cwd: repo, source: 'startup' }),
         chatPrompt: (repo) => ({ hook_event_name: 'UserPromptSubmit', session_id: 's1', cwd: repo, prompt: 'Just chatting' }),
         buildPrompt: (repo) => ({ hook_event_name: 'UserPromptSubmit', session_id: 's1', cwd: repo, prompt: '/modulator:build spec.md' }),
@@ -213,10 +188,10 @@ try {
       {
         id: 'codex',
         script: join(pluginDir, 'codex/src/adapters/codex/hook.mjs'),
-        envFor: (repo, stateDir) => withPath({
-          ...isolatedEnv, MODULATOR_STATE_DIR: stateDir,
+        envFor: (repo, stateDir) => ({
+          ...isolatedEnv, PATH: basePath, MODULATOR_STATE_DIR: stateDir,
           PLUGIN_ROOT: join(pluginDir, 'codex'),
-        }, binDir),
+        }),
         start: (repo) => ({ hook_event_name: 'SessionStart', session_id: 's1', cwd: repo, source: 'startup', transcript_path: join(workDir, 'codex-t.jsonl') }),
         chatPrompt: (repo) => ({ hook_event_name: 'UserPromptSubmit', session_id: 's1', cwd: repo, prompt: 'Just chatting', transcript_path: join(workDir, 'codex-t.jsonl') }),
         buildPrompt: (repo) => ({ hook_event_name: 'UserPromptSubmit', session_id: 's1', cwd: repo, prompt: '$modulator:build spec.md', transcript_path: join(workDir, 'codex-t.jsonl') }),
@@ -228,10 +203,10 @@ try {
       {
         id: 'cursor',
         script: join(pluginDir, 'cursor/src/adapters/cursor/hook.mjs'),
-        envFor: (repo, stateDir) => withPath({
-          ...isolatedEnv, MODULATOR_STATE_DIR: stateDir,
+        envFor: (repo, stateDir) => ({
+          ...isolatedEnv, PATH: basePath, MODULATOR_STATE_DIR: stateDir,
           CURSOR_PROJECT_DIR: repo, CURSOR_PLUGIN_ROOT: join(pluginDir, 'cursor'),
-        }, binDir),
+        }),
         start: (repo) => ({ hook_event_name: 'sessionStart', conversation_id: 's1', workspace_roots: [repo], model: 'm', cursor_version: '2026.12.23' }),
         chatPrompt: (repo) => ({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 's1', workspace_roots: [repo], model: 'm', cursor_version: '2026.12.23', prompt: 'Just chatting' }),
         buildPrompt: (repo) => ({ hook_event_name: 'beforeSubmitPrompt', conversation_id: 's1', workspace_roots: [repo], model: 'm', cursor_version: '2026.12.23', prompt: '/modulator-build spec.md' }),
@@ -243,10 +218,10 @@ try {
       {
         id: 'agy',
         script: join(pluginDir, 'agy/src/adapters/agy/hook.mjs'),
-        envFor: (repo, stateDir) => withPath({
-          ...isolatedEnv, MODULATOR_STATE_DIR: stateDir,
+        envFor: (repo, stateDir) => ({
+          ...isolatedEnv, PATH: basePath, MODULATOR_STATE_DIR: stateDir,
           PLUGIN_ROOT: join(pluginDir, 'agy'),
-        }, binDir),
+        }),
         start: (repo) => ({ hookEventName: 'SessionStart', conversationId: 's1', cwd: repo, modelName: 'm' }),
         chatPrompt: (repo) => ({ hookEventName: 'PreInvocation', conversationId: 's1', cwd: repo, modelName: 'm', lastUserInput: 'Just chatting' }),
         buildPrompt: (repo) => ({ hookEventName: 'PreInvocation', conversationId: 's1', cwd: repo, modelName: 'm', lastUserInput: '/modulator:build spec.md' }),
@@ -264,17 +239,17 @@ try {
       const env = h.envFor(repo, stateDir);
 
       // 1. Normal chat stays completely dormant (zero hooks, zero notices, zero state dir).
-      assert.deepEqual(runHookProcess(h.script, h.start(repo), { cwd: repo, env, label: `${h.id}:start` }), {}, `${h.id} SessionStart should be dormant`);
-      assert.deepEqual(runHookProcess(h.script, h.chatPrompt(repo), { cwd: repo, env, label: `${h.id}:chatPrompt` }), {}, `${h.id} chat prompt should be dormant`);
-      assert.deepEqual(runHookProcess(h.script, h.stop(repo), { cwd: repo, env, label: `${h.id}:chatStop` }), {}, `${h.id} chat stop should be dormant`);
+      assert.deepEqual(runHookProcess(h.script, h.start(repo), { cwd: repo, env }), {}, `${h.id} SessionStart should be dormant`);
+      assert.deepEqual(runHookProcess(h.script, h.chatPrompt(repo), { cwd: repo, env }), {}, `${h.id} chat prompt should be dormant`);
+      assert.deepEqual(runHookProcess(h.script, h.stop(repo), { cwd: repo, env }), {}, `${h.id} chat stop should be dormant`);
       assert.equal(existsSync(stateDir), false, `${h.id} dormant chat must not create state dir`);
 
       // 2. Explicit build command activates checks and holds finish on unchecked edit.
-      runHookProcess(h.script, h.buildPrompt(repo), { cwd: repo, env, label: `${h.id}:buildPrompt` });
-      runHookProcess(h.script, h.editPre(repo), { cwd: repo, env, label: `${h.id}:editPre` });
+      runHookProcess(h.script, h.buildPrompt(repo), { cwd: repo, env });
+      runHookProcess(h.script, h.editPre(repo), { cwd: repo, env });
       writeFileSync(join(repo, 'app.py'), 'x = 2\n');
-      runHookProcess(h.script, h.editPost(repo), { cwd: repo, env, label: `${h.id}:editPost` });
-      const stopAns = runHookProcess(h.script, h.stop(repo), { cwd: repo, env, label: `${h.id}:buildStop` });
+      runHookProcess(h.script, h.editPost(repo), { cwd: repo, env });
+      const stopAns = runHookProcess(h.script, h.stop(repo), { cwd: repo, env });
       assert.ok(h.isHeld(stopAns), `${h.id} build stop should hold finish; got ${JSON.stringify(stopAns)}`);
     }
     return `verified dormant-chat + explicit-build for ${hosts.map((h) => h.id).join(', ')}`;
@@ -331,9 +306,7 @@ try {
   });
 
   runStep('Pi CLI smoke (if pi is on PATH)', () => {
-    const probe = platform() === 'win32'
-      ? spawnSync('cmd.exe', ['/d', '/s', '/c', 'pi --version'], { env: isolatedEnv, encoding: 'utf8', windowsHide: true })
-      : spawnSync('pi', ['--version'], { env: isolatedEnv, encoding: 'utf8' });
+    const probe = spawnSync('pi', ['--version'], { env: isolatedEnv, encoding: 'utf8', shell: platform() === 'win32' });
     if (probe.error || probe.status !== 0) {
       return 'skipped (pi CLI not installed in this environment)';
     }
@@ -341,9 +314,9 @@ try {
     const help = execFileSync(
       platform() === 'win32' ? 'cmd.exe' : 'pi',
       platform() === 'win32'
-        ? ['/d', '/s', '/c', 'pi --offline --no-extensions -e extensions/modulator.ts --help']
+        ? ['/d', '/s', '/c', `pi --offline --no-extensions -e "${join(ROOT, 'extensions/modulator.ts')}" --help`]
         : ['--offline', '--no-extensions', '-e', join(ROOT, 'extensions/modulator.ts'), '--help'],
-      { cwd: ROOT, env: isolatedEnv, encoding: 'utf8', windowsHide: true },
+      { cwd: ROOT, env: isolatedEnv, encoding: 'utf8' },
     );
     assert.match(help, /--modulator-role/);
     assert.match(help, /--modulator-spec/);
@@ -359,14 +332,11 @@ try {
         encoding: 'utf8',
         maxBuffer: 32 * 1024 * 1024,
       });
-      const lines = (res.stdout || '').split(/\r?\n/);
-      const summary = lines.filter((l) => /^ℹ (tests|pass|fail|skipped) /.test(l)).join(', ');
       if (res.status !== 0) {
-        const failIdx = lines.findIndex((l) => l.startsWith('✖ failing tests:'));
-        const failBlock = failIdx >= 0 ? lines.slice(failIdx).join('\n') : lines.slice(-60).join('\n');
-        const stderr = (res.stderr || '').trim();
-        throw new Error([summary, failBlock, stderr].filter(Boolean).join('\n'));
+        const tail = `${res.stdout ?? ''}\n${res.stderr ?? ''}`.trim().split(/\r?\n/).slice(-40).join('\n');
+        throw new Error(tail || `node --test exited ${res.status}`);
       }
+      const summary = (res.stdout || '').split(/\r?\n/).filter((l) => /^ℹ (tests|pass|fail) /.test(l)).join(', ');
       return summary || 'all tests passed';
     });
   }

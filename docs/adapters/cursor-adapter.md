@@ -89,7 +89,7 @@ A held finish makes the model continue, which uses your plan like any other turn
 
 ## Build without a spec
 
-`/modulator-build` also takes a plain task description in place of a spec path. By default (`role: chat`), both the plugin and `hooks.json` stay completely dormant in ordinary chat until you invoke `/modulator-build`. To turn checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config).
+When installed via `hooks.json` with the `build` argument, checks run in every session. For the plugin install (or `modulator config set role chat`), Modulator stays completely dormant in ordinary chat until you invoke `/modulator-build`. `MODULATOR_ROLE` takes precedence over the saved setting.
 
 ## Update
 
@@ -145,7 +145,7 @@ The adapter turns these bundled rules off itself:
 
 ## Configuration
 
-The configuration files and settings are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration), except that the role argument in `hooks.json` applies when your user config does not set `role`. `modulator explain --adapter cursor` shows the rules that apply.
+The settings and the optional variables are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration), except that the role in `hooks.json` applies when neither `MODULATOR_ROLE` nor your user config sets it. `modulator explain --adapter cursor` shows the rules that apply.
 
 An unchanged state is refused once, and a second attempt without a change ends the turn. At most 3 finishes in a row are blocked. A turn that failed or that you stopped is not held. The hook always exits 0, and answers malformed input and internal errors with `{}`, which changes nothing.
 

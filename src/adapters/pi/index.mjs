@@ -240,3 +240,16 @@ export {
   formatSiblingContinuationAuditBlock,
   parseUnifiedPatchWithHunks,
 } from './sibling-continuation-audit.mjs';
+
+export {
+  analyzeContainerGateAndInheritanceInvalidation,
+  createContainerInheritanceTracker,
+  formatContainerInheritanceAuditBlock,
+} from './container-inheritance-audit.mjs';
+
+export {
+  analyzePartialLoadWriteSet,
+  createPartialLoadWriteSetTracker,
+  evaluateSameInstanceWriteSetTests,
+  formatPartialLoadWriteSetAuditBlock,
+} from './partial-load-write-set-audit.mjs';

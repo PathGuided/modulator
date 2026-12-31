@@ -86,7 +86,7 @@ Restart Kilo Code after an update.
 
 ## Turn off or remove
 
-By default (`role: chat`), Modulator stays dormant until you run `/modulator-build`. To disable Modulator in config, run `modulator config set mode off` (or set `"mode": "off"` in `.modulator/config.json`). To remove the plugin, delete its entry from `plugin` in `~/.config/kilo/`, in `opencode.json` or `kilo.json`.
+`MODULATOR_MODE=off kilo` turns Modulator off for one session. To remove the plugin, delete its entry from `plugin` in `~/.config/kilo/`, in `opencode.json` or `kilo.json`.
 
 Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
 

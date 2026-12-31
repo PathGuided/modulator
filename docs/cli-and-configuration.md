@@ -346,7 +346,7 @@ Settings belong in [your own config](#your-own-config), the [project's config](#
 
 | Pi CLI flag | Default | Purpose |
 | --- | --- | --- |
-| `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` | Select the active role at session start. [`chat` stays completely dormant](#dormant-default-role-chat); finish checks, stack rules, and self-review run in `build`. |
+| `--modulator-role <chat\|build\|review\|ambient\|off>` | `chat` | Select the active role at session start. Finish checks, stack rules, and self-review need `build`. [A notice](#notice-in-the-default-role) says so if you did not choose a role. |
 | `--modulator-config <path>` | your own `config.yaml` | Load personal settings from this YAML config file outside the checkout for one session (an empty string `""` turns user config off). |
 | `--modulator-mode <active\|silent\|off>` | `active` | Deliver rules, observe silently (`0` injected bytes), or disable hooks. |
 | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
@@ -414,7 +414,7 @@ Choose models other than the build's, best of another family. Modulator warns if
 | `/modulator summary` | Show what Modulator did in this session, as [`modulator summary`](#local-cli-modulator) does. The model does not see it. |
 | `/modulator explain` | Show active, overridden, disabled, and rejected rules with pack origins and SHA-256 digests. |
 | `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Check, approve, list, or revoke `.modulator/` team pack digests for the current repository. |
-| `/modulator chat` | Return to dormant `chat` mode (`0` start bytes, no rules, notices, finish gates, or review sessions). |
+| `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
 | `/modulator build [specPath]` | Switch to `build` role, optionally attach `specPath`, and enable build completion tools. Its `start` rules, such as `environment-facts`, arrive [with your next prompt](#start-rules-after-a-role-switch). |
 | `/modulator review [specPath]` | Switch to `review` role, optionally attach `specPath`, and enable review completion tools. The model gets a [review brief](#review-brief) with your next prompt. See [verdicts in a review](#verdicts-in-a-review). |
 | `/modulator stack [names\|none]` | Enable comma-separated stack packs for the session. `none` clears session stacks and turns off [automatic stack packs](#automatic-stack-packs); `.modulator/config.json` stacks still apply. Without a name, automatic loading resumes. |
@@ -447,7 +447,7 @@ The footer shows the role and the checks that would hold a finish now, for examp
 
 ### Dormant default role (`chat`)
 
-Pi starts in `chat`, where Modulator stays completely dormant: zero rules run, zero notices appear, zero records are written, and the status bar stays clear. Modulator activates only when you invoke `/skill:modulator-build`, `/skill:modulator-review`, `/modulator build`, `/modulator review`, or opt into build mode via `modulator config set role build` (your user config file) or `--modulator-role build`.
+Pi starts in `chat`, where Modulator stays completely dormant: zero rules run, zero notices appear, zero records are written, and the status bar stays clear. Modulator activates only when you invoke `/skill:modulator-build`, `/skill:modulator-review`, `/modulator build`, `/modulator review`, or start Pi with `--modulator-role build` / `MODULATOR_ROLE=build` / `role: build` in your user config.
 
 ### Start rules after a role switch
 
