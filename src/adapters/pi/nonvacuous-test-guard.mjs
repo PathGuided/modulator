@@ -127,7 +127,14 @@ export function analyzeTestCommandMasking(command) {
 }
 
 export function reportsZeroTests(text) {
-  return RE_VACUOUS_ZERO_OUTPUT.test(text) && !RE_NONZERO_EXECUTED.test(text);
+  if (!RE_VACUOUS_ZERO_OUTPUT.test(text)) return false;
+  // A Go package with no selected tests can still print PASS and its own ok
+  // summary. Keep the summaries from other packages in a mixed run.
+  const remaining = String(text).replace(
+    /^testing:\s*warning:\s*no tests to run[ \t]*\r?\nPASS[ \t]*(?:\r?\nok[ \t]+[^\r\n]*)?/gim,
+    '',
+  );
+  return !RE_NONZERO_EXECUTED.test(remaining);
 }
 
 export function buildNonVacuousTestNote(command, outputText) {

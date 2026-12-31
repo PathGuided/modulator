@@ -19,6 +19,7 @@ import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import {
   auditCommand,
+  extractVerificationCommandFacts,
   evaluateReconstructedObligationGate,
   formatObligationEvidenceAuditBlock,
   reconstructVerificationLedger,
@@ -237,6 +238,10 @@ test('Priority 1 (PostgreSQL ]}) expected-output format parser): catches all 9 m
   write('src/test/regress/expected/policy_budget.out', goodOut);
   await controller.onToolResult({ ...e2, isError: false, content: [{ type: 'text', text: 'ok' }] });
 
+  const inspect = { ...d1, toolCallId: 'eof-inspect' };
+  await controller.onToolCall(inspect);
+  await controller.onToolResult({ ...inspect, isError: false, exitCode: 0, content: [{ type: 'text', text: 'diff' }] });
+
   const holdHandEdit = await controller.onFinishAttempt({ summary: 'Hand-edited golden without test rerun' });
   assert.equal(holdHandEdit.accepted, false);
   assert.equal(holdHandEdit.hold, 'expected_output_format');
@@ -264,6 +269,48 @@ test('Priority 1 (PostgreSQL ]}) expected-output format parser): catches all 9 m
 
   const accepted = await controller.onFinishAttempt({ summary: 'Producer fixed and verified' });
   assert.equal(accepted.accepted, true);
+});
+
+// node --test --test-name-pattern='golden edits|provider facts|recursive race' test/post-009-runtime-fixes.test.mjs
+test('golden edits include nested JSON and deletion-only changes, excluding adjacent snapshots', t => {
+  const { cwd, write } = makeRepo(t, {
+    'expected/api/response.json': '{\n  "ok": true\n}\n',
+    'view.snap': 'exports[`json response`] = `{broken}`;\n',
+  });
+  write('expected/api/response.json', '{\n  "ok": true\n');
+  write('golden/api/response.json', '{"ok": true}\n');
+  write('view.snap', 'exports[`json response`] = `{broken}`;\nexports[`json update`] = `[1]`;\n');
+  const result = analyzeExpectedOutputFormat({ cwd });
+  assert.deepEqual(result.failures.map(f => f.path), ['expected/api/response.json']);
+  assert.equal(result.validPayloadsChecked, 2);
+});
+
+test('provider facts omit opaque arguments and unfiltered selectors', () => {
+  for (const command of [
+    'go test ./pkg -args -token privateValue',
+    'go test ./pkg --custom-token privateValue',
+    'go test ./pkg -run "privateValue with spaces"',
+    'pytest --custom-token privateValue/file tests/test_api.py',
+    'node --test -x privateValue',
+    'python -m unittest --custom-token privateValue',
+    'mix test --token privateValue',
+    'ctest --token privateValue',
+  ]) {
+    assert.doesNotMatch(auditCommand(command), /privateValue/, command);
+    assert.doesNotMatch(JSON.stringify(extractVerificationCommandFacts(command)), /privateValue/, command);
+  }
+  assert.equal(auditCommand('go test -race ./pkg -args -token privateValue'), 'go test | targets=./pkg | modes=race');
+});
+
+test('recursive race evidence covers the module root only from the checkout root', () => {
+  const gaps = command => reconstructVerificationLedger({
+    initialMatrixRows: [{ id: 'R', verification_command: 'go test -race .', edge_or_fault_cases: ['queue'] }],
+    specText: 'Support queue updates.',
+    passingCommandsSinceLastEdit: [command],
+  }).unsatisfiedModeScopeObligations.map(gap => gap.packageScope);
+  assert.deepEqual(gaps('go test .'), ['.']);
+  assert.deepEqual(gaps('cd pkg && go test -race ./...'), ['.']);
+  assert.deepEqual(gaps('go test -race ./...'), []);
 });
 
 test('Priority 2 & Section 5 (Kubernetes -race scope & structured command facts): separates non-race scheduler + race subpackage from race scheduler, honors covering wildcards, rejects empty/skipped selectors, avoids broad reruns, and redacts secrets', async (t) => {
@@ -355,6 +402,10 @@ test('Priority 2 & Section 5 (Kubernetes -race scope & structured command facts)
   // Case B: skipped or empty selectors (`-count=0`, `-run '^$'`, `-run 'TestDoesNotExist'`, `-skip 'TestExplain|TestPolicyQueue'`) MUST NOT clear the gap!
   for (const bogusCmd of [
     'go test -race -count=0 ./pkg/scheduler/',
+    'go test -race -c ./pkg/scheduler/',
+    'go test -race ./pkg/scheduler/ -list .',
+    'go test ./pkg/scheduler/ -args -race',
+    'cd pkg/scheduler/policy && go test -race ./...',
     'go test -race ./pkg/scheduler/ -run "^$"',
     'go test -race ./pkg/scheduler/ -run "TestDoesNotExist"',
     'go test -race ./pkg/scheduler/ -skip "TestExplain|TestPolicyQueue"',
@@ -426,6 +477,10 @@ test('Priority 2 & Section 5 (Kubernetes -race scope & structured command facts)
     await controller.onToolCall(call);
     await controller.onToolResult({ ...call, isError: false, exitCode: 0, content: [{ type: 'text', text: out }] });
   }
+
+  const fresh = controller.getState().verificationEvidence.passingCommandsSinceLastEdit;
+  assert.ok(!fresh.includes('go test -race ./pkg/scheduler/ -run TestNothing'));
+  assert.ok(fresh.includes('go test -race ./pkg/scheduler/policy/ -count=1'));
 
   const modeHeld = await controller.onFinishAttempt({ summary: 'Ready', matrix_rows: matrixRows });
   assert.equal(modeHeld.accepted, false);

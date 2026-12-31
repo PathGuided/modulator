@@ -35,7 +35,12 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, explainSourceCitationFailure, findingsToAnswer, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
-import { formatPlannedModeScopeGapHold, reconstructVerificationLedger } from '../../junior-protocol.mjs';
+import {
+  classifyVerificationCommandEvidence,
+  extractVerificationCommandFacts,
+  formatPlannedModeScopeGapHold,
+  reconstructVerificationLedger,
+} from '../../junior-protocol.mjs';
 import { isVacuousBlockingFinding, reviewFinishFields, splitThinking } from './spawn-review.mjs';
 import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { GENERIC_RECHECK_PROMPT } from './spec-verifier.mjs';
@@ -280,6 +285,10 @@ function isAuditTestCommand(command, cwd, output) {
     }
     if (tool === 'go' && sub === 'test') {
       return !args.some(arg => /^--?(?:c|n|h|help|list(?:=.*)?)$/.test(arg));
+    }
+    if (tool === 'make') {
+      return !segment.tokens.some(arg => /^(?:-n|--dry-run|--just-print|--recon)$/.test(arg)) &&
+        extractVerificationCommandFacts(segment.raw, { cwd }).some(fact => fact.runner.startsWith('make '));
     }
     if (tool === 'mix' && sub === 'test') return !args.includes('--help');
   }
@@ -630,6 +639,7 @@ export function createPiHookController({
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
   const observedPassingCommandsSinceLastEdit = new Set();
+  let passedRepositoryTestSinceEdit = false;
   const allSessionEditedPaths = new Set();
   const reportedReuseClasses = new Set();
   let hasEditedFile = false;
@@ -1134,6 +1144,7 @@ export function createPiHookController({
     citedReviewPaths.clear();
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
+    passedRepositoryTestSinceEdit = false;
     hasEditedFile = false;
     observedFailedTestCommands.clear();
     adapter.resetSession(sessionId, sessionCwd);
@@ -1976,6 +1987,7 @@ export function createPiHookController({
     if (tail !== null || directEdit) {
       hasEditedFile = true;
       observedPassingCommandsSinceLastEdit.clear();
+      passedRepositoryTestSinceEdit = false;
       if (directEdit && pathVal) allSessionEditedPaths.add(pathVal);
     }
     if (shellPassed && !withholdPass && !observedTestFailure && !ranZeroTests) {
@@ -1985,6 +1997,11 @@ export function createPiHookController({
         if (tail === null) rememberPassingCommand(observedPassingCommandsSinceLastEdit, cmd.trim());
       }
       if (tail) rememberPassingCommand(observedPassingCommandsSinceLastEdit, tail);
+      if (greenTestRun && !passedRepositoryTestSinceEdit &&
+          classifyVerificationCommandEvidence(auditCommand, { cwd: sessionCwd, workbenchDir: getWorkbenchDir() }) === 'permanent_test' &&
+          !extractVerificationCommandFacts(auditCommand, { cwd: sessionCwd }).some(fact => fact.skippedAllOrEmpty)) {
+        passedRepositoryTestSinceEdit = true;
+      }
     }
 
     // Silent mode: strictly zero mutations to tool result content, isError, or details.
@@ -2844,7 +2861,7 @@ export function createPiHookController({
         baseRef: buildStart?.head || 'HEAD',
       });
       expectedOutputFormatHold = expectedOutputFormat.peekFinishHold(eofSnap, {
-        hasPassingTestSinceLastEdit: !hasEditedFile || observedPassingCommandsSinceLastEdit.size > 0,
+        hasPassingTestSinceLastEdit: passedRepositoryTestSinceEdit,
       });
     }
 

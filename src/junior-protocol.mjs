@@ -1668,7 +1668,7 @@ function sanitizeTargetToken(raw, prefix = '') {
   if (cleaned.includes('$') || cleaned.includes('=') || cleaned.includes('://') || cleaned.includes('@')) {
     return null;
   }
-  const combined = prefix && !cleaned.startsWith(':') && cleaned !== './...' && cleaned !== '...'
+  const combined = prefix && !cleaned.startsWith(':') && cleaned !== '...'
     ? (cleaned === '.' ? `./${prefix}` : `./${posix.join(prefix, cleaned.replace(/^\.\//, ''))}`)
     : cleaned;
   if (SAFE_TARGET_TOKEN_RE.test(combined) || SAFE_MODULE_TOKEN_RE.test(combined)) {
@@ -1709,7 +1709,12 @@ function parseBoolFlagValue(raw) {
  * `selectors`, `skippedAllOrEmpty`) from a shell command while redacting all environment
  * variable values, inline code, secrets, and arbitrary free-form shell text.
  */
-export function extractVerificationCommandFacts(command, { cwd = null, workbenchDir = null } = {}) {
+export function extractVerificationCommandFacts(command, options = {}) {
+  return parseVerificationCommand(command, options).map(({ rawRunFilter, rawSkipFilter, ...fact }) => fact);
+}
+
+// Keep unfiltered Go selectors local to the coverage check.
+function parseVerificationCommand(command, { cwd = null, workbenchDir = null } = {}) {
   if (typeof command !== 'string' || !command.trim()) return [];
   const { commandText, isLabeledWorkbench } = stripSelfReportedCommandAnnotation(command);
   if (!commandText || /[\r\n]/.test(commandText)) return [];
@@ -1727,7 +1732,6 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
   let currentDir = '';
 
   for (const seg of segments) {
-    if (seg.masked || seg.expands || seg.dynamicPath) continue;
     const rawTokens = seg.tokens ?? [];
     let idx = 0;
     // Consume leading env assignments, `env`, `timeout`, `time`, `nice` without recording values!
@@ -1764,13 +1768,15 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
     const cmd0 = posix.basename(words[0] ?? '');
 
     if (cmd0 === 'cd' || cmd0 === 'pushd' || cmd0 === 'popd') {
-      currentDir = testDirectoryAfterChange(currentDir, cwd, seg, idx) ?? '';
+      currentDir = testDirectoryAfterChange(currentDir, cwd, seg, idx);
       continue;
     }
+    if (currentDir === null || seg.masked || seg.expands || seg.dynamicPath) continue;
 
     // Workbench script detection (redacts full scratch/host path to `workbench/<script>`).
     const wbNorm = workbenchDir ? String(workbenchDir).replaceAll('\\', '/').replace(/\/+$/, '') : null;
-    const wbArg = words.find((w) => {
+    const scriptIndex = /^(?:node|python3?|bash|sh|bun)$/.test(cmd0) ? 1 : 0;
+    const wbArg = words.slice(scriptIndex, scriptIndex + 1).find((w) => {
       const nw = String(w ?? '').replaceAll('\\', '/');
       return (wbNorm && nw.startsWith(wbNorm + '/')) || /\/workbench\/[\w.-]+$/.test(nw) || (currentDir === 'workbench' && /^\.\/[\w.-]+$/.test(nw));
     });
@@ -1797,15 +1803,24 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
       let race = false;
       let short = false;
       let count = 1;
+      let noExec = false;
+      let implicitTarget = true;
       let rawRunFilter = null;
       let rawSkipFilter = null;
 
       for (let i = 2; i < words.length; i += 1) {
-        const arg = words[i];
-        if (arg === '--') break;
+        const arg = words[i].replace(/^--(?=\w)/, '-');
+        // Arguments after -args belong to the test binary, not the Go driver.
+        if (arg === '--' || arg === '-args') break;
         if (!arg.startsWith('-')) {
+          implicitTarget = false;
           const safe = sanitizeTargetToken(arg, currentDir);
           if (safe) targets.push(safe);
+          continue;
+        }
+        if (/^-(?:c|n|h|help|list)(?:=|$)/.test(arg)) {
+          noExec = true;
+          if (arg === '-list') i += 1;
           continue;
         }
         if (/^-race(?:=|$)/.test(arg)) {
@@ -1841,13 +1856,18 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
           }
           continue;
         }
+        if (arg.includes('=') || /^-(?:v|x|json|failfast|cover|work|trimpath|a|buildvcs|modcacherw)$/.test(arg)) continue;
+        // Unknown options can take arbitrary values, including path-shaped secrets.
+        implicitTarget = false;
+        break;
       }
 
       if (race) modes.add('race');
       if (short) modes.add('short');
-      if (sub === 'test' && count === 0) modes.add('no-exec');
-      if (targets.length === 0) {
-        targets.push(currentDir ? `./${currentDir}` : '.');
+      if (sub === 'test' && (noExec || count === 0)) modes.add('no-exec');
+      if (implicitTarget) {
+        const target = sanitizeTargetToken('.', currentDir);
+        if (target) targets.push(target);
       }
       const emptyRun = rawRunFilter !== null && (rawRunFilter === '' || rawRunFilter === '^$' || rawRunFilter === '$^');
       const skipAll = rawSkipFilter !== null && /^(?:\.\*|\.\+|\^\.\*\$?|\^Test)$/.test(rawSkipFilter);
@@ -1858,7 +1878,7 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
         selectors: selectors.slice(0, 4),
         rawRunFilter,
         rawSkipFilter,
-        skippedAllOrEmpty: sub === 'test' && (count === 0 || emptyRun || skipAll),
+        skippedAllOrEmpty: sub === 'test' && (noExec || count === 0 || emptyRun || skipAll),
       });
       continue;
     }
@@ -1897,13 +1917,8 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
           continue;
         }
         if (arg.startsWith('-')) {
-          if (arg.startsWith('--') && !arg.includes('=') && i + 1 < args.length) {
-            const next = args[i + 1] ?? '';
-            if (!next.startsWith('-') && !next.includes('/') && !next.includes('::') && !/\.py$/i.test(next)) {
-              i += 1;
-            }
-          }
-          continue;
+          if (arg.includes('=') || /^-[qvxs]+$|^--(?:verbose|quiet|disable-warnings|strict-markers|lf|ff|pdb|no-header)$/.test(arg)) continue;
+          break;
         }
         const safe = sanitizeTargetToken(arg, currentDir);
         if (safe) targets.push(safe);
@@ -1932,7 +1947,10 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
           if (arg === '-k') selectors.push(sanitizeSelectorValue('k', val));
           continue;
         }
-        if (arg.startsWith('-')) continue;
+        if (arg.startsWith('-')) {
+          if (arg.includes('=') || /^-(?:q|f|b)$/.test(arg)) continue;
+          break;
+        }
         const safe = sanitizeTargetToken(arg, currentDir);
         if (safe) targets.push(safe);
       }
@@ -2034,13 +2052,8 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
           continue;
         }
         if (arg.startsWith('-')) {
-          if (arg.startsWith('--') && !arg.includes('=') && i + 1 < args.length) {
-            const next = args[i + 1] ?? '';
-            if (!next.startsWith('-') && !next.includes('/') && !/\.[cm]?[jt]sx?$/i.test(next)) {
-              i += 1;
-            }
-          }
-          continue;
+          if (arg.includes('=') || /^--(?:coverage|watch|verbose|ci)$/.test(arg)) continue;
+          break;
         }
         const safe = sanitizeTargetToken(arg, currentDir);
         if (safe) targets.push(safe);
@@ -2083,7 +2096,7 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
     }
 
     if (cmd0 === 'mix' && (words[1] === 'test' || words[1] === 'compile')) {
-      const targets = words.slice(2).filter((w) => !w.startsWith('-')).map((w) => sanitizeTargetToken(w, currentDir)).filter(Boolean);
+      const targets = leadingTargets(words.slice(2), currentDir);
       facts.push({ runner: `mix ${words[1]}`, targets: targets.slice(0, 8), modes: [], selectors: [], skippedAllOrEmpty: false });
       continue;
     }
@@ -2128,7 +2141,7 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
     if ((cmd0 === 'ctest' || (cmd0 === 'meson' && words[1] === 'test'))) {
       const runner = cmd0 === 'ctest' ? 'ctest' : 'meson test';
       const args = words.slice(cmd0 === 'ctest' ? 1 : 2);
-      const targets = args.filter((a) => !a.startsWith('-')).map((a) => sanitizeTargetToken(a, currentDir)).filter(Boolean);
+      const targets = leadingTargets(args, currentDir);
       facts.push({ runner, targets: targets.slice(0, 6), modes: [], selectors: [], skippedAllOrEmpty: false });
       continue;
     }
@@ -2144,6 +2157,13 @@ export function extractVerificationCommandFacts(command, { cwd = null, workbench
   }
 
   return facts;
+}
+
+// Without a runner-specific option schema, only leading positionals are safe.
+function leadingTargets(args, currentDir) {
+  const end = args.findIndex(arg => arg.startsWith('-'));
+  return args.slice(0, end < 0 ? args.length : end)
+    .map(arg => sanitizeTargetToken(arg, currentDir)).filter(Boolean);
 }
 
 function formatSingleCommandFact(fact) {
@@ -2183,7 +2203,7 @@ function goTargetCoversRequiredPackage(observedTarget, requiredPkg) {
   }
   if (obs === req) return true;
   if (obs === '...') {
-    return !/(?:^|\/)(?:[._]|testdata(?:\/|$)|vendor\/)/.test(req);
+    return req === '.' || !/(?:^|\/)(?:[._]|testdata(?:\/|$)|vendor\/)/.test(req);
   }
   if (obs.endsWith('/...')) {
     const root = obs.slice(0, -4) || '.';
@@ -2281,12 +2301,9 @@ function evaluatePlannedModeScopeObligations({
   freshPermanentCommands = [],
   allPermanentCommands = [],
 } = {}) {
-  const specAllowsOrRequiresRace =
-    specText == null ||
-    /\b(?:-race|race\s+detector|data\s+races?|race-clean|concurrent|goroutines?|thread-safe)\b/i.test(String(specText));
   const specExplicitlyMandatesGoRace =
     typeof specText === 'string' &&
-    /\bgo\s+test\b[^\n`]{0,100}\s-race\b|\b-race\b[^\n]{0,80}\b(?:clean|pass|detector|schedul|rout|concurren)/i.test(specText);
+    /\bgo\s+test\b[^\n`]{0,100}\s-race\b|(?:^|[^\w-])-race\b[^\n]{0,80}\b(?:clean|pass|detector|schedul|rout|concurren)/i.test(specText);
 
   const dirtyGoPackages = new Set();
   for (const raw of editedPaths) {
@@ -2314,47 +2331,46 @@ function evaluatePlannedModeScopeObligations({
     if (reqId) requiredMap.get(key).reqIds.add(reqId);
   };
 
-  if (specAllowsOrRequiresRace) {
-    for (const row of [...matrixRows, ...activeRows]) {
-      const id = typeof row?.id === 'string' ? row.id.trim() : '';
-      const vCmd = typeof row?.verification_command === 'string' ? row.verification_command.trim() : '';
-      const plannedFile = typeof row?.planned_test_file === 'string' ? row.planned_test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
-      const rowText = `${row?.clause ?? ''} ${(row?.edge_or_fault_cases ?? []).join(' ')}`;
+  for (const row of [...matrixRows, ...activeRows]) {
+    const id = typeof row?.id === 'string' ? row.id.trim() : '';
+    const vCmd = typeof row?.verification_command === 'string' ? row.verification_command.trim() : '';
+    const plannedFile = typeof row?.planned_test_file === 'string' ? row.planned_test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+    const cases = Array.isArray(row?.edge_or_fault_cases) ? row.edge_or_fault_cases : [];
+    const rowText = `${row?.clause ?? ''} ${cases.join(' ')}`;
 
-      const cmdFacts = vCmd ? extractVerificationCommandFacts(vCmd, { cwd }) : [];
-      const goRaceFacts = cmdFacts.filter((f) => f.runner === 'go test' && f.modes.includes('race'));
+    const cmdFacts = vCmd ? extractVerificationCommandFacts(vCmd, { cwd }) : [];
+    const goRaceFacts = cmdFacts.filter((f) => f.runner === 'go test' && f.modes.includes('race'));
 
-      if (goRaceFacts.length > 0) {
-        for (const gf of goRaceFacts) {
-          for (const rawTarget of gf.targets) {
-            const norm = normalizeGoPackageDir(rawTarget);
-            if (norm === '...' || norm.endsWith('/...')) {
-              const root = norm === '...' ? '.' : (norm.slice(0, -4) || '.');
-              // Expand wildcard to dirty/planned packages within `root/...` to avoid broad untouched reruns.
-              const matchingDirty = [...dirtyGoPackages].filter(
-                (dp) => root === '.' || dp === root || dp.startsWith(root + '/'),
-              );
-              if (plannedFile.endsWith('.go')) {
-                const pDir = posix.dirname(plannedFile);
-                if (root === '.' || pDir === root || pDir.startsWith(root + '/')) {
-                  matchingDirty.push(pDir);
-                }
+    if (goRaceFacts.length > 0) {
+      for (const gf of goRaceFacts) {
+        for (const rawTarget of gf.targets) {
+          const norm = normalizeGoPackageDir(rawTarget);
+          if (norm === '...' || norm.endsWith('/...')) {
+            const root = norm === '...' ? '.' : (norm.slice(0, -4) || '.');
+            // Expand wildcard to dirty/planned packages within `root/...` to avoid broad untouched reruns.
+            const matchingDirty = [...dirtyGoPackages].filter(
+              (dp) => root === '.' || dp === root || dp.startsWith(root + '/'),
+            );
+            if (plannedFile.endsWith('.go')) {
+              const pDir = posix.dirname(plannedFile);
+              if (root === '.' || pDir === root || pDir.startsWith(root + '/')) {
+                matchingDirty.push(pDir);
               }
-              if (matchingDirty.length > 0) {
-                for (const dp of matchingDirty) addRequired('race', dp, id);
-              } else {
-                addRequired('race', root, id);
-              }
-            } else if (norm.endsWith('.go')) {
-              addRequired('race', posix.dirname(norm), id);
-            } else {
-              addRequired('race', norm, id);
             }
+            if (matchingDirty.length > 0) {
+              for (const dp of matchingDirty) addRequired('race', dp, id);
+            } else {
+              addRequired('race', root, id);
+            }
+          } else if (norm.endsWith('.go')) {
+            addRequired('race', posix.dirname(norm), id);
+          } else {
+            addRequired('race', norm, id);
           }
         }
-      } else if (/\b-race\b|\brace\s+detector\b/i.test(rowText) && plannedFile.endsWith('.go')) {
-        addRequired('race', posix.dirname(plannedFile), id);
       }
+    } else if (/(?:^|[^\w-])-race\b|\brace\s+detector\b/i.test(rowText) && plannedFile.endsWith('.go')) {
+      addRequired('race', posix.dirname(plannedFile), id);
     }
   }
 
@@ -2376,7 +2392,7 @@ function evaluatePlannedModeScopeObligations({
   }
 
   const parseObservedGoFacts = (cmds) =>
-    cmds.flatMap((cmd) => extractVerificationCommandFacts(cmd, { cwd }).filter((f) => f.runner === 'go test'));
+    cmds.flatMap((cmd) => parseVerificationCommand(cmd, { cwd }).filter((f) => f.runner === 'go test'));
 
   const freshGoFacts = parseObservedGoFacts(freshPermanentCommands);
   const allGoFacts = parseObservedGoFacts(allPermanentCommands);

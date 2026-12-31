@@ -22,7 +22,7 @@ const DELIBERATELY_INVALID_CONTEXT_RE =
   /\b(?:invalid|malformed|corrupt(?:ed)?|broken|syntax\s*error|parse\s*error|unterminated|bad[_\s-]?json|rejects?\s+malformed|fails?\s+to\s+parse)\b/i;
 
 const EXPECTED_JSON_FILE_RE =
-  /(?:^|\/)(?:expected|golden|__snapshots__|snapshots)\/[^/]+\.json$|(?:^|\/)(?:[^/]*[._-](?:expected|golden)|(?:expected|golden)[._-][^/]*)\.json$/i;
+  /(?:^|\/)(?:expected|golden|__snapshots__|snapshots)\/(?:[^/]+\/)*[^/]+\.json$|(?:^|\/)(?:[^/]*[._-](?:expected|golden)|(?:expected|golden)[._-][^/]*)\.json$/i;
 
 const TABULAR_EXPECTED_FILE_RE = /\.(?:out|result|golden|expected)$/i;
 const SNAPSHOT_FILE_RE = /\.snap$/i;
@@ -76,7 +76,9 @@ function parseUnifiedDiffAddedRanges(diffText) {
     if (hunk) {
       newLine = Number(hunk[1]);
       const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
-      if (count > 0) cur.ranges.push([newLine, newLine + count - 1]);
+      // A pure deletion changes the gap between surviving lines. Only recheck
+      // blocks spanning that gap, so adjacent baseline blocks stay untouched.
+      cur.ranges.push(count > 0 ? [newLine, newLine + count - 1] : [newLine + 0.5, newLine + 0.5]);
       continue;
     }
     if (rawLine.startsWith('+') && !rawLine.startsWith('+++')) {
@@ -230,10 +232,8 @@ function validateTabularExpectedFile(relPath, fullText, addedRanges = null) {
 }
 
 function validateStandaloneJsonExpectedFile(relPath, fullText, addedRanges = null) {
-  const lines = String(fullText ?? '').split(/\r?\n/);
-  if (!rangesOverlap(addedRanges, 1, Math.max(1, lines.length))) {
-    return { failures: [], validCount: 0 };
-  }
+  // Any change, including a deletion at EOF, affects the single JSON document.
+  if (addedRanges?.length === 0) return { failures: [], validCount: 0 };
   const trimmed = String(fullText ?? '').trim();
   if (!trimmed) return { failures: [], validCount: 0 };
   try {
@@ -272,7 +272,7 @@ function validateSnapshotExpectedFile(relPath, fullText, addedRanges = null) {
       if (text[i] === '\n') startLine += 1;
     }
     const spanLines = m[0].split('\n').length;
-    if (!rangesOverlap(addedRanges, startLine, startLine + spanLines)) continue;
+    if (!rangesOverlap(addedRanges, startLine, startLine + spanLines - 1)) continue;
 
     const unescaped = rawBody
       .replace(/\\`/g, '`')
