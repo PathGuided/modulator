@@ -226,6 +226,9 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('convergent-path-agreement',
     'Prompt a multi-path or multi-pass convergence test before first finish and audit unverified overlapping passes or diamond graph propagation in review',
     ['pi', 'harness']),
+  guard('snapshot-rollback-fidelity',
+    'Prompt a storage-representation counterexample before first finish on mutable snapshot-and-restore code and audit accessor, embedded-instance, and durable-retry gaps in review',
+    ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

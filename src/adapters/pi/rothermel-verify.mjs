@@ -782,6 +782,7 @@ export function explainAffectedPythonTestSelection({
   uncheckedPy = [],
   allModifiedPy = [],
   verifiedTestFiles = new Set(),
+  previouslyPassedTestFiles = new Set(),
   maxFastResults = 8,
   maxSlowResults = 5,
 } = {}) {
@@ -989,10 +990,18 @@ export function explainAffectedPythonTestSelection({
     .filter((c) => !isPyTestCoveredByVerified(c.testFile, verifiedTestFiles, hasUncheckedPy))
     .sort(compareCandidates);
 
-  const { selected, evicted } = selectSubsystemDiverseCandidates(uncoveredCandidates, {
-    maxFast: maxFastResults,
-    maxSlow: maxSlowResults,
-  });
+  const { selected: initialSelected, evicted: initialEvicted } = selectSubsystemDiverseCandidates(
+    uncoveredCandidates,
+    {
+      maxFast: maxFastResults,
+      maxSlow: maxSlowResults,
+    },
+  );
+  const { selected, evicted } = rotateRepeatedSelectionForNovelty(
+    initialSelected,
+    initialEvicted,
+    previouslyPassedTestFiles,
+  );
 
   return {
     seeds,
@@ -1007,12 +1016,19 @@ export function explainAffectedPythonTestSelection({
   };
 }
 
-function collectPythonAffectedTests({ cwd, uncheckedPy, allModifiedPy, verifiedTestFiles }) {
+function collectPythonAffectedTests({
+  cwd,
+  uncheckedPy,
+  allModifiedPy,
+  verifiedTestFiles,
+  previouslyPassedTestFiles = new Set(),
+}) {
   return explainAffectedPythonTestSelection({
     cwd,
     uncheckedPy,
     allModifiedPy,
     verifiedTestFiles,
+    previouslyPassedTestFiles,
   }).selected;
 }
 
@@ -1383,10 +1399,156 @@ export function discoverVerifiedLocalJsAliases(cwd, fileSetInput = null) {
   };
 }
 
-function extractModifiedJsSymbols(cwd, seeds, readFileText) {
+const STDLIB_JS_TYPES = new Set([
+  'Array', 'Object', 'String', 'Number', 'Boolean', 'Promise', 'Error', 'TypeError',
+  'RangeError', 'SyntaxError', 'ReferenceError', 'RegExp', 'Symbol', 'BigInt', 'Buffer',
+  'WeakMap', 'WeakSet', 'WeakRef', 'Record', 'Partial', 'Readonly', 'Required', 'Pick',
+  'Omit', 'Exclude', 'Extract', 'NonNullable', 'ReturnType', 'Parameters', 'InstanceType',
+  'PropertyDescriptor', 'Function', 'Uint8Array', 'ArrayBuffer',
+]);
+
+const STDLIB_JS_ACCESSORS = new Set([
+  'length', 'prototype', 'constructor', 'hasOwnProperty', 'getOwnPropertyDescriptor',
+  'getOwnPropertyDescriptors', 'getOwnPropertyNames', 'getOwnPropertySymbols',
+  'defineProperty', 'defineProperties', 'getPrototypeOf', 'setPrototypeOf',
+  'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString', 'startsWith', 'endsWith',
+  'replaceAll', 'indexOf', 'lastIndexOf', 'flatMap', 'fromEntries', 'isArray',
+  'message', 'stack', 'cause', 'value', 'writable', 'enumerable', 'configurable',
+]);
+
+const GENERIC_STEM_TOKENS = new Set([
+  'async', 'await', 'const', 'class', 'export', 'import', 'return', 'function',
+  'object', 'string', 'number', 'boolean', 'undefined', 'value', 'values', 'entry',
+  'entries', 'result', 'results', 'target', 'source', 'options', 'config', 'params',
+  'state', 'items', 'array', 'index', 'count', 'error', 'check', 'update', 'change',
+]);
+
+function collectAssumptionTokensFromLines(lines, excludedSymbols = new Set(), { includeWordStems = false } = {}) {
+  const out = new Set();
+  for (const rawLine of lines) {
+    const line = String(rawLine ?? '');
+    if (!line.trim()) continue;
+    for (const m of line.matchAll(/\b(__[A-Za-z][A-Za-z0-9_]{2,})\b/g)) {
+      out.add(m[1]);
+    }
+    for (const m of line.matchAll(/\b([A-Z][A-Za-z0-9]{4,})\b/g)) {
+      const sym = m[1];
+      if (!STDLIB_JS_TYPES.has(sym) && !excludedSymbols.has(sym)) out.add(sym);
+    }
+    for (const m of line.matchAll(/\.([a-z][A-Za-z0-9_]{5,})\b/g)) {
+      const prop = m[1];
+      if (!GENERIC_JS_METHOD_NAMES.has(prop) && !STDLIB_JS_ACCESSORS.has(prop)) {
+        out.add(prop);
+      }
+    }
+    if (includeWordStems) {
+      for (const m of line.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{5,})\b/g)) {
+        const ident = m[1].replace(/^_+/, '');
+        const parts = ident
+          .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+          .toLowerCase()
+          .split(/[\s_]+/)
+          .filter((p) => p.length >= 6 && !GENERIC_STEM_TOKENS.has(p) && !GENERIC_JS_METHOD_NAMES.has(p));
+        for (const p of parts) out.add(`stem:${p}`);
+      }
+    }
+    if (out.size >= 40) break;
+  }
+  return [...out].slice(0, 40);
+}
+
+function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTestFiles) {
+  if (
+    !previouslyPassedTestFiles ||
+    previouslyPassedTestFiles.size === 0 ||
+    selected.length < 3 ||
+    evicted.length === 0
+  ) {
+    return { selected, evicted };
+  }
+
+  const alreadyPassedCount = selected.filter((c) => previouslyPassedTestFiles.has(c.testFile)).length;
+  if (alreadyPassedCount < Math.ceil(selected.length / 2)) {
+    return { selected, evicted };
+  }
+
+  const unseenCandidates = evicted.filter(
+    (e) =>
+      !previouslyPassedTestFiles.has(e.testFile) &&
+      !e.isSlow &&
+      ((e.incrementalHits ?? 0) > 0 || (e.assumptionHits ?? 0) > 0 || (e.symbolCallerHits ?? 0) > 0),
+  );
+  if (unseenCandidates.length === 0) {
+    return { selected, evicted };
+  }
+
+  const maxSwaps = Math.min(2, Math.max(1, Math.floor(selected.length / 4)), unseenCandidates.length);
+  const nextSelected = [...selected];
+  const replaceIndices = [];
+  // Never displace top-2 broad/core suites (`index < 2`) or any not-yet-passed test.
+  for (let i = nextSelected.length - 1; i >= 2 && replaceIndices.length < maxSwaps; i -= 1) {
+    if (previouslyPassedTestFiles.has(nextSelected[i].testFile)) {
+      replaceIndices.push(i);
+    }
+  }
+  if (replaceIndices.length === 0) {
+    return { selected, evicted };
+  }
+
+  const replaceIdxSet = new Set(replaceIndices);
+  const keptBuckets = new Set(
+    nextSelected.filter((_, idx) => !replaceIdxSet.has(idx)).map((c) => c.bucket || '.'),
+  );
+
+  const rankedUnseen = [...unseenCandidates].sort((a, b) => {
+    const incDiff = (b.incrementalHits ?? 0) - (a.incrementalHits ?? 0);
+    if (incDiff !== 0) return incDiff;
+    const bucketNoveltyDiff =
+      Number(!keptBuckets.has(b.bucket || '.')) - Number(!keptBuckets.has(a.bucket || '.'));
+    if (bucketNoveltyDiff !== 0) return bucketNoveltyDiff;
+    const assumpDiff = (b.assumptionHits ?? 0) - (a.assumptionHits ?? 0);
+    if (assumpDiff !== 0) return assumpDiff;
+    const symDiff = (b.symbolCallerHits ?? 0) - (a.symbolCallerHits ?? 0);
+    if (symDiff !== 0) return symDiff;
+    if ((a.depth ?? 0) !== (b.depth ?? 0)) return (a.depth ?? 0) - (b.depth ?? 0);
+    return a.testFile.localeCompare(b.testFile);
+  });
+
+  const promotedSet = new Set();
+  const displaced = [];
+  let cursor = 0;
+  for (const slotIdx of [...replaceIndices].sort((a, b) => a - b)) {
+    while (cursor < rankedUnseen.length && promotedSet.has(rankedUnseen[cursor].testFile)) {
+      cursor += 1;
+    }
+    if (cursor >= rankedUnseen.length) break;
+    const incoming = rankedUnseen[cursor];
+    cursor += 1;
+    promotedSet.add(incoming.testFile);
+    keptBuckets.add(incoming.bucket || '.');
+    displaced.push(nextSelected[slotIdx]);
+    nextSelected[slotIdx] = incoming;
+  }
+
+  if (promotedSet.size === 0) {
+    return { selected, evicted };
+  }
+
+  const nextEvicted = [
+    ...displaced,
+    ...evicted.filter((e) => !promotedSet.has(e.testFile)),
+  ];
+  return { selected: nextSelected, evicted: nextEvicted };
+}
+
+function extractModifiedJsSymbols(cwd, seeds, readFileText, priorHoldContent = null) {
   const classOrFnSymbols = new Set();
   const methodSymbols = new Set();
-  if (!cwd || !seeds.length) return { classOrFnSymbols: [], methodSymbols: [] };
+  const diffAddedLines = [];
+  const diffSeenSeeds = new Set();
+  if (!cwd || !seeds.length) {
+    return { classOrFnSymbols: [], methodSymbols: [], assumptionTokens: [], incrementalTokens: [] };
+  }
 
   const addClassOrFn = (raw) => {
     const name = String(raw ?? '').trim();
@@ -1399,6 +1561,19 @@ function extractModifiedJsSymbols(cwd, seeds, readFileText) {
     if (!name || name.length < 4 || name.startsWith('_')) return;
     if (GENERIC_JS_METHOD_NAMES.has(name)) return;
     methodSymbols.add(name);
+  };
+  const scanAddedBodyLine = (body) => {
+    diffAddedLines.push(body);
+    for (const cm of body.matchAll(/\b(?:export\s+)?(?:abstract\s+)?(?:class|function)\s+([A-Za-z_$][A-Za-z0-9_$]{4,})\b/g)) {
+      addClassOrFn(cm[1]);
+    }
+    const methodDecl =
+      /^\s*(?:(?:public|protected|async|static)\s+)*([a-z][A-Za-z0-9_]{3,})\s*(?:<[^>{]*>)?\s*\([^)]*\)\s*(?::[^{;]+)?\{/.exec(
+        body,
+      );
+    if (methodDecl && !/^(?:if|for|while|switch|catch|return)$/.test(methodDecl[1])) {
+      addMethod(methodDecl[1]);
+    }
   };
 
   try {
@@ -1416,6 +1591,7 @@ function extractModifiedJsSymbols(cwd, seeds, readFileText) {
       const fm = /^\+\+\+\s+b\/(.+)$/.exec(line);
       if (fm) {
         curSeed = fm[1].trim().replaceAll('\\', '/');
+        diffSeenSeeds.add(curSeed);
         const txt = readFileText(curSeed);
         curLines = txt ? txt.split(/\r?\n/) : null;
         continue;
@@ -1449,15 +1625,12 @@ function extractModifiedJsSymbols(cwd, seeds, readFileText) {
         continue;
       }
       const body = line.slice(1);
-      for (const cm of body.matchAll(/\b(?:export\s+)?(?:abstract\s+)?(?:class|function)\s+([A-Za-z_$][A-Za-z0-9_$]{4,})\b/g)) {
-        addClassOrFn(cm[1]);
-      }
-      const methodDecl =
-        /^\s*(?:(?:public|protected|async|static)\s+)*([a-z][A-Za-z0-9_]{3,})\s*(?:<[^>{]*>)?\s*\([^)]*\)\s*(?::[^{;]+)?\{/.exec(
-          body,
-        );
-      if (methodDecl && !/^(?:if|for|while|switch|catch|return)$/.test(methodDecl[1])) {
-        addMethod(methodDecl[1]);
+      if (line.startsWith('+')) {
+        scanAddedBodyLine(body);
+      } else {
+        for (const cm of body.matchAll(/\b(?:export\s+)?(?:abstract\s+)?(?:class|function)\s+([A-Za-z_$][A-Za-z0-9_$]{4,})\b/g)) {
+          addClassOrFn(cm[1]);
+        }
       }
     }
   } catch {
@@ -1472,11 +1645,50 @@ function extractModifiedJsSymbols(cwd, seeds, readFileText) {
       addClassOrFn(cm[1]);
       if (classOrFnSymbols.size >= 24) break;
     }
+    // Untracked new helper modules (`RollbackJournal.ts`) do not appear in `git diff HEAD`;
+    // treat their lines as added source so their methods and domain assumptions are indexed too.
+    if (!diffSeenSeeds.has(seed)) {
+      for (const body of head.split(/\r?\n/)) {
+        scanAddedBodyLine(body);
+      }
+    }
   }
+
+  const incrementalLines = [];
+  if (priorHoldContent instanceof Map && priorHoldContent.size > 0) {
+    for (const seed of seeds.slice(0, 30)) {
+      const curText = readFileText(seed);
+      if (!curText) continue;
+      const prevText = priorHoldContent.get(seed);
+      if (typeof prevText === 'string') {
+        const prevTrimmed = new Set(
+          prevText
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean),
+        );
+        for (const rawLine of curText.slice(0, MAX_JS_SCAN_SLICE_CHARS).split(/\r?\n/)) {
+          const trimmed = rawLine.trim();
+          if (trimmed && !prevTrimmed.has(trimmed)) incrementalLines.push(rawLine);
+        }
+      } else {
+        incrementalLines.push(...curText.slice(0, MAX_JS_SCAN_SLICE_CHARS).split(/\r?\n/));
+      }
+    }
+  }
+
+  const assumptionTokens = collectAssumptionTokensFromLines(diffAddedLines, classOrFnSymbols, {
+    includeWordStems: false,
+  });
+  const incrementalTokens = collectAssumptionTokensFromLines(incrementalLines, classOrFnSymbols, {
+    includeWordStems: true,
+  });
 
   return {
     classOrFnSymbols: [...classOrFnSymbols].slice(0, 24),
     methodSymbols: [...methodSymbols].slice(0, 24),
+    assumptionTokens,
+    incrementalTokens,
   };
 }
 
@@ -1489,6 +1701,8 @@ export function explainAffectedJsTestSelection({
   uncheckedJs = [],
   allModifiedJs = [],
   verifiedTestFiles = new Set(),
+  previouslyPassedTestFiles = new Set(),
+  priorHoldContent = null,
   unavailableDrivers = new Set(),
   maxFastResults = 8,
   maxSlowResults = 5,
@@ -1562,7 +1776,12 @@ export function explainAffectedJsTestSelection({
     return textCache.get(rel);
   };
 
-  const { classOrFnSymbols, methodSymbols } = extractModifiedJsSymbols(cwd, seeds, getText);
+  const {
+    classOrFnSymbols,
+    methodSymbols,
+    assumptionTokens,
+    incrementalTokens,
+  } = extractModifiedJsSymbols(cwd, seeds, getText, priorHoldContent);
 
   // Build reverse importers: target -> Map<importer, 'relative' | 'alias'>
   const reverseEdges = new Map();
@@ -1714,6 +1933,25 @@ export function explainAffectedJsTestSelection({
       if (lowerPath.includes(tok)) domainPathHits += 1;
     }
 
+    const lowerSlice =
+      assumptionTokens.length > 0 || incrementalTokens.length > 0 ? slice.toLowerCase() : '';
+    let assumptionHits = 0;
+    for (const tok of assumptionTokens) {
+      if (slice.includes(tok) || lowerPath.includes(tok.toLowerCase())) {
+        assumptionHits += 1;
+      }
+    }
+    let incrementalHits = 0;
+    for (const tok of incrementalTokens) {
+      if (tok.startsWith('stem:')) {
+        const stem = tok.slice(5);
+        if (lowerPath.includes(stem)) incrementalHits += 2;
+        else if (lowerSlice.includes(stem)) incrementalHits += 1;
+      } else if (slice.includes(tok) || lowerPath.includes(tok.toLowerCase())) {
+        incrementalHits += 2;
+      }
+    }
+
     const driver = jsTestDriverTag(hit.testFile);
     const isUnavailableDriver = Boolean(driver && unavailableSet.has(driver));
     const isExternalDbDriver = Boolean(driver && driver !== 'sqlite' && EXTERNAL_DB_DRIVERS.includes(driver));
@@ -1726,6 +1964,8 @@ export function explainAffectedJsTestSelection({
       symbolHits,
       methodHits,
       domainPathHits,
+      assumptionHits,
+      incrementalHits,
       totalSignalHits: methodHits * 2 + symbolHits + domainPathHits,
       bucket: testSubsystemBucket(hit.testFile),
     });
@@ -1760,10 +2000,18 @@ export function explainAffectedJsTestSelection({
       return a.testFile.localeCompare(b.testFile);
     });
 
-  const { selected, evicted } = selectSubsystemDiverseCandidates(candidates, {
-    maxFast: maxFastResults,
-    maxSlow: maxSlowResults,
-  });
+  const { selected: initialSelected, evicted: initialEvicted } = selectSubsystemDiverseCandidates(
+    candidates,
+    {
+      maxFast: maxFastResults,
+      maxSlow: maxSlowResults,
+    },
+  );
+  const { selected, evicted } = rotateRepeatedSelectionForNovelty(
+    initialSelected,
+    initialEvicted,
+    previouslyPassedTestFiles,
+  );
 
   return {
     seeds,
@@ -1784,6 +2032,8 @@ export function evaluateRothermelVerifyGate({
   lastCheckedContent,
   allEditedSources,
   verifiedTestFiles,
+  previouslyPassedTestFiles = new Set(),
+  priorHoldContent = null,
   unavailableDrivers = new Set(),
 }) {
   if (!cwd) return null;
@@ -1859,6 +2109,8 @@ export function evaluateRothermelVerifyGate({
     uncheckedJs: uncheckedSemantic,
     allModifiedJs: allModifiedNonTest,
     verifiedTestFiles,
+    previouslyPassedTestFiles,
+    priorHoldContent,
     unavailableDrivers,
     maxFastResults: 8,
     maxSlowResults: 5,
@@ -1869,6 +2121,7 @@ export function evaluateRothermelVerifyGate({
     uncheckedPy: uncheckedSemantic.filter((rel) => rel.endsWith('.py')),
     allModifiedPy: allModifiedNonTest.filter((rel) => rel.endsWith('.py')),
     verifiedTestFiles,
+    previouslyPassedTestFiles,
   });
 
   // Stay silent unless static pre-screen caught a real syntax/import error OR a concrete

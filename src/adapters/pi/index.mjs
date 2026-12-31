@@ -194,3 +194,10 @@ export {
   isDiamondEdgePropagationTested,
   isMultiPassSharedSinkTested,
 } from './convergent-path-agreement.mjs';
+
+export {
+  analyzeSnapshotRollbackFidelity,
+  createSnapshotRollbackTracker,
+  evaluateSnapshotRollbackTestCoverage,
+  formatSnapshotRollbackAuditBlock,
+} from './snapshot-rollback-fidelity.mjs';

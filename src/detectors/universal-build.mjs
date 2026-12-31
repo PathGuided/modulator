@@ -581,10 +581,11 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
         const cases = checks.get(check)?.cases;
         if (!cases) continue; // Later runs in this batch evicted the check.
         const failedNames = run.failed_cases?.length ? caseNames(run.failed_cases) : [null];
+        const storedCommand = checks.get(check)?.command ?? run.command;
         for (const name of failedNames) {
           if ((cases.get(name)?.count ?? 0) < minRegressions) continue;
-          if (!regressions.has(check)) regressions.set(check, { command: run.command, names: new Set() });
-          regressions.get(check).names.add(name ?? run.command);
+          if (!regressions.has(check)) regressions.set(check, { command: storedCommand, names: new Set() });
+          regressions.get(check).names.add(name ?? storedCommand);
         }
       }
       if (!regressions.size) return detectorResult(false);

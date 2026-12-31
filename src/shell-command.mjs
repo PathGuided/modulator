@@ -891,23 +891,121 @@ export function testCheckKey(command) {
   return checks?.length ? JSON.stringify(checks) : String(command).trim();
 }
 
+const GO_TEST_SAFE_BOOL_FLAGS = new Set([
+  '-v', '-race', '-short', '-failfast', '-cover', '-json', '-benchmem', '-fullpath',
+]);
+const GO_TEST_SAFE_VALUE_FLAGS = new Set([
+  '-count', '-timeout', '-p', '-parallel', '-cpu', '-tags', '-vet', '-coverprofile', '-covermode', '-outputdir',
+  '-run', '-skip', '-bench',
+]);
+const GO_TEST_NON_EXEC_FLAGS = new Set(['-c', '-n', '-o', '-exec', '-h', '--help']);
+
+function parseGoTestInvocation(tokens) {
+  const index = tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
+  if (index < 0 || tokens[index] !== 'go' || tokens[index + 1] !== 'test') return null;
+  const env = tokens.slice(0, index);
+  const args = tokens.slice(index + 2);
+  const pkgs = [];
+  let race = false;
+  let short = false;
+  let narrowed = false;
+  let tags = '';
+  let count = '';
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--') return null;
+    if (!arg.startsWith('-')) {
+      pkgs.push(arg === '.' ? '.' : arg.replace(/\/+$/, '') || '.');
+      continue;
+    }
+    const eq = arg.indexOf('=');
+    const flag = eq >= 0 ? arg.slice(0, eq) : arg;
+    const normFlag = flag.startsWith('--') ? `-${flag.slice(2)}` : flag;
+    if (GO_TEST_NON_EXEC_FLAGS.has(normFlag) || normFlag === '-list') return null;
+    if (GO_TEST_SAFE_BOOL_FLAGS.has(normFlag)) {
+      if (eq >= 0 && !/^(?:true|1)$/i.test(arg.slice(eq + 1))) {
+        if (normFlag === '-race' || normFlag === '-short') continue;
+      }
+      if (normFlag === '-race') race = true;
+      if (normFlag === '-short') short = true;
+      continue;
+    }
+    if (GO_TEST_SAFE_VALUE_FLAGS.has(normFlag)) {
+      let val = '';
+      if (eq >= 0) {
+        val = arg.slice(eq + 1);
+      } else {
+        if (i + 1 >= args.length) return null;
+        val = args[++i];
+      }
+      if (normFlag === '-run' || normFlag === '-skip') narrowed = true;
+      if (normFlag === '-tags') tags = val;
+      if (normFlag === '-count') count = val;
+      continue;
+    }
+    return null;
+  }
+
+  return {
+    env,
+    pkgs: pkgs.length > 0 ? pkgs : ['.'],
+    race,
+    short,
+    narrowed,
+    tags,
+    count,
+  };
+}
+
+function goPackageCovers(passPkg, wantedPkg) {
+  if (passPkg === wantedPkg) return true;
+  if (passPkg === './...') return wantedPkg === '.' || wantedPkg.startsWith('./');
+  if (passPkg.endsWith('/...')) {
+    const base = passPkg.slice(0, -4);
+    return wantedPkg === base || wantedPkg.startsWith(`${base}/`);
+  }
+  return false;
+}
+
+function goPackagePassCoversStep(passTokens, wantedTokens) {
+  const passGo = parseGoTestInvocation(passTokens);
+  const wantedGo = parseGoTestInvocation(wantedTokens);
+  if (!passGo || !wantedGo) return false;
+  if (JSON.stringify(passGo.env) !== JSON.stringify(wantedGo.env)) return false;
+  if (passGo.narrowed) return false;
+  if (passGo.short && !wantedGo.short) return false;
+  if (wantedGo.race && !passGo.race) return false;
+  if (wantedGo.tags !== passGo.tags) return false;
+  if (wantedGo.count === '1' && passGo.count && passGo.count !== '1') return false;
+  return wantedGo.pkgs.every(w => passGo.pkgs.some(p => goPackageCovers(p, w)));
+}
+
 /**
- * True when `chain` joins all its steps with `&&` and they include those of `command` in order.
- * If the chain passes, `command` passed too. A step that `command` lacks must not change the
- * folder or the environment, because the check would then run something else.
+ * True when `chain` executes every step of `command` in order (joined by `&&` when multi-step),
+ * or covers a `go test` package check with an unfiltered passing `go test` package superset in
+ * the same directory and environment. A step that `command` lacks must not change the folder or
+ * the environment, because the check would then run something else.
  */
 export function chainIncludesCheck(chain, command) {
   const list = splitShellCommand(String(chain));
-  if (!list || list.nested || list.commands.length < 2) return false;
+  if (!list || list.nested || list.commands.length < 1) return false;
   if (list.commands.slice(0, -1).some(({ operator }) => operator !== '&&') || list.commands.at(-1).operator) return false;
   const steps = testCheckSteps(chain, { keepShellChanges: true });
-  const wanted = testCheckSteps(command, { keepShellChanges: true })?.map((tokens) => JSON.stringify(tokens));
-  if (!steps || !wanted?.length) return false;
+  const wantedSteps = testCheckSteps(command, { keepShellChanges: true });
+  if (!steps || !wantedSteps?.length) return false;
   let found = 0;
   for (const tokens of steps) {
-    if (JSON.stringify(tokens) === wanted[found]) found += 1;
-    else if (changesShell(tokens)) return false;
-    if (found === wanted.length) return true;
+    const wantedTokens = wantedSteps[found];
+    if (
+      JSON.stringify(tokens) === JSON.stringify(wantedTokens) ||
+      goPackagePassCoversStep(tokens, wantedTokens)
+    ) {
+      found += 1;
+    } else if (changesShell(tokens)) {
+      return false;
+    }
+    if (found === wantedSteps.length) return true;
   }
   return false;
 }
