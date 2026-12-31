@@ -1,0 +1,94 @@
+{
+  "planHash": "2997cbe841cad95a004e5ff75a0a0d8c4617aad27792dba7aa9205cf9798c803",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.035957,
+      "elapsedMs": 145077
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "container-gate-and-inheritance-invalidation-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.047331,
+      "elapsedMs": 150591
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFFPFPPP",
+      "usd": 0.022554,
+      "elapsedMs": 228814
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "container-gate-and-inheritance-invalidation-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.018909,
+      "elapsedMs": 197788
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (subA=0/3, subB=0/3, disc=0/6, $0.03596, 67t) vs audit=8/8 (subA=3/3, subB=3/3, disc=6/6, gains=6, losses=0, staticFP=0, $0.04733, 64t).",
+      "next": "Graduate `[container-gate-audit]` & `[inheritance-invalidation-audit]` as a pre-F0 1-bullet first-green advisory / reviewer block (0 finish holds, 0% control FP)."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=4/8 (subA=0/3, subB=2/3, disc=0/6, $0.02255, 116t) vs audit=8/8 (subA=3/3, subB=3/3, disc=6/6, gains=4, losses=0, staticFP=0, $0.01891, 101t).",
+      "next": "Graduate `[container-gate-audit]` & `[inheritance-invalidation-audit]` as a pre-F0 1-bullet first-green advisory / reviewer block (0 finish holds, 0% control FP)."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "2/8",
+        "subAFixed": "0/3",
+        "subBFixed": "0/3",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 67,
+        "usd": 0.035957
+      },
+      "container-gate-and-inheritance-invalidation-audit": {
+        "pass": "8/8",
+        "subAFixed": "3/3",
+        "subBFixed": "3/3",
+        "discriminatingTestsAuthored": "6/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 64,
+        "usd": 0.047331
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "4/8",
+        "subAFixed": "0/3",
+        "subBFixed": "2/3",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 116,
+        "usd": 0.022554
+      },
+      "container-gate-and-inheritance-invalidation-audit": {
+        "pass": "8/8",
+        "subAFixed": "3/3",
+        "subBFixed": "3/3",
+        "discriminatingTestsAuthored": "6/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 101,
+        "usd": 0.018909
+      }
+    }
+  },
+  "finding": "Study 22 Container-Gate & Inheritance-Invalidation Audit (32 episodes, $0.12475): stock=6/16 vs containerInheritanceAudit=16/16.",
+  "next": "Graduate `[container-gate-audit]` & `[inheritance-invalidation-audit]` for profiles clearing the advance gate with 0% control FP."
+}
