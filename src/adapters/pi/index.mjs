@@ -271,3 +271,22 @@ export {
   createExceptionAndCachedDelegateTracker,
   formatExceptionAndCachedDelegateAuditBlock,
 } from './exception-and-cached-delegate-audit.mjs';
+
+export {
+  analyzeLifecycleAndProvenance,
+  createLifecycleAndProvenanceTracker,
+  formatLifecycleAndProvenanceAuditBlock,
+} from './lifecycle-and-provenance-audit.mjs';
+
+export {
+  analyzePostF0PreservationDelta,
+  captureWorkspacePostF0Baseline,
+  createPostF0PreservationTracker,
+  formatPostF0PreservationAuditBlock,
+} from './post-f0-preservation-audit.mjs';
+
+export {
+  analyzeHiddenSymbolAndReasonPair,
+  createHiddenSymbolAndReasonPairTracker,
+  formatHiddenSymbolAndReasonPairAuditBlock,
+} from './hidden-symbol-and-reason-pair-audit.mjs';

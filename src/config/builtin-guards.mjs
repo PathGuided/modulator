@@ -269,6 +269,21 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('exception-and-cached-delegate-audit',
     'Flag explain/plan functions returning early zero/false budget stubs, mapping options omitted from live enforcement, and cached delegates lacking warm-then-nested hierarchical transform tests',
     ['pi', 'harness']),
+  // Wave 9 promotions: Study 29 advanced on both DeepSeek (+5/0) and Ember (+4/0);
+  // Study 28 advanced on sprinter Ember (+4/0); Study 30 advanced on marathoner DeepSeek (+4/0).
+  guard('lifecycle-and-provenance-audit',
+    'Flag narrow child-handler lifecycle provisioning, explicit-refresh vs implicit-lazy-load conflation, and merged explicit-vs-derived action provenance without discriminating pair tests',
+    ['pi', 'harness']),
+  guard('post-f0-preservation-audit',
+    'Compare pre-recall and pre-review F0 production baselines against post-F0 edits on sprinters to flag cardinality collapses, optionality tightenings, and deleted rollback preservation guards',
+    ['pi', 'harness'], {
+      traits: { buildTempo: ['sprinter'] },
+    }),
+  guard('hidden-symbol-and-reason-pair-audit',
+    'Flag internal stub symbol collisions in shared indexes, option-presence fallback diagnostic reasons, and asymmetric clause-polarity or synthetic-only manifest validation gaps',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

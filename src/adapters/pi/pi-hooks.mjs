@@ -168,6 +168,18 @@ import {
   analyzeExceptionScopeAndCachedDelegate,
   createExceptionAndCachedDelegateTracker,
 } from './exception-and-cached-delegate-audit.mjs';
+import {
+  analyzeLifecycleAndProvenance,
+  createLifecycleAndProvenanceTracker,
+} from './lifecycle-and-provenance-audit.mjs';
+import {
+  analyzePostF0PreservationDelta,
+  createPostF0PreservationTracker,
+} from './post-f0-preservation-audit.mjs';
+import {
+  analyzeHiddenSymbolAndReasonPair,
+  createHiddenSymbolAndReasonPairTracker,
+} from './hidden-symbol-and-reason-pair-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -662,6 +674,9 @@ export function createPiHookController({
     partialLoadWriteSetDelivered: 0,
     boundaryPurityDelivered: 0,
     exceptionAndCachedDelegateDelivered: 0,
+    lifecycleAndProvenanceDelivered: 0,
+    postF0PreservationDelivered: 0,
+    hiddenSymbolAndReasonPairDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -677,6 +692,9 @@ export function createPiHookController({
   const partialLoadWriteSet = createPartialLoadWriteSetTracker();
   const boundaryPurity = createBoundaryPurityTracker();
   const exceptionAndCachedDelegate = createExceptionAndCachedDelegateTracker();
+  const lifecycleAndProvenance = createLifecycleAndProvenanceTracker();
+  const postF0Preservation = createPostF0PreservationTracker();
+  const hiddenSymbolAndReasonPair = createHiddenSymbolAndReasonPairTracker();
   let modeScopeHoldDelivered = false;
   let lastStoppedFinishKey = null;
   let lastKnownMatrixRows = [];
@@ -1210,6 +1228,9 @@ export function createPiHookController({
     reviewerAuditTelemetry.partialLoadWriteSetDelivered = 0;
     reviewerAuditTelemetry.boundaryPurityDelivered = 0;
     reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered = 0;
+    reviewerAuditTelemetry.lifecycleAndProvenanceDelivered = 0;
+    reviewerAuditTelemetry.postF0PreservationDelivered = 0;
+    reviewerAuditTelemetry.hiddenSymbolAndReasonPairDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
@@ -1224,6 +1245,9 @@ export function createPiHookController({
     partialLoadWriteSet.reset();
     boundaryPurity.reset();
     exceptionAndCachedDelegate.reset();
+    lifecycleAndProvenance.reset();
+    postF0Preservation.reset();
+    hiddenSymbolAndReasonPair.reset();
     modeScopeHoldDelivered = false;
     lastStoppedFinishKey = null;
     lastKnownMatrixRows = [];
@@ -2008,7 +2032,9 @@ export function createPiHookController({
           guardOn('evaluator-registration-parity') || guardOn('recursion-cutoff-audit') ||
           guardOn('expected-output-format-validity') || guardOn('sibling-continuation-audit') ||
           guardOn('container-inheritance-audit') || guardOn('partial-load-write-set-audit') ||
-          guardOn('boundary-purity-audit') || guardOn('exception-and-cached-delegate-audit')) &&
+          guardOn('boundary-purity-audit') || guardOn('exception-and-cached-delegate-audit') ||
+          guardOn('lifecycle-and-provenance-audit') || guardOn('post-f0-preservation-audit') ||
+          guardOn('hidden-symbol-and-reason-pair-audit')) &&
         isDetectedTestRun &&
         !ranZeroTests) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2643,6 +2669,88 @@ export function createPiHookController({
               bullets,
               commit: () => exceptionAndCachedDelegate.markFirstGreenNoteDelivered(),
             });
+          }
+        }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('lifecycle-and-provenance-audit')) {
+          const bullets = lifecycleAndProvenance.peekFirstGreenBullets(
+            analyzeLifecycleAndProvenance({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'lifecycle-and-provenance-audit',
+              bullets,
+              commit: () => lifecycleAndProvenance.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('hidden-symbol-and-reason-pair-audit')) {
+          const bullets = hiddenSymbolAndReasonPair.peekFirstGreenBullets(
+            analyzeHiddenSymbolAndReasonPair({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'hidden-symbol-and-reason-pair-audit',
+              bullets,
+              commit: () => hiddenSymbolAndReasonPair.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if ((reviewRound > 0 || postF0Preservation.hasBaseline()) && guardOn('post-f0-preservation-audit')) {
+          const preservationBullets = postF0Preservation.peekPreservationBullets(
+            analyzePostF0PreservationDelta({
+              cwd: sessionCwd,
+              baseRef,
+              baselineFiles: postF0Preservation.getBaselineFiles(),
+            }),
+          );
+          if (preservationBullets.length > 0) {
+            postF0Preservation.markPreservationNoteDelivered();
+            allNotes.push(
+              [
+                '[post-f0-preservation-audit] Before wrapping up verification, check post-F0 invariant preservation against the specification:',
+                ...preservationBullets,
+              ].join('\n'),
+            );
+          }
+        }
+        if (reviewRound > 0 && guardOn('lifecycle-and-provenance-audit')) {
+          const repairLifecycleBullets = lifecycleAndProvenance.peekRepairBullets(
+            analyzeLifecycleAndProvenance({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (repairLifecycleBullets.length > 0) {
+            lifecycleAndProvenance.markRepairNoteDelivered();
+            allNotes.push(
+              [
+                '[lifecycle-and-provenance-audit] Before wrapping up repair verification, check lifecycle consumer provisioning and request provenance parity:',
+                ...repairLifecycleBullets,
+              ].join('\n'),
+            );
+          }
+        }
+        if (reviewRound > 0 && guardOn('hidden-symbol-and-reason-pair-audit')) {
+          const repairHiddenBullets = hiddenSymbolAndReasonPair.peekRepairBullets(
+            analyzeHiddenSymbolAndReasonPair({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (repairHiddenBullets.length > 0) {
+            hiddenSymbolAndReasonPair.markRepairNoteDelivered();
+            allNotes.push(
+              [
+                '[hidden-symbol-and-reason-pair-audit] Before wrapping up repair verification, check hidden-symbol namespace isolation and diagnostic reason pairs:',
+                ...repairHiddenBullets,
+              ].join('\n'),
+            );
           }
         }
         if (reviewRound > 0 && guardOn('boundary-purity-audit')) {
@@ -3622,6 +3730,12 @@ export function createPiHookController({
           untrackedFiles: observations.git?.untracked_files ?? [],
         });
       }
+      if (reviewRound === 0 && guardOn('post-f0-preservation-audit')) {
+        postF0Preservation.snapshotBaseline({
+          cwd: sessionCwd,
+          baseRef: buildStart?.head || 'HEAD',
+        });
+      }
       lateSpecRecall.markFinishHoldDelivered();
       return {
         accepted: false,
@@ -3741,7 +3855,16 @@ export function createPiHookController({
     }
 
     // A refused preview can be retried with a different revision.
-    if (f0Candidate) f0LifecycleSnapshot = f0Candidate;
+    if (f0Candidate) {
+      f0LifecycleSnapshot = f0Candidate;
+      // A passing review can still send the builder back for edits after an extra check.
+      if (guardOn('post-f0-preservation-audit')) {
+        postF0Preservation.snapshotBaseline({
+          cwd: sessionCwd,
+          baseRef: buildStart?.head || 'HEAD',
+        });
+      }
+    }
     if (answer && !answer.refused) {
       recordAcceptedRepairInvariants(currentRoundPriorFindings);
       const lastRoundEntry = reviewRoundTelemetry.at(-1);
@@ -5073,6 +5196,77 @@ export function createPiHookController({
       }
       return res;
     },
+    evaluateLifecycleAndProvenance() {
+      const res = analyzeLifecycleAndProvenance({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      lifecycleAndProvenance.observeSnapshot(res);
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.lifecycleAndProvenanceDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'lifecycle_and_provenance_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.lifecycleAndProvenanceDelivered += 1;
+      }
+      return res;
+    },
+    evaluatePostF0Preservation() {
+      if (!postF0Preservation.hasBaseline()) {
+        return {
+          triggered: false,
+          triggers: [],
+          findings: [],
+          bullets: [],
+          primaryBullet: '',
+          auditBlock: '',
+        };
+      }
+      const res = analyzePostF0PreservationDelta({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+        baselineFiles: postF0Preservation.getBaselineFiles(),
+      });
+      postF0Preservation.observeSnapshot(res);
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.postF0PreservationDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'post_f0_preservation_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.postF0PreservationDelivered += 1;
+      }
+      return res;
+    },
+    evaluateHiddenSymbolAndReasonPair() {
+      const res = analyzeHiddenSymbolAndReasonPair({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      hiddenSymbolAndReasonPair.observeSnapshot(res);
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.hiddenSymbolAndReasonPairDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'hidden_symbol_and_reason_pair_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.hiddenSymbolAndReasonPairDelivered += 1;
+      }
+      return res;
+    },
     evaluateWorkbenchSoftFailures() {
       return workbenchSoftFailure.evaluate();
     },
@@ -5134,6 +5328,26 @@ export function createPiHookController({
             ...expectedOutputFormat.getState(),
             reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.expectedOutputFormatDelivered,
           },
+          boundaryPurity: {
+            ...boundaryPurity.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.boundaryPurityDelivered,
+          },
+          exceptionAndCachedDelegate: {
+            ...exceptionAndCachedDelegate.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered,
+          },
+          lifecycleAndProvenance: {
+            ...lifecycleAndProvenance.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.lifecycleAndProvenanceDelivered,
+          },
+          postF0Preservation: {
+            ...postF0Preservation.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.postF0PreservationDelivered,
+          },
+          hiddenSymbolAndReasonPair: {
+            ...hiddenSymbolAndReasonPair.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.hiddenSymbolAndReasonPairDelivered,
+          },
           verificationIntegrity: verificationIntegrity.getState(),
           repairReproGate: {
             totalBlocks: repairReproGate.getState().totalBlocks,
@@ -5183,6 +5397,9 @@ export function createPiHookController({
         expectedOutputFormat: expectedOutputFormat.getState(),
         boundaryPurity: boundaryPurity.getState(),
         exceptionAndCachedDelegate: exceptionAndCachedDelegate.getState(),
+        lifecycleAndProvenance: lifecycleAndProvenance.getState(),
+        postF0Preservation: postF0Preservation.getState(),
+        hiddenSymbolAndReasonPair: hiddenSymbolAndReasonPair.getState(),
         passingSelectionRetention: passingSelectionRetention.getState(),
         lastObservedRevision,
         buildLifecycle: {

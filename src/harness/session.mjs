@@ -14,8 +14,11 @@ import {
   formatExceptionAndCachedDelegateAuditBlock,
   formatExpectedOutputFormatAuditBlock,
   formatFalsificationContractAuditBlock,
+  formatHiddenSymbolAndReasonPairAuditBlock,
   formatInteractionCoverageAuditBlock,
+  formatLifecycleAndProvenanceAuditBlock,
   formatPartialLoadWriteSetAuditBlock,
+  formatPostF0PreservationAuditBlock,
   formatProbeRatchetAuditBlock,
   formatRecursionCutoffAuditBlock,
   formatRepresentationConsumerAuditBlock,
@@ -211,6 +214,12 @@ export async function runSession({
         formatBoundaryPurityAuditBlock(controller.evaluateBoundaryPurity?.({ specText: task })),
       isGuardEnabled('exception-and-cached-delegate-audit', { model, disabledRules: activeDisabledRules }) &&
         formatExceptionAndCachedDelegateAuditBlock(controller.evaluateExceptionAndCachedDelegate?.()),
+      isGuardEnabled('lifecycle-and-provenance-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatLifecycleAndProvenanceAuditBlock(controller.evaluateLifecycleAndProvenance?.()),
+      isGuardEnabled('post-f0-preservation-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatPostF0PreservationAuditBlock(controller.evaluatePostF0Preservation?.()),
+      isGuardEnabled('hidden-symbol-and-reason-pair-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatHiddenSymbolAndReasonPairAuditBlock(controller.evaluateHiddenSymbolAndReasonPair?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');
