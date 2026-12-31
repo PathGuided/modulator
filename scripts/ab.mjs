@@ -2519,6 +2519,35 @@ function expandRunnerVariables(command, variables) {
   });
 }
 
+export function collectAllowedScratchDirs(stateDir) {
+  if (!stateDir || typeof stateDir !== 'string' || !stateDir.trim()) return [];
+  const stateStat = lstatSync(stateDir, { throwIfNoEntry: false });
+  if (!stateStat?.isDirectory()) return [];
+  const allowed = [];
+  for (const scratchLabel of ['modulator-v2-scratch', 'modulator-scratch']) {
+    const scratchRoot = join(resolve(stateDir), scratchLabel);
+    if (!lstatSync(scratchRoot, { throwIfNoEntry: false })?.isDirectory()) continue;
+    let entries = [];
+    try {
+      entries = readdirSync(scratchRoot, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const sessionDir = join(scratchRoot, entry.name);
+      for (const sub of ['workbench', 'artifacts']) {
+        const candidate = join(sessionDir, sub);
+        const subStat = lstatSync(candidate, { throwIfNoEntry: false });
+        if (!subStat || subStat.isDirectory()) {
+          allowed.push(candidate);
+        }
+      }
+    }
+  }
+  return allowed;
+}
+
 /**
  * Audit a run's `events.jsonl` tool calls for references to forbidden host paths
  * (original `task.spec` parent directory, `AB_TASK_DIR`/grader directories,
@@ -2529,6 +2558,7 @@ export function auditRunContamination({
   eventsPath,
   workDir = null,
   stagedSpecPath = null,
+  allowedScratchDirs = [],
   forbiddenPaths = [],
   variables = {},
 } = {}) {
@@ -2548,10 +2578,13 @@ export function auditRunContamination({
     problems.add('unreadable_events');
   }
 
-  const allowedWorkRoots = expandPathVariants(workDir);
+  const allowedDirRoots = [
+    ...expandPathVariants(workDir),
+    ...(allowedScratchDirs ?? []).flatMap(dir => expandPathVariants(dir)),
+  ];
   const allowedSpecFiles = expandPathVariants(stagedSpecPath);
   const isAllowedPath = path =>
-    allowedWorkRoots.some(root => isPathInside(path, root)) || allowedSpecFiles.includes(path);
+    allowedDirRoots.some(root => isPathInside(path, root)) || allowedSpecFiles.includes(path);
 
   // Deduplicate normalized forbidden paths (both resolved and physical variants).
   const forbiddenByPath = new Map();
@@ -3669,6 +3702,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
       eventsPath: join(dir, 'events.jsonl'),
       workDir: work,
       stagedSpecPath: specPath,
+      allowedScratchDirs: collectAllowedScratchDirs(stateDir),
       forbiddenPaths,
       variables: { HOME: homedir(), TMPDIR: tmpdir(), PWD: work, ...runnerEnv },
     });
