@@ -67,27 +67,16 @@ export function stripCommentsAndStrings(code, { stripStrings = true, filePath = 
       while (i < n && src[i] !== '\n') i += 1;
       continue;
     }
-    if (ch === "'") {
-      if (isRust) {
-        const rustChar = /^'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'/.exec(src.slice(i));
-        if (rustChar) {
-          i += rustChar[0].length;
-          out += stripStrings ? ' "" ' : rustChar[0];
-          continue;
-        }
-        out += ch;
-        i += 1;
+    if (isRust && ch === "'") {
+      const rustChar = /^'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'/.exec(src.slice(i));
+      if (rustChar) {
+        i += rustChar[0].length;
+        out += stripStrings ? ' "" ' : rustChar[0];
         continue;
       }
-      if (/[A-Za-z_]/.test(next ?? '')) {
-        let k = i + 1;
-        while (k < n && /[A-Za-z0-9_]/.test(src[k])) k += 1;
-        if (src[k] !== "'") {
-          out += src.slice(i, k);
-          i = k;
-          continue;
-        }
-      }
+      out += ch;
+      i += 1;
+      continue;
     }
     if ((ch === '"' || ch === "'") && src[i + 1] === ch && src[i + 2] === ch) {
       const q = ch;
@@ -262,7 +251,18 @@ const ELEMENT_READINESS_FLAG_RE =
   /\b(?:value_ready|valueReady|ValueReady|member_ready|memberReady|MemberReady|slot_ready|slotReady|SlotReady|item_ready|itemReady|entry\.resolved|elem\.ready|field_ready)\b/;
 
 const CONTAINER_GATE_EARLY_RETURN_RE =
-  /(?:if\s+not\s+[A-Za-z0-9_.]*(?:_resolved|_complete|Resolved|Complete)\s*:[\s\S]{0,160}\breturn\s+(?:UNRESOLVED|Unresolved|PENDING|Pending|None|null|undefined|false)\b|if\s*\(\s*!\s*[A-Za-z0-9_.]*(?:_resolved|_complete|Resolved|Complete)\s*\)[\s\S]{0,160}\breturn\s+(?:UNRESOLVED|Unresolved|PENDING|Pending|None|null|undefined|false)\b|if\s+!\s*[A-Za-z0-9_.]*(?:Resolved|Complete)\s*\{[\s\S]{0,160}\breturn\s+(?:[^\n;]{0,30},\s*)?(?:UNRESOLVED|Unresolved|PENDING|Pending|nil|false)\b)/;
+  /(?:if\s+not\s+[A-Za-z0-9_.]*(?:_resolved|_complete|Resolved|Complete)\s*:[\s\S]{0,160}?\breturn\s+(?:UNRESOLVED|Unresolved|PENDING|Pending|None|null|undefined|false)\b|if\s*\(\s*!\s*[A-Za-z0-9_.]*(?:_resolved|_complete|Resolved|Complete)\s*\)[\s\S]{0,160}?\breturn\s+(?:UNRESOLVED|Unresolved|PENDING|Pending|None|null|undefined|false)\b|if\s+!\s*[A-Za-z0-9_.]*(?:Resolved|Complete)\s*\{[\s\S]{0,160}?\breturn\s+(?:[^\n;]{0,30},\s*)?(?:UNRESOLVED|Unresolved|PENDING|Pending|nil|false)\b)/g;
+
+// A direct return of the ready element bypasses the following fallback gate.
+// Check each gate separately so a different lookup can still trigger the audit.
+function returnsReadyElementBefore(source, gateIndex) {
+  const prefix = source.slice(Math.max(0, gateIndex - 360), gateIndex);
+  const ready = /(?:^|\n)([ \t]*)if(?:[ \t]*\([ \t]*|[ \t]+)(\w+)\.(\w+)\b[ \t]*[):]?[ \t]*\{?\s*return\s+\2\.\w+(?:,\s*true)?;?(?:\s*\})?$/
+    .exec(prefix.trimEnd());
+  if (!ready || !ELEMENT_READINESS_FLAG_RE.test(`${ready[2]}.${ready[3]}`)) return false;
+  const gateIndent = prefix.slice(prefix.lastIndexOf('\n') + 1);
+  return gateIndent === ready[1] || /[;}][ \t]*$/.test(prefix);
+}
 
 function evaluateSubcheckATests(testFiles) {
   let hasPingPongBothOrders = false;
@@ -272,9 +272,8 @@ function evaluateSubcheckATests(testFiles) {
     const blocks = splitIntoTestBlocks(tf.added, tf.path);
     const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
     for (const blk of list) {
-      const identName = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(blk.name ?? '')) ? blk.name : '';
       const cleanCode = stripCommentsAndStrings(blk.body, { stripStrings: true, filePath: tf.path });
-      const combined = `${identName}\n${cleanCode}`
+      const combined = cleanCode
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/_/g, ' ');
 
@@ -317,8 +316,10 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
     if (!CONTAINER_COMPLETION_FLAG_RE.test(clean) || !ELEMENT_READINESS_FLAG_RE.test(clean)) {
       continue;
     }
-    if (CONTAINER_GATE_EARLY_RETURN_RE.test(clean)) {
+    for (const gate of clean.matchAll(CONTAINER_GATE_EARLY_RETURN_RE)) {
+      if (returnsReadyElementBefore(clean, gate.index)) continue;
       matchedFiles.push(pf.path);
+      break;
     }
   }
 
@@ -357,9 +358,8 @@ function evaluateSubcheckBTests(testFiles) {
     const blocks = splitIntoTestBlocks(tf.added, tf.path);
     const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
     for (const blk of list) {
-      const identName = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(blk.name ?? '')) ? blk.name : '';
       const cleanCode = stripCommentsAndStrings(blk.body, { stripStrings: true, filePath: tf.path });
-      const combined = `${identName}\n${cleanCode}`
+      const combined = cleanCode
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/_/g, ' ');
 

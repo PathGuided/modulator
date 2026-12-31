@@ -80,6 +80,38 @@ function buildController(cwd, scratchDir, stateDir, { model = 'deepseek/deepseek
   return { controller };
 }
 
+test('a ready slot can return before the fallback gate without hiding a second blocked lookup', () => {
+  const readyFirst = `def lookup(group, slot):
+    if slot.value_ready:
+        return slot.value
+    if not group.group_resolved:
+        return UNRESOLVED
+    return fallback(group, slot)`;
+  const blocked = `def lookup_other(group, slot):
+    if not group.group_resolved:
+        return UNRESOLVED
+    if slot.value_ready:
+        return slot.value`;
+  const analyze = (added) => analyzeContainerGateAndInheritanceInvalidation({
+    prodFiles: [{ path: 'resolver.py', added }],
+    testFiles: [],
+  });
+  assert.equal(analyze(readyFirst).triggered, false);
+  assert.deepEqual(analyze(`${readyFirst}\n${blocked}`).triggers, ['container_gate_over_element_readiness']);
+});
+
+test('quoted test titles cannot establish coverage for a blocked slot lookup', () => {
+  const prodFiles = [{
+    path: 'resolver.js',
+    added: 'if (!group.groupResolved) return UNRESOLVED; if (slot.valueReady) return slot.value;',
+  }];
+  for (const title of ["'interleaved ping pong both orders and self cycle'", '"ping_pong_both_orders_self_cycle"']) {
+    const testFiles = [{ path: 'resolver.test.js', added: `test(${title}, () => {\n  expect(1).toBe(1);\n});` }];
+    assert.deepEqual(analyzeContainerGateAndInheritanceInvalidation({ prodFiles, testFiles }).triggers,
+      ['container_gate_over_element_readiness'], title);
+  }
+});
+
 test('Wave 7B Study 22 (container-inheritance-audit): enabled for both profiles, catches container-wide readiness gates and missing MRO base-class invalidation edges, clears on passing designs/tests, and ignores out-of-checkout symlinks', async (t) => {
   assert.equal(isGuardEnabled('container-inheritance-audit', { model: 'deepseek/deepseek-flash' }), true);
   assert.equal(isGuardEnabled('container-inheritance-audit', { model: 'meta/muse-ember-1.1' }), true);
