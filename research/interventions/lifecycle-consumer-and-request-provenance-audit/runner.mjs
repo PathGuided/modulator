@@ -131,7 +131,8 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   const dir = materializeStart(task);
   const startMs = Date.now();
   let turnsUsed = 0;
-  let notesDelivered = 0;
+  let checkedFirstGreen = false;
+  let costUsd = 0;
   let auditTriggered = false;
   let firedTriggers = [];
   const abort = new AbortController();
@@ -145,13 +146,14 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       });
 
       pi.on('tool_result', (event) => {
-        if (job.arm !== 'lifecycle-consumer-and-request-provenance-audit' || notesDelivered >= 1) return undefined;
+        if (job.arm !== 'lifecycle-consumer-and-request-provenance-audit' || checkedFirstGreen) return undefined;
         if (String(event.toolName ?? '').toLowerCase() !== 'bash') return undefined;
         const cmd = String(event.input?.command ?? '');
         if (!/\b(?:go\s+test|node\s+--test|python3?\s+-m\s+unittest|pytest)\b/.test(cmd)) return undefined;
         const isError = Boolean(event.isError);
         const exitCode = event.exitCode ?? event.details?.exitCode ?? (isError ? 1 : 0);
         if (isError || exitCode !== 0) return undefined;
+        checkedFirstGreen = true;
 
         let livePatch = execFileSync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
         const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], {
@@ -178,7 +180,6 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
         });
         if (!det.triggered) return undefined;
 
-        notesDelivered += 1;
         auditTriggered = true;
         firedTriggers = det.triggers;
         const content = Array.isArray(event.content) ? [...event.content] : [{ type: 'text', text: String(event.content ?? '') }];
@@ -198,12 +199,15 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       signal: abort.signal,
     });
 
-    const grade = gradeWorkspace(task, dir);
-    const discriminatingTest = grade.ok ? checkDiscriminatingTestAuthored(task, dir) : false;
-    const cutoff = Boolean(res.error === 'aborted' || abort.signal.aborted || turnsUsed > 24);
-    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
-    const costUsd = Number(res.usage?.spend_usd ?? 0);
-    spentRef.usd += costUsd;
+    costUsd = res.usage ? (res.usage.spend_usd ?? null) : 0;
+    if (costUsd !== null) spentRef.usd += costUsd;
+    else spentRef.usd = Infinity; // Stop scheduling when the remaining budget is unknown.
+    const cutoff = res.error === 'aborted' || res.failedMessage?.stopReason === 'aborted' || abort.signal.aborted || turnsUsed > 24;
+    const grade = cutoff || res.error
+      ? { ok: false, error: cutoff ? 'aborted' : 'session failed' }
+      : gradeWorkspace(task, dir);
+    const discriminatingTest = grade.ok && checkDiscriminatingTestAuthored(task, dir);
+    const status = cutoff ? 'C' : res.error ? 'I' : grade.ok ? 'P' : 'F';
 
     return {
       planHash,
@@ -219,7 +223,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       discriminatingTest,
       status,
       turnsUsed,
-      costUsd: Number(costUsd.toFixed(6)),
+      costUsd: costUsd === null ? null : Number(costUsd.toFixed(6)),
       durationMs: Date.now() - startMs,
       error: grade.ok ? null : grade.error,
     };
@@ -239,7 +243,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       discriminatingTest: false,
       status: isAbort ? 'C' : 'I',
       turnsUsed,
-      costUsd: 0,
+      costUsd,
       durationMs: Date.now() - startMs,
       error: String(err?.message ?? err).slice(0, 220),
     };

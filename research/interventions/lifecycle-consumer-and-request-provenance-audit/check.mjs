@@ -37,6 +37,11 @@ for (const rel of ['prototype/lifecycle-and-provenance-audit.mjs', 'tasks.mjs', 
   assert.equal(/\/\/\s*(?:BUG|TRAP|SPOILER|HINT|TODO:\s*FIX)/i.test(txt), false, `Spoiler comment found in ${rel}`);
 }
 
+for (const task of TASKS_29) {
+  const visible = { ...task.baseFiles, ...task.startFiles };
+  assert.doesNotMatch(JSON.stringify(visible), /\bcontrol\b|cleanpipe|cleanorm/i, task.id);
+}
+
 function makePatch(files) {
   return Object.entries(files)
     .map(([path, content]) => {
@@ -424,6 +429,7 @@ const realRuns = collectP2Runs();
 if (realRuns.length > 0) {
   let targetTp = 0;
   let win010Tn = 0;
+  let sameFamily = 0;
   let otherFp = 0;
   let otherTn = 0;
 
@@ -481,7 +487,7 @@ if (realRuns.length > 0) {
       win010Tn += 1;
     } else if (isOtherTargetFamily) {
       // Other attempts on the same 4 target tasks (logged neutrally)
-      if (!det.triggered) otherTn += 1;
+      sameFamily += 1;
     } else {
       if (det.triggered) otherFp += 1;
       else otherTn += 1;
@@ -498,10 +504,14 @@ if (realRuns.length > 0) {
   }
 
   console.log(
-    `Study 29 Real Replay (${realRuns.length} runs; 011 Targets TP=${targetTp}/4, 010 Winning 6/6 Controls TN=${win010Tn}, Unrelated Runs FP=${otherFp} TN=${otherTn}).`,
+    `Study 29 Real Replay (${realRuns.length} runs; 011 Targets TP=${targetTp}/4, 010 Winning 6/6 Controls TN=${win010Tn}, Other target-family attempts=${sameFamily}, Unrelated Runs FP=${otherFp} TN=${otherTn}).`,
   );
   assert.equal(targetTp, 4, `Expected 4/4 011 targets TP, got ${targetTp}`);
+  assert.equal(win010Tn, 10, 'Expected all 10 winning controls');
+  assert.equal(realRuns.length, 136, 'Expected the full archived corpus');
   assert.equal(otherFp, 0, `Expected 0 FP across all unrelated 011+010 runs, got ${otherFp}`);
+} else {
+  console.log('Archive replay skipped. No 011 or 010 candidate patches found.');
 }
 
 console.log(`Study 29 check.mjs OK in ${Date.now() - t0}ms.`);

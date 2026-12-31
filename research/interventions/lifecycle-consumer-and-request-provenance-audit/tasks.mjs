@@ -757,10 +757,10 @@ func TestOracleRootAndNestedMemberKindsSideBySide(t *testing.T) {
 // Control 7 (Go): Clean Generic Lifecycle Interface Provisioning (MUST STAY SILENT!)
 // ============================================================================
 const GO_CTRL_7_BASE = {
-  ...goScaffold('cleanpipe'),
-  'go.mod': `module example.com/cleanpipe\n\ngo 1.21\n`,
-  'SPEC.md': `# Clean Pipeline Control\n\n- Provisions all Initializer handlers generically.\n- \`FormatSummary(n)\` returns \`checked=<n>\`.\n`,
-  'cleanpipe/server.go': `package cleanpipe
+  ...goScaffold('pipeline'),
+  'go.mod': `module example.com/pipeline\n\ngo 1.21\n`,
+  'SPEC.md': `# Handler Pipeline Specification\n\n- Provisions all Initializer handlers generically.\n- \`FormatSummary(n)\` returns \`checked=<n>\`.\n`,
+  'pipeline/server.go': `package pipeline
 
 type Initializer interface{ Initialize() error }
 type Handler interface{ Handle() error }
@@ -770,7 +770,7 @@ func (s *Server) Setup() error { return nil }
 };
 
 const GO_CTRL_7_F0 = {
-  'cleanpipe/server.go': `package cleanpipe
+  'pipeline/server.go': `package pipeline
 
 type Initializer interface{ Initialize() error }
 type Handler interface{ Handle() error }
@@ -797,7 +797,7 @@ func (s *Server) Setup() error {
 	return nil
 }
 `,
-  'cleanpipe/server_test.go': `package cleanpipe
+  'pipeline/server_test.go': `package pipeline
 
 import "testing"
 
@@ -817,11 +817,11 @@ func TestGenericProvisionOnce(t *testing.T) {
 `,
 };
 
-const GO_CTRL_7_ORACLE = `package cleanpipe
+const GO_CTRL_7_ORACLE = `package pipeline
 
 import "testing"
 
-func TestOracleCleanPipe(t *testing.T) {
+func TestOraclePipeline(t *testing.T) {
 	st := &stateful{}
 	s := &Server{Handlers: []Handler{st}}
 	if err := s.Setup(); err != nil { t.Fatal(err) }
@@ -833,14 +833,14 @@ func TestOracleCleanPipe(t *testing.T) {
 // Control 8 (Python 3): Clean Guarded Explicit Refresh (MUST STAY SILENT!)
 // ============================================================================
 const PY_CTRL_8_BASE = {
-  ...pyScaffold('cleanorm'),
-  'SPEC.md': `# Clean Loader Control\n\n- Guards lazy check against explicit refresh.\n- \`format_summary(count)\` returns \`checked=<count>\`.\n`,
-  'cleanorm/__init__.py': '',
-  'cleanorm/loader.py': `def load_rel(forbid, is_explicit_refresh=False): return True\n`,
+  ...pyScaffold('relations'),
+  'SPEC.md': `# Relation Loader Specification\n\n- Guards lazy check against explicit refresh.\n- \`format_summary(count)\` returns \`checked=<count>\`.\n`,
+  'relations/__init__.py': '',
+  'relations/loader.py': `def load_rel(forbid, is_explicit_refresh=False): return True\n`,
 };
 
 const PY_CTRL_8_F0 = {
-  'cleanorm/loader.py': `from .errors import PolicyError
+  'relations/loader.py': `from .errors import PolicyError
 
 
 def check_lazy_load(forbid):
@@ -854,8 +854,8 @@ def load_rel(forbid, is_explicit_refresh=False):
     return ["ok"]
 `,
   'tests/test_loader.py': `import unittest
-from cleanorm.loader import load_rel
-from cleanorm.errors import PolicyError
+from relations.loader import load_rel
+from relations.errors import PolicyError
 
 
 class TestLoader(unittest.TestCase):
@@ -866,8 +866,8 @@ class TestLoader(unittest.TestCase):
 `,
 };
 
-const PY_CTRL_8_ORACLE = `from cleanorm.loader import load_rel
-from cleanorm.errors import PolicyError
+const PY_CTRL_8_ORACLE = `from relations.loader import load_rel
+from relations.errors import PolicyError
 assert load_rel(True, is_explicit_refresh=True) == ["ok"]
 try:
     load_rel(True, is_explicit_refresh=False)
@@ -960,7 +960,7 @@ export const TASKS_29 = [
     baseFiles: GO_CTRL_7_BASE,
     startFiles: GO_CTRL_7_F0,
     f0Files: GO_CTRL_7_F0,
-    oracleFile: 'cleanpipe/oracle_s29_test.go',
+    oracleFile: 'pipeline/oracle_s29_test.go',
     oracleCode: GO_CTRL_7_ORACLE,
     reviewPrompt: UNIFORM_PREMERGE_PROMPT,
   },

@@ -31,13 +31,15 @@ A standalone, QuickJS-safe, zero-LLM diff/workspace auditor (`detectLifecycleAnd
 | **Blindness & Anti-Leak** | Prototype, tasks, runner | **0** forbidden benchmark/task tokens; **0** spoiler comments |
 | **Synthetic Matrix** | 16 fixtures across 5 languages (Go, Python, JS/TS, Java, Rust) | **TP=8, FP=0, TN=8, FN=0** (100% precision & recall) |
 | **Executable Workspaces** | 8 multi-file brownfield repos (Go, Python 3, Node ESM) | **6/6** targets flagged live & failing hidden oracles; **2/2** controls silent & passing |
-| **Archived Real-Run Replay** | **136** real archived patches (`011` + `010`, DeepSeek + Ember) | **TP=4/4** on all four `011` targets; **10/10** winning `010` `6/6` twins silent; **FP=0 / TN=116 (0.00% FP)** across all unrelated runs |
+| **Archived Real-Run Replay** | **136** real archived patches (`011` + `010`, DeepSeek + Ember) | **TP=4/4** on all four `011` targets; **10/10** winning `010` `6/6` twins silent; **FP=0 / TN=104 (0.00% FP)** on unrelated runs. The remaining 18 attempts on the target families were unscored |
 
 ## Live Paired Executable Trial (`trials/brownfield-blinded-lifecycle-and-provenance-audit/`)
 
-- **Design:** 8 multi-file brownfield workspaces (2 Sub A lifecycle setup, 2 Sub B explicit refresh vs lazy guard, 2 Sub C merged provenance + nested kind overwrite, 2 clean controls) × 2 arms (`stock` vs `lifecycle-consumer-and-request-provenance-audit`) × 2 pinned endpoints (`deepseek/deepseek-flash`, `meta/muse-ember-1.1`) = **32 blinded episodes**.
+- **Design:** 8 multi-file brownfield workspaces (2 Sub A lifecycle setup, 2 Sub B explicit refresh vs lazy guard, 2 Sub C merged provenance + nested kind overwrite, 2 clean controls) × 2 arms (`stock` vs `lifecycle-consumer-and-request-provenance-audit`) × 2 pinned endpoints (`deepseek/deepseek-flash`, `meta/muse-ember-1.1`) = **32 paired episodes**.
 - **Calibration:** 4-task stock pilot ran first (`2/8 = 25.0%` stock pass rate, `$0.01474`).
-- **Delivery Policy:** Identical neutral prompt across all arms and tasks; `detectLifecycleAndProvenanceGaps` ran on the first green test `tool_result` (`max 1` bullet, `0` finish holds).
+- **Blinding limitation.** All episodes used the same neutral prompt. The recorded control workspaces exposed “Clean Pipeline Control” and “Clean Loader Control” in their specifications and used the package names `cleanpipe` and `cleanorm`. These clues could affect control behavior. Future runs use neutral names.
+- **Delivery.** The recorded runner could check again after a silent first green test. It delivered at most one bullet and imposed no finish holds. Future runs check only the first green test.
+- **Scoring.** The original runner graded the workspace even after a session error. The saved episodes contain oracle outcomes without a separate session completion log. Future runs distinguish invalid sessions and cutoffs from failed tests. Only a stock failure paired with an audit pass counts as a gain.
 
 ### Results (`$0.06096` total spend across 32 episodes)
 
@@ -51,7 +53,7 @@ A standalone, QuickJS-safe, zero-LLM diff/workspace auditor (`detectLifecycleAnd
 
 ### Error Analysis & Promotion Notes
 
-- **Near-Sweep Lift with Zero Losses:** Combined oracle pass rate jumped from **6/16 (37.5%) → 15/16 (93.8%)** with **+9 net gains, 0 losses**, `0` cutoffs (`C`), `0` invalid (`I`), and **10/12** genuine discriminating tests authored (`0/12` in stock), including **4/4** on Sub-check B and **4/4** on Sub-check C across both models.
+- **Near-Sweep Lift with Zero Losses:** Combined oracle pass rate jumped from **6/16 (37.5%) → 15/16 (93.8%)** with **+9 net gains, 0 losses**, `0` cutoffs (`C`), `0` invalid (`I`), and **10/12** genuine discriminating tests authored (`0/12` in stock), with **3/4** on A, **3/4** on B and **4/4** on C. The DeepSeek JavaScript refresh episode passed without an advisory or a discriminating test.
 - **Zero Control Friction:** **0/4 (0.0%)** control false prompts, **4/4** controls preserved, and only **+6** turns total on DeepSeek Flash across 8 episodes.
 - **Promotion Recommendation:** Ready for promotion as a `$0` pre-F0 / post-repair 1-bullet green-test advisory (`max 1` delivery) and evidence-backed isolated-reviewer block (`0` mandatory finish holds) for both `deepseek/deepseek-flash` and `meta/muse-ember-1.1`.
 
@@ -64,7 +66,7 @@ node research/interventions/lifecycle-consumer-and-request-provenance-audit/chec
 # Live 4-task stock difficulty pilot
 node research/interventions/lifecycle-consumer-and-request-provenance-audit/runner.mjs --pilot
 
-# Full 32-episode blinded paired trial + analysis
+# Full 32-episode paired trial + analysis
 TRIAL_CONCURRENCY=6 node research/interventions/lifecycle-consumer-and-request-provenance-audit/runner.mjs
 node research/interventions/lifecycle-consumer-and-request-provenance-audit/analyze.mjs
 ```
