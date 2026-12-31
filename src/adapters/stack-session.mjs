@@ -281,10 +281,10 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
       const mix = digests.powerShellMix;
       if (elixir && (mix?.status?.verifiesInputs || mix?.summary?.verifiesInputs || mix?.hidden?.verifiesInputs ||
           isMixCheck(command, cwd))) {
-        digests.elixir = computeElixirInputDigest(cwd, options).digest;
+        digests.elixir = computeElixirInputDigest(cwd, { ...options, command }).digest;
       }
       if (ts && (isVerificationCommand(command, cwd) || command.trim() === ts.pendingEsmError?.originalCommand)) {
-        digests.ts = computeTsInputDigest(cwd, { force: Boolean(ts.lastDigest || ts.hadInputs) }).digest;
+        digests.ts = computeTsInputDigest(cwd, { force: Boolean(ts.lastDigest || ts.hadInputs), command }).digest;
       }
       const files = digestBeforeFileCheck(cwd, fileChecks, command, options);
       if (files) digests.files = files;

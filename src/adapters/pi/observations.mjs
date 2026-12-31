@@ -1115,9 +1115,16 @@ function isInsideDirRel(fileRel, dirRel) {
  * unless `force` is true (e.g., a baseline TS digest was already recorded in this session).
  */
 export function computeTsInputDigest(cwd, options = {}) {
-  const listed = typeof cwd === 'string' && cwd && existsSync(cwd)
+  const listedRaw = typeof cwd === 'string' && cwd && existsSync(cwd)
     ? listWorkspaceFilesBounded(cwd, options.timeoutMs)
     : undefined;
+  const listed =
+    listedRaw && options.command
+      ? withoutPreCheckRemovedFiles(listedRaw, options.command, cwd, (segment, folder) => {
+          const single = analyzeVerificationCommand(segment.raw, { cwd: join(listedRaw.root, folder) });
+          return Boolean(single?.isTypecheck || single?.provenTypecheckSegments?.length);
+        })
+      : listedRaw;
   return digestTsInputs(listed, options.force);
 }
 
@@ -1243,9 +1250,17 @@ function programExists(program, folders = (process.env.PATH ?? '').split(delimit
 }
 
 export function computeElixirInputDigest(cwd, options = {}) {
-  const listed = typeof cwd === 'string' && cwd && existsSync(cwd)
+  const listedRaw = typeof cwd === 'string' && cwd && existsSync(cwd)
     ? listWorkspaceFilesBounded(cwd, options.timeoutMs, { ignoreDirs: new Set(['deps']) })
     : undefined;
+  const listed =
+    listedRaw && options.command
+      ? withoutPreCheckRemovedFiles(listedRaw, options.command, cwd, (segment, folder) => {
+          const root = canonicalPath(checkoutRoot(cwd));
+          const segCwd = join(root, folder);
+          return Boolean(mixCheckCommand(segment.raw, segCwd) || bootstrapElixirTestFolder(segment.raw, segCwd, root));
+        })
+      : listedRaw;
   return digestElixirInputs(listed, options);
 }
 
@@ -1324,16 +1339,142 @@ function digestInputs(listed, prefix, isInput, tool, baseline, { headPackageLock
 
 // ---------------- File Checks (`files_edited` with `command_passed_for_head`) ----------------
 
+const SAFE_RM_FLAG_RE = /^(?:-[fFrR]+|--force|--recursive)$/;
+
+function parseSafeCheckoutRmTargets(segment, root, folder) {
+  if (!segment || segment.masked || segment.expands || segment.dynamicPath) return null;
+  if (segment.filters && segment.filters.length > 0) return null;
+  const { tokens } = segment;
+  const start = tokens.findIndex((token) => !RE_ENV_ASSIGN.test(token));
+  if (start < 0) return null;
+  const words = tokens.slice(start);
+  if (posix.basename(words[0]) !== 'rm') return null;
+  const files = [];
+  const dirs = [];
+  let recursive = false;
+  let endOfFlags = false;
+  for (let i = 1; i < words.length; i += 1) {
+    const arg = words[i];
+    if (!endOfFlags && arg === '--') {
+      endOfFlags = true;
+      continue;
+    }
+    if (!endOfFlags && arg.startsWith('-') && arg.length > 1) {
+      if (!SAFE_RM_FLAG_RE.test(arg)) return null;
+      if (/[rR]/.test(arg) || arg === '--recursive') recursive = true;
+      continue;
+    }
+    const resolved = resolveInsideCheckout(root, resolve(root, folder, arg), { literal: true });
+    if (!resolved.ok || !resolved.relPath || resolved.relPath === '.') return null;
+    const norm = resolved.relPath.replace(/\\/g, '/');
+    files.push(norm);
+    if (recursive) dirs.push(norm);
+  }
+  return files.length > 0 ? { files, dirs } : null;
+}
+
+function isPostCheckFileMutator(segment) {
+  if (!segment?.tokens?.length) return false;
+  const start = segment.tokens.findIndex((token) => !RE_ENV_ASSIGN.test(token));
+  if (start < 0) return false;
+  const prog = posix.basename(segment.tokens[start]);
+  if (['rm', 'mv', 'cp', 'touch', 'truncate', 'unlink'].includes(prog)) return true;
+  if (prog === 'git') {
+    const sub = segment.tokens[start + 1] ?? '';
+    return ['clean', 'checkout', 'restore', 'reset', 'rm', 'mv', 'stash', 'apply'].includes(sub);
+  }
+  return false;
+}
+
+/**
+ * Collect literal checkout-confined `rm` targets that run strictly before the first accepted check
+ * segment in an `&&` chain, provided no file-removing/restoring segment runs after the check begins.
+ */
+function extractPreCheckRemovedPaths(command, cwd, isAcceptedSegment) {
+  if (!cwd || typeof command !== 'string' || !/\brm\b/.test(command)) return null;
+  const segments = parseShellCommand(command, cwd)?.segments;
+  if (!segments?.length) return null;
+  const root = canonicalPath(checkoutRoot(cwd));
+  let folder = resolveInsideCheckout(root, canonicalPath(cwd), { literal: true }).relPath;
+  if (folder === null) return null;
+
+  const removedFiles = new Set();
+  const removedDirs = new Set();
+  let sawCheck = false;
+
+  for (const segment of segments) {
+    const { tokens, expands, dynamicPath } = segment;
+    if (!tokens?.length || tokens[0] === 'set') continue;
+    if (['cd', 'pushd', 'popd'].includes(tokens[0])) {
+      const target =
+        folder !== null &&
+        tokens[0] === 'cd' &&
+        tokens.length === 2 &&
+        !expands &&
+        !dynamicPath &&
+        resolveInsideCheckout(root, resolve(root, folder, tokens[1]));
+      folder = target?.ok && existsSync(target.absPath) ? target.relPath : null;
+      if (folder === null) return null;
+      continue;
+    }
+
+    if (isAcceptedSegment(segment, folder)) {
+      sawCheck = true;
+      continue;
+    }
+
+    if (sawCheck) {
+      if (isPostCheckFileMutator(segment)) return null;
+      continue;
+    }
+
+    const rmTargets = parseSafeCheckoutRmTargets(segment, root, folder);
+    if (rmTargets) {
+      for (const f of rmTargets.files) removedFiles.add(f);
+      for (const d of rmTargets.dirs) removedDirs.add(d);
+    }
+  }
+
+  if (!sawCheck || (removedFiles.size === 0 && removedDirs.size === 0)) return null;
+  return { files: removedFiles, dirs: removedDirs };
+}
+
+function withoutPreCheckRemovedFiles(listed, command, cwd, isAcceptedSegment) {
+  if (!listed || !Array.isArray(listed.files)) return listed;
+  const removed = extractPreCheckRemovedPaths(command, cwd, isAcceptedSegment);
+  if (!removed) return listed;
+  const isRemoved = (rawRel) => {
+    const rel = String(rawRel ?? '').replace(/\\/g, '/');
+    if (removed.files.has(rel)) return true;
+    for (const dir of removed.dirs) {
+      if (rel === dir || rel.startsWith(`${dir}/`)) return true;
+    }
+    return false;
+  };
+  return {
+    ...listed,
+    files: listed.files.filter((rel) => !isRemoved(rel)),
+  };
+}
+
 /**
  * Digest the files of each file check that has a command in `command`, before that command runs.
  * Returns a map from the check's prefix to its digest, or null when no check accepts the command.
  */
 export function digestBeforeFileCheck(cwd, checks, command, options) {
-  const started = checks.filter(check => findFileCheck(check, command, cwd).found.length > 0);
+  const started = checks
+    .map((check) => ({ check, found: findFileCheck(check, command, cwd).found }))
+    .filter(({ found }) => found.length > 0);
   if (!started.length) return null;
   const listed = listWorkspaceFilesBounded(cwd);
-  return new Map(started.map(({ prefix, isInput, tool, projects }) =>
-    [prefix, digestInputs(listed, prefix, isInput, tool, projects?.baseline, options).digest]));
+  return new Map(
+    started.map(({ check, found }) => {
+      const { prefix, isInput, tool, projects } = check;
+      const foundRaws = new Set(found.map((seg) => seg.raw));
+      const effectiveListed = withoutPreCheckRemovedFiles(listed, command, cwd, (seg) => foundRaws.has(seg.raw));
+      return [prefix, digestInputs(effectiveListed, prefix, isInput, tool, projects?.baseline, options).digest];
+    }),
+  );
 }
 
 const RE_PYTEST_PASSED = /^(?:=+ )?(?:\d+ [a-z]+, )*[1-9]\d* passed\b.* in \d+(?:\.\d+)?s\b/m;
@@ -1444,7 +1585,12 @@ function findFileCheck({ accepts, directory, projectFiles, projects, projectOwne
       // The command itself can write the file, as Cargo does with `Cargo.lock`.
       (!finished || !projectFiles || projectFiles.some(name => existsSync(join(root, folder, name))));
   });
-  return { found, onlyChecks: commands.filter(({ tokens }) => tokens[0] !== 'cd').length === found.length };
+  const steps = commands.filter(({ tokens }) => tokens[0] !== 'cd');
+  const onlyChecks = steps.length === found.length;
+  // A successful literal rm contributes no output to a selected pytest run.
+  const withCleanup = !onlyChecks && found.length > 0 && steps.every(seg =>
+    found.includes(seg) || (seg.folder != null && parseSafeCheckoutRmTargets(seg, root, seg.folder) !== null));
+  return { found, onlyChecks, withCleanup };
 }
 
 // Output of a command that could not start its tool.
@@ -1503,7 +1649,7 @@ function testScope(tokens) {
 
 /** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`, and which tests ran. */
 function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, testRuns }) {
-  const { found, onlyChecks } = findFileCheck(check, command, cwd, { finished: true });
+  const { found, onlyChecks, withCleanup } = findFileCheck(check, command, cwd, { finished: true });
   if (!found.length || (!Number.isSafeInteger(exitCode) && !isError)) return {};
   const succeeded = !isError && exitCode === 0;
   const analysis = analyzeVerificationCommand(command, { cwd });
@@ -1512,14 +1658,19 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
   // A chain shares its output. Only an isolated check can claim pytest's pass count.
   const cleanOutput = outputText?.replace(/\x1b\[[0-9;]*m/g, '') ?? '';
-  const testsPassed = check.tool === 'pytest' && onlyChecks && found.length === 1 &&
+  const testsPassed = check.tool === 'pytest' && (onlyChecks || (withCleanup && succeeded)) && found.length === 1 &&
     (RE_PYTEST_PASSED.test(cleanOutput) ||
       isPytestQuietDotsPass(cleanOutput, Boolean(succeeded && !found[0]?.masked)));
   const passing = found.filter(({ raw, masked, selection }) =>
     (!selection || testsPassed) && ((succeeded && !masked) || (suite && raw === suite.raw)));
   if (check.tool === 'flutter' && passing.length && !flutterProof(passing[0].tokens, outputText)) return {};
   if (passing.length) return { passing };
-  if (!onlyChecks) return {};
+  // A nonzero chain status alone cannot say that cleanup reached the checker.
+  if (!onlyChecks) {
+    if (!withCleanup || !cleanOutput.trim()) return {};
+    if (/^rm:\s/m.test(cleanOutput) && !run?.failed_cases?.length &&
+        readTestSummary(cleanOutput.split(/\r?\n/)) !== false) return {};
+  }
   const [{ raw, tokens, masked, timeLimited }] = found;
   if (found.some(({ selection }) => selection)) {
     if (RE_TOOL_MISSING.test(outputText)) return {};
@@ -1660,6 +1811,21 @@ function bootstrapElixirTestFolder(command, baseDir, root) {
   return !existsSync(join(root, 'mix.exs')) ? '.' : null;
 }
 
+function stripLeadingSafeRmFromMixChain(command, baseDir, root) {
+  if (!baseDir || !root || !/\brm\b/.test(command)) return command;
+  const parts = String(command ?? '').split(/\s*&&\s*/);
+  if (parts.length < 2) return command;
+  const relFolder = resolveInsideCheckout(root, canonicalPath(baseDir), { literal: true }).relPath;
+  if (relFolder === null) return command;
+  let idx = 0;
+  while (idx < parts.length - 1) {
+    const seg = parseShellCommand(parts[idx], baseDir)?.segments;
+    if (!seg || seg.length !== 1 || !parseSafeCheckoutRmTargets(seg[0], root, relFolder)) break;
+    idx += 1;
+  }
+  return idx > 0 ? parts.slice(idx).join(' && ') : command;
+}
+
 // A literal change to a Mix project inside this checkout followed by a
 // recognized check. Keep wrappers, pipes and status handling in mixCheckCommand.
 function mixFolder(command, cwd) {
@@ -1667,19 +1833,21 @@ function mixFolder(command, cwd) {
     .trim()
     .replace(/^(?:export\s+)?PATH=[^\s;|`]+\s*;\s*/, '');
   const root = cwd ? checkoutRoot(cwd) : null;
-  if (mixCheckCommand(cleaned, cwd)) return cwd ? resolveInsideCheckout(root, cwd).relPath : '.';
+  const cleanedNoRm = cwd && root ? stripLeadingSafeRmFromMixChain(cleaned, cwd, canonicalPath(root)) : cleaned;
+  if (mixCheckCommand(cleanedNoRm, cwd)) return cwd ? resolveInsideCheckout(root, cwd).relPath : '.';
   if (cwd && root) {
-    const boot = bootstrapElixirTestFolder(cleaned, cwd, root);
+    const boot = bootstrapElixirTestFolder(cleanedNoRm, cwd, root);
     if (boot) return boot;
   }
   const cd = cwd && /^cd ([\w.\/-]+) && (.+)$/.exec(cleaned);
   if (!cd) return null;
   const target = resolveInsideCheckout(root, resolve(cwd, cd[1]));
   if (!target.ok) return null;
-  if (mixCheckCommand(cd[2], target.absPath) && (target.relPath === '.' || existsSync(join(target.absPath, 'mix.exs')))) {
+  const afterCd = stripLeadingSafeRmFromMixChain(cd[2], target.absPath, canonicalPath(root));
+  if (mixCheckCommand(afterCd, target.absPath) && (target.relPath === '.' || existsSync(join(target.absPath, 'mix.exs')))) {
     return target.relPath;
   }
-  const bootAfterCd = bootstrapElixirTestFolder(cd[2], target.absPath, root);
+  const bootAfterCd = bootstrapElixirTestFolder(afterCd, target.absPath, root);
   return bootAfterCd;
 }
 
@@ -3702,6 +3870,18 @@ function noteUnverifiedInputs(prefix, context, eventType, finishStatus, facts) {
   }
 }
 
+// An rm diagnostic on its own does not establish that a checker ran or failed.
+// Keep the input snapshot, but do not revoke an earlier pass on unchanged files.
+function reportsCleanupFailure(command, cwd, outputText) {
+  if (!/\brm\b/.test(command)) return false;
+  const lines = outputText?.trim().split(/\r?\n/);
+  if (!lines?.every(line => /^(?:\S*\/)?rm:\s/.test(line))) return false;
+  return parseShellCommand(command, cwd)?.segments.some(segment => {
+    const tool = segment.tokens.find(token => !RE_ENV_ASSIGN.test(token));
+    return !segment.masked && !segment.filters.length && posix.basename(tool ?? '') === 'rm';
+  });
+}
+
 // Pi and dsh share input snapshots and verification evidence. Host-specific
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
@@ -3712,6 +3892,8 @@ export function captureStackObservations({
   fileChecks = [], fileStartDigests = null, shellCommand = command,
   facts, missing, testRuns,
 }) {
+  const cleanupFailed = tool === 'bash' && (isError || exitCode > 0) && !outputTruncated &&
+    reportsCleanupFailure(shellCommand, cwd, outputText);
   const headPackageLock = isGuardEnabled('head-package-gate-lock', { disabledRules });
   const observeInputs = cwd && (eventType === 'start' ||
     (eventType === 'tool_result' && ['edit', 'write', 'bash'].includes(tool)) ||
@@ -3777,7 +3959,7 @@ export function captureStackObservations({
   }
 
   if (eventType === 'tool_result' && cwd) {
-    if (tool === 'bash' && command) {
+    if (tool === 'bash' && command && !cleanupFailed) {
       const repoRoot = canonicalPath(checkoutRoot(cwd));
       const gitRevSha = gitObs?.diff_sha256 ?? (!gitObs?.dirty && gitObs?.head_sha ? sha256Prefixed(gitObs.head_sha) : null);
       const tsDigest = tsDigestInfo?.digest ?? null;
@@ -3965,7 +4147,7 @@ export function captureStackObservations({
   for (const check of fileChecks) {
     const { prefix } = check;
     const digest = facts[`${prefix}_input_digest`];
-    if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
+    if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cleanupFailed && !cancelled && !timedOut) {
       const { passing, failed, attempted, cannotRun, folder: unavailableDir } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
       // A check that started before an edit says nothing about the files after it.

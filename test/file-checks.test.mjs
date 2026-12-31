@@ -330,6 +330,58 @@ for (const [stack, { files, source, accepted, rejected }] of Object.entries(COMM
   });
 }
 
+// node --test --test-name-pattern='cleanup' test/file-checks.test.mjs
+test('a cleanup error preserves a Go pass while a failing test after cleanup revokes it', async t => {
+  installTools(t, 'go');
+  const { files, source } = COMMANDS.go;
+  const s = await startSession(t, { files, stackPacks: bundled('go') });
+  await s.edit(source, 'package store');
+  await s.bash('go test ./...');
+  assert.equal(s.isOpen(), false);
+  for (const command of ['rm missing && go test ./...', 'go test ./... && rm missing']) {
+    await s.bash(command, { exitCode: 1, text: 'rm: missing: No such file or directory' });
+    assert.equal(s.isOpen(), false, command);
+  }
+  for (const command of ['rm -f missing && go test ./...', 'go test ./... && rm missing']) {
+    await s.bash(command, { exitCode: 1, text: '--- FAIL: TestStore\nFAIL' });
+    assert.equal(s.isOpen(), true, command);
+    await s.bash('go test ./...');
+    assert.equal(s.isOpen(), false);
+  }
+});
+
+test('a passing pytest selection counts after leading cleanup', async t => {
+  installTools(t, 'pytest');
+  const { files, source } = COMMANDS['python-pytest'];
+  const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
+  await s.edit(source, '# changed');
+  s.write('probe.py', '# probe');
+  await s.bash('rm probe.py && pytest -k app', {
+    change: () => rmSync(join(s.cwd, 'probe.py')), text: PYTEST_PASSED,
+  });
+  assert.equal(s.isOpen(), false);
+});
+
+for (const [stack, files, source, probe, command, prefix, verified] of [
+  ['typescript-node', { 'api/package.json': '{"scripts":{"typecheck":"tsc --noEmit"}}', 'api/tsconfig.json': '{}' },
+    'api/app.ts', 'probe.ts', 'npm run typecheck', 'ts', 'ts_typecheck_verified'],
+  ['elixir', { 'api/mix.exs': '' }, 'api/lib/app.ex', 'probe.exs', 'mix test', 'elixir', 'elixir_check_verified'],
+]) {
+  test(`${stack} verifies the nested project after cleanup and retains the pass on cleanup failure`, async t => {
+    installTools(t, 'mix', 'tsc');
+    const s = await startSession(t, { files: { ...files, [source]: '' }, stackPacks: bundled(stack) });
+    await s.edit(source, '1');
+    s.write('api/' + probe, '2');
+    await s.bash(`cd api && rm ${probe} && ${command}`, { change: () => rmSync(join(s.cwd, 'api', probe)) });
+    const pass = s.events.at(-1).observations.facts;
+    assert.equal(pass[verified], true);
+    await s.bash(`cd api && rm missing && ${command}`, { exitCode: 1, text: 'rm: missing: No such file or directory' });
+    const after = s.events.at(-1).observations.facts;
+    assert.equal(after[prefix + '_last_verified_input_digest'], pass[prefix + '_input_digest']);
+    assert.equal(after[verified], undefined);
+  });
+}
+
 test('the pytest pack rejects the same options inline and in PYTEST_ADDOPTS', async t => {
   installTools(t, 'pytest');
   const { files, source } = COMMANDS['python-pytest'];

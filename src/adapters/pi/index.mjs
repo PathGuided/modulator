@@ -8,6 +8,7 @@ export {
 
 export {
   buildFindingPeerReaderAnnotations,
+  buildFindingPriorInvariantAnnotations,
   citesSource,
   createIsolatedWorkspace,
   explainSourceCitationFailure,
