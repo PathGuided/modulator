@@ -1,15 +1,13 @@
 # Post-Callback Continuation, Buffered Flush Replay & Multi-Resource Rollback Audit (Study 15)
 
-## Promotion Recommendation
+## Decision by model
 
-- **Recommendation:** **Promote Arm B (`diff-triggered-post-callback-audit`) to `src/` for `both` profiles** as a zero-hold pre-F0 1-bullet first-green advisory (`reviewRound === 0`, `<= 1` bullet) and/or `$0` isolated-reviewer audit block (`<= 2` deliveries/build).
-- **Why Arm B beats both Control and the 2-Sentence Prompt Lens (Arm A):**
-  - Across **48 live executable Go/Node/Python episodes** (`$0.19411` total spend, 0 finish holds):
-    - **Arm 0 (`control`):** `12/16` (`meta/muse-ember-1.1`: `7/8`, `deepseek/deepseek-flash`: `5/8`)
-    - **Arm A (`general-post-callback-lens`, 2-sentence prompt lens, 0 static regexes):** `14/16` (`Ember`: `6/8` — regressed `-1` vs control on sibling continuation; `DeepSeek`: `8/8` at +26% higher spend than Arm B)
-    - **Arm B (`diff-triggered-post-callback-audit`, `$0` structural diff+test-gap audit):** **`16/16` (`100%` on both models)** — **`8/8` on Ember** (`+1` vs control, **`+2` vs Arm A**, **-26% spend vs control / -31% vs Arm A**, fewest turns `79 < 93 < 94`), **`8/8` on DeepSeek** (`+3` vs control, tied Arm A at **-20% spend** and **-31% latency**), with **`0` passing-control regressions** and **`0` static false positives**.
-  - **Real `006` control false-positive count:** **`0/6` (`0.0%`)** on `Chi`, `Commander`, `Jackson`, `OXC`, `Kubernetes`, and `PostgreSQL` — and **`0/22` (`0.0%`)** across every non-target graded run in `005` + `006` (including `Django 2 [6/6]` and `Django 005 [6/6]`).
-  - *(Note: Under strict pre-registered per-model gates in `result.json`, Ember is marked `hold` because `control` scored `7/8` leaving `1 < minNetGains: 2` gain over control despite `+2` over Arm A, and DeepSeek is marked `hold` because Arm A tied Arm B at `8/8` despite higher cost/latency; `result.json` is preserved unmodified.)*
+**Hold the diff-triggered audit (Arm B) on both models.** The [registered plan](trials/brownfield-pre-f0-post-callback-escape-3arm/plan.json) requires at least two net gains over control without losses and a strict win over the general prompt (Arm A) on each model.
+
+- **Ember** keeps the control. Arm B passed 8/8 against 7/8 for control and 6/8 for Arm A. One gain falls short of the two required.
+- **DeepSeek** favors the simpler Arm A prompt under the tie rule. Both treatments passed 8/8 against 5/8 for control. Arm B cost 20% less and took 31% less time than Arm A, but tied on passes.
+
+Across the 48 episodes, control passed 12/16, Arm A passed 14/16 and Arm B passed 16/16. All arms preserved the passing controls. These pooled counts describe the sample. The [scorecard](trials/brownfield-pre-f0-post-callback-escape-3arm/result.json) records the decision for each model separately.
 
 ---
 
@@ -61,7 +59,7 @@ Zero benchmark-specific identifiers (`ConstructorReference`, `CONFIGURATION_CLAS
 
 | Model | Arm | Pass | Marks (`pc-01..08`) | Sibling | Flush | Rollback | Controls | Static FP | Turns | Spend | Latency |
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `meta/muse-ember-1.1` | `control` (Arm 0) | 7/8 | `FPPPPPPP` | 1/2 | 2/2 | 2/2 | 2/2 | 0 | 93 | $0.02637 | 222.5s |
+| `meta/muse-ember-1.1` | `control` (Arm 0) | 7/8 | `FPPPPPPP` | 1/2 | 2/2 | 2/2 | 2/2 | 0 | 93 | $0.02637 | 225.7s |
 | `meta/muse-ember-1.1` | `general-post-callback-lens` (Arm A) | 6/8 | `FFPPPPPP` | 0/2 | 2/2 | 2/2 | 2/2 | 0 | 94 | $0.02836 | 231.5s |
 | `meta/muse-ember-1.1` | **`diff-triggered-post-callback-audit` (Arm B)** | **8/8** | **`PPPPPPPP`** | **2/2** | **2/2** | **2/2** | **2/2** | **0** | **79** | **$0.01962** | **163.5s** |
 | `deepseek/deepseek-flash` | `control` (Arm 0) | 5/8 | `FFFPPPPP` | 0/2 | 1/2 | 2/2 | 2/2 | 0 | 45 | $0.03218 | 88.5s |

@@ -7,19 +7,19 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
+import { scoreEpisodes } from './scoring.mjs';
+import { summarize } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-pre-f0-post-callback-escape-3arm');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
-checkPlan(plan);
 const episodes = readFileSync(join(trialDir, 'episodes.jsonl'), 'utf8')
   .trim()
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l));
 
-const scores = [];
+const { date, planHash, scores } = scoreEpisodes(plan, episodes);
 const byModel = {};
 const breakdown = {};
 const armComparison = {};
@@ -33,11 +33,8 @@ for (const model of plan.models) {
       if (!m) throw new Error(`Missing Study 15 episode: ${model} | ${arm} | ${tid}`);
       return m;
     });
-    const marks = rows.map((r) => r.status).join('');
-    const usd = Number(rows.reduce((s, r) => s + r.costUsd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.durationMs, 0);
+    const { usd } = scores.find(row => row.model === model && row.arm === arm);
     const totalTurns = rows.reduce((s, r) => s + (r.turnsUsed || 0), 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
 
     const pass = rows.filter((r) => r.status === 'P').length;
     const sib = rows.filter((r) => r.kind === 'sibling_vs_nested_continuation');
@@ -124,14 +121,14 @@ for (const model of plan.models) {
 const totalUsd = Number(episodes.reduce((s, r) => s + r.costUsd, 0).toFixed(5));
 const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 const result = {
-  planHash: digest(plan),
-  date: new Date().toISOString().slice(0, 10),
+  planHash,
+  date,
   scores,
   byModel,
   breakdown,
   armComparison,
   finding: `Study 15 3-Arm Executable Pre-F0 Post-Callback Continuation, Flush Replay & Multi-Resource Rollback (48 episodes, $${totalUsd.toFixed(5)}): control=${sumArm('control')}/16 vs general-post-callback-lens(Arm A)=${sumArm('general-post-callback-lens')}/16 vs diff-triggered-post-callback-audit(Arm B)=${sumArm('diff-triggered-post-callback-audit')}/16.`,
-  next: 'Apply Wave 6 Charter promotion rule: promote Arm B only if it strictly beats both Arm 0 and Arm A with 0 passing-control regressions; otherwise promote the 2-sentence Arm A prompt lens.',
+  next: 'Use the recorded decision and next step for each model separately. Pooled pass counts do not determine promotion.',
 };
 
 summarize(plan, result);

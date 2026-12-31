@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assignments } from '../../trials/paired.mjs';
@@ -19,6 +19,7 @@ import {
   GENERAL_POST_CALLBACK_LENS,
   detectPostCallbackEscape,
 } from './prototype/post-callback-escape-audit.mjs';
+import { sessionOutcome } from './scoring.mjs';
 import { TASKS_15 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -134,12 +135,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       signal: abort.signal,
     });
 
-    const grade = gradeWorkspace(task, dir);
-    const cutoff = Boolean(res.error === 'aborted' || abort.signal.aborted || turnsUsed > 18);
-    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
-    const costUsd = Number(res.usage?.spend_usd ?? 0);
-    spentRef.usd += costUsd;
-
+    const outcome = sessionOutcome(res, abort.signal.aborted || turnsUsed > 18, () => gradeWorkspace(task, dir));
     return {
       planHash,
       date,
@@ -151,30 +147,9 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       repeat: job.repeat,
       auditTriggered: job.arm === 'diff-triggered-post-callback-audit' && audit.triggered,
       hazards: job.arm === 'diff-triggered-post-callback-audit' ? audit.hazards : [],
-      status,
+      ...outcome,
       turnsUsed,
-      costUsd: Number(costUsd.toFixed(6)),
       durationMs: Date.now() - startMs,
-      error: grade.ok ? null : grade.error,
-    };
-  } catch (err) {
-    const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
-    return {
-      planHash,
-      date,
-      task: job.task,
-      lang: task.lang,
-      kind: task.kind,
-      model: job.model,
-      arm: job.arm,
-      repeat: job.repeat,
-      auditTriggered: job.arm === 'diff-triggered-post-callback-audit' && audit.triggered,
-      hazards: job.arm === 'diff-triggered-post-callback-audit' ? audit.hazards : [],
-      status: isAbort ? 'C' : 'I',
-      turnsUsed,
-      costUsd: 0,
-      durationMs: Date.now() - startMs,
-      error: String(err?.message ?? err).slice(0, 220),
     };
   } finally {
     clearTimeout(timeout);
@@ -183,6 +158,8 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
 }
 
 async function main() {
+  const outPath = join(trialDir, 'episodes.jsonl');
+  if (!pilotOnly && existsSync(outPath)) throw new Error('Trial already recorded. Use a new trial directory for a replication.');
   const { piAgent } = await loadHostPi();
   const { modelRuntime, close } = await openModelRuntime(piAgent);
   const spentRef = { usd: 0 };
@@ -195,36 +172,44 @@ async function main() {
 
     const results = new Array(jobs.length);
     let idx = 0;
+    let unknownCosts = 0;
 
     async function worker() {
-      while (idx < jobs.length) {
+      while (!unknownCosts && idx < jobs.length) {
         const my = idx++;
         const job = jobs[my];
         const rec = await runSingleJob({ piAgent, modelRuntime, job, spentRef });
         results[my] = rec;
+        if (rec.costUsd === null) unknownCosts++;
+        else spentRef.usd += rec.costUsd;
+        const cost = rec.costUsd === null ? 'unknown cost' : '$' + rec.costUsd.toFixed(5);
         console.log(
-          `[15 ${my + 1}/${jobs.length}] ${rec.model} | ${rec.arm} | ${rec.task} (${rec.lang}/${rec.kind}) -> ${rec.status} (turns=${rec.turnsUsed}, audit=${rec.auditTriggered}, $${rec.costUsd.toFixed(5)})`,
+          `[15 ${my + 1}/${jobs.length}] ${rec.model} | ${rec.arm} | ${rec.task} (${rec.lang}/${rec.kind}) -> ${rec.status} (turns=${rec.turnsUsed}, audit=${rec.auditTriggered}, ${cost})`,
         );
       }
     }
 
     await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, () => worker()));
 
+    if (unknownCosts) {
+      throw new Error(`Stopped with ${unknownCosts} unknown charges and $${spentRef.usd.toFixed(6)} known spend. No scorecard written.`);
+    }
     if (pilotOnly) {
       const passed = results.filter((r) => r.status === 'P').length;
       console.log(`Study 15 PILOT SUMMARY: control passed ${passed}/${results.length} (${((passed / results.length) * 100).toFixed(1)}%), spend=$${spentRef.usd.toFixed(5)}`);
       return;
     }
 
-    const outPath = join(trialDir, 'episodes.jsonl');
-    writeFileSync(outPath, `${results.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
+    writeFileSync(outPath, `${results.map((r) => JSON.stringify(r)).join('\n')}\n`, { flag: 'wx' });
     console.log(`Saved ${results.length} executable episodes to ${outPath} (spend=$${spentRef.usd.toFixed(5)})`);
   } finally {
     await close();
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.main) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

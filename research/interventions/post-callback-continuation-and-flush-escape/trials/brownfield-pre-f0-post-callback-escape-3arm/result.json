@@ -146,5 +146,5 @@
     }
   },
   "finding": "Study 15 3-Arm Executable Pre-F0 Post-Callback Continuation, Flush Replay & Multi-Resource Rollback (48 episodes, $0.19411): control=12/16 vs general-post-callback-lens(Arm A)=14/16 vs diff-triggered-post-callback-audit(Arm B)=16/16.",
-  "next": "Apply Wave 6 Charter promotion rule: promote Arm B only if it strictly beats both Arm 0 and Arm A with 0 passing-control regressions; otherwise promote the 2-sentence Arm A prompt lens."
+  "next": "Use the recorded decision and next step for each model separately. Pooled pass counts do not determine promotion."
 }
