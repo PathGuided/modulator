@@ -313,16 +313,16 @@ test('OpenCode 2.x: a build whose check cannot run is told that nothing checked 
   assert.deepEqual(host.lines.map(({ text }) => /finish not checked/.test(text)), [true]);
 });
 
-test('OpenCode 2.x: a session without the build command is told once that the checks are off', async (t) => {
+test('OpenCode 2.x: a session without the build command stays completely dormant with zero notices or holds', async (t) => {
   const files = makeTypeScriptRepo(t);
   const host = await startPlugin(t, files, { role: 'chat' });
   await host.step();
-  host.lines.length = 0;
+  assert.equal(host.lines.length, 0);
   await host.call('write', { path: 'notes.md', content: '' });
   await host.call('write', { path: 'a.ts', content: '' }, new Error('refused'));
-  assert.equal(host.lines.length, 0);
   for (const sessionID of ['ses', 'child']) await host.call('write', { path: 'a.ts', content: '' }, 'ok', false, undefined, sessionID);
-  assert.equal(host.lines.length, 1);
+  assert.equal(host.lines.length, 0);
+  assert.equal(await host.idle(), undefined);
 });
 
 test('OpenCode 2.x: the terminal UI part shows the lines of the session on the screen', () => {

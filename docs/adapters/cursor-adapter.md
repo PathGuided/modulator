@@ -89,7 +89,7 @@ A held finish makes the model continue, which uses your plan like any other turn
 
 ## Build without a spec
 
-The checks run in every session. For only the safety and recovery rules, run `modulator config set role chat`. `MODULATOR_ROLE` takes precedence over the saved setting.
+When installed via `hooks.json` with the `build` argument, checks run in every session. For the plugin install (or `modulator config set role chat`), Modulator stays completely dormant in ordinary chat until you invoke `/modulator-build`. `MODULATOR_ROLE` takes precedence over the saved setting.
 
 ## Update
 

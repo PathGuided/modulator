@@ -34,7 +34,7 @@ describe('workflow commands', () => {
 describe('spec skills for other hosts', () => {
   it('keep the tested text apart from the lines that name what the host lacks', () => {
     for (const [name, changedLines] of [['spec', 1], ['build', 12], ['review', 7]]) {
-      const source = lines(readFileSync(new URL(`../skills/modulator-${name}/SKILL.md`, import.meta.url), 'utf8').split('\n---\n')[1]);
+      const source = lines(readFileSync(new URL(`../pi-skills/modulator-${name}/SKILL.md`, import.meta.url), 'utf8').split('\n---\n')[1]);
       const kept = new Set(lines(readSpecSkill(name, HOST).body));
       const missing = source.filter((line) => !kept.has(line));
       assert.ok(missing.length <= changedLines, `${name}: ${missing.length} lines differ\n${missing.join('\n')}`);

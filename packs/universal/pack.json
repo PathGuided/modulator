@@ -4,8 +4,8 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:c3f27622e7216cd885689ba4bd4d5ab9f82edd47a39a3d718376890628b92af2",
-  "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
+  "digest": "sha256:5ae90eaac0386f567662ddf6eb38b527370d0b5111106e35cb5687cac0f35612",
+  "description": "Clean, hint-free universal defaults for build and review sessions. Dormant during ordinary chat until explicitly invoked; provides recovery, output hygiene, workhorse habit reminders with frontier model exclusions, verification, and gated isolated self-review in build and review.",
   "rules": [
     {
       "id": "environment-facts",
@@ -51,7 +51,6 @@
       "when": {
         "event": "tool_call",
         "role": [
-          "chat",
           "build",
           "review"
         ],
@@ -66,8 +65,7 @@
         "refuse": "Scope this lookup to a directory inside the repository."
       },
       "tags": [
-        "safety",
-        "chat-safe"
+        "safety"
       ]
     },
     {
@@ -76,10 +74,7 @@
       "description": "Provide the current file excerpt when a native edit fails to match target text.",
       "when": {
         "event": "tool_result",
-        "role": [
-          "chat",
-          "build"
-        ],
+        "role": "build",
         "tool": [
           "edit"
         ],
@@ -97,8 +92,7 @@
       },
       "tags": [
         "recovery",
-        "edit",
-        "chat-safe"
+        "edit"
       ]
     },
     {
@@ -108,7 +102,6 @@
       "when": {
         "event": "tool_result",
         "role": [
-          "chat",
           "build",
           "review"
         ],
@@ -126,8 +119,7 @@
       },
       "tags": [
         "recovery",
-        "navigation",
-        "chat-safe"
+        "navigation"
       ]
     },
     {
@@ -136,10 +128,7 @@
       "description": "Alert when a written file appears truncated or syntactically incomplete.",
       "when": {
         "event": "tool_result",
-        "role": [
-          "chat",
-          "build"
-        ],
+        "role": "build",
         "tool": [
           "write"
         ],
@@ -157,8 +146,7 @@
       },
       "tags": [
         "recovery",
-        "write",
-        "chat-safe"
+        "write"
       ]
     },
     {
@@ -168,7 +156,6 @@
       "when": {
         "event": "tool_result",
         "role": [
-          "chat",
           "build",
           "review"
         ],
@@ -188,8 +175,7 @@
         "change": "store_and_reference"
       },
       "tags": [
-        "context-hygiene",
-        "chat-safe"
+        "context-hygiene"
       ]
     },
     {
@@ -199,7 +185,6 @@
       "when": {
         "event": "tool_result",
         "role": [
-          "chat",
           "build",
           "review"
         ],
@@ -223,8 +208,7 @@
       },
       "tags": [
         "context-hygiene",
-        "shell",
-        "chat-safe"
+        "shell"
       ]
     },
     {

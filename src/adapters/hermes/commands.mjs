@@ -1,6 +1,6 @@
 // The spec, build and review commands in Hermes. Each one is a skill of the plugin, so Hermes runs it as
 // `/modulator:<name>` and starts a turn with its text.
-// Run this file to write the skills again after a change in `skills/`.
+// Run this file to write the skills again after a change in `pi-skills/`.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { mkdirSync, writeFileSync } from 'node:fs';

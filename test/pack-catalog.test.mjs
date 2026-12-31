@@ -340,20 +340,20 @@ describe('Bundled pack catalog schema, digest, and activation validation', () =>
 
 describe('Role gating for chat, build, and review', () => {
   // node --test --test-name-pattern='broad lookups' test/pack-catalog.test.mjs
-  it('refuses broad lookups for every supported lookup tool across roles', () => {
+  it('refuses broad lookups for every supported lookup tool in build and review, and stays dormant in chat', () => {
     const universal = loadJson('packs/universal/pack.json');
     const guard = universal.rules.find((rule) => rule.id === 'block-root-traversal');
     assert.equal(guard.when.event, 'tool_call');
     assert.equal(guard.when.detector, 'broad_traversal_blocked');
     assert.ok(guard.do.refuse);
-    for (const role of ['chat', 'build', 'review']) assert.ok(ruleMatchesRole(guard, role), role);
+    assert.equal(ruleMatchesRole(guard, 'chat'), false, 'dormant in chat');
+    for (const role of ['build', 'review']) assert.ok(ruleMatchesRole(guard, role), role);
     for (const tool of ['find', 'ls', 'grep']) assert.ok(guard.when.tool.includes(tool), tool);
   });
 
-  it('provides useful chat recovery and output hygiene without start bloat, finish gates, or Review', () => {
+  it('keeps chat completely dormant across all bundled packs while activating recovery and output hygiene in build', () => {
     const universal = loadJson('packs/universal/pack.json');
-    const chatRules = universal.rules.filter((r) => ruleMatchesRole(r, 'chat'));
-    const chatIds = new Set(chatRules.map((r) => r.id));
+    const buildIds = new Set(universal.rules.filter((r) => ruleMatchesRole(r, 'build')).map((r) => r.id));
 
     for (const expectedId of [
       'edit-mismatch',
@@ -363,27 +363,13 @@ describe('Role gating for chat, build, and review', () => {
       'shell-output-compact',
       'block-root-traversal',
     ]) {
-      assert.ok(chatIds.has(expectedId), `Expected low-cost chat default "${expectedId}" in universal pack`);
+      assert.ok(buildIds.has(expectedId), `Expected "${expectedId}" in universal pack for build role`);
     }
 
     for (const relPath of PACK_FILES) {
       const pack = loadJson(relPath);
-      for (const rule of pack.rules) {
-        if (!ruleMatchesRole(rule, 'chat')) continue;
-        assert.notEqual(rule.when.event, 'start', `${relPath} "${rule.id}": chat must not add start prompt bloat`);
-        assert.notEqual(rule.when.event, 'finish', `${relPath} "${rule.id}": chat must not run finish gates`);
-        assert.equal(Object.hasOwn(rule.do, 'review'), false, `${relPath} "${rule.id}": chat must never run Review`);
-        assert.equal(
-          Object.hasOwn(rule, 'if_ignored'),
-          false,
-          `${relPath} "${rule.id}": chat rules must not arm finish refusals (if_ignored)`,
-        );
-        assert.equal(
-          requiredCapabilitiesForRule(rule).includes('refuse_finish'),
-          false,
-          `${relPath} "${rule.id}": chat rules must not require refuse_finish`,
-        );
-      }
+      const chatRules = pack.rules.filter((r) => ruleMatchesRole(r, 'chat'));
+      assert.deepEqual(chatRules.map((r) => r.id), [], `${relPath}: bundled packs must stay dormant in chat`);
     }
   });
 

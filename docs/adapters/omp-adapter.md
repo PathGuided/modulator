@@ -25,7 +25,7 @@ omp plugin install github:PathGuided/modulator
 
 Then restart omp. When the checks cannot run, the extension says so once, and the session continues without them.
 
-Until you start a build, a session has only the safety and recovery rules.
+Until you start a build with `/modulator-build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero state files).
 
 The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 

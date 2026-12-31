@@ -133,7 +133,7 @@ To see whether the reminder helps, compare matched runs with [this rule active o
 
 ### Roles and model billing
 
-- **`chat` (default)** runs only tool-recovery and output-trimming rules, adding zero start-prompt bytes and zero extra sessions.
+- **`chat` (default)** stays completely dormant—zero rules, zero notices, zero records, and zero extra sessions—until you explicitly invoke a `spec`, `build`, or `review` command (or opt in via `role: build`).
 - **`build`** adds workspace facts, command time limits, regression and diff-hygiene gates, workhorse edit/batching habits, [detected stack checks](docs/cli-and-configuration.md#automatic-stack-packs), and up to two isolated `fresh-self-review` passes per session. A repair or a later edit after a pass can trigger the second review. Pi reserves a third review for changes that address findings from the second review.
   - Self-review makes extra billable requests and is **skipped automatically on frontier model families** (Claude Opus/Sonnet 4+, most GPT-5/GPT-6/o3/o4 models, and Gemini Pro/Argon/Carbon/Neon), while running on workhorse models (including Claude Haiku, Gemini Flash, Gemini 4 Hydrogen, `gpt-5-mini`, `gpt-5-nano`, and `gpt-6-luna`). Disable it anytime with `--modulator-no-review` or `/modulator review-off` in Pi, or add `fresh-self-review` to `disabled_rules` in your own config.
 - **`review`** adds a changed-file brief in Pi, caller-tracing and live-probe reminders, and verdict-consistency checks.

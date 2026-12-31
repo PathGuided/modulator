@@ -14,7 +14,7 @@ import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { decideRuleLifecycle, lintRuleGeneralizability } from '../src/distill/index.mjs';
 import { assertPackNoPrivilegeExpansion } from '../src/packs/trust-store.mjs';
 
-const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url));
+const SKILLS_DIR = fileURLToPath(new URL('../pi-skills', import.meta.url));
 const RULE_SKILL_PATH = join(SKILLS_DIR, 'modulator-rule', 'SKILL.md');
 const SIBLING_SKILLS = ['modulator-spec', 'modulator-build', 'modulator-review'];
 
@@ -374,7 +374,7 @@ test('Pi DefaultResourceLoader discovers modulator-rule cleanly alongside the ot
     assert.equal(ruleSkill.disableModelInvocation, true);
     assert.equal(ruleSkill.description, skillMeta.description);
     assert.ok(
-      ruleSkill.filePath.replaceAll('\\', '/').endsWith('skills/modulator-rule/SKILL.md'),
+      ruleSkill.filePath.replaceAll('\\', '/').endsWith('pi-skills/modulator-rule/SKILL.md'),
       `Unexpected filePath: ${ruleSkill.filePath}`,
     );
   } finally {

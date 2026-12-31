@@ -126,7 +126,7 @@ const TARGETS = {
   dsh: {
     entry: 'src/adapters/dsh/plugin.mjs',
     also: 'src/adapters/dsh/client.js',
-    copy: { skills: 'skills' },
+    copy: { 'pi-skills': 'pi-skills' },
     files: (entry) => ({
       'package.json': {
         ...MANIFEST,
@@ -137,7 +137,7 @@ const TARGETS = {
           '.': `./${entry}`, './client': './src/adapters/dsh/client.js',
           './cordis.patch.yml': './cordis.patch.yml', './locale/*.json': './locale/*.json', './package.json': './package.json',
         },
-        files: ['src', 'packs', 'schema', 'skills', 'locale', 'cordis.patch.yml', 'NOTICE'],
+        files: ['src', 'packs', 'schema', 'pi-skills', 'locale', 'cordis.patch.yml', 'NOTICE'],
         dsh: {
           bundle: { patch: './cordis.patch.yml' },
           client: { platform: 'web', inject: ['locale', 'ui-conversation', 'ui-plugin-manager', 'ui-renderer', 'ui-settings'].map((name) => `@deepseek-ai/dsh-client-${name}`) },
@@ -160,8 +160,8 @@ function mapValues(object, change) {
   return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(value)]));
 }
 
-// Only the reviews of the Pi extension load the first, and no plugin starts one. A target that reads `skills` copies it.
-const NOT_NEEDED = ['extensions/modulator.ts', 'skills'];
+// Only the reviews of the Pi extension load the first, and no plugin starts one. A target that reads `pi-skills` copies it.
+const NOT_NEEDED = ['extensions/modulator.ts', 'pi-skills'];
 const RE_REFERENCE = /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"\n]+)['"]|new URL\(\s*['"](\.{1,2}\/[^'"\n]+)['"],\s*import\.meta\.url/g;
 
 /** Every file that `entry` can load or start: its imports, and the files that it names relative to itself. */

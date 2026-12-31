@@ -35,7 +35,7 @@ opencode plugin add git+https://github.com/PathGuided/modulator.git
 
 The first start can take a minute, because OpenCode installs its own packages. The plugin adds the commands below, so there is nothing else to install. If you have your own command with one of these names, OpenCode uses yours.
 
-Until you start a build, a session has only the safety and recovery rules.
+Until you start a build with `/modulator-build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero records).
 
 The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 
@@ -173,7 +173,7 @@ Plugin options are `role`, `mode`, `stacks`, `disabledRules`, `stateDir`, `packs
 
 | Option | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `role` | `chat`, `build`, `review` | `chat` | Controls role-gated rules. `chat` applies low-cost safety and recovery rules; `build` and `review` enable build- or review-scoped rules. |
+| `role` | `chat`, `build`, `review` | `chat` | Controls role-gated rules. `chat` stays completely dormant until explicitly invoked; `build` and `review` enable build- or review-scoped rules. |
 | `mode` | `active`, `silent`, `off` | `.modulator/config.json` `mode`, else `active` | `active` delivers actions; `silent` evaluates and records (`delivery.status = "proposed"`, `injected_bytes = 0`) with zero prompt or tool mutation; `off` returns empty no-op hooks. |
 | `stacks` | List of stack names | [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>` (for example, `typescript-node` or `elixir`), merged with `.modulator/config.json` `stacks`. |
 | `disabledRules` | List of rule IDs | none | Disables rule IDs after pack layering, merged with `.modulator/config.json` `disabled_rules`. |

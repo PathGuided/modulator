@@ -730,17 +730,8 @@ export function attachDshModulator(ctx, options = {}) {
     if (cost) st.told.add('review-cost');
   }
 
-  /** Say that Modulator is there, in a new session only. */
-  function tellStart(st) {
-    if (!st.parentId) tellUser(st, activityLine(`on. Start with ${dshCommand('spec')} <goal>`), 'on');
-  }
-
-  /** Say once that nothing checks the source that the agent edits. */
-  function tellChecksOff(st, tool, path) {
-    if (st.role !== 'chat' || !EDIT_TOOLS.has(tool) || !path || !RE_SOURCE_FILE.test(path)) return;
-    if (userSession(st).told.has('checks-off') || !isChangedInGit(st.cwd, path)) return;
-    tellUser(st, activityLine(`checks are off. Use ${dshCommand('build')} <spec.md> to turn them on`), 'checks-off');
-  }
+  /** Normal chat sessions stay dormant until build or review is explicitly invoked. */
+  const isDormant = (st) => st.role === 'chat' && !userSession(st).reviewCommand;
 
   /** The files and the project at the start. It also sets what the stack checks compare with. */
   function observeStart(st) {
@@ -1190,6 +1181,7 @@ export function attachDshModulator(ctx, options = {}) {
           agent: assembleCtx.scope,
           modelSelection: assembleCtx.modelSelection,
         });
+        if (isDormant(st)) return '';
         ensureStarted(st);
         const startText = adapter.getStartPrefixText(st.id);
         if (!st.startSettled && startText.length > 0) {
@@ -1208,7 +1200,6 @@ export function attachDshModulator(ctx, options = {}) {
       if (!agent) return;
       const st = getSession(agent.session?.id ?? agent.id, { agent });
       if (source === 'resume' || source === 'compact') st.told.add('on');
-      if (notices.hasWeb) tellStart(st); // Before the first message, while the page is still empty.
     });
     if (typeof dCreated === 'function') disposers.push(dCreated);
 
@@ -1228,7 +1219,12 @@ export function attachDshModulator(ctx, options = {}) {
       // A /modulator-review request can run inside a chat or build without changing its role.
       const latest = messages.findLast(message => message?.source?.kind === 'user');
       if (latest) st.reviewCommand = st.commands.get(latest.id) === 'review';
-      tellStart(st);
+      const skills = messages.flatMap((message) => loadSkill(st, message));
+      if (isDormant(st)) {
+        const decision = await next();
+        if (!skills.length || decision?.kind === 'reject') return decision;
+        return { ...decision, messages: [...(decision?.messages ?? messages), ...skills] };
+      }
       ensureStarted(st);
       st.turn += 1;
       st.ended = false;
@@ -1243,7 +1239,6 @@ export function attachDshModulator(ctx, options = {}) {
           if (text) st.requests.set(message.id ?? text, text);
         }
       }
-      const skills = messages.flatMap((message) => loadSkill(st, message));
       const decision = await next();
       if (!skills.length || decision?.kind === 'reject') return decision;
       return { ...decision, messages: [...(decision?.messages ?? messages), ...skills] };
@@ -1252,6 +1247,8 @@ export function attachDshModulator(ctx, options = {}) {
 
     // 3. Call refusal via `tools/pre-execute`.
     const dPreExec = ctx.on('tools/pre-execute', async (exec, next) => {
+      const st = getSession(exec.agent?.session?.id ?? exec.agent?.id, { agent: exec.agent });
+      if (isDormant(st)) return next();
       const tracked = evaluateToolCallOnce(exec);
       if (effectiveMode === 'active' && tracked.blocked) {
         return { kind: 'deny', reason: tracked.blockReason };
@@ -1279,6 +1276,7 @@ export function attachDshModulator(ctx, options = {}) {
       const st = getSession(tracked?.sessionId ?? exec.agent?.session?.id ?? exec.agent?.id, {
         agent: exec.agent,
       });
+      if (isDormant(st)) return next();
       ensureStarted(st);
       if (st.turn === 0) st.turn = 1;
 
@@ -1420,7 +1418,6 @@ export function attachDshModulator(ctx, options = {}) {
 
         evaluateAndDeliver(v2Event, deliveryCtx);
         shareCheck(st, v2Event);
-        if (!fileError) tellChecksOff(st, toolName, call.path);
       }
 
       // Strict silent-mode zero-mutation guarantee.
@@ -1464,6 +1461,7 @@ export function attachDshModulator(ctx, options = {}) {
     // 6. Synchronous finish gate via awaited serial `agent/turn-stopping` + `agent.steer()`.
     const dTurnStopping = ctx.on('agent/turn-stopping', async ({ agent, signal } = {}) => {
       const st = getSession(agent?.session?.id ?? agent?.id, { agent });
+      if (isDormant(st)) return;
       ensureStarted(st);
       if (st.turn === 0) st.turn = 1;
 

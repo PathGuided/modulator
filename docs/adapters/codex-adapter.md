@@ -42,7 +42,7 @@ codex plugin add modulator@pathguided
 
 If you added Modulator's hooks to a Codex configuration file earlier, remove those entries first, or both run.
 
-Until you start a build, a session has only the safety and recovery rules.
+Until you start a build with `$modulator:build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero state files).
 
 The install and the commands were tried on macOS and Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 

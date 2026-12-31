@@ -128,16 +128,17 @@ test('silent mode leaves model input and finish unchanged after a build command'
 });
 
 test('a changed setting applies to a session without a message, and not to one that has started', async (t) => {
-  const { typescript, plain, shown, session, settings } = startWeb(t);
-  const started = session('started', plain);
-  await started.say('hello');
+  const { typescript, shown, session, settings } = startWeb(t);
+  const started = session('started', typescript);
+  await started.say('/modulator-build');
   settings.mode = 'off'; // As the host does for a field that the form can change.
   const fresh = session('fresh', typescript);
   await fresh.say('/modulator-build');
   await fresh.edit('a.ts');
   assert.equal(await fresh.finish(), false);
   shown.length = 0;
-  await started.edit('a.mjs');
+  await started.edit('a.ts');
+  assert.equal(await started.finish(), true);
   assert.ok(shown.some((text) => text.startsWith(LINE)));
 });
 

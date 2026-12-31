@@ -1,5 +1,5 @@
 // The spec, build and review skills for hosts other than Pi.
-// The files in `skills/` are the ones that were tested, so their text stays as it is. This changes only what
+// The files in `pi-skills/` are the ones that were tested, so their text stays as it is. This changes only what
 // another host does not have: Pi's command names, its tool names and Modulator's completion tools.
 // A replacement that no longer matches throws, so an edited skill cannot silently lose one.
 // Pure Node >=22.19 ESM, zero external dependencies.
@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { WORKFLOW_COMMANDS } from './commands.mjs';
 
-const SKILLS_DIR = new URL('../../skills/', import.meta.url);
+const SKILLS_DIR = new URL('../../pi-skills/', import.meta.url);
 const TOOL_NAMES = Object.freeze({ read: 'read', edit: 'edit', write: 'write', bash: 'bash', grep: 'grep', find: 'find', oldText: 'the text to replace' });
 
 const SPEC = () => [];

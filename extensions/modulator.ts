@@ -796,6 +796,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					ctx.ui.setStatus("modulator", "modulator: off");
 					return;
 				}
+				if (v2Role === "chat" && !v2Controller) {
+					shownStatus = "";
+					ctx.ui.setStatus("modulator", undefined);
+					return;
+				}
 				const work = describeWork();
 				shownStatus = JSON.stringify(work);
 				const modeTag = v2Mode === "silent" ? " [silent]" : "";
@@ -936,27 +941,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const canSelfReview = (): boolean =>
 			Boolean(v2Adapter?.getAllowReviewCalls() && v2Resolution.activeRules.some(({ rule }: any) => rule.do.review));
 
-		/** Tell the user once per session that nothing checks the code the agent edits in the default role. */
-		const tellChecksOff = (event: ToolResultEvent, ctx: ExtensionContext) => {
-			if (engineKind !== "v2" || !v2Controller || v2Mode !== "active" || v2ReviewDepth > 0) return;
-			if (v2Role !== "chat" || v2ChatChosen || event.isError || !EDIT_TOOLS.has(event.toolName)) return;
-			// A program reads JSON output, for example the parent of a subagent.
-			if (ctx.mode === "json") return;
-			const path = extractPathFromInput(event.input);
-			if (!path || !RE_SOURCE_FILE.test(path)) return;
-			// Kept in the session's own entries, so reloading or resuming it does not repeat the notice.
-			if (ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" && entry.customType === CHAT_NOTICE_ENTRY)) return;
-			if (!isChangedInGit(ctx.cwd, path)) return;
-
-			const [build, noReview] = ctx.hasUI
-				? ["/modulator build", "/modulator review-off"]
-				: ["--modulator-role build", "--modulator-no-review"];
-			const reviews = canSelfReview();
-			warn(ctx, `modulator: the build checks are off in chat. Use ${build} to turn them on${
-				reviews ? `; it can also run two self-reviews and up to two more to check repairs, billed by your provider, unless you use ${noReview}` : ""}.`);
-			pi.appendEntry(CHAT_NOTICE_ENTRY, { reviews });
-		};
-
 		/** Tell the user once per session, when a build starts, that it can start a billed review. */
 		const tellReviewBilled = (ctx: ExtensionContext) => {
 			if (engineKind !== "v2" || !v2Controller || v2Role !== "build" || v2Mode !== "active" || v2ReviewDepth > 0) return;
@@ -966,15 +950,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				entry.customType === CHAT_NOTICE_ENTRY && (entry.data as { reviews?: boolean })?.reviews);
 			if (told || wasShown(ctx, "review")) return;
 			showLine(activityLine("this build can run two self-reviews and up to two more to check repairs. Your provider bills each review. Use /modulator review-off to skip reviews"), { once: "review" });
-		};
-
-		/** Tell the user once in each new session that Modulator runs, and how to start. */
-		const tellOn = (ctx: ExtensionContext) => {
-			if (!v2Controller || v2Mode !== "active" || v2ReviewDepth > 0) return;
-			if (wasShown(ctx, "on") || ctx.sessionManager.getEntries().some((entry) => entry.type === "message")) return;
-			// The skills are absent if the user loads only the extension or turns skill commands off.
-			const hasSkill = pi.getCommands().some(({ name }) => name === "skill:modulator-spec");
-			showLine(activityLine(`on. ${hasSkill ? "Start with /skill:modulator-spec <goal>" : "Use /modulator build to turn the build checks on"}`), { once: "on" });
 		};
 
 		const stopV2 = () => {
@@ -1022,7 +997,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		const configureV2 = async (
 			ctx: ExtensionContext,
-			{ explicitMode = null }: { explicitMode?: V2Mode | null } = {},
+			{ explicitMode = null, switchedFromChat = false }: { explicitMode?: V2Mode | null; switchedFromChat?: boolean } = {},
 		) => {
 			lastCtx = ctx;
 			v2FinishAccepted = false;
@@ -1631,6 +1606,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					model: ctx.model,
 					allowReviewCalls,
 					review_depth: v2ReviewDepth,
+					...(switchedFromChat ? { switchedFromChat: true } : {}),
 				},
 				ctx,
 			);
@@ -1639,7 +1615,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			study?.activated();
 		};
 
-		const initializeV2 = async (ctx: ExtensionContext, settings: { explicitMode: V2Mode | null }) => {
+		const initializeV2 = async (ctx: ExtensionContext, settings: { explicitMode: V2Mode | null; switchedFromChat?: boolean }) => {
 			stopV2();
 			v2Resolution = null;
 			try {
@@ -1802,7 +1778,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				const lines = [
 					`engine: v2`,
 					`mode: ${v2Mode}${v2AllowReviewCalls ? "" : " (review calls disabled)"}`,
-					`role: ${st?.role ?? v2Role} (phase: ${st?.phase ?? v2Role})`,
+					`role: ${st?.role ?? v2Role} (${!st && v2Role === "chat" ? "dormant; invoke /skill:modulator-build or /modulator build to activate" : `phase: ${st?.phase ?? v2Role}`})`,
 					`model: ${modelLabel}`,
 					...(getReviewModel() ? [`review_model: ${getReviewModel()}`] : []),
 					...(reviewShellEnabled() ? [`review_shell: on`] : []),
@@ -2497,9 +2473,17 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2Settings = null;
 				v2UserConfigTold = false;
 
+				if (v2Role === "chat") {
+					stopV2();
+					v2Resolution = null;
+					v2ActivationError = null;
+					syncActiveTools();
+					showStatus(ctx);
+					return;
+				}
+
 				await initializeV2(ctx, { explicitMode });
 				tellUserConfigProblems(ctx);
-				tellOn(ctx);
 				tellReviewBilled(ctx);
 				return;
 			}
@@ -2568,10 +2552,16 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2Role = targetRole;
 					v2FinishAccepted = false;
 					resetV2ObligationLedger();
+					if (!v2Controller) {
+						await initializeV2(ctx, { explicitMode: v2Mode, switchedFromChat: true });
+					}
 					await v2Controller?.onInput({ text }, ctx);
 					if (v2BuildDisabledRules) refreshV2ExplainForModel(ctx);
 					syncRoleThinking(ctx);
 					tellUserConfigProblems(ctx);
+					if (targetRole === "build" && v2Mode === "active" && v2ReviewDepth === 0 && !wasShown(ctx, "build-on")) {
+						showLine(activityLine("checks are on. A finish is held until they pass"), { once: "build-on" });
+					}
 					tellReviewBilled(ctx);
 					syncActiveTools();
 					showStatus(ctx);
@@ -2586,7 +2576,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		});
 
 		pi.on("before_provider_request", (event, ctx) => {
-			if (engineKind !== "v2" || v2Mode !== "active") return;
+			if (engineKind !== "v2" || v2Mode !== "active" || v2Role === "chat" || !v2Controller) return;
 			const modelLabel = formatModelLabel(ctx.model);
 			const disabledRules = v2Settings?.disabledRules ?? options.disabledRules ?? [];
 			if (!isGuardEnabled("meta-strip-strict-tool-mode", { model: modelLabel, disabledRules })) return;
@@ -2756,9 +2746,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			};
 		});
 
-		// Its own handler, because it must not change the result the model gets.
-		pi.on("tool_result", (event, ctx) => tellChecksOff(event, ctx));
-
 		pi.on("agent_before_settle", async (event, ctx) => {
 			lastCtx = ctx;
 			if (engineKind === "v2") {
@@ -2873,7 +2860,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						if (v2Controller) {
 							await v2Controller.handleCommand(verb, ctx);
 							syncRoleThinking(ctx);
-						} else {
+						} else if (v2Role !== "chat") {
 							await initializeV2(ctx, { explicitMode: verb });
 						}
 						syncActiveTools();
@@ -3090,12 +3077,16 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Role = verb === "ambient" ? "chat" : verb;
 						v2ChatChosen = v2Role === "chat";
 						v2FinishAccepted = false;
-						if (v2Controller) {
+						if (v2Role === "chat") {
+							stopV2();
+							v2Resolution = null;
+							v2ActivationError = null;
+						} else if (v2Controller) {
 							await v2Controller.handleCommand(v2Role, ctx);
 							if (v2BuildDisabledRules) refreshV2ExplainForModel(ctx);
 							syncRoleThinking(ctx);
 						} else {
-							await initializeV2(ctx, { explicitMode: v2Mode });
+							await initializeV2(ctx, { explicitMode: v2Mode, switchedFromChat: true });
 						}
 						tellUserConfigProblems(ctx);
 						tellReviewBilled(ctx);

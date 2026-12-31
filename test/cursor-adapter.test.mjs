@@ -165,10 +165,13 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
     }
   });
 
-  it('turns the checks on with the build command, for the edits after it', async (t) => {
+  it('stays completely dormant in chat until the build command turns checks on, for the edits after it', async (t) => {
     const session = createSession(t, { args: ['chat'] });
-    await session.hook('sessionStart');
-    await session.edit('src/app.ts', BAD);
+    assert.deepEqual(await session.hook('sessionStart'), {});
+    assert.deepEqual(await session.hook('beforeSubmitPrompt', { prompt: 'Just chatting' }), {});
+    assert.deepEqual(await session.edit('src/app.ts', BAD), {});
+    assert.deepEqual(await session.stop(), {});
+    assert.equal(existsSync(session.stateDir), false, 'dormant chat must not create state dir');
     await session.hook('beforeSubmitPrompt', { prompt: '/modulator-build spec.md' });
     assert.deepEqual(await session.stop(), {});
     await session.edit('src/app.ts', GOOD.replace('1', '2'));

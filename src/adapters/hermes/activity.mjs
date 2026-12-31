@@ -36,21 +36,17 @@ export function createActivity({ mode, notices, describeRule, startsReviews, cou
       log.report(outcomes);
       if (noteTool) log.note(noteTool);
     },
-    /** `isNew` is false for a session that continues. */
+    /** `isNew` is false for a session that continues. Dormant in chat until build is invoked. */
     started({ isNew, role, command }) {
       if (command === 'build' || (isNew && role === 'build' && !greeted)) {
         greeted = true;
         return line(`checks are on. A finish is held until they pass.${startsReviews ? ` ${REVIEW_COST}` : ''}`);
       }
-      if (!isNew || greeted) return null;
-      greeted = true;
-      return line(command ? 'on' : `on. Start with ${commandName('spec')} <goal>`);
+      return null;
     },
-    /** The user's session edits source, and no check will look at it. */
-    edited(path) {
-      if (warnedOff || !RE_SOURCE_FILE.test(path ?? '')) return null;
-      warnedOff = true;
-      return line(`checks are off. Use ${commandName('build')} to turn them on`);
+    /** No passive notices during dormant chat. */
+    edited() {
+      return null;
     },
     finished(attempt) {
       log.finish(attempt);

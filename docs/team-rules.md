@@ -47,10 +47,10 @@ Pass `--adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp
 
 In Pi, invoke the four bundled skills explicitly (`disable-model-invocation: true`):
 
-- **[`/skill:modulator-spec`](../skills/modulator-spec/SKILL.md)** inspects the codebase in parallel batches and writes a self-contained `spec.md` (`Overview & Scope`, `Shared Contracts`, `Requirements`, `Acceptance & Verification`).
-- **[`/skill:modulator-build`](../skills/modulator-build/SKILL.md)** switches to `build`, attaches `spec.md`, asks for a Requirements-to-Test Matrix before the first production edit on complex or multi-file specs (rejecting malformed matrices without blocking builds that omit one), and completes via `modulator_complete_build`.
-- **[`/skill:modulator-review`](../skills/modulator-review/SKILL.md)** audits full changed files and caller seams outside the diff, runs live verification probes, and submits structured findings via `modulator_complete_review`.
-- **[`/skill:modulator-rule`](../skills/modulator-rule/SKILL.md)** guides drafting, validating, silent-trial auditing, checkpoint screening, paired evaluation, and SHA-256 trust approval for `.modulator/pack.json` rules.
+- **[`/skill:modulator-spec`](../pi-skills/modulator-spec/SKILL.md)** inspects the codebase in parallel batches and writes a self-contained `spec.md` (`Overview & Scope`, `Shared Contracts`, `Requirements`, `Acceptance & Verification`).
+- **[`/skill:modulator-build`](../pi-skills/modulator-build/SKILL.md)** switches to `build`, attaches `spec.md`, asks for a Requirements-to-Test Matrix before the first production edit on complex or multi-file specs (rejecting malformed matrices without blocking builds that omit one), and completes via `modulator_complete_build`.
+- **[`/skill:modulator-review`](../pi-skills/modulator-review/SKILL.md)** audits full changed files and caller seams outside the diff, runs live verification probes, and submits structured findings via `modulator_complete_review`.
+- **[`/skill:modulator-rule`](../pi-skills/modulator-rule/SKILL.md)** guides drafting, validating, silent-trial auditing, checkpoint screening, paired evaluation, and SHA-256 trust approval for `.modulator/pack.json` rules.
 
 ---
 

@@ -116,7 +116,7 @@ async function runPi({ setup, workspace, model, pi: { piAgent, piAi } }) {
   const resourceLoader = new piAgent.DefaultResourceLoader({
     cwd: repo, agentDir, noExtensions: true, noSkills: true,
     additionalExtensionPaths: [join(ROOT, 'scripts', 'rehearsal-extension.ts')],
-    additionalSkillPaths: [join(ROOT, 'skills')],
+    additionalSkillPaths: [join(ROOT, 'pi-skills')],
   });
   await resourceLoader.reload();
   const { errors } = resourceLoader.getExtensions();
@@ -424,7 +424,7 @@ export async function rehearse(setup, { model = DEFAULT_MODEL } = {}) {
         ? { possible: true, started: existsSync(join(stateDir, 'reviews')) ? readFileSync(join(stateDir, 'reviews'), 'utf8').length : 0 }
         : { possible: false, reason: reviewOff },
       skill: setup.skill ? {
-        file: `skills/${setup.skill}/SKILL.md`, bytes: Buffer.byteLength(skillText),
+        file: `pi-skills/${setup.skill}/SKILL.md`, bytes: Buffer.byteLength(skillText),
         sections: [...skillText.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading),
       } : null,
       rules, messages: delivered.map(({ step, kind, section, rules: ids, text, shortened }) => ({ step, kind, section, rules: ids, text, shortened })),

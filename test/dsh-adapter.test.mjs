@@ -368,7 +368,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     t.after(() => ws.cleanup());
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', captureEvents: true,
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', captureEvents: true,
       disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('host-outcome');
@@ -490,7 +490,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     t.after(() => ws.cleanup());
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', mode: 'active',
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active',
       disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('sess-cut-write');
@@ -704,7 +704,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     writeFileSync(join(ws.repoDir, 'long.mjs'), lines.join('\n'));
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd: ws.repoDir, stateDir: ws.stateDir, mode: 'active', disabledRules: WITHOUT_REVIEW, env: {},
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('sess-late-edit');
     await cordis.emitSerial('agent/created', { agent });

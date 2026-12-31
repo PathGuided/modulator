@@ -37,7 +37,7 @@ mkdir -p "$plugins" && mkdir "$plugins/modulator" && cp -R ~/modulator-plugins/h
 
 Start a new Hermes session in the project you want to work on.
 
-Until you start a build, Modulator can add facts about the project, block a broad search and shorten large results.
+Until you start a build with `/modulator:build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero bridge overhead).
 
 The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 

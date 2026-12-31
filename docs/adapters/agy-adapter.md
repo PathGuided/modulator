@@ -37,7 +37,7 @@ agy plugin install ~/modulator-plugins/agy
 
 This replaces a Modulator plugin that is already in your home folder. If a project has its own `.agents/plugins/modulator`, remove that folder.
 
-Until you start a build, a session has only the safety and recovery rules. `agy`'s own permission prompts stay as they are: Modulator can deny a call, but never approves one.
+Until you start a build with `/modulator:build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero state files). `agy`'s own permission prompts stay as they are: Modulator can deny a call during a build, but never approves one.
 
 The install and the commands were tried on macOS, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 
@@ -165,7 +165,7 @@ Your own settings for every project are in the user config, which `modulator con
 
 | Setting | Where | Effect |
 | --- | --- | --- |
-| `role` | User config | `chat` keeps only safety and recovery rules. `build` adds the finish checks. The default is `chat`, and the build command starts a build |
+| `role` | User config | `chat` stays completely dormant. `build` turns on all build rules and finish checks from session start. The default is `chat`, and the build command starts a build |
 | `mode` | Either file | `active`, `silent` or `off`. `silent` records what the rules would do and changes nothing. `off` does nothing |
 | `opinions` | User config | Loads the named [opinion packs](../../packs/opinion/README.md) |
 | `notices` | User config | `off` hides the lines about what Modulator does |

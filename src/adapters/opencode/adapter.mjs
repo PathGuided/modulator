@@ -1163,12 +1163,6 @@ export function createOpenCodeHookController({
       ? []
       : [...settleSessionTells(st.sessionId, NESTED_TELLS), ...settleSessionTells(st.sessionId, callId)];
     st.activity.flush();
-    if (st.role === 'chat' && !isError && ['edit', 'write'].includes(toolName) && RE_SOURCE_FILE.test(pathVal ?? '') &&
-        !isPathOutsideCheckout(resolve(st.cwd, pathVal), st.cwd)) {
-      const own = sessionMap.get(parents.get(st.sessionId)) ?? st;
-      if (!own.toldUnchecked) showUncheckedEdit?.(own.rawSessionId);
-      own.toldUnchecked = true;
-    }
     return {
       notes: [...pendingCallNotes, ...deliveryCtx.appendedToolNotes].filter(
         (n) => typeof n === 'string' && n.length > 0,
@@ -1176,6 +1170,9 @@ export function createOpenCodeHookController({
       ...deliveryCtx.toolResult,
     };
   }
+
+  /** Normal chat sessions stay completely dormant until build or review is explicitly invoked. */
+  const isDormant = (st) => st.role === 'chat' && !st.reviewCommand && !sessionMap.get(parents.get(st.sessionId))?.reviewCommand;
 
   // ---------------- OpenCode Hook Implementations ----------------
 
@@ -1192,6 +1189,7 @@ export function createOpenCodeHookController({
     if (!input?.sessionID) return;
 
     const st = getOrCreateSession(input.sessionID, input.model);
+    if (isDormant(st)) return;
     await ensureStarted(st);
 
     if (st.turn >= 1) {
@@ -1216,6 +1214,7 @@ export function createOpenCodeHookController({
     if (currentMode === 'off') return;
 
     const st = getOrCreateSession(input.sessionID);
+    if (isDormant(st)) return;
     await ensureStarted(st);
 
     if (st.turn === 0) {
@@ -1363,7 +1362,7 @@ export function createOpenCodeHookController({
 
         const callId = boundedCallId(part.callID ?? 'call');
         const st = sessionForCall(msgSessionId ?? part.sessionID, callId);
-        if (!st) continue;
+        if (!st || isDormant(st)) continue;
 
         // Calls refused by this adapter in tool.execute.before already carry our refusal reason.
         if (st.blockedCalls.has(callId)) continue;
@@ -1426,6 +1425,7 @@ export function createOpenCodeHookController({
       engine.adoptOpenChecks(st.sessionId, { session_id: parent.sessionId, turn: Math.max(1, parent.turn), seq: parent.seq++ });
       return {};
     }
+    if (isDormant(st)) return {};
     if (st.role === 'chat' && engine.getOpenObligations(st.sessionId).length === 0) return {};
 
     const finish = async (status, observations, review = null) => {

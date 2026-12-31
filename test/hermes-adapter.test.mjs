@@ -149,14 +149,25 @@ assert len(posts) == 1 and "role" in posts[0].lower(), posts
 test('Hermes rejects in-project state without blocking a silent session', async t => {
   const { cwd } = workspace(t);
   const state = join(cwd, 'state');
-  const handle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state });
+  const handle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: state });
   const call = { ...search, event: 'tool_call', cwd, session_id: 'bad-state' };
   await assert.rejects(handle(call), error => error instanceof SettingError && /outside the checkout/.test(error.message));
-  const silentHandle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state, MODULATOR_MODE: 'silent' });
+  const silentHandle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: state, MODULATOR_MODE: 'silent' });
   const reply = await silentHandle(call);
   assert.equal(reply.block, undefined);
   assert.match(reply.warning, /silent mode/);
   assert.equal(existsSync(state), false);
+});
+
+test('Hermes stays completely dormant in chat until build is invoked', async t => {
+  const { cwd, env } = workspace(t);
+  const handle = createHermesHandler({ ...env, MODULATOR_ROLE: 'chat' });
+  const start = await handle({ event: 'start', cwd, session_id: 'chat-dormant', is_new: true, prompt: 'hello' });
+  assert.deepEqual(start, { dormant: true });
+  const call = await handle({ ...search, event: 'tool_call', cwd, session_id: 'chat-dormant' });
+  assert.deepEqual(call, {});
+  const finish = await handle({ event: 'finish', cwd, session_id: 'chat-dormant' });
+  assert.deepEqual(finish, {});
 });
 
 test('only a completed foreground typecheck clears a Hermes build reminder', async t => {

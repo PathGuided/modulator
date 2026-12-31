@@ -15,13 +15,16 @@
     "deepseek-harness",
     "opencode",
     "opencode-plugin",
+    "omp-plugin",
+    "claude-code",
+    "codex",
     "hermes-agent",
     "cline",
     "llm"
   ],
   "files": [
     "extensions",
-    "skills",
+    "pi-skills",
     "src",
     "schema",
     "packs",
@@ -89,7 +92,7 @@
       "./extensions/modulator.ts"
     ],
     "skills": [
-      "./skills"
+      "./pi-skills"
     ]
   },
   "omp": {
@@ -140,7 +143,9 @@
     "ab": "node scripts/ab.mjs",
     "visualize": "node scripts/visualize-ab.mjs",
     "research:status": "node research/trials/registry.mjs --status --write",
-    "smoke": "scripts/smoke-test.sh"
+    "smoke": "scripts/smoke-test.sh",
+    "test:plugins": "node scripts/test-plugins.mjs",
+    "test:matrix": "node scripts/test-matrix.mjs"
   },
   "engines": {
     "node": ">=22.19.0"

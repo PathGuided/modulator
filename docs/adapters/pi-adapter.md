@@ -21,13 +21,7 @@ You need Node.js 22.19 or later and [Pi](https://www.npmjs.com/package/@earendil
 pi install git:github.com/PathGuided/modulator
 ```
 
-Start `pi` in your project. A new session shows that Modulator runs:
-
-```text
-Modulator · on. Start with /skill:modulator-spec <goal>
-```
-
-Until you start a build, Modulator only helps after a failed tool call and shortens long command output.
+Start `pi` in your project. Modulator stays completely dormant during ordinary chat (zero rules, zero notices, zero records) until you invoke `/skill:modulator-build`, `/skill:modulator-review`, or `/modulator build`.
 
 The install and the commands were tried on macOS and Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 
