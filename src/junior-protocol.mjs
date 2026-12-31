@@ -8,7 +8,7 @@
 // Pure Node.js ESM, stdlib-only.
 
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { splitIntoTestBlocks } from './test-blocks.mjs';
 import { inlineRustTests } from './adapters/lang-decls.mjs';
@@ -1013,7 +1013,7 @@ function normalizeSpecSearchText(text) {
 }
 
 /**
- * Extract canonical obligation units `[{ id, clause, caseLabel, normCase }]` from matrix rows.
+ * Extract canonical obligation units `[{ id, clause, caseLabel, normCase, plannedTestFile?, verificationCommand? }]` from matrix rows.
  */
 export function extractObligationUnits(matrixRows = []) {
   const units = [];
@@ -1021,6 +1021,14 @@ export function extractObligationUnits(matrixRows = []) {
     const id = typeof row?.id === 'string' ? row.id.trim() : '';
     if (!id) continue;
     const clause = typeof row?.clause === 'string' ? row.clause.trim() : '';
+    const plannedTestFile =
+      typeof row?.planned_test_file === 'string' && row.planned_test_file.trim()
+        ? row.planned_test_file.trim()
+        : undefined;
+    const verificationCommand =
+      typeof row?.verification_command === 'string' && row.verification_command.trim()
+        ? row.verification_command.trim()
+        : undefined;
     const cases = Array.isArray(row?.edge_or_fault_cases)
       ? row.edge_or_fault_cases.filter((c) => typeof c === 'string' && c.trim())
       : [];
@@ -1030,6 +1038,8 @@ export function extractObligationUnits(matrixRows = []) {
         clause,
         caseLabel: c.trim(),
         normCase: normalizeCaseLabel(c),
+        ...(plannedTestFile ? { plannedTestFile } : {}),
+        ...(verificationCommand ? { verificationCommand } : {}),
       });
     }
   }
@@ -1465,6 +1475,8 @@ export function reconstructVerificationLedger({
   passingCommands = [],
   passingCommandsSinceLastEdit = [],
   editedPaths = [],
+  specText = null,
+  patchRevision = null,
 } = {}) {
   const baseRows = initialMatrixRows.length > 0 ? initialMatrixRows : currentMatrixRows;
   const initialObligations = extractObligationUnits(baseRows);
@@ -1589,6 +1601,16 @@ export function reconstructVerificationLedger({
   const onlyStaticOrWorkbenchSinceEdit =
     !hasFreshPermanentTestRun && (fresh.workbench.length > 0 || fresh.staticChecks.length > 0);
 
+  const modeScopeStatus = evaluatePlannedModeScopeObligations({
+    matrixRows: baseRows,
+    activeRows: currentMatrixRows.length > 0 ? currentMatrixRows : baseRows,
+    specText,
+    cwd,
+    editedPaths: [...(Array.isArray(editedPaths) ? editedPaths : []), ...baseline.dirtyRepoPaths],
+    freshPermanentCommands: fresh.permanent,
+    allPermanentCommands: all.permanent,
+  });
+
   return {
     initialMatrixRows: baseRows,
     initialObligations,
@@ -1599,6 +1621,8 @@ export function reconstructVerificationLedger({
     existingSuiteObligations,
     unsatisfiedExistingSuiteObligations,
     uncoveredObligations,
+    plannedModeScopes: modeScopeStatus.plannedModeScopes,
+    unsatisfiedModeScopeObligations: modeScopeStatus.unsatisfiedModeScopeObligations,
     reconciledObligations: Array.isArray(reconciledObligations) ? reconciledObligations : [],
     permanentTests: {
       all: all.permanent,
@@ -1615,17 +1639,784 @@ export function reconstructVerificationLedger({
     editedTestFiles: editedTestFiles.map(({ fullText: _ft, ...rest }) => rest),
     hasFreshPermanentTestRun,
     onlyStaticOrWorkbenchSinceEdit,
+    ...(typeof patchRevision === 'string' && patchRevision ? { patchRevision } : {}),
   };
 }
 
+const SAFE_TARGET_TOKEN_RE = /^(?:\.|\.\.\.|(?:\.\/)?[\w.-]+(?:\/[\w.-]+)*(?:\/\.\.\.)?\/?(?:::[A-Za-z0-9_[\].-]+)*)$/;
+const SAFE_MODULE_TOKEN_RE = /^:?[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)*$/;
+const SAFE_SELECTOR_TOKEN_RE = /^[\w.^$|*+?()[\]/:-]{1,96}$/;
+
+const GO_VALUE_FLAGS = new Set([
+  '-run', '-skip', '-bench', '-fuzz', '-count', '-cpu', '-p', '-parallel', '-timeout',
+  '-mod', '-tags', '-exec', '-o', '-covermode', '-coverpkg', '-coverprofile', '-cpuprofile',
+  '-memprofile', '-blockprofile', '-mutexprofile', '-trace', '-outputdir', '-vet',
+  '-fuzztime', '-fuzzminimizetime', '-shuffle',
+]);
+
+const PYTEST_FACT_VALUE_FLAGS = new Set([
+  '-k', '-m', '-c', '-o', '-p', '-r', '-n', '-W', '--tb', '--maxfail', '--rootdir',
+  '--confcutdir', '--basetemp', '--durations', '--durations-min', '--ignore', '--ignore-glob',
+  '--deselect', '--import-mode', '--capture', '--color', '--log-level', '--junitxml',
+]);
+
+function sanitizeTargetToken(raw, prefix = '') {
+  const cleaned = String(raw ?? '').trim().replace(/^['"`]|['"`]+$/g, '').replaceAll('\\', '/');
+  if (!cleaned || cleaned.startsWith('-') || cleaned.includes('..') && !cleaned.endsWith('/...') && cleaned !== '...') {
+    return null;
+  }
+  if (cleaned.includes('$') || cleaned.includes('=') || cleaned.includes('://') || cleaned.includes('@')) {
+    return null;
+  }
+  const combined = prefix && !cleaned.startsWith(':') && cleaned !== './...' && cleaned !== '...'
+    ? (cleaned === '.' ? `./${prefix}` : `./${posix.join(prefix, cleaned.replace(/^\.\//, ''))}`)
+    : cleaned;
+  if (SAFE_TARGET_TOKEN_RE.test(combined) || SAFE_MODULE_TOKEN_RE.test(combined)) {
+    return combined;
+  }
+  return null;
+}
+
+function sanitizeSelectorValue(kind, rawVal) {
+  const val = String(rawVal ?? '').trim().replace(/^['"]|['"]$/g, '');
+  if (!val) return `${kind}=<empty>`;
+  if (SAFE_SELECTOR_TOKEN_RE.test(val)) return `${kind}=${val}`;
+  return `${kind}=<filtered>`;
+}
+
+function stripSelfReportedCommandAnnotation(rawCommand) {
+  let s = String(rawCommand ?? '').trim();
+  let isLabeledWorkbench = false;
+  if (/^workbench\s+probe:\s*/i.test(s)) {
+    isLabeledWorkbench = true;
+    s = s.replace(/^workbench\s+probe:\s*/i, '').trim();
+  }
+  // Strip trailing human prose summaries like ` (21 tests OK ...)` or ` (All 230 tests passed ...)`
+  // without ever echoing any text from the stripped note.
+  s = s.replace(/\s+\((?:\d+\s+tests?\b|ok\b|exit\s+\d+|baseline\b|FAILURES\b|nested\b|all\s+(?:suites\b|\d+\s+tests?\b|tests?\b))[^()]*\)\s*$/i, '').trim();
+  return { commandText: s, isLabeledWorkbench };
+}
+
+function parseBoolFlagValue(raw) {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (s === '' || s === '1' || s === 't' || s === 'true') return true;
+  if (s === '0' || s === 'f' || s === 'false') return false;
+  return null;
+}
+
+/**
+ * Extract strictly validated, provider-safe verification facts (`runner`, `targets`, `modes`,
+ * `selectors`, `skippedAllOrEmpty`) from a shell command while redacting all environment
+ * variable values, inline code, secrets, and arbitrary free-form shell text.
+ */
+export function extractVerificationCommandFacts(command, { cwd = null, workbenchDir = null } = {}) {
+  if (typeof command !== 'string' || !command.trim()) return [];
+  const { commandText, isLabeledWorkbench } = stripSelfReportedCommandAnnotation(command);
+  if (!commandText || /[\r\n]/.test(commandText)) return [];
+
+  const parsed = parseShellCommand(commandText, cwd);
+  const segments = parsed?.segments ?? null;
+  if (!segments || segments.length === 0) return [];
+  // Reject commands with fallback `||` or background `&` where exit status can mask failures.
+  const split = splitShellCommand(commandText);
+  if (split && !split.nested && split.commands.some(({ operator }) => operator === '||' || operator === '&')) {
+    return [];
+  }
+
+  const facts = [];
+  let currentDir = '';
+
+  for (const seg of segments) {
+    if (seg.masked || seg.expands || seg.dynamicPath) continue;
+    const rawTokens = seg.tokens ?? [];
+    let idx = 0;
+    // Consume leading env assignments, `env`, `timeout`, `time`, `nice` without recording values!
+    while (idx < rawTokens.length) {
+      const tok = rawTokens[idx];
+      if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) {
+        idx += 1;
+        continue;
+      }
+      const base = posix.basename(tok);
+      if (base === 'env' || base === 'time') {
+        idx += 1;
+        continue;
+      }
+      if (base === 'nice') {
+        idx += 1;
+        if (rawTokens[idx] === '-n' && rawTokens[idx + 1]) idx += 2;
+        continue;
+      }
+      if (base === 'timeout' || base === 'gtimeout') {
+        idx += 1;
+        while (idx < rawTokens.length && rawTokens[idx].startsWith('-')) {
+          if (/^-(?:k|s)$/.test(rawTokens[idx])) idx += 2;
+          else idx += 1;
+        }
+        if (idx < rawTokens.length && /^\d+(?:\.\d+)?[smhd]?$/.test(rawTokens[idx])) idx += 1;
+        continue;
+      }
+      break;
+    }
+
+    if (idx >= rawTokens.length) continue;
+    const words = rawTokens.slice(idx);
+    const cmd0 = posix.basename(words[0] ?? '');
+
+    if (cmd0 === 'cd' || cmd0 === 'pushd' || cmd0 === 'popd') {
+      currentDir = testDirectoryAfterChange(currentDir, cwd, seg, idx) ?? '';
+      continue;
+    }
+
+    // Workbench script detection (redacts full scratch/host path to `workbench/<script>`).
+    const wbNorm = workbenchDir ? String(workbenchDir).replaceAll('\\', '/').replace(/\/+$/, '') : null;
+    const wbArg = words.find((w) => {
+      const nw = String(w ?? '').replaceAll('\\', '/');
+      return (wbNorm && nw.startsWith(wbNorm + '/')) || /\/workbench\/[\w.-]+$/.test(nw) || (currentDir === 'workbench' && /^\.\/[\w.-]+$/.test(nw));
+    });
+    if (wbArg || isLabeledWorkbench) {
+      const baseScript = wbArg ? posix.basename(String(wbArg).replaceAll('\\', '/')) : null;
+      const safeTarget = baseScript && /^[\w.-]{1,80}$/.test(baseScript) ? [`workbench/${baseScript}`] : [];
+      const modes = words.includes('-race') ? ['race'] : [];
+      facts.push({
+        runner: 'workbench probe',
+        targets: safeTarget,
+        modes,
+        selectors: [],
+        skippedAllOrEmpty: false,
+      });
+      continue;
+    }
+
+    // 1. Go (`go test`, `go vet`)
+    if (cmd0 === 'go' && (words[1] === 'test' || words[1] === 'vet')) {
+      const sub = words[1];
+      const targets = [];
+      const modes = new Set();
+      const selectors = [];
+      let race = false;
+      let short = false;
+      let count = 1;
+      let rawRunFilter = null;
+      let rawSkipFilter = null;
+
+      for (let i = 2; i < words.length; i += 1) {
+        const arg = words[i];
+        if (arg === '--') break;
+        if (!arg.startsWith('-')) {
+          const safe = sanitizeTargetToken(arg, currentDir);
+          if (safe) targets.push(safe);
+          continue;
+        }
+        if (/^-race(?:=|$)/.test(arg)) {
+          const val = arg.includes('=') ? parseBoolFlagValue(arg.slice(6)) : true;
+          if (val !== null) race = val;
+          continue;
+        }
+        if (/^-short(?:=|$)/.test(arg)) {
+          const val = arg.includes('=') ? parseBoolFlagValue(arg.slice(7)) : true;
+          if (val !== null) short = val;
+          continue;
+        }
+        if (/^-(?:msan|asan)(?:=|$)/.test(arg)) {
+          const val = arg.includes('=') ? parseBoolFlagValue(arg.slice(arg.indexOf('=') + 1)) : true;
+          if (val) modes.add('sanitizer');
+          continue;
+        }
+        const eqIdx = arg.indexOf('=');
+        const flagName = eqIdx >= 0 ? arg.slice(0, eqIdx) : arg;
+        if (GO_VALUE_FLAGS.has(flagName)) {
+          const val = eqIdx >= 0 ? arg.slice(eqIdx + 1) : (words[++i] ?? '');
+          if (flagName === '-count') {
+            const parsedCount = Number(val);
+            if (Number.isFinite(parsedCount)) count = parsedCount;
+          } else if (flagName === '-run') {
+            rawRunFilter = val;
+            selectors.push(sanitizeSelectorValue('run', val));
+          } else if (flagName === '-skip') {
+            rawSkipFilter = val;
+            selectors.push(sanitizeSelectorValue('skip', val));
+          } else if (flagName === '-bench' && val) {
+            modes.add('bench');
+          }
+          continue;
+        }
+      }
+
+      if (race) modes.add('race');
+      if (short) modes.add('short');
+      if (sub === 'test' && count === 0) modes.add('no-exec');
+      if (targets.length === 0) {
+        targets.push(currentDir ? `./${currentDir}` : '.');
+      }
+      const emptyRun = rawRunFilter !== null && (rawRunFilter === '' || rawRunFilter === '^$' || rawRunFilter === '$^');
+      const skipAll = rawSkipFilter !== null && /^(?:\.\*|\.\+|\^\.\*\$?|\^Test)$/.test(rawSkipFilter);
+      facts.push({
+        runner: `go ${sub}`,
+        targets: targets.slice(0, 8),
+        modes: [...modes],
+        selectors: selectors.slice(0, 4),
+        rawRunFilter,
+        rawSkipFilter,
+        skippedAllOrEmpty: sub === 'test' && (count === 0 || emptyRun || skipAll),
+      });
+      continue;
+    }
+
+    // 2. Python (`pytest`, `python -m pytest`, `python -m unittest`, `tests/runtests.py`)
+    const isPythonBin = /^(?:python3?(?:\.\d+)?|pypy3?)$/.test(cmd0);
+    const isPytestDirect = cmd0 === 'pytest' || cmd0 === 'py.test';
+    const isPytestMod = isPythonBin && words[1] === '-m' && (words[2] === 'pytest' || words[2] === 'py.test');
+    const isUnittestMod = isPythonBin && words[1] === '-m' && words[2] === 'unittest';
+    const isDjangoRuntests =
+      (isPythonBin && /(?:^|\/)runtests\.py$/.test(words[1] ?? '')) ||
+      /(?:^|\/)runtests\.py$/.test(words[0] ?? '');
+
+    if (isPytestDirect || isPytestMod) {
+      const args = words.slice(isPytestMod ? 3 : 1);
+      const targets = [];
+      const modes = [];
+      const selectors = [];
+      let noExec = false;
+      for (let i = 0; i < args.length; i += 1) {
+        const arg = args[i];
+        if (/^--(?:collect-?only|co|setup-?(?:only|plan))$/.test(arg)) {
+          noExec = true;
+          continue;
+        }
+        const eqIdx = arg.indexOf('=');
+        const flagName = eqIdx >= 0 ? arg.slice(0, eqIdx) : arg;
+        if (PYTEST_FACT_VALUE_FLAGS.has(flagName)) {
+          const val = eqIdx >= 0 ? arg.slice(eqIdx + 1) : (args[++i] ?? '');
+          if (flagName === '-k') selectors.push(sanitizeSelectorValue('k', val));
+          else if (flagName === '-m') selectors.push(sanitizeSelectorValue('m', val));
+          else if (flagName === '--ignore') {
+            const safeIgn = sanitizeTargetToken(val, currentDir);
+            if (safeIgn) selectors.push(`ignore=${safeIgn}`);
+          }
+          continue;
+        }
+        if (arg.startsWith('-')) {
+          if (arg.startsWith('--') && !arg.includes('=') && i + 1 < args.length) {
+            const next = args[i + 1] ?? '';
+            if (!next.startsWith('-') && !next.includes('/') && !next.includes('::') && !/\.py$/i.test(next)) {
+              i += 1;
+            }
+          }
+          continue;
+        }
+        const safe = sanitizeTargetToken(arg, currentDir);
+        if (safe) targets.push(safe);
+      }
+      if (noExec) modes.push('no-exec');
+      facts.push({
+        runner: 'pytest',
+        targets: targets.slice(0, 8),
+        modes,
+        selectors: selectors.slice(0, 4),
+        skippedAllOrEmpty: noExec,
+      });
+      continue;
+    }
+
+    if (isDjangoRuntests || isUnittestMod) {
+      const startIdx = isUnittestMod ? 3 : (isPythonBin ? 2 : 1);
+      const args = words.slice(startIdx);
+      const targets = [];
+      const selectors = [];
+      for (let i = 0; i < args.length; i += 1) {
+        const arg = args[i];
+        if (arg === 'discover' && i === 0) continue;
+        if (/^(?:-[vkstp]|--(?:verbosity|parallel|settings|start-directory|top-level-directory))$/.test(arg)) {
+          const val = args[++i] ?? '';
+          if (arg === '-k') selectors.push(sanitizeSelectorValue('k', val));
+          continue;
+        }
+        if (arg.startsWith('-')) continue;
+        const safe = sanitizeTargetToken(arg, currentDir);
+        if (safe) targets.push(safe);
+      }
+      facts.push({
+        runner: isDjangoRuntests ? 'django runtests.py' : 'python unittest',
+        targets: targets.slice(0, 8),
+        modes: [],
+        selectors: selectors.slice(0, 4),
+        skippedAllOrEmpty: false,
+      });
+      continue;
+    }
+
+    // 3. Rust Cargo (`cargo test`, `cargo nextest`, `cargo check`, `cargo clippy`)
+    if (cmd0 === 'cargo' && ['test', 'nextest', 'check', 'clippy'].includes(words[1])) {
+      const sub = words[1] === 'nextest' && words[2] === 'run' ? 'nextest' : words[1];
+      const args = words.slice(words[1] === 'nextest' && words[2] === 'run' ? 3 : 2);
+      const targets = [];
+      const modes = [];
+      let noExec = false;
+      for (let i = 0; i < args.length; i += 1) {
+        const arg = args[i];
+        if (arg === '--') break;
+        if ((arg === '-p' || arg === '--package') && args[i + 1]) {
+          const pkg = args[++i];
+          if (/^[A-Za-z0-9_-]{1,64}$/.test(pkg)) targets.push(pkg);
+          continue;
+        }
+        if (arg === '--test' && args[i + 1]) {
+          const tn = args[++i];
+          if (/^[A-Za-z0-9_-]{1,64}$/.test(tn)) targets.push(`test:${tn}`);
+          continue;
+        }
+        if (arg === '--lib') modes.push('lib');
+        else if (arg === '--tests') modes.push('tests');
+        else if (arg === '--no-run') {
+          noExec = true;
+          modes.push('no-exec');
+        }
+      }
+      facts.push({
+        runner: `cargo ${sub}`,
+        targets: targets.slice(0, 8),
+        modes,
+        selectors: [],
+        skippedAllOrEmpty: noExec,
+      });
+      continue;
+    }
+
+    // 4. Node / JS / TS (`npx`, `node --test`, `vitest`, `jest`, `mocha`, `tsc`, `npm/pnpm/yarn/bun`)
+    let jsWords = words;
+    if ((cmd0 === 'npx' || cmd0 === 'bunx') && words[1]) {
+      let k = 1;
+      while (k < words.length && (words[k] === '-y' || words[k] === '--yes' || words[k] === '--no-install')) k += 1;
+      jsWords = words.slice(k);
+    }
+    const jsCmd = posix.basename(jsWords[0] ?? '');
+
+    if (jsCmd === 'tsc') {
+      const modes = jsWords.includes('--noEmit') ? ['noEmit'] : [];
+      const targets = [];
+      for (let i = 1; i < jsWords.length; i += 1) {
+        if ((jsWords[i] === '-p' || jsWords[i] === '--project') && jsWords[i + 1]) {
+          const safe = sanitizeTargetToken(jsWords[++i], currentDir);
+          if (safe) targets.push(safe);
+        }
+      }
+      facts.push({ runner: 'tsc', targets: targets.slice(0, 4), modes, selectors: [], skippedAllOrEmpty: false });
+      continue;
+    }
+
+    if (
+      (jsCmd === 'node' && jsWords.includes('--test')) ||
+      ['vitest', 'jest', 'mocha'].includes(jsCmd) ||
+      (['npm', 'pnpm', 'yarn', 'bun'].includes(jsCmd) &&
+        /^(?:test|typecheck|lint|check)$/.test(jsWords[1] === 'run' ? (jsWords[2] ?? '') : (jsWords[1] ?? '')))
+    ) {
+      const isPkgMgr = ['npm', 'pnpm', 'yarn', 'bun'].includes(jsCmd);
+      const scriptIdx = isPkgMgr ? (jsWords[1] === 'run' ? 2 : 1) : 0;
+      const runnerLabel = isPkgMgr
+        ? `${jsCmd} ${jsWords[scriptIdx]}`
+        : jsCmd === 'node'
+          ? 'node --test'
+          : jsCmd;
+      const args = jsWords.slice(isPkgMgr ? scriptIdx + 1 : 1);
+      const targets = [];
+      const selectors = [];
+      for (let i = 0; i < args.length; i += 1) {
+        const arg = args[i];
+        if (arg === '--' || (arg === 'run' && i === 0 && jsCmd === 'vitest')) continue;
+        if (arg === '--test' || /^--(?:run|bail|silent|runInBand|passWithNoTests|experimental-vm-modules)$/.test(arg)) continue;
+        if (/^(?:-t|--test-name-pattern|--testNamePattern|--grep)$/.test(arg) && args[i + 1]) {
+          selectors.push(sanitizeSelectorValue('filter', args[++i]));
+          continue;
+        }
+        if (/^--(?:import|require|loader|config|reporter|test-timeout|maxWorkers)$/.test(arg) || /^-(?:r|c)$/.test(arg)) {
+          i += 1;
+          continue;
+        }
+        if (arg.startsWith('-')) {
+          if (arg.startsWith('--') && !arg.includes('=') && i + 1 < args.length) {
+            const next = args[i + 1] ?? '';
+            if (!next.startsWith('-') && !next.includes('/') && !/\.[cm]?[jt]sx?$/i.test(next)) {
+              i += 1;
+            }
+          }
+          continue;
+        }
+        const safe = sanitizeTargetToken(arg, currentDir);
+        if (safe) targets.push(safe);
+      }
+      facts.push({
+        runner: runnerLabel,
+        targets: targets.slice(0, 8),
+        modes: [],
+        selectors: selectors.slice(0, 4),
+        skippedAllOrEmpty: false,
+      });
+      continue;
+    }
+
+    // 5. Make / CTest / Meson / Mix / Gradle / Maven / Git immutability check
+    if (cmd0 === 'make') {
+      const targets = [];
+      let dirTarget = null;
+      let goal = null;
+      for (let i = 1; i < words.length; i += 1) {
+        const arg = words[i];
+        if (arg === '-C' && words[i + 1]) {
+          dirTarget = sanitizeTargetToken(words[++i], currentDir);
+          continue;
+        }
+        if ((arg === '-f' || arg === '--file') && words[i + 1]) {
+          i += 1;
+          continue;
+        }
+        if (arg.startsWith('-')) continue;
+        if (/^(?:check|check-world|installcheck|installcheck-parallel|test)$/.test(arg)) {
+          goal = arg;
+        }
+      }
+      if (goal) {
+        if (dirTarget) targets.push(dirTarget);
+        facts.push({ runner: `make ${goal}`, targets, modes: [], selectors: [], skippedAllOrEmpty: false });
+      }
+      continue;
+    }
+
+    if (cmd0 === 'mix' && (words[1] === 'test' || words[1] === 'compile')) {
+      const targets = words.slice(2).filter((w) => !w.startsWith('-')).map((w) => sanitizeTargetToken(w, currentDir)).filter(Boolean);
+      facts.push({ runner: `mix ${words[1]}`, targets: targets.slice(0, 8), modes: [], selectors: [], skippedAllOrEmpty: false });
+      continue;
+    }
+
+    if (/^(?:gradlew|gradle|mvnw|mvn)$/.test(cmd0)) {
+      const isGradle = cmd0.startsWith('gradle');
+      const targets = [];
+      let noExec = false;
+      for (let i = 1; i < words.length; i += 1) {
+        const arg = words[i];
+        if (arg === '--dry-run' || arg === '-m' || arg === '-DskipTests' || arg === '-DskipTests=true' || arg === '-Dmaven.test.skip=true') {
+          noExec = true;
+          continue;
+        }
+        if (arg === '-x' && /^(:[\w.-]+:)*(?:test|check|integrationTest)$/i.test(words[i + 1] ?? '')) {
+          noExec = true;
+          i += 1;
+          continue;
+        }
+        if ((arg === '-pl' || arg === '--projects' || arg === '-p' || arg === '--project-dir') && words[i + 1]) {
+          const mod = sanitizeTargetToken(words[++i], currentDir);
+          if (mod) targets.push(mod);
+          continue;
+        }
+        if (arg.startsWith('-')) continue;
+        if (/^(?::[\w.-]+)*(?::?(?:test|check|integrationTest|verify))$/i.test(arg)) {
+          targets.push(arg);
+        }
+      }
+      if (targets.length > 0) {
+        facts.push({
+          runner: isGradle ? 'gradle' : 'mvn',
+          targets: targets.slice(0, 6),
+          modes: noExec ? ['no-exec'] : [],
+          selectors: [],
+          skippedAllOrEmpty: noExec,
+        });
+      }
+      continue;
+    }
+
+    if ((cmd0 === 'ctest' || (cmd0 === 'meson' && words[1] === 'test'))) {
+      const runner = cmd0 === 'ctest' ? 'ctest' : 'meson test';
+      const args = words.slice(cmd0 === 'ctest' ? 1 : 2);
+      const targets = args.filter((a) => !a.startsWith('-')).map((a) => sanitizeTargetToken(a, currentDir)).filter(Boolean);
+      facts.push({ runner, targets: targets.slice(0, 6), modes: [], selectors: [], skippedAllOrEmpty: false });
+      continue;
+    }
+
+    if (cmd0 === 'git' && words[1] === 'diff' && words.includes('--exit-code')) {
+      const dashDash = words.indexOf('--');
+      const targets = dashDash >= 0
+        ? words.slice(dashDash + 1).map((a) => sanitizeTargetToken(a, currentDir)).filter(Boolean)
+        : [];
+      facts.push({ runner: 'git diff --exit-code', targets: targets.slice(0, 6), modes: [], selectors: [], skippedAllOrEmpty: false });
+      continue;
+    }
+  }
+
+  return facts;
+}
+
+function formatSingleCommandFact(fact) {
+  const parts = [fact.runner];
+  if (fact.targets?.length > 0) parts.push(`targets=${fact.targets.join(' ')}`);
+  if (fact.modes?.length > 0) parts.push(`modes=${fact.modes.join(',')}`);
+  if (fact.selectors?.length > 0) parts.push(`selectors=${fact.selectors.join(',')}`);
+  return parts.join(' | ');
+}
+
 // Review can use a different provider. Only forward known test invocations
-// and checkout test paths, never arbitrary shell arguments or inline values.
-export function auditCommand(command) {
+// and validated structured facts (runner, checkout targets, detector mode, test selector),
+// never arbitrary shell arguments, environment values, or inline values.
+export function auditCommand(command, options = {}) {
   if (typeof command === 'string' && command.length <= 180 &&
       /^(?:node --test(?: tests?\/[\w./-]+\.[cm]?js)?|npx tsc --noEmit|npm test|npm run typecheck|cargo (?:check|test)|mix (?:compile|test)|go test \.\/\.\.\.)$/.test(command)) {
     return command;
   }
-  return '[command omitted]';
+  const facts = extractVerificationCommandFacts(command, options);
+  if (facts.length === 0) return '[command omitted]';
+  return facts.map(formatSingleCommandFact).join(' && ');
+}
+
+function normalizeGoPackageDir(rawTarget) {
+  const s = String(rawTarget ?? '').trim().replaceAll('\\', '/');
+  if (!s || s === '.' || s === './') return '.';
+  if (s === '...' || s === './...') return '...';
+  const stripped = s.replace(/^\.\//, '').replace(/\/+$/, '');
+  return stripped || '.';
+}
+
+function goTargetCoversRequiredPackage(observedTarget, requiredPkg) {
+  const obs = normalizeGoPackageDir(observedTarget);
+  const req = normalizeGoPackageDir(requiredPkg);
+  if (obs.endsWith('.go')) {
+    return posix.dirname(obs) === req;
+  }
+  if (obs === req) return true;
+  if (obs === '...') {
+    return !/(?:^|\/)(?:[._]|testdata(?:\/|$)|vendor\/)/.test(req);
+  }
+  if (obs.endsWith('/...')) {
+    const root = obs.slice(0, -4) || '.';
+    if (req === root) return true;
+    if (root !== '.' && !req.startsWith(root + '/')) return false;
+    const subdir = root === '.' ? req : req.slice(root.length + 1);
+    return !/(?:^|\/)(?:[._]|testdata(?:\/|$)|vendor\/)/.test(subdir);
+  }
+  return false;
+}
+
+function resolveCheckoutDirectory(cwd, rawPath) {
+  const cleaned = String(rawPath ?? '').trim();
+  if (!cleaned || cleaned === '.') {
+    try {
+      const root = realpathSync(resolve(cwd));
+      return lstatSync(root).isDirectory() ? root : null;
+    } catch {
+      return null;
+    }
+  }
+  if (isExternalOrTraversalPath(cleaned)) return null;
+  try {
+    const root = realpathSync(resolve(cwd));
+    const candidate = resolve(root, cleaned);
+    if (!existsSync(candidate) || lstatSync(candidate).isSymbolicLink()) return null;
+    const realTarget = realpathSync(candidate);
+    const rel = relative(root, realTarget);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
+    if (!lstatSync(realTarget).isDirectory()) return null;
+    return realTarget;
+  } catch {
+    return null;
+  }
+}
+
+function goSelectorsExecuteTestsInPackage(cwd, requiredPkg, rawRunFilter, rawSkipFilter) {
+  if (!rawRunFilter && !rawSkipFilter) return true;
+  if (rawRunFilter !== null && (rawRunFilter === '' || rawRunFilter === '^$' || rawRunFilter === '$^')) return false;
+  if (rawSkipFilter !== null && /^(?:\.\*|\.\+|\^\.\*\$?|\^Test)$/.test(rawSkipFilter)) return false;
+  if (!cwd) return true;
+
+  const pkgAbs = resolveCheckoutDirectory(cwd, requiredPkg);
+  if (!pkgAbs) return true;
+
+  const testNames = [];
+  let goTestFileCount = 0;
+  try {
+    const stat = lstatSync(pkgAbs, { throwIfNoEntry: false });
+    if (!stat?.isDirectory()) return true;
+    for (const ent of readdirSync(pkgAbs, { withFileTypes: true })) {
+      if (ent.isSymbolicLink() || !ent.isFile() || !ent.name.endsWith('_test.go') || /^[._]/.test(ent.name)) {
+        continue;
+      }
+      goTestFileCount += 1;
+      const abs = join(pkgAbs, ent.name);
+      for (const fn of extractDeclaredTestLabels(readBoundedFileText(abs), 200)) {
+        if (fn.startsWith('Test')) testNames.push(fn);
+      }
+    }
+  } catch {
+    return true;
+  }
+
+  if (goTestFileCount === 0 || testNames.length === 0) return false;
+
+  let runRe = null;
+  let skipRe = null;
+  const topRun = rawRunFilter ? rawRunFilter.split('/')[0] : null;
+  const topSkip = rawSkipFilter ? rawSkipFilter.split('/')[0] : null;
+  try {
+    if (topRun) runRe = new RegExp(topRun);
+  } catch {
+    runRe = null;
+  }
+  try {
+    if (topSkip) skipRe = new RegExp(topSkip);
+  } catch {
+    skipRe = null;
+  }
+
+  return testNames.some((name) => {
+    const matchesRun = !topRun || (runRe ? runRe.test(name) : !goRunExcludes([topRun], name));
+    const excludedBySkip = Boolean(topSkip && (skipRe ? skipRe.test(name) : name.includes(topSkip)));
+    return matchesRun && !excludedBySkip;
+  });
+}
+
+function evaluatePlannedModeScopeObligations({
+  matrixRows = [],
+  activeRows = [],
+  specText = null,
+  cwd = null,
+  editedPaths = [],
+  freshPermanentCommands = [],
+  allPermanentCommands = [],
+} = {}) {
+  const specAllowsOrRequiresRace =
+    specText == null ||
+    /\b(?:-race|race\s+detector|data\s+races?|race-clean|concurrent|goroutines?|thread-safe)\b/i.test(String(specText));
+  const specExplicitlyMandatesGoRace =
+    typeof specText === 'string' &&
+    /\bgo\s+test\b[^\n`]{0,100}\s-race\b|\b-race\b[^\n]{0,80}\b(?:clean|pass|detector|schedul|rout|concurren)/i.test(specText);
+
+  const dirtyGoPackages = new Set();
+  for (const raw of editedPaths) {
+    const rel = String(raw ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, '');
+    if (!rel.endsWith('.go')) continue;
+    const dir = posix.dirname(rel);
+    if (!/(?:^|\/)(?:testdata|vendor)(?:\/|$)/.test(dir)) {
+      dirtyGoPackages.add(dir);
+    }
+  }
+
+  // Map key `${mode}::${requiredPkg}` -> { mode, packageScope, reqIds: Set, displayTarget }
+  const requiredMap = new Map();
+  const addRequired = (mode, pkgScope, reqId) => {
+    const norm = normalizeGoPackageDir(pkgScope);
+    const key = `${mode}::${norm}`;
+    if (!requiredMap.has(key)) {
+      requiredMap.set(key, {
+        mode,
+        packageScope: norm,
+        displayTarget: norm === '.' ? '.' : `./${norm}/`,
+        reqIds: new Set(),
+      });
+    }
+    if (reqId) requiredMap.get(key).reqIds.add(reqId);
+  };
+
+  if (specAllowsOrRequiresRace) {
+    for (const row of [...matrixRows, ...activeRows]) {
+      const id = typeof row?.id === 'string' ? row.id.trim() : '';
+      const vCmd = typeof row?.verification_command === 'string' ? row.verification_command.trim() : '';
+      const plannedFile = typeof row?.planned_test_file === 'string' ? row.planned_test_file.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+      const rowText = `${row?.clause ?? ''} ${(row?.edge_or_fault_cases ?? []).join(' ')}`;
+
+      const cmdFacts = vCmd ? extractVerificationCommandFacts(vCmd, { cwd }) : [];
+      const goRaceFacts = cmdFacts.filter((f) => f.runner === 'go test' && f.modes.includes('race'));
+
+      if (goRaceFacts.length > 0) {
+        for (const gf of goRaceFacts) {
+          for (const rawTarget of gf.targets) {
+            const norm = normalizeGoPackageDir(rawTarget);
+            if (norm === '...' || norm.endsWith('/...')) {
+              const root = norm === '...' ? '.' : (norm.slice(0, -4) || '.');
+              // Expand wildcard to dirty/planned packages within `root/...` to avoid broad untouched reruns.
+              const matchingDirty = [...dirtyGoPackages].filter(
+                (dp) => root === '.' || dp === root || dp.startsWith(root + '/'),
+              );
+              if (plannedFile.endsWith('.go')) {
+                const pDir = posix.dirname(plannedFile);
+                if (root === '.' || pDir === root || pDir.startsWith(root + '/')) {
+                  matchingDirty.push(pDir);
+                }
+              }
+              if (matchingDirty.length > 0) {
+                for (const dp of matchingDirty) addRequired('race', dp, id);
+              } else {
+                addRequired('race', root, id);
+              }
+            } else if (norm.endsWith('.go')) {
+              addRequired('race', posix.dirname(norm), id);
+            } else {
+              addRequired('race', norm, id);
+            }
+          }
+        }
+      } else if (/\b-race\b|\brace\s+detector\b/i.test(rowText) && plannedFile.endsWith('.go')) {
+        addRequired('race', posix.dirname(plannedFile), id);
+      }
+    }
+  }
+
+  if (specExplicitlyMandatesGoRace && dirtyGoPackages.size > 0 && requiredMap.size === 0) {
+    for (const dp of dirtyGoPackages) {
+      addRequired('race', dp, 'SPEC');
+    }
+  }
+
+  const plannedModeScopes = [...requiredMap.values()].map((entry) => ({
+    mode: entry.mode,
+    packageScope: entry.packageScope,
+    displayTarget: entry.displayTarget,
+    reqIds: [...entry.reqIds],
+  }));
+
+  if (plannedModeScopes.length === 0) {
+    return { plannedModeScopes: [], unsatisfiedModeScopeObligations: [] };
+  }
+
+  const parseObservedGoFacts = (cmds) =>
+    cmds.flatMap((cmd) => extractVerificationCommandFacts(cmd, { cwd }).filter((f) => f.runner === 'go test'));
+
+  const freshGoFacts = parseObservedGoFacts(freshPermanentCommands);
+  const allGoFacts = parseObservedGoFacts(allPermanentCommands);
+
+  const unsatisfied = [];
+  for (const req of plannedModeScopes) {
+    const satisfiedSinceEdit = freshGoFacts.some(
+      (f) =>
+        !f.skippedAllOrEmpty &&
+        f.modes.includes(req.mode) &&
+        f.targets.some((t) => goTargetCoversRequiredPackage(t, req.packageScope)) &&
+        goSelectorsExecuteTestsInPackage(cwd, req.packageScope, f.rawRunFilter, f.rawSkipFilter),
+    );
+    if (satisfiedSinceEdit) continue;
+
+    const ranWithoutMode = freshGoFacts.some(
+      (f) =>
+        !f.skippedAllOrEmpty &&
+        !f.modes.includes(req.mode) &&
+        f.targets.some((t) => goTargetCoversRequiredPackage(t, req.packageScope)),
+    );
+    const modeOnlyPackages = [
+      ...new Set(
+        allGoFacts
+          .filter((f) => !f.skippedAllOrEmpty && f.modes.includes(req.mode))
+          .flatMap((f) => f.targets),
+      ),
+    ];
+
+    unsatisfied.push({
+      ...req,
+      ranWithoutMode,
+      modeOnlyPackages,
+    });
+  }
+
+  return {
+    plannedModeScopes,
+    unsatisfiedModeScopeObligations: unsatisfied,
+  };
 }
 
 /**
@@ -1675,9 +2466,19 @@ export function evaluateReconstructedObligationGate(ledger, { hasEditedFile = fa
     const detail = ranOnly.length > 0
       ? `Since your latest repository edit, only ${ranOnly.join(' and ')} ran — neither executes permanent repository tests.`
       : 'No passing repository runtime test command was observed after your latest repository edit.';
+    const modeNote =
+      Array.isArray(ledger.plannedModeScopes) && ledger.plannedModeScopes.length > 0
+        ? ` Include planned execution mode(s): ${ledger.plannedModeScopes.map((m) => `-${m.mode} on ${m.displayTarget}${m.reqIds.length ? ` (${m.reqIds.join(',')})` : ''}`).join('; ')}.`
+        : '';
     return {
       ok: false,
-      reason: `[obligation-verification] ${detail} Before completing, run a passing repository test command covering your initial verification obligations (${ledger.initialObligations.slice(0, 5).map((u) => `${u.id}: ${u.caseLabel}`).join('; ')}).`,
+      reason: `[obligation-verification] ${detail} Before completing, run a passing repository test command covering your initial verification obligations (${ledger.initialObligations.slice(0, 5).map((u) => `${u.id}: ${u.caseLabel}`).join('; ')}).${modeNote}`,
+    };
+  }
+  if (Array.isArray(ledger.unsatisfiedModeScopeObligations) && ledger.unsatisfiedModeScopeObligations.length > 0) {
+    return {
+      ok: false,
+      reason: formatPlannedModeScopeGapHold(ledger.unsatisfiedModeScopeObligations),
     };
   }
   if (Array.isArray(ledger.uncoveredObligations) && ledger.uncoveredObligations.length > 0) {
@@ -1741,10 +2542,15 @@ export function formatObligationEvidenceAuditBlock(
   }
 
   const evLines = [
-    'Observed verification evidence reconstructed by category from session execution:',
-    `- Permanent repository runtime test commands (since last edit): ${ledger.permanentTests.sinceLastEdit.length ? ledger.permanentTests.sinceLastEdit.slice(0, 6).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'NONE'}`,
-    `- Exploratory workbench probes (outside repo — NOT permanent regression tests): ${ledger.workbenchProbes.all.length ? ledger.workbenchProbes.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
-    `- Static / compile / type checks (do NOT prove runtime behavior): ${ledger.staticChecks.all.length ? ledger.staticChecks.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c))).join(', ') : 'none'}`,
+    `Observed verification evidence reconstructed by category from session execution${ledger.patchRevision ? ` (revision: ${ledger.patchRevision})` : ''}:`,
+    `- Permanent repository runtime test commands (since last edit): ${ledger.permanentTests.sinceLastEdit.length ? ledger.permanentTests.sinceLastEdit.slice(0, 6).map((c) => JSON.stringify(auditCommand(c, { cwd }))).join(', ') : 'NONE'}`,
+    `- Exploratory workbench probes (outside repo — NOT permanent regression tests): ${ledger.workbenchProbes.all.length ? ledger.workbenchProbes.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c, { cwd }))).join(', ') : 'none'}`,
+    `- Static / compile / type checks (do NOT prove runtime behavior): ${ledger.staticChecks.all.length ? ledger.staticChecks.all.slice(0, 4).map((c) => JSON.stringify(auditCommand(c, { cwd }))).join(', ') : 'none'}`,
+    ...(Array.isArray(ledger.unsatisfiedModeScopeObligations) && ledger.unsatisfiedModeScopeObligations.length > 0
+      ? [
+          `- PLANNED EXECUTION MODE / PACKAGE SCOPE GAP: ${ledger.unsatisfiedModeScopeObligations.map((g) => `${g.reqIds.join('/') || 'PLAN'} required -${g.mode} on ${g.displayTarget}${g.modeOnlyPackages.length ? ` (-${g.mode} only ran on ${g.modeOnlyPackages.join(', ')})` : ' (-' + g.mode + ' never ran)'}${g.ranWithoutMode ? `; ${g.displayTarget} ran without -${g.mode}` : ''}`).join('; ')}`,
+        ]
+      : []),
     ...(Array.isArray(ledger.immutabilityChecks) && ledger.immutabilityChecks.length > 0
       ? [
           `- Immutability constraints verified against git diff: ${ledger.immutabilityChecks.map((ic) => `${ic.unit.id} (${JSON.stringify(ic.unit.caseLabel)}) -> ${ic.ok ? 'CLEAN' : !ic.dirtyPaths.length ? 'UNVERIFIED' : `MODIFIED (${ic.dirtyPaths.join(', ')})`}`).join('; ')}`,
@@ -1807,6 +2613,20 @@ export function formatObligationEvidenceAuditBlock(
 
   sections.push(evLines.join('\n'));
   return sections.join('\n\n');
+}
+
+export function formatPlannedModeScopeGapHold(unsatisfied = []) {
+  if (!Array.isArray(unsatisfied) || unsatisfied.length === 0) return null;
+  const details = unsatisfied.slice(0, 3).map((g) => {
+    const label = g.reqIds?.length ? `${g.reqIds.join('/')} planned` : 'Specification requires';
+    const subNote = g.modeOnlyPackages?.length
+      ? ` (-${g.mode} only ran on ${g.modeOnlyPackages.join(', ')}${g.ranWithoutMode ? `, while ${g.displayTarget} ran without -${g.mode}` : ''})`
+      : g.ranWithoutMode
+        ? ` (${g.displayTarget} only ran without -${g.mode})`
+        : '';
+    return `${label} -${g.mode} verification on ${g.displayTarget}${subNote}`;
+  });
+  return `[obligation-verification] Planned execution mode and package scope have not coincided since your latest edit: ${details.join('; ')}. Run targeted -${unsatisfied[0].mode} tests covering ${unsatisfied.slice(0, 3).map((g) => g.displayTarget).join(' ')} (you may use -run targeting the relevant tests in that package rather than a slow full-repo rerun) before completing.`;
 }
 
 function onlyChecksNodeSyntax(command, cwd) {

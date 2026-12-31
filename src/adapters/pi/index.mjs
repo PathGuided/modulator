@@ -8,7 +8,9 @@ export {
 
 export {
   buildFindingPeerReaderAnnotations,
+  citesSource,
   createIsolatedWorkspace,
+  explainSourceCitationFailure,
   findingTouchesLookupTraversalOrBranch,
   formatReviewFindingsForBuilder,
   resolveExternalBaseDir,
@@ -219,3 +221,11 @@ export {
   extractNumericCutoffGuards,
   formatRecursionCutoffAuditBlock,
 } from './recursion-cutoff-audit.mjs';
+
+export {
+  analyzeExpectedOutputFormat,
+  createExpectedOutputFormatTracker,
+  formatExpectedOutputFormatAuditBlock,
+  formatExpectedOutputFormatHold,
+  isCandidateExpectedOutputFile,
+} from './expected-output-format.mjs';

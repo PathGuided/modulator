@@ -237,6 +237,9 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('recursion-cutoff-audit',
     'Flag recursive budget simulators lacking shallow zero-diagnostic controls and >= 3x repair-time recursion or step cutoff inflation',
     ['pi', 'harness']),
+  guard('expected-output-format-validity',
+    'Parse newly generated expected, golden, and snapshot outputs when their declared format is unambiguous and require fixing the producer',
+    ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

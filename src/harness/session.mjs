@@ -9,6 +9,7 @@ import {
   formatConvergentPathAuditBlock,
   formatDiscoveredPathAuditBlock,
   formatEvaluatorParityAuditBlock,
+  formatExpectedOutputFormatAuditBlock,
   formatFalsificationContractAuditBlock,
   formatInteractionCoverageAuditBlock,
   formatProbeRatchetAuditBlock,
@@ -193,6 +194,8 @@ export async function runSession({
         formatEvaluatorParityAuditBlock(controller.evaluateEvaluatorParity?.()),
       isGuardEnabled('recursion-cutoff-audit', { model, disabledRules: activeDisabledRules }) &&
         formatRecursionCutoffAuditBlock(controller.evaluateRecursionCutoff?.()),
+      isGuardEnabled('expected-output-format-validity', { model, disabledRules: activeDisabledRules }) &&
+        formatExpectedOutputFormatAuditBlock(controller.evaluateExpectedOutputFormat?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

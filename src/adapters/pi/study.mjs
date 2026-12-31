@@ -110,6 +110,7 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
   }
   let lastTurn = null;
   let lastSubmittedRevision = null;
+  let lastFinishRecordKey = null;
   let appliedPresetLog = null;
   let f0Captured = false;
   let pendingReviewAudit = null;
@@ -207,6 +208,16 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
           result.event?.observations?.git?.diff_sha256 ??
           lastSubmittedRevision ??
           null;
+        const dedupKey = JSON.stringify([
+          lastTurn,
+          finalRev,
+          Boolean(result.accepted),
+          Boolean(result.stopped),
+          result.hold ?? null,
+          result.openFindings ?? null,
+        ]);
+        if (dedupKey === lastFinishRecordKey) return;
+        lastFinishRecordKey = dedupKey;
         log({
           type: 'finish', turn: lastTurn, accepted: result.accepted,
           ...(finalRev ? { revision: finalRev } : {}),
