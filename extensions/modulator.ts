@@ -463,6 +463,29 @@ const completeBuildParameters = Type.Object({
 				"Optional checkout-relative paths from earlier multi-file searches that you inspected around the matched lines (or cited via path:line in notes) and confirmed consume the updated result safely.",
 		}),
 	),
+	reconciled_baseline_tests: Type.Optional(
+		Type.Array(
+			Type.Object({
+				test_file: Type.String({
+					description: "Repository-relative path to the modified HEAD test or fixture file.",
+				}),
+				case_name: Type.Optional(
+					Type.String({
+						description:
+							"Specific baseline test case name when justifying a changed expectation on a previously failing case.",
+					}),
+				),
+				spec_quote: Type.String({
+					description:
+						"Exact verbatim quote from the specification or user request requiring that baseline expectation change.",
+				}),
+			}),
+			{
+				description:
+					"Optional requirement-backed justifications when the specification explicitly requires changing an existing HEAD test expectation.",
+			},
+		),
+	),
 });
 
 const reviewFindingSchema = Type.Object({
@@ -2176,13 +2199,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								review_brief: reviewBrief,
 								fixed_findings: params.fixed_findings,
 								rejected_findings: params.rejected_findings,
-								reconciled_baseline_tests: v2ReconciledBaselineTests,
+								reconciled_baseline_tests: [
+									...v2ReconciledBaselineTests,
+									...(Array.isArray(params.reconciled_baseline_tests)
+										? params.reconciled_baseline_tests
+										: []),
+								],
 								matrix_rows: v2MatrixRows.length > 0 ? v2MatrixRows : v2InitialMatrixRows,
 								ruled_out_siblings: params.ruled_out_siblings,
 								// Prompt framing and generated labels are not user requirements.
-								requirements: params.rejected_findings?.length
-									? [activeSpec?.markdown, ...(lastCtx ? userMessages(lastCtx, true) : [])]
-									: [],
+								requirements:
+									params.rejected_findings?.length || params.reconciled_baseline_tests?.length
+										? [activeSpec?.markdown, ...(lastCtx ? userMessages(lastCtx, true) : [])]
+										: [],
 							},
 							lastCtx ?? {},
 						);
