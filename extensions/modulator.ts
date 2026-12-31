@@ -47,6 +47,7 @@ import {
 	formatRecursionCutoffAuditBlock,
 	formatRepresentationConsumerAuditBlock,
 	formatSetupWeakeningAndMaskingAuditBlock,
+	formatSiblingContinuationAuditBlock,
 	formatSiblingSearchAuditBlock,
 	formatSnapshotRollbackAuditBlock,
 	formatVerificationIntegrityAuditBlock,
@@ -1301,6 +1302,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateExpectedOutputFormat?.(),
 					);
 					pushAudit("expected-output-format-validity", eofAuditBlock);
+				}
+				if (isGuardEnabled("sibling-continuation-audit", guardOptions)) {
+					const scAuditBlock = formatSiblingContinuationAuditBlock(
+						v2Controller?.evaluateSiblingContinuation?.(),
+					);
+					pushAudit("sibling-continuation-audit", scAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,

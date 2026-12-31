@@ -25,7 +25,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join, posix } from 'node:path';
 import { readAuditSource } from './audit-source.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
@@ -262,27 +262,27 @@ function collectWorkspaceProdAndTestChanges(cwd, baseRef = 'HEAD') {
 }
 
 /**
- * List unmodified repository production source files inside `cwd`, strictly skipping symlinks
- * and out-of-checkout paths.
+ * List all eligible repository production source paths inside `cwd` without truncating
+ * at 600 in Git order, so large multi-module repositories (e.g. 5,000+ files) can rank
+ * files by walked-type / package affinity before applying the bounded file-read cap.
  */
-function listRepositoryProductionFiles(cwd, maxFiles = 600) {
+function listAllRepositoryProductionCandidates(cwd, hardCap = 20_000) {
   if (!cwd) return [];
   try {
     const out = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '-z'], {
       cwd,
       encoding: 'utf8',
       timeout: 1500,
-      maxBuffer: 4 * 1024 * 1024,
+      maxBuffer: 8 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
     });
     const tracked = [];
     for (const raw of out.split('\0')) {
-      if (tracked.length >= maxFiles) break;
+      if (tracked.length >= hardCap) break;
       const rel = toPosix(raw.trim());
       if (!rel || !CODE_EXT_RE.test(rel) || isBaselineTestFilePath(rel)) continue;
       if (rel.split('/').some((seg) => IGNORE_DIRS.has(seg))) continue;
-      if (!resolveInsideCheckout(cwd, rel).ok) continue;
       tracked.push(rel);
     }
     if (tracked.length > 0) return tracked;
@@ -292,7 +292,7 @@ function listRepositoryProductionFiles(cwd, maxFiles = 600) {
 
   const results = [];
   const stack = [''];
-  while (stack.length > 0 && results.length < maxFiles) {
+  while (stack.length > 0 && results.length < hardCap) {
     const relDir = stack.pop();
     const absDir = relDir ? join(cwd, relDir) : cwd;
     let entries;
@@ -311,12 +311,22 @@ function listRepositoryProductionFiles(cwd, maxFiles = 600) {
       } else if (ent.isFile() && CODE_EXT_RE.test(ent.name) && !isBaselineTestFilePath(rel)) {
         if (resolveInsideCheckout(cwd, rel).ok && lstatSync(join(cwd, rel), { throwIfNoEntry: false })?.isFile()) {
           results.push(rel);
-          if (results.length >= maxFiles) break;
+          if (results.length >= hardCap) break;
         }
       }
     }
   }
   return results;
+}
+
+function selectSafeRepoFiles(cwd, orderedCandidates, maxFiles = 600) {
+  const out = [];
+  for (const rel of orderedCandidates) {
+    if (out.length >= maxFiles) break;
+    if (!resolveInsideCheckout(cwd, rel).ok) continue;
+    out.push(rel);
+  }
+  return out;
 }
 
 function findLineNumber(text, index) {
@@ -337,8 +347,28 @@ const GENERIC_CHILD_WALK_RE =
 const WALKER_DISPATCH_RE =
   /\b(?:instanceof\s+[A-Z][A-Za-z0-9_]*|isinstance\s*\([^,]+,\s*[A-Z][A-Za-z0-9_]*|switch\s+[a-zA-Z0-9_.]+\.\(type\)|match\s+[a-zA-Z0-9_.]+\s*\{|\.kind\s*===|walk[A-Z][A-Za-z0-9_]*\s*\()/;
 
-const EVALUATOR_METHOD_RE =
-  /\b(?:getValue[A-Za-z0-9_]*|eval(?:uate)?[A-Za-z0-9_]*|compile[A-Za-z0-9_]*|execute[A-Za-z0-9_]*|resolve[A-Za-z0-9_]*|generateCode[A-Za-z0-9_]*)\s*\(/i;
+const AST_EVAL_METHOD_NAMES =
+  '(?:get(?:Typed)?Value[A-Za-z0-9_]*|eval(?:uate)?[A-Za-z0-9_]*|compile[A-Za-z0-9_]*|execute[A-Za-z0-9_]*|generateCode[A-Za-z0-9_]*)';
+
+const EVALUATOR_METHOD_RE = new RegExp(`\\b${AST_EVAL_METHOD_NAMES}\\s*\\(`, 'i');
+
+const NON_AST_HELPER_FIELD_RE =
+  /(?:Resolvers?|Accessors?|Converters?|Comparators?|Overloaders?|Loaders?|Listeners?|Interceptors?|Validators?|Providers?|Factories|Strategies|Caches?|Loggers?|Locks?|Monitors?|Executors?|Services?|Registry|Registries)$/i;
+
+const CONTAINER_WRAPPER_TYPES = new Set([
+  'List', 'ArrayList', 'LinkedList', 'Set', 'HashSet', 'TreeSet', 'Collection', 'Iterable',
+  'Map', 'HashMap', 'LinkedHashMap', 'Optional', 'Option', 'Vec', 'Box', 'Arc', 'Rc',
+  'Slice', 'Array', 'ReadonlyArray', 'Sequence', 'Tuple',
+]);
+
+const NON_AST_VALUE_TYPES = new Set([
+  'String', 'Object', 'Boolean', 'Integer', 'Long', 'Double', 'Float', 'Short', 'Byte', 'Character',
+  'Number', 'BigDecimal', 'BigInteger', 'Class', 'Method', 'Field', 'Constructor', 'Type',
+  'TypeDescriptor', 'EvaluationContext', 'ExpressionState',
+]);
+
+const AST_TYPE_NAME_CUE_RE =
+  /(?:Node|Expr|Expression|Ast|Stmt|Statement|Term|Tree|Clause|Branch|Child|Operand|Template|Part|Target|Guard|Predicate|Ref|Reference|Literal|Operator|Indexer|Selection|Projection)$/;
 
 const GENERIC_CHILD_FIELD_NAMES = new Set([
   'children', 'childNodes', 'child', 'args', 'arguments', 'operands', 'elements', 'items', 'nodes',
@@ -354,22 +384,285 @@ function extractWalkedBaseTypes(prodAdded) {
   for (const m of prodAdded.matchAll(/\b[a-z_][A-Za-z0-9_]*\s*:\s*(?:&?(?:dyn\s+)?)?([A-Z][A-Za-z0-9_]{2,}(?:Node|Expr|Ast|Stmt|Term|Tree)[A-Za-z0-9_]*)/g)) {
     types.add(m[1]);
   }
-  for (const m of prodAdded.matchAll(/\b([A-Z][A-Za-z0-9_]{2,}(?:Node|Expr|Ast|Stmt|Term))\b/g)) {
+  for (const m of prodAdded.matchAll(/\b([A-Z][A-Za-z0-9_]{2,}(?:Node|Expr|Ast|Stmt|Term)(?:Impl)?)\b/g)) {
+    types.add(m[1]);
+  }
+  for (const m of prodAdded.matchAll(/\b(?:instanceof|isinstance\s*\([^,]+,)\s*([A-Z][A-Za-z0-9_]{2,})\b/g)) {
     types.add(m[1]);
   }
   return [...types];
 }
 
-function findEvaluatorFieldsInRepoFile(rel, content, baseTypes) {
-  const clean = stripCommentsAndStrings(content, rel);
+function extractImportedDirectoryHints(walkerText, baseTypes) {
+  const baseSet = new Set(baseTypes);
+  const astDirSuffixes = new Set();
+  const generalDirSuffixes = new Set();
+
+  // Java / Kotlin / Scala: `import a.b.c.Symbol;` or `import a.b.c.*;`
+  for (const m of walkerText.matchAll(/^\s*import\s+(?:static\s+)?([a-zA-Z_][\w.]*)\.([A-Z]\w*|\*)\s*;/gm)) {
+    const pkgPath = m[1].replaceAll('.', '/');
+    const sym = m[2];
+    if (!pkgPath || pkgPath.startsWith('java/') || pkgPath.startsWith('javax/')) continue;
+    generalDirSuffixes.add(pkgPath);
+    if (
+      sym === '*' ||
+      baseSet.has(sym) ||
+      AST_TYPE_NAME_CUE_RE.test(sym) ||
+      /(?:^|\/)(?:ast|nodes?|expr(?:essions?)?|spel|tree|syntax|ir)(?:\/|$)/i.test(pkgPath)
+    ) {
+      astDirSuffixes.add(pkgPath);
+    }
+  }
+
+  // Python: `from a.b.c import Symbol`
+  for (const m of walkerText.matchAll(/^\s*from\s+([a-zA-Z_][\w.]*)\s+import\s+([^\n#]+)/gm)) {
+    const pkgPath = m[1].replaceAll('.', '/');
+    const names = m[2];
+    generalDirSuffixes.add(pkgPath);
+    if (
+      baseTypes.some((bt) => names.includes(bt)) ||
+      /(?:^|\/)(?:ast|nodes?|expr|tree|syntax|ir)(?:\/|$)/i.test(pkgPath)
+    ) {
+      astDirSuffixes.add(pkgPath);
+    }
+  }
+
+  // Rust: `use crate::a::b::Symbol;`
+  for (const m of walkerText.matchAll(/\buse\s+(?:crate::|super::|self::)?([a-zA-Z_][\w:]*)::([A-Z]\w*|\*|\{[^}]+\})/g)) {
+    const pkgPath = m[1].replaceAll('::', '/');
+    const sym = m[2];
+    generalDirSuffixes.add(pkgPath);
+    if (baseTypes.some((bt) => sym.includes(bt)) || /(?:^|\/)(?:ast|nodes?|expr|tree|syntax|ir)(?:\/|$)/i.test(pkgPath)) {
+      astDirSuffixes.add(pkgPath);
+    }
+  }
+
+  // JS/TS/Go quoted import paths
+  for (const m of walkerText.matchAll(/(?:from\s+|import\s*\(?[\s\n]*)(?:['"])([^'"]+)(?:['"])/g)) {
+    const clean = m[1].replace(/^\.+/, '').replace(/^\/+/, '').replace(/\.[a-z0-9]+$/i, '');
+    if (clean.length >= 3) {
+      generalDirSuffixes.add(clean);
+      if (/(?:^|\/)(?:ast|nodes?|expr|tree|syntax|ir)(?:\/|$)/i.test(clean)) {
+        astDirSuffixes.add(clean);
+      }
+    }
+  }
+
+  return {
+    astDirSuffixes: [...astDirSuffixes],
+    generalDirSuffixes: [...generalDirSuffixes],
+  };
+}
+
+function prioritizeWalkerCandidateFiles(cwd, allCandidates, walkerFiles, baseTypes, walkerText, maxFiles = 600) {
+  if (allCandidates.length === 0) return { files: [], totalEligible: 0, incompleteCoverage: false };
+  const walkerExts = new Set(walkerFiles.map((wf) => extname(wf).toLowerCase()).filter(Boolean));
+  const walkerDirs = walkerFiles.map((wf) => posix.dirname(wf)).filter((d) => d && d !== '.');
+  const walkerModules = new Set(walkerFiles.map((wf) => wf.split('/')[0]).filter(Boolean));
+  const baseStems = new Set(baseTypes.map((t) => t.toLowerCase()));
+  const { astDirSuffixes, generalDirSuffixes } = extractImportedDirectoryHints(walkerText, baseTypes);
+
+  const scored = allCandidates.map((rel, idx) => {
+    let score = 0;
+    const ext = extname(rel).toLowerCase();
+    const dir = posix.dirname(rel);
+    const stem = posix.basename(rel, ext).toLowerCase();
+    if (walkerExts.has(ext)) score += 15;
+    if (baseStems.has(stem)) score += 90;
+    for (const suf of astDirSuffixes) {
+      if (dir.endsWith(suf) || dir.includes(`/${suf}/`) || dir.endsWith(`/${suf}`) || rel.includes(`/${suf}/`)) {
+        score += 140;
+        break;
+      }
+    }
+    for (const suf of generalDirSuffixes) {
+      if (dir.endsWith(suf) || dir.includes(`/${suf}/`) || rel.includes(`/${suf}/`)) {
+        score += 55;
+        break;
+      }
+    }
+    for (const wd of walkerDirs) {
+      if (dir === wd || dir.startsWith(`${wd}/`) || wd.startsWith(`${dir}/`)) {
+        score += 35;
+        break;
+      }
+    }
+    if (walkerModules.has(rel.split('/')[0])) score += 10;
+    if (/(?:^|\/)(?:ast|nodes?|expr(?:essions?)?|spel|tree|syntax|ir)(?:\/|$)/i.test(dir)) {
+      score += 30;
+    }
+    return { rel, idx, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+  const files = selectSafeRepoFiles(
+    cwd,
+    scored.map((s) => s.rel),
+    maxFiles,
+  );
+  return {
+    files,
+    totalEligible: allCandidates.length,
+    incompleteCoverage: allCandidates.length > files.length,
+  };
+}
+
+function parseSuperTypeIdentifiers(clause) {
+  if (!clause) return [];
+  const noGenerics = String(clause).replace(/<[^<>]*>/g, ' ').replace(/<[^<>]*>/g, ' ');
+  const out = [];
+  for (const m of noGenerics.matchAll(/\b([A-Z][A-Za-z0-9_]*)\b/g)) {
+    out.push(m[1]);
+  }
+  return out;
+}
+
+/**
+ * Expand `initialBaseTypes` across up to 3 hops of local `extends` / `implements` / Python
+ * subclass edges so intermediate abstract node bases (`SpelNode -> SpelNodeImpl -> ConstructorReference`)
+ * resolve cleanly without manual hints.
+ */
+function expandAstTypeHierarchy(fileEntries, initialBaseTypes) {
+  const astTypes = new Set(initialBaseTypes);
+  const edges = [];
+
+  for (const { clean } of fileEntries) {
+    for (const m of clean.matchAll(
+      /\b(?:class|interface)\s+([A-Z][A-Za-z0-9_]*)(?:<[^>{;]*>)?(?:\s+extends\s+([^{;]+?))?(?:\s+implements\s+([^{;]+?))?\s*\{/g,
+    )) {
+      const sub = m[1];
+      const supers = [...parseSuperTypeIdentifiers(m[2]), ...parseSuperTypeIdentifiers(m[3])];
+      if (supers.length > 0) edges.push({ sub, supers });
+    }
+    for (const m of clean.matchAll(/\bclass\s+([A-Z][A-Za-z0-9_]*)\s*\(([^)]+)\)\s*:/g)) {
+      const sub = m[1];
+      const supers = parseSuperTypeIdentifiers(m[2]);
+      if (supers.length > 0) edges.push({ sub, supers });
+    }
+  }
+
+  for (let hop = 0; hop < 3; hop += 1) {
+    let added = false;
+    for (const { sub, supers } of edges) {
+      if (astTypes.has(sub)) continue;
+      const matchesKnown = supers.some(
+        (sup) =>
+          astTypes.has(sup) ||
+          (initialBaseTypes.length === 0 && /(?:Node|Expr|Ast|Stmt|Term)$/.test(sup)),
+      );
+      if (matchesKnown) {
+        astTypes.add(sub);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+
+  return astTypes;
+}
+
+function extractDeclaredFieldTypes(clean) {
+  const fieldTypes = new Map();
+  // Java / C# / Kotlin typed field declarations: `private final SpelNodeImpl[] dimensions;`
+  for (const m of clean.matchAll(
+    /(?:^|[;{}]\s*)(?:@[A-Za-z0-9_.]+\s*(?:\([^)]*\)\s*)?)*(?:(?:private|protected|public|final|volatile|transient)\s+)+([A-Z][A-Za-z0-9_<>[\], ?.?]*)\s+([a-z][A-Za-z0-9_]*)\s*(?:=|;)/gm,
+  )) {
+    fieldTypes.set(m[2], m[1].trim());
+  }
+  // TypeScript / Rust / Go typed fields: `readonly dimensions?: ExprNode[];` or `dimensions: Vec<Expr>`
+  for (const m of clean.matchAll(
+    /(?:^|[,;{}]\s*)(?:(?:private|protected|public|readonly|pub)\s+)?([a-z][A-Za-z0-9_]*)\s*\??:\s*([A-Z&\[][A-Za-z0-9_<>[\]| &.?:]*)/gm,
+  )) {
+    if (!fieldTypes.has(m[1])) fieldTypes.set(m[1], m[2].trim());
+  }
+  return fieldTypes;
+}
+
+function isCompatibleAstFieldDeclaration(field, fieldTypes, astTypes) {
+  if (NON_AST_HELPER_FIELD_RE.test(field)) return false;
+  const decl = fieldTypes.get(field);
+  if (!decl) return true; // Dynamically typed languages (Python / JS) have no static field type.
+
+  const typeIdents = [];
+  for (const m of decl.matchAll(/\b([A-Z][A-Za-z0-9_]*)\b/g)) {
+    if (!CONTAINER_WRAPPER_TYPES.has(m[1]) && m[1] !== 'Nullable' && m[1] !== 'NonNull') {
+      typeIdents.push(m[1]);
+    }
+  }
+  if (typeIdents.length === 0) return false; // Pure primitive array/field (e.g. `int[]`, `boolean`)
+  if (typeIdents.every((t) => NON_AST_VALUE_TYPES.has(t))) return false;
+  return typeIdents.some(
+    (t) =>
+      astTypes.has(t) ||
+      (AST_TYPE_NAME_CUE_RE.test(t) && !NON_AST_HELPER_FIELD_RE.test(t)),
+  );
+}
+
+/**
+ * Extract bodies ONLY of genuine generic-child accessor METHOD DECLARATIONS (`getChild(...)`,
+ * `getChildren()`, `Children()`, `def iter_children(self):`), NEVER call expressions such as
+ * `getChild(0).toStringAST(); if (...) { dimensions }`.
+ */
+function extractGenericChildAccessorBodies(clean, rel) {
+  const bodies = [];
+  if (/\.py$/i.test(rel)) {
+    const lines = clean.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      const m = /^([ \t]*)def\s+(?:children|iter_children|get_children|get_child)\s*\([^)]*\)\s*(?:->[^:]+)?\s*:/.exec(
+        lines[i],
+      );
+      if (!m) continue;
+      const baseIndent = m[1].length;
+      const chunk = [];
+      for (let j = i + 1; j < lines.length; j += 1) {
+        if (lines[j].trim() && (lines[j].match(/^([ \t]*)/)?.[1].length ?? 0) <= baseIndent) break;
+        chunk.push(lines[j]);
+      }
+      bodies.push(chunk.join('\n'));
+    }
+    return bodies.join('\n');
+  }
+
+  const declRes = [
+    // Java / Kotlin / C# method declaration (requires modifier + return type + immediate `{` or `throws ... {`)
+    /(?:^|[;{}]\s*)(?:@[A-Za-z0-9_.]+\s*(?:\([^)]*\)\s*)?)*(?:(?:public|protected|private|final|override|synchronized)\s+)+[A-Za-z0-9_<>[\], ?.?]+\s+(?:getChildren|getChild|children)\s*\([^;{}()]*\)\s*(?:throws\s+[A-Za-z0-9_., ]+\s*)?\{/gm,
+    // Go receiver method declaration
+    /\bfunc\s*\([^)]+\)\s*(?:Children|GetChildren|GetChild)\s*\([^;{}()]*\)\s*[A-Za-z0-9_*[\]. ]*\{/g,
+    // Rust fn declaration
+    /\b(?:pub(?:\([^)]*\))?\s+)?fn\s+(?:children|get_children|get_child)\s*(?:<[^>]+>)?\s*\([^;{}()]*\)\s*(?:->\s*[^{;]+)?\{/g,
+    // JS / TS class method or getter declaration (line-anchored, no `.` or `=` before name, immediate `{`)
+    /^[ \t]*(?:(?:public|protected|private|override|readonly|get)\s+)*(?:getChildren|getChild|children)\s*\([^;{}()]*\)\s*(?::\s*[A-Za-z0-9_<>[\]| ?.]+)?\s*\{/gm,
+  ];
+
+  for (const re of declRes) {
+    for (const m of clean.matchAll(re)) {
+      let depth = 1;
+      let j = m.index + m[0].length;
+      while (j < clean.length && depth > 0) {
+        if (clean[j] === '{') depth += 1;
+        else if (clean[j] === '}') depth -= 1;
+        j += 1;
+      }
+      bodies.push(clean.slice(m.index + m[0].length, j));
+    }
+  }
+  return bodies.join('\n');
+}
+
+function findEvaluatorFieldsInRepoFile(rel, clean, astTypes) {
   if (!EVALUATOR_METHOD_RE.test(clean)) return [];
 
   const subtypeMatches = [];
-  const basePattern = baseTypes.length > 0
-    ? `${baseTypes.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}|[A-Z][A-Za-z0-9_]*(?:Node|Expr|Ast|Stmt|Term)`
-    : '[A-Z][A-Za-z0-9_]*(?:Node|Expr|Ast|Stmt|Term)';
+  const escapedTypes = [...astTypes].map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const basePattern =
+    escapedTypes.length > 0
+      ? `${escapedTypes.join('|')}|[A-Z][A-Za-z0-9_]*(?:Node|Expr|Ast|Stmt|Term)`
+      : '[A-Z][A-Za-z0-9_]*(?:Node|Expr|Ast|Stmt|Term)';
 
-  const extRe = new RegExp(`\\bclass\\s+([A-Z][A-Za-z0-9_]*)\\s+(?:extends|implements)\\s+(?:${basePattern})\\b`, 'g');
+  const extRe = new RegExp(
+    `\\bclass\\s+([A-Z][A-Za-z0-9_]*)(?:<[^>{;]*>)?\\s+(?:extends|implements)\\s+[^{;]*\\b(?:${basePattern})\\b`,
+    'g',
+  );
   for (const m of clean.matchAll(extRe)) subtypeMatches.push({ name: m[1], index: m.index });
 
   const pyRe = new RegExp(`\\bclass\\s+([A-Z][A-Za-z0-9_]*)\\s*\\([^)]*\\b(?:${basePattern})\\b[^)]*\\)\\s*:`, 'g');
@@ -381,7 +674,7 @@ function findEvaluatorFieldsInRepoFile(rel, content, baseTypes) {
     }
   }
 
-  if (/\bimpl\b[^{]*\{[\s\S]*\bfn\s+(?:eval|evaluate|compile|resolve|execute)[a-z0-9_]*\s*\(/.test(clean)) {
+  if (/\bimpl\b[^{]*\{[\s\S]*\bfn\s+(?:eval|evaluate|compile|execute)[a-z0-9_]*\s*\(/.test(clean)) {
     for (const m of clean.matchAll(/\b(?:pub\s+)?(?:struct|enum)\s+([A-Z][A-Za-z0-9_]*)/g)) {
       subtypeMatches.push({ name: m[1], index: m.index });
     }
@@ -389,10 +682,11 @@ function findEvaluatorFieldsInRepoFile(rel, content, baseTypes) {
 
   if (subtypeMatches.length === 0) return [];
 
+  const fieldTypes = extractDeclaredFieldTypes(clean);
   const findings = [];
   const fieldSignals = new Map();
 
-  const evalLoopRe = /\b(?:for\s*\([^:]+:\s*(?:this\.)?([a-zA-Z_][A-Za-z0-9_]*)|for\s+(?:const|let|var)?\s*[a-zA-Z0-9_, ]+\s+(?:of|in|:= range)\s+(?:this\.|self\.|[a-z]\.)?([a-zA-Z_][A-Za-z0-9_]*))/g;
+  const evalLoopRe = /\b(?:for\s*\([^:;]+:\s*(?:this\.)?([a-zA-Z_][A-Za-z0-9_]*)|for\s+(?:const|let|var)?\s*[a-zA-Z0-9_, ]+\s+(?:of|in|:= range)\s+(?:this\.|self\.|[a-z]\.)?([a-zA-Z_][A-Za-z0-9_]*))/g;
   for (const m of clean.matchAll(evalLoopRe)) {
     const field = m[1] || m[2];
     if (!field || GENERIC_CHILD_FIELD_NAMES.has(field)) continue;
@@ -402,14 +696,23 @@ function findEvaluatorFieldsInRepoFile(rel, content, baseTypes) {
     }
   }
 
-  const directEvalRe = /\b(?:this|self|[a-z])\s*\.\s*([a-zA-Z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\]\s*)?\.\s*(?:getValue[A-Za-z0-9_]*|eval(?:uate)?[A-Za-z0-9_]*|compile[A-Za-z0-9_]*|execute[A-Za-z0-9_]*|resolve[A-Za-z0-9_]*)\s*\(/gi;
+  // Indexed or direct receiver evaluation: `this.dimensions[i].getTypedValue(state)` OR `dimensions[i].getTypedValue(state)`
+  const directEvalRe = new RegExp(
+    `(?:\\b(?:this|self|[a-z])\\s*\\.\\s*([a-zA-Z_][A-Za-z0-9_]*)\\s*(?:\\[[^\\]]*\\]\\s*)?|\\b([a-z][A-Za-z0-9_]*)\\s*\\[[^\\]]+\\]\\s*)\\.\\s*${AST_EVAL_METHOD_NAMES}\\s*\\(`,
+    'gi',
+  );
   for (const m of clean.matchAll(directEvalRe)) {
-    const field = m[1];
+    const field = m[1] || m[2];
     if (!field || GENERIC_CHILD_FIELD_NAMES.has(field)) continue;
+    // Unqualified `arr[i].getTypedValue(...)` requires `arr` to be a declared field on the class if typed fields exist.
+    if (!m[1] && fieldTypes.size > 0 && !fieldTypes.has(field)) continue;
     if (!fieldSignals.has(field)) fieldSignals.set(field, findLineNumber(clean, m.index));
   }
 
-  const callArgEvalRe = /\b(?:getValue[A-Za-z0-9_]*|eval(?:uate)?[A-Za-z0-9_]*|compile[A-Za-z0-9_]*|execute[A-Za-z0-9_]*|resolve[A-Za-z0-9_]*)\s*\(\s*&?(?:this|self|[a-z])\s*\.\s*([a-zA-Z_][A-Za-z0-9_]*)/gi;
+  const callArgEvalRe = new RegExp(
+    `\\b${AST_EVAL_METHOD_NAMES}\\s*\\(\\s*&?(?:this|self|[a-z])\\s*\\.\\s*([a-zA-Z_][A-Za-z0-9_]*)`,
+    'gi',
+  );
   for (const m of clean.matchAll(callArgEvalRe)) {
     const field = m[1];
     if (!field || GENERIC_CHILD_FIELD_NAMES.has(field)) continue;
@@ -426,21 +729,10 @@ function findEvaluatorFieldsInRepoFile(rel, content, baseTypes) {
     }
   }
 
-  // Exclude fields that are already exposed via generic `Children()` / `getChild*()`
-  let childrenBody = '';
-  const chMatch = /\b(?:Children|getChildren|getChild)\s*\([^)]*\)[^{]*\{/.exec(clean);
-  if (chMatch) {
-    let depth = 1;
-    let j = chMatch.index + chMatch[0].length;
-    while (j < clean.length && depth > 0) {
-      if (clean[j] === '{') depth += 1;
-      else if (clean[j] === '}') depth -= 1;
-      j += 1;
-    }
-    childrenBody = clean.slice(chMatch.index + chMatch[0].length, j);
-  }
+  const childrenBody = extractGenericChildAccessorBodies(clean, rel);
 
   for (const [field, line] of fieldSignals.entries()) {
+    if (!isCompatibleAstFieldDeclaration(field, fieldTypes, astTypes)) continue;
     const escapedField = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (childrenBody && new RegExp(`\\b${escapedField}\\b`).test(childrenBody)) continue;
     const getter = `get${field[0].toUpperCase()}${field.slice(1)}`;
@@ -449,7 +741,7 @@ function findEvaluatorFieldsInRepoFile(rel, content, baseTypes) {
   return findings;
 }
 
-function checkMechanismA({ cwd, prodFiles, editedPaths, repoFiles }) {
+function checkMechanismA({ cwd, prodFiles, editedPaths, allRepoCandidates }) {
   const walkerFiles = [];
   let combinedProdText = '';
   for (const pf of prodFiles) {
@@ -459,23 +751,38 @@ function checkMechanismA({ cwd, prodFiles, editedPaths, repoFiles }) {
       walkerFiles.push(pf.path);
     }
   }
-  if (walkerFiles.length === 0) return { preconditionMet: false, finding: null };
-  if (!cwd) return { preconditionMet: true, walkerFiles, finding: null };
+  if (walkerFiles.length === 0) return { preconditionMet: false, finding: null, incompleteCoverage: false };
+  if (!cwd) return { preconditionMet: true, walkerFiles, finding: null, incompleteCoverage: false };
 
-  // Include full on-disk walker file text so fields already handled on unchanged lines clear immediately.
+  // Include full on-disk walker file text so imports and fields already handled on unchanged lines are visible.
   for (const wf of walkerFiles) {
     const fullText = readAuditSource(cwd, wf);
     if (fullText) combinedProdText += `\n${fullText}`;
   }
 
   const baseTypes = extractWalkedBaseTypes(combinedProdText);
-  const unreadGaps = [];
+  const { files: prioritizedFiles, incompleteCoverage } = prioritizeWalkerCandidateFiles(
+    cwd,
+    allRepoCandidates,
+    walkerFiles,
+    baseTypes,
+    combinedProdText,
+    600,
+  );
 
-  for (const rel of repoFiles) {
+  const loadedEntries = [];
+  for (const rel of prioritizedFiles) {
     if (editedPaths.has(rel)) continue;
     const content = readAuditSource(cwd, rel);
     if (!content) continue;
-    for (const c of findEvaluatorFieldsInRepoFile(rel, content, baseTypes)) {
+    loadedEntries.push({ rel, content, clean: stripCommentsAndStrings(content, rel) });
+  }
+
+  const astTypes = expandAstTypeHierarchy(loadedEntries.slice(0, 260), baseTypes);
+  const unreadGaps = [];
+
+  for (const { rel, clean } of loadedEntries) {
+    for (const c of findEvaluatorFieldsInRepoFile(rel, clean, astTypes)) {
       const escapedField = c.field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const escapedGetter = c.getter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const fieldRe = new RegExp(`\\b(?:${escapedField}|${escapedGetter})\\b`);
@@ -484,16 +791,20 @@ function checkMechanismA({ cwd, prodFiles, editedPaths, repoFiles }) {
     }
   }
 
-  if (unreadGaps.length === 0) return { preconditionMet: true, walkerFiles, finding: null };
+  if (unreadGaps.length === 0) {
+    return { preconditionMet: true, walkerFiles, finding: null, incompleteCoverage };
+  }
 
   const top = unreadGaps.slice(0, 3);
   const cites = top.map((g) => `\`${g.file}:${g.line}\` (\`${g.subtype}.${g.field}\` / \`${g.getter}()\`)`).join(', ');
   return {
     preconditionMet: true,
     walkerFiles,
+    incompleteCoverage,
     finding: {
       mechanism: 'visitor_vs_evaluator_field_gap',
       walkerFiles,
+      incompleteCoverage,
       gaps: top,
       bullet: `- [evaluator-registration-parity:visitor_vs_evaluator_field_gap] Walker in ${walkerFiles.slice(0, 2).join(', ')} traverses generic children, but unmodified evaluator code also evaluates out-of-children expression slot(s): ${cites}. Inspect those slot(s) in your walker and add a dual-position test holding the same payload constant in both an ordinary child position and \`${top[0].subtype}.${top[0].field}\`.`,
     },
@@ -766,9 +1077,10 @@ export function analyzeEvaluatorRegistrationParity({
   }
 
   const editedPaths = new Set([...prod.map((f) => toPosix(f.path)), ...tests.map((f) => toPosix(f.path))]);
-  const repoFiles = cwd ? listRepositoryProductionFiles(cwd) : [];
+  const allRepoCandidates = cwd ? listAllRepositoryProductionCandidates(cwd) : [];
+  const repoFiles = cwd ? selectSafeRepoFiles(cwd, allRepoCandidates, 600) : [];
 
-  const a = checkMechanismA({ cwd, prodFiles: prod, editedPaths, repoFiles });
+  const a = checkMechanismA({ cwd, prodFiles: prod, editedPaths, allRepoCandidates });
   const b = checkMechanismB({ cwd, prodFiles: prod, testFiles: tests, editedPaths, repoFiles });
   const c = checkMechanismC({ prodFiles: prod, testFiles: tests });
 
@@ -782,6 +1094,7 @@ export function analyzeEvaluatorRegistrationParity({
     triggered: findings.length > 0,
     reason: findings[0]?.mechanism ?? 'clean',
     mechanisms: findings.map((f) => f.mechanism),
+    incompleteRepoCoverage: Boolean(a.incompleteCoverage),
     preconditions: {
       visitorWalk: a.preconditionMet,
       coarseAttrPresence: b.preconditionMet,

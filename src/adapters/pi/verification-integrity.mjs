@@ -134,14 +134,197 @@ function checkoutDirectory(cwd) {
   return (cwd && resolveInsideCheckout(cwd, '.').absPath) || cwd || '/';
 }
 
-function resolveCommandCwd(cwd, currentDir, targetArg, { compound = false } = {}) {
-  const next = posix.resolve(currentDir, targetArg);
+function isInsideCandidateCheckout(cwd, dir) {
+  if (!cwd) return true;
+  return resolveInsideCheckout(cwd, dir).ok;
+}
+
+function resolveCommandCwd(cwd, currentDir, targetArg) {
+  const cleaned = String(targetArg ?? '').trim();
+  // Container transcripts often prefix commands with `cd /work` where `/work` was the container's
+  // checkout root; map `/work` to `checkoutDirectory(cwd)` only when `/work` does not exist locally
+  // and `cwd` itself is not `/work`, while preserving genuine external paths (`/tmp/...`, worktrees).
+  if (cwd && (cleaned === '/work' || cleaned === '/workspace') && cwd !== cleaned && !existsSync(cleaned)) {
+    return checkoutDirectory(cwd);
+  }
+  const next = posix.resolve(currentDir, cleaned);
   if (!cwd) return next;
   const inside = resolveInsideCheckout(cwd, next);
-  // Compound scans can flag a substitution in a sandbox path. Never map
-  // an outside clean rerun back to the checkout to clear a pending check.
-  if (compound && !inside.ok) return currentDir;
   return inside.absPath ?? next;
+}
+
+/**
+ * Quote-aware splitter for compound shell commands that separates unquoted subshell grouping
+ * parentheses `(`, `)` and control operators `&&`, `||`, `;`, `|`, `\n` while preserving
+ * `$(...)`, `` `...` ``, and quoted argument strings (`"a(1)"`, `'b)'`) intact.
+ */
+function splitCompoundShellUnits(text) {
+  const units = [];
+  let buf = '';
+  let i = 0;
+  const s = String(text ?? '');
+  const flush = () => {
+    const trimmed = buf.trim();
+    if (trimmed) units.push({ type: 'clause', text: trimmed });
+    buf = '';
+  };
+
+  while (i < s.length) {
+    const ch = s[i];
+    const next = s[i + 1];
+    if (ch === '\\' && i + 1 < s.length) {
+      buf += ch + next;
+      i += 2;
+      continue;
+    }
+    if (ch === "'") {
+      buf += ch;
+      i += 1;
+      while (i < s.length && s[i] !== "'") {
+        buf += s[i];
+        i += 1;
+      }
+      if (i < s.length) buf += s[i++];
+      continue;
+    }
+    if (ch === '"') {
+      buf += ch;
+      i += 1;
+      while (i < s.length && s[i] !== '"') {
+        if (s[i] === '\\' && i + 1 < s.length) {
+          buf += s[i] + s[i + 1];
+          i += 2;
+          continue;
+        }
+        buf += s[i++];
+      }
+      if (i < s.length) buf += s[i++];
+      continue;
+    }
+    if (ch === '$' && next === '(') {
+      let depth = 1;
+      buf += '$(';
+      i += 2;
+      while (i < s.length && depth > 0) {
+        if (s[i] === '\\' && i + 1 < s.length) {
+          buf += s[i] + s[i + 1];
+          i += 2;
+          continue;
+        }
+        if (s[i] === "'") {
+          buf += s[i++];
+          while (i < s.length && s[i] !== "'") buf += s[i++];
+          if (i < s.length) buf += s[i++];
+          continue;
+        }
+        if (s[i] === '"') {
+          buf += s[i++];
+          while (i < s.length && s[i] !== '"') {
+            if (s[i] === '\\' && i + 1 < s.length) {
+              buf += s[i] + s[i + 1];
+              i += 2;
+              continue;
+            }
+            buf += s[i++];
+          }
+          if (i < s.length) buf += s[i++];
+          continue;
+        }
+        if (s[i] === '(') depth += 1;
+        else if (s[i] === ')') depth -= 1;
+        buf += s[i++];
+      }
+      continue;
+    }
+    if (ch === '`') {
+      buf += ch;
+      i += 1;
+      while (i < s.length && s[i] !== '`') {
+        if (s[i] === '\\' && i + 1 < s.length) {
+          buf += s[i] + s[i + 1];
+          i += 2;
+          continue;
+        }
+        buf += s[i++];
+      }
+      if (i < s.length) buf += s[i++];
+      continue;
+    }
+    if (ch === '(' || ch === ')') {
+      flush();
+      units.push({ type: ch === '(' ? 'subshell_open' : 'subshell_close' });
+      i += 1;
+      continue;
+    }
+    if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
+      flush();
+      i += 2;
+      continue;
+    }
+    if (ch === ';' || ch === '|' || ch === '\n' || ch === '\r') {
+      flush();
+      i += 1;
+      continue;
+    }
+    buf += ch;
+    i += 1;
+  }
+  flush();
+  return units;
+}
+
+function tokenizeSimpleClauseWords(clauseText, directory) {
+  const withoutRedirect = clauseText.split(/\s+\d*>>?/)[0].trim();
+  if (!withoutRedirect) return [];
+  const parsed = parseShellCommand(withoutRedirect, directory);
+  if (parsed?.segments?.[0]?.tokens?.length) {
+    return parsed.segments[0].tokens;
+  }
+  const words = [];
+  let cur = '';
+  let hasTok = false;
+  let i = 0;
+  while (i < withoutRedirect.length) {
+    const ch = withoutRedirect[i];
+    if (/\s/.test(ch)) {
+      if (hasTok) {
+        words.push(cur);
+        cur = '';
+        hasTok = false;
+      }
+      i += 1;
+      continue;
+    }
+    hasTok = true;
+    if (ch === '\\' && i + 1 < withoutRedirect.length) {
+      cur += withoutRedirect[i + 1];
+      i += 2;
+      continue;
+    }
+    if (ch === "'") {
+      i += 1;
+      while (i < withoutRedirect.length && withoutRedirect[i] !== "'") cur += withoutRedirect[i++];
+      if (i < withoutRedirect.length) i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      i += 1;
+      while (i < withoutRedirect.length && withoutRedirect[i] !== '"') {
+        if (withoutRedirect[i] === '\\' && i + 1 < withoutRedirect.length) {
+          cur += withoutRedirect[i + 1];
+          i += 2;
+          continue;
+        }
+        cur += withoutRedirect[i++];
+      }
+      if (i < withoutRedirect.length) i += 1;
+      continue;
+    }
+    cur += ch;
+    i += 1;
+  }
+  if (hasTok) words.push(cur);
+  return words;
 }
 
 // Match the executable of each check, never a test name in search output or
@@ -162,8 +345,13 @@ function verificationChecks(command, cwd) {
   const checks = [];
   let directory = checkoutDirectory(cwd);
   for (const { tokens, masked } of segments) {
-    const start = tokens.findIndex(t => !/^[A-Za-z_]\w*=/.test(t));
-    if (start < 0) continue;
+    const rawAssignments = [];
+    let start = 0;
+    while (start < tokens.length && /^[A-Za-z_]\w*=/.test(tokens[start])) {
+      rawAssignments.push(tokens[start]);
+      start += 1;
+    }
+    if (start >= tokens.length) continue;
     const words = tokens.slice(start);
     if (words[0] === 'cd' && words.length === 2) {
       directory = resolveCommandCwd(cwd, directory, words[1]);
@@ -174,11 +362,14 @@ function verificationChecks(command, cwd) {
     const displayWords = [...words];
     if (displayWords[0] !== 'bin/elixir') displayWords[0] = posix.basename(displayWords[0]);
     const cmd = displayWords.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+    const inCheckout = isInsideCandidateCheckout(cwd, directory);
     checks.push({
       kind: parsedInfo.kind,
       runner: parsedInfo.runner,
       targets: parsedInfo.targets,
       directory,
+      inCheckout,
+      inlineShim: usesInlinePathShim(rawAssignments.join(' ')),
       cmd,
       masked,
     });
@@ -187,29 +378,43 @@ function verificationChecks(command, cwd) {
 }
 
 /**
- * Best-effort scan of compound shell commands (including `;`, newlines, heredocs, and `$()` assignments
- * that are intentionally NOT trusted to *clear* checks) so test/typecheck selections executed alongside
- * or under a temporary dependency substitution are still recorded as tainted!
+ * Quote- and subshell-aware scan of compound shell commands (including `(cd /tmp/worktree && ...)`,
+ * `;`, newlines, heredocs, and `$()` assignments that are intentionally NOT trusted to *clear* checks):
+ *  - Preserves subshell working-directory stacks across `(` and `)` without gluing `)` onto trailing args.
+ *  - Marks whether each discovered check targets the candidate checkout (`inCheckout: true`) or an
+ *    external baseline worktree/directory (`inCheckout: false`).
  */
 function scanCompoundVerificationSelections(command, cwd) {
   const stripped = stripNonInterpreterHeredocs(command);
-  const rawParts = stripped.split(/(?:&&|\|\||;|\||\r?\n)+/);
+  const units = splitCompoundShellUnits(stripped);
   const found = [];
   let directory = checkoutDirectory(cwd);
-  for (const rawPart of rawParts) {
-    let text = rawPart.trim();
+  const dirStack = [];
+
+  for (const unit of units) {
+    if (unit.type === 'subshell_open') {
+      dirStack.push(directory);
+      continue;
+    }
+    if (unit.type === 'subshell_close') {
+      if (dirStack.length > 0) directory = dirStack.pop();
+      continue;
+    }
+    let text = unit.text;
     if (!text) continue;
+    const envPrefixes = [];
     // Strip leading `VAR=$(...)` or `VAR=val` assignments without executing anything
     while (/^[A-Za-z_]\w*=(?:\$\([^)]*\)|`[^`]*`|"(?:\\.|[^"\\])*"|'[^']*'|\S+)\s*/.test(text)) {
-      text = text.replace(/^[A-Za-z_]\w*=(?:\$\([^)]*\)|`[^`]*`|"(?:\\.|[^"\\])*"|'[^']*'|\S+)\s*/, '');
+      const m = /^([A-Za-z_]\w*=(?:\$\([^)]*\)|`[^`]*`|"(?:\\.|[^"\\])*"|'[^']*'|\S+))\s*/.exec(text);
+      if (!m) break;
+      envPrefixes.push(m[1]);
+      text = text.slice(m[0].length);
     }
     if (!text) continue;
-    const words =
-      parseShellCommand(text, directory)?.segments?.[0]?.tokens ??
-      (text.match(/"(?:\\.|[^"\\])*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^['"]|['"]$/g, ''));
+    const words = tokenizeSimpleClauseWords(text, directory);
     if (!words.length) continue;
     if (words[0] === 'cd' && words.length === 2 && !words[1].startsWith('-')) {
-      directory = resolveCommandCwd(cwd, directory, words[1], { compound: true });
+      directory = resolveCommandCwd(cwd, directory, words[1]);
       continue;
     }
     const info = extractRunnerAndTargetsFromWords(words);
@@ -217,11 +422,14 @@ function scanCompoundVerificationSelections(command, cwd) {
     const displayWords = [...words];
     if (displayWords[0] !== 'bin/elixir') displayWords[0] = posix.basename(displayWords[0]);
     const cmd = displayWords.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+    const inCheckout = isInsideCandidateCheckout(cwd, directory);
     found.push({
       kind: info.kind,
       runner: info.runner,
       targets: info.targets,
       directory,
+      inCheckout,
+      inlineShim: usesInlinePathShim(envPrefixes.join(' ')),
       cmd,
       masked: true,
     });
@@ -230,7 +438,7 @@ function scanCompoundVerificationSelections(command, cwd) {
 }
 
 export function invokesTestRunner(command, cwd) {
-  return verificationChecks(command, cwd).some(check => !check.masked && check.kind === 'test');
+  return verificationChecks(command, cwd).some(check => !check.masked && check.inCheckout !== false && check.kind === 'test');
 }
 
 function classifyVerificationKind(checks) {
@@ -574,6 +782,7 @@ export function createVerificationIntegrityTracker() {
   // Key -> { kind, runner, targets, directory, cmd }
   const pendingChecks = new Map();
   const substitutionHistory = [];
+  const externalBaselineRuns = [];
   const taintedKinds = () => [...new Set([...pendingChecks.values()].map((e) => e.kind))];
   const activeEnvTaintReasons = new Set();
   const executedHeadTests = new Set();
@@ -592,6 +801,7 @@ export function createVerificationIntegrityTracker() {
     knownPkgVars.clear();
     pendingChecks.clear();
     substitutionHistory.length = 0;
+    externalBaselineRuns.length = 0;
     activeEnvTaintReasons.clear();
     executedHeadTests.clear();
     headInventory = null;
@@ -665,8 +875,20 @@ export function createVerificationIntegrityTracker() {
     }
 
     const checks = verificationChecks(command, cwd);
-    const verified = checks.filter(check => !check.masked && !emptyJvmRun);
-    const compoundSelections = checks.length > 0 ? checks : scanCompoundVerificationSelections(command, cwd);
+    // Only unmasked checks inside the candidate checkout can clear pending checks or certify HEAD tests.
+    const verified = checks.filter(check => check.inCheckout !== false && !check.masked && !emptyJvmRun);
+    const allSelections = checks.length > 0 ? checks : scanCompoundVerificationSelections(command, cwd);
+    const compoundSelections = allSelections.filter((sel) => sel.inCheckout !== false);
+    const externalSelections = allSelections.filter((sel) => sel.inCheckout === false);
+    for (const ext of externalSelections) {
+      externalBaselineRuns.push({
+        directory: ext.directory,
+        cmd: ext.cmd,
+        kind: ext.kind,
+        targets: [...(ext.targets ?? [])],
+        passed: Boolean(passed),
+      });
+    }
     const verifiedKind = classifyVerificationKind(verified);
     const vKind = classifyVerificationKind(compoundSelections);
     const liveStubs = liveFabricatedPathsOnDisk(cwd);
@@ -675,9 +897,12 @@ export function createVerificationIntegrityTracker() {
       envScan.bypassVars.length > 0 ||
       envScan.dirtyProtectedVendor.length > 0 ||
       envScan.injectedTestBypassEnv.length > 0;
+    const candidateInlineEnvShim =
+      compoundSelections.some((sel) => sel.inlineShim) ||
+      (compoundSelections.length > 0 && externalSelections.length === 0 && sub.inlineEnvShim);
     const activeShimDuringCommand =
       sub.writesDepStub ||
-      sub.inlineEnvShim ||
+      candidateInlineEnvShim ||
       hadActiveComputedShimsBefore ||
       activeComputedDepShims.size > 0 ||
       liveStubs.length > 0 ||
@@ -819,6 +1044,7 @@ export function createVerificationIntegrityTracker() {
       unreconciledTaintedTargets: pendingTargets,
       envTaintReasons: [...activeEnvTaintReasons],
       substitutionHistory: [...substitutionHistory],
+      externalBaselineRuns: [...externalBaselineRuns],
       hasIntegrityViolation: liveCombinedStubs.length > 0 || pendingChecks.size > 0,
       headTestRunsCount,
       totalNewOnlyTestRuns,
