@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-evaluator-registration-parity",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-file brownfield workspaces (Node ESM, Python 3: 2 out-of-children evaluator field gaps + 2 coarse presence vs multi-valued registration mode gaps + 2 Conan-2 order-destroying delete+reinsert & secondary-alias exclusivity gaps + 2 clean passing controls)",
+  "mechanism": "$0 repo-anchored cross-reference (`visitor_vs_evaluator_field_gap`, `attribute_presence_vs_mode_values`, `map_delete_reinsert_order_loss`, `secondary_alias_exclusivity_gap`) scanning unmodified files in `cwd` and diff mutations at pre-F0 first green (0 finish holds).",
+  "hypothesis": "Naming exact unmodified repository `file:line` evaluator slots, multi-valued mode constants, and delete+reinsert order/alias defects causes builders on both models to fix parity and pass hidden dual-position/dual-registration/order-reversal oracles without regressing clean controls.",
+  "trigger": "Zero-hold pre-F0 advisory emitted only when live `git diff HEAD` + unmodified `cwd` cross-reference detects an unvisited evaluator expression slot, coarse presence on a >= 2-mode attribute, delete+reinsert key translation, or secondary-alias exclusivity asymmetry.",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 16-turn cap, 110s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 6 Charter Priority 3 Study 17 (Microbenchmark 006/007 DeepSeek Spring 3->4/6 & Ember Conan 1 & 2; 6/6 006 controls)",
+  "outcome": "Hidden executable dual-position / dual-registration oracle pass rate, passing-control preservation, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, and 0 passing-control regressions.",
+  "limits": "Executable workspaces across Node ESM, Python 3, and Go; 18-fixture 5-language offline repo matrix (Java, Python, Go, Rust, TS) and dynamic 005+006 patch replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "repo-anchored-parity-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-submission check against SPEC.md without repo-anchored parity note.",
+    "repo-anchored-parity-audit": "Pre-submission check with $0 repo-anchored parity note citing exact unmodified `file:line` + unread slot / mode constants."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "ep-01",
+    "ep-02",
+    "ep-03",
+    "ep-04",
+    "ep-05",
+    "ep-06",
+    "ep-07",
+    "ep-08"
+  ],
+  "repeats": 1,
+  "seed": 202612316,
+  "budgetUsd": 1.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **456** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 214 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **457** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 215 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 191 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 15 | 2 with no trials yet, 13 retrospective notes |
-| **Total logged trials** | **671** | 146 offline · 217 decision · 276 build · 0 holdout · 32 notes |
-| **Recorded trial spend** | **$94.12** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **672** | 146 offline · 218 decision · 276 build · 0 holdout · 32 notes |
+| **Recorded trial spend** | **$94.21** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (214)
+## Advancing / Showing Promise (215)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -112,6 +112,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
 | [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
 | [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
+| [evaluator-field-and-registration-parity](interventions/evaluator-field-and-registration-parity/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2026-12-31 | Study 17 Repo-Anchored Evaluator-Field, Registration-Mode & Order/Alias Parity Audit (32 episodes, $0.08424): stock=11/16 vs repo-anchored-parity-aud… |
 | [certification-fanin-semantic-challenge](interventions/certification-fanin-semantic-challenge/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: advance | 2026-12-30 | Blinded language-agnostic Certification Fan-In Semantic Challenge study (32 episodes, $0.08450): stock-cert-review=6/16 (hollow 4/12, clean FP 1/4),… |
 | [certification-retraction-prose-diff](interventions/certification-retraction-prose-diff/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2026-12-30 | Blinded Certification Retraction & Spec-Prose Diff study (32 episodes, 0 builder turns, $0.04611): stock=7/16, retraction-prose=13/16. |
 | [discovered-path-verification-radar](interventions/discovered-path-verification-radar/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2026-12-30 | Blinded language-agnostic Discovered-Path Verification Radar study (48 episodes, $0.10849): stock-build=5/16, prose-broad-verification=10/16, path-ra… |
@@ -515,6 +516,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2026-12-31 | [evaluator-field-and-registration-parity/brownfield-blinded-evaluator-registration-parity](interventions/evaluator-field-and-registration-parity/trials/brownfield-blinded-evaluator-registration-parity/result.json) | decision | Ember 1.1: hold (7→8/8); deepseek-flash: advance (4→8/8) | $0.08 | Study 17 Repo-Anchored Evaluator-Field, Registration-Mode & Order/Alias Parity Audit (32 episodes, $0.08424): stock=11/… |
 | 2026-12-31 | [post-callback-continuation-and-flush-escape/brownfield-pre-f0-post-callback-escape-3arm](interventions/post-callback-continuation-and-flush-escape/trials/brownfield-pre-f0-post-callback-escape-3arm/result.json) | decision | Ember 1.1: hold (7→8/8); deepseek-flash: hold (5→8/8) | $0.19 | Study 15 3-Arm Executable Pre-F0 Post-Callback Continuation, Flush Replay & Multi-Resource Rollback (48 episodes, $0.19… |
 | 2026-12-30 | [binding-mode-context-variation-falsification/brownfield-blinded-binding-mode-ab](interventions/binding-mode-context-variation-falsification/trials/brownfield-blinded-binding-mode-ab/result.json) | build | Ember 1.1: advance (4→8/8); deepseek-flash: advance (2→6/8) | $0.20 | Blinded 3-Arm Binding-Mode Context-Variation Falsification study (48 episodes, $0.20341): stock=6/16, armA-singleScenar… |
 | 2026-12-30 | [clean-head-ambient-gate-and-pre-edit-repro-ab/brownfield-blinded-ambient-repro-ab](interventions/clean-head-ambient-gate-and-pre-edit-repro-ab/trials/brownfield-blinded-ambient-repro-ab/result.json) | build | Ember 1.1: hold (8→8/8); deepseek-flash: hold (8→8/8) | $0.04 | Blinded Mixed-Finding Pre-Edit Repro A/B & Clean-HEAD Ambient Gate study (32 episodes, $0.04232): reminder=16/16, 1-blo… |
@@ -534,4 +536,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-30 | [workspace-alias-and-driver-fallback-selection/brownfield-blinded-workspace-alias](interventions/workspace-alias-and-driver-fallback-selection/trials/brownfield-blinded-workspace-alias/result.json) | build | Ember 1.1: retire (6→6/8); deepseek-flash: advance (4→8/8) | $0.17 | Study 11 Multi-Hop Workspace Alias & Driver Fallback Selection (32 episodes, $0.16857): stockDotOnly=10/16 vs workspace… |
 | 2026-12-30 | [certification-fanin-semantic-challenge/brownfield-blinded-cert-fanin](interventions/certification-fanin-semantic-challenge/trials/brownfield-blinded-cert-fanin/result.json) | decision | Ember 1.1: advance (5→8/8); deepseek-flash: advance (1→7/8) | $0.08 | Blinded language-agnostic Certification Fan-In Semantic Challenge study (32 episodes, $0.08450): stock-cert-review=6/16… |
 | 2026-12-30 | [certification-retraction-prose-diff/brownfield-blinded-retraction-audit](interventions/certification-retraction-prose-diff/trials/brownfield-blinded-retraction-audit/result.json) | decision | Ember 1.1: hold (5→6/8); deepseek-flash: advance (2→7/8) | $0.05 | Blinded Certification Retraction & Spec-Prose Diff study (32 episodes, 0 builder turns, $0.04611): stock=7/16, retracti… |
-| 2026-12-30 | [discovered-path-verification-radar/brownfield-blinded-discovered-path-radar](interventions/discovered-path-verification-radar/trials/brownfield-blinded-discovered-path-radar/result.json) | decision | Ember 1.1: hold (2→3/8); deepseek-flash: advance (3→8/8) | $0.11 | Blinded language-agnostic Discovered-Path Verification Radar study (48 episodes, $0.10849): stock-build=5/16, prose-bro… |
