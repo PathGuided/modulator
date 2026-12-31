@@ -29,10 +29,12 @@ brew install lima podman qemu swtpm
 limactl start --name=modulator-podman --tty=false --cpus=4 --memory=6 --disk=30 template:podman
 ```
 
-Verify Podman connects to the Lima socket:
+Register the Lima socket as Podman's default connection (saved in Podman's config file, no shell environment variables needed):
 
 ```sh
-CONTAINER_HOST="unix://$(limactl list modulator-podman --format '{{.Dir}}')/sock/podman.sock" podman info
+podman system connection add lima-modulator-podman "unix://$(limactl list modulator-podman --format '{{.Dir}}')/sock/podman.sock"
+podman system connection default lima-modulator-podman
+podman info
 ```
 
 ### 3. Run macOS + Linux verification
@@ -76,7 +78,7 @@ Choose one of two options:
   hdiutil attach /Volumes/EXTERNAL/modulator-lima-windows.sparsebundle
   LIMA_HOME=/Volumes/modulator-lima-windows/lima limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml
   ```
-  `scripts/test-matrix.mjs` automatically checks `/Volumes/modulator-lima-windows/lima` (or pass `--win-lima-home <dir>` / `MODULATOR_WIN_LIMA_HOME`).
+  `scripts/test-matrix.mjs` automatically checks `/Volumes/modulator-lima-windows/lima`, or you can save `"winLimaHome"` in `~/.config/modulator/test-matrix.json` (or pass `--win-lima-home <dir>`).
 
 Once the VM is provisioned, run all three platforms with one command:
 

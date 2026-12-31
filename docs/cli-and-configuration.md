@@ -447,7 +447,7 @@ The footer shows the role and the checks that would hold a finish now, for examp
 
 ### Dormant default role (`chat`)
 
-Pi starts in `chat`, where Modulator stays completely dormant: zero rules run, zero notices appear, zero records are written, and the status bar stays clear. Modulator activates only when you invoke `/skill:modulator-build`, `/skill:modulator-review`, `/modulator build`, `/modulator review`, or start Pi with `--modulator-role build` / `MODULATOR_ROLE=build` / `role: build` in your user config.
+Pi starts in `chat`, where Modulator stays completely dormant: zero rules run, zero notices appear, zero records are written, and the status bar stays clear. Modulator activates only when you invoke `/skill:modulator-build`, `/skill:modulator-review`, `/modulator build`, `/modulator review`, or opt into build mode via `modulator config set role build` (your user config file) or `--modulator-role build`.
 
 ### Start rules after a role switch
 

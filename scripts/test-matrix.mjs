@@ -11,7 +11,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { platform, tmpdir } from 'node:os';
+import { homedir, platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,15 +20,34 @@ const IMAGE_LINUX = 'localhost/modulator-test-linux:latest';
 // Clean guests receive the checkout without node_modules. Only the full suite imports agent-eval.
 const INSTALL = 'install --omit=peer --ignore-scripts --no-package-lock --no-audit --no-fund --prefer-offline';
 
+/** Read optional local runner config (e.g. `{ "podmanVm": "...", "winVm": "...", "winLimaHome": "..." }`). */
+function loadMatrixConfig() {
+  const candidates = [
+    join(ROOT, '.modulator-test-matrix.json'),
+    join(homedir(), '.config', 'modulator', 'test-matrix.json'),
+  ];
+  for (const file of candidates) {
+    if (!existsSync(file)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(file, 'utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch (error) {
+      throw new Error(`Invalid test-matrix config ${file}: ${error.message}`);
+    }
+  }
+  return {};
+}
+
 function parseArgs(argv) {
+  const cfg = loadMatrixConfig();
   const opts = {
     targets: null,
     full: false,
     skipUnit: false,
     rebuild: false,
-    podmanVm: 'modulator-podman',
-    winVm: null,
-    winLimaHome: process.env.MODULATOR_WIN_LIMA_HOME || null,
+    podmanVm: cfg.podmanVm ?? 'modulator-podman',
+    winVm: cfg.winVm ?? null,
+    winLimaHome: cfg.winLimaHome ?? null,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -54,7 +73,7 @@ function parseArgs(argv) {
         '  --rebuild              Force rebuilding the Linux/Windows container image\n' +
         '  --podman-vm <name>     Lima VM name hosting rootless Podman (default: modulator-podman)\n' +
         '  --win-vm <name>        Lima Windows VM name (default: auto-detect modulator-win11 or modulator-win2025)\n' +
-        '  --win-lima-home <dir>  Optional LIMA_HOME for Windows VMs (e.g. external sparsebundle volume)\n',
+        '  --win-lima-home <dir>  Optional Lima home dir for Windows VMs (or set winLimaHome in ~/.config/modulator/test-matrix.json)\n',
       );
       process.exit(0);
     } else {
@@ -203,7 +222,7 @@ function runWindows(opts) {
       '    limactl start --name=modulator-win11 containers/lima-windows-11.yaml\n' +
       '  Option B (Auto-download Windows Server 2025 x86_64): \n' +
       '    limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml\n' +
-      'Tip: set MODULATOR_WIN_LIMA_HOME or --win-lima-home to store the VM on an external APFS volume.\n' +
+      'Tip: pass --win-lima-home <dir> or set "winLimaHome" in ~/.config/modulator/test-matrix.json to store the VM on an external APFS volume.\n' +
       'See docs/cross-os-testing.md for full setup and Windows Containerfile (mcr.microsoft.com/windows/servercore:ltsc2025) usage.',
     );
   }
