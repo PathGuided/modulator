@@ -16,9 +16,9 @@ Four persistent low-score failure modes survive initial unit tests without tripp
 
 ## Mechanism (`prototype/composite-rollback-and-override-graph-audit.mjs`)
 
-A standalone, QuickJS-safe, zero-LLM diff/workspace auditor (`detectCompositeRollbackAndOverrideGraphGaps` + `buildStudy31ReviewerBlock`):
+A standalone Node.js diff/workspace auditor that uses no model calls (`detectCompositeRollbackAndOverrideGraphGaps` + `buildStudy31ReviewerBlock`):
 
-- **Sub-check A:** Flags unguarded identifier slot dereferences inside snapshot/rollback functions unless tests cover failed flush/rollback with a partial/null identifier slot AND a `>= 3`-item collection.
+- **Sub-check A:** Recommends a failed-flush rollback test with a partial identifier and at least three collection items. The detector uses collection keywords as a proxy for size. A test mentioning `items` alongside a partial identifier and rollback can suppress the alert even with only one item.
 - **Sub-check B:** Flags local-alias + override/options resolution code unless a combined test checks two versions (`1.0` & `2.0`), an override, a local alias, and canonical-only downstream consumer output.
 - **Sub-check C:** Flags `max_call_depth` metering lacking an `asyncio.run`/harness depth test, or deferrable-constraint transactional engines lacking a second-reader `BEGIN`+`ROLLBACK` proximity probe.
 
@@ -31,11 +31,14 @@ A standalone, QuickJS-safe, zero-LLM diff/workspace auditor (`detectCompositeRol
 | **Blindness & Anti-Leak** | Prototype, tasks, runner | **0** forbidden benchmark/task tokens; **0** spoiler comments |
 | **Synthetic Matrix** | 16 fixtures across 5 languages (JS/TS, Python, C, Go, Rust) | **TP=8, FP=0, TN=8, FN=0** (100% precision & recall) |
 | **Executable Workspaces** | 8 multi-file brownfield repos (Node ESM, Python 3) | **6/6** targets flagged live & failing hidden oracles; **2/2** controls silent & passing |
-| **Archived Real-Run Replay** | **136** real archived patches (`011` + `010`, Ember + DeepSeek) | **TP=4/4** on all four `011` Ember targets (`MikroORM`, `Conan`, `CPython`, `SQLite`); **14/14** clean `6/6` controls silent; **FP=0 / TN=112 (0.00% FP)** across all unrelated runs |
+| **Archived Real-Run Replay** | **136** real archived patches (`011` + `010`, Ember + DeepSeek) | **TP=4/4** on all four `011` Ember targets (`MikroORM`, `Conan`, `CPython`, `SQLite`); **14/14** clean `6/6` controls silent; **0/102** unrelated runs triggered. The other 16 patches from target families triggered 6 times and are reported separately |
+
+The replay needs the local 011 and 010 archives. The check reports a skip when it finds no patches and fails on a partial corpus. With the full corpus, the false-positive denominator includes 14 clean controls and 102 unrelated runs. The 16 other patches from target families have no assigned label for this comparison.
 
 ## Live Paired Executable Trial (`trials/brownfield-blinded-composite-rollback-and-multi-version-override-graph-audit/`)
 
 - **Design:** 8 multi-file brownfield workspaces (2 Sub A partial composite-ID rollback, 2 Sub B multi-version override & alias leak, 2 Sub C async call-depth + second-reader tx isolation, 2 clean controls) × 2 arms (`stock` vs `partial-composite-key-rollback-and-multi-version-override-graph-audit`) × 2 pinned endpoints (`meta/muse-ember-1.1`, `deepseek/deepseek-flash`) = **32 blinded episodes**.
+- **Control scope:** The Python control checks the configured depth value and runs a coroutine separately. It does not enforce a depth budget or verify bootstrap frame accounting.
 - **Calibration:** 4-task stock pilot ran first (`0/8 = 0.0%` stock pass rate, `$0.01152`).
 - **Delivery Policy:** Identical neutral prompt across all arms and tasks; `detectCompositeRollbackAndOverrideGraphGaps` ran on the first green test `tool_result` (`max 1` bullet, `0` finish holds).
 
@@ -54,8 +57,8 @@ A standalone, QuickJS-safe, zero-LLM diff/workspace auditor (`detectCompositeRol
 - **100% Trigger Precision & Zero Losses:** Fired accurately on **12/12** target treatment episodes (`trig=true`) and **0/4 (0.0%)** control episodes (`trig=false`), with **0** losses, **0** cutoffs (`C`), **0** invalid (`I`), and minimal turn overhead (`+4` to `+5` turns across 8 episodes).
 - **Clear Sub-Check Split (Why Builder-Side Advisory Holds Here):**
   - **Sub-check A (Partial Composite-ID Rollback)** worked strongly as a 1-bullet green-test advisory (`3/4` rescued: `2/2` DeepSeek, `1/2` Ember, `3/4` discriminating tests, `0` losses).
-  - **Sub-checks B & C (Multi-Version Override Graph, Async Call-Depth Baseline, Second-Reader TX Isolation)** triggered `8/8` accurately (`0/126` offline FP across 136 real runs!) but rescued `0/8` as a passive 1-bullet green-test advisory: once the builder's immediate task was green, neither model undertook a multi-part architectural rewrite (staging MVCC writes, baselining `sys.setprofile` frames, or re-keying per-version option maps) from a non-blocking single-bullet nudge alone.
-- **Promotion Recommendation:** Keep Study 31 at **`hold`** for the builder-side green-test advisory; **Sub-check A** is a strong standalone builder-advisory candidate, while **Sub-checks B & C** are best promoted only as **evidence-backed isolated-reviewer blocks** (`buildStudy31ReviewerBlock`) where a formal review finding authorizes architectural rework, leveraging their `4/4` `011` offline recall and `0.00%` (`0/126`) offline FP.
+  - **Sub-checks B & C** triggered on all eight treatment episodes and rescued none. Across all sub-checks, none of the 116 archived negative examples triggered.
+- **Recommendation:** Keep the builder advisory on hold. Test Sub-check A separately and evaluate B and C in isolated review before considering promotion. This trial only measured the builder advisory.
 
 ## Reproducing
 

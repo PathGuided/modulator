@@ -18,6 +18,9 @@ import {
   detectCompositeRollbackAndOverrideGraphGaps,
 } from './prototype/composite-rollback-and-override-graph-audit.mjs';
 import { TASKS_31 } from './tasks.mjs';
+import { gradeSession } from './runner.mjs';
+import { analyze } from './analyze.mjs';
+import { assignments } from '../../trials/paired.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const t0 = Date.now();
@@ -358,6 +361,8 @@ const realRuns = collectP2Runs();
 if (realRuns.length > 0) {
   let targetTp = 0;
   let cleanControlTn = 0;
+  let familyRuns = 0;
+  let familyTriggers = 0;
   let otherFp = 0;
   let otherTn = 0;
 
@@ -423,7 +428,8 @@ if (realRuns.length > 0) {
       assert.equal(det.triggered, false, `Clean 6/6 control ${r.tag} ${r.model} ${r.task} (${r.arm}) MUST stay silent, got ${det.triggers}`);
       cleanControlTn += 1;
     } else if (isOtherTargetFamily) {
-      if (!det.triggered) otherTn += 1;
+      familyRuns += 1;
+      if (det.triggered) familyTriggers += 1;
     } else {
       if (det.triggered) otherFp += 1;
       else otherTn += 1;
@@ -440,10 +446,44 @@ if (realRuns.length > 0) {
   }
 
   console.log(
-    `Study 31 Real Replay (${realRuns.length} runs; 011 Ember Targets TP=${targetTp}/4, Clean 6/6 Controls TN=${cleanControlTn}, Unrelated Runs FP=${otherFp} TN=${otherTn}).`,
+    `Study 31 Real Replay (${realRuns.length} runs; 011 Ember Targets TP=${targetTp}/4, Clean 6/6 Controls TN=${cleanControlTn}, Unrelated Runs FP=${otherFp} TN=${otherTn}, Other Target Family Triggers=${familyTriggers}/${familyRuns}).`,
   );
+  assert.equal(realRuns.length, 136, 'Incomplete or changed replay corpus');
+  assert.equal(cleanControlTn, 14);
+  assert.equal(familyRuns, 16);
+  assert.equal(otherTn, 102);
   assert.equal(targetTp, 4, `Expected 4/4 011 Ember targets TP, got ${targetTp}`);
   assert.equal(otherFp, 0, `Expected 0 FP across all unrelated 011+010 runs, got ${otherFp}`);
+} else {
+  console.log('Archived replay skipped. No local 011 or 010 patches found.');
 }
+
+// Exercise the advancement boundary without starting a live session.
+const invalid = gradeSession({ error: 'provider unavailable' }, false);
+assert.equal(invalid.status, 'I');
+assert.equal(invalid.discriminatingTest, false);
+assert.equal(gradeSession({}, true).status, 'C');
+assert.equal(gradeSession({ error: 'cancelled', failedMessage: { stopReason: 'aborted' } }, false).status, 'C');
+
+const plan = JSON.parse(readFileSync(join(here, 'trials/brownfield-blinded-composite-rollback-and-override-graph-audit/plan.json')));
+const { jobs, planHash } = assignments(plan);
+const rows = jobs.map(job => {
+  const { kind } = TASKS_31.find(t => t.id === job.task);
+  const gain = job.arm !== 'stock' && plan.tasks.slice(0, 3).includes(job.task);
+  return {
+    ...job, kind, planHash, date: '2026-12-31', auditTriggered: false, discriminatingTest: false,
+    status: kind === 'control' || gain ? 'P' : 'F', costUsd: 0.001, durationMs: 10, turnsUsed: 1,
+  };
+});
+const decision = entries => analyze(plan, entries).byModel[plan.models[0]].decision;
+assert.equal(decision(rows), 'advance');
+for (const status of ['I', 'C']) {
+  assert.equal(decision(rows.map(r => r.task === plan.tasks[0] && r.arm === 'stock' ? { ...r, status } : r)), 'hold');
+}
+assert.equal(decision(rows.map(r => r.arm === 'stock' ? r : { ...r, costUsd: 0.007 })), 'hold');
+assert.equal(decision(rows.map(r => r.kind === 'control' ? { ...r, auditTriggered: true } : r)), 'hold');
+assert.throws(() => decision(rows.slice(1)), /Missing assignment/);
+assert.throws(() => decision([...rows, rows[0]]), /Duplicate assignment/);
+assert.throws(() => decision([{ ...rows[0], planHash: 'different' }, ...rows.slice(1)]), /plan or date mismatch/);
 
 console.log(`Study 31 check.mjs OK in ${Date.now() - t0}ms.`);
