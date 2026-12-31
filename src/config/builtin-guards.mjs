@@ -243,6 +243,14 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('sibling-continuation-audit',
     'Inspect full enclosing functions when depth tracking or deferred exit is added beside an outer continuation handoff and verify sequential-sibling vs nested-breach test coverage',
     ['pi', 'harness']),
+  guard('container-inheritance-audit',
+    'Flag container-wide readiness gates blocking acyclic element lookups across mutually referencing containers and MRO hook traversals lacking incremental base-class invalidation parity',
+    ['pi', 'harness']),
+  guard('partial-load-write-set-audit',
+    'Flag rollback journals restoring dirty-checking baselines wholesale alongside partial-load sets without ordered same-record read-after-write payload falsification tests',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

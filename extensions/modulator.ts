@@ -34,6 +34,7 @@ import {
 	checkoutRoot,
 	createPiAdapter,
 	createPiHookController,
+	formatContainerInheritanceAuditBlock,
 	formatContextVariationAuditBlock,
 	formatContradictoryEvidenceAuditBlock,
 	formatConvergentPathAuditBlock,
@@ -43,6 +44,7 @@ import {
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
 	formatInteractionCoverageAuditBlock,
+	formatPartialLoadWriteSetAuditBlock,
 	formatProbeRatchetAuditBlock,
 	formatRecursionCutoffAuditBlock,
 	formatRepresentationConsumerAuditBlock,
@@ -1308,6 +1310,18 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateSiblingContinuation?.(),
 					);
 					pushAudit("sibling-continuation-audit", scAuditBlock);
+				}
+				if (isGuardEnabled("container-inheritance-audit", guardOptions)) {
+					const ciAuditBlock = formatContainerInheritanceAuditBlock(
+						v2Controller?.evaluateContainerInheritance?.(),
+					);
+					pushAudit("container-inheritance-audit", ciAuditBlock);
+				}
+				if (isGuardEnabled("partial-load-write-set-audit", guardOptions)) {
+					const plAuditBlock = formatPartialLoadWriteSetAuditBlock(
+						v2Controller?.evaluatePartialLoadWriteSet?.(),
+					);
+					pushAudit("partial-load-write-set-audit", plAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
