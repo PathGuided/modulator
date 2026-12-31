@@ -1,0 +1,94 @@
+{
+  "planHash": "cddcfe6cc50a86ba95f0272a27252ace917900619d780859b9313450405ee261",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.007708,
+      "elapsedMs": 104853
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "repair-boundary-purity-and-stdout-contract-audit",
+      "marks": "PPPFPFPP",
+      "usd": 0.015029,
+      "elapsedMs": 173496
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.016218,
+      "elapsedMs": 51794
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "repair-boundary-purity-and-stdout-contract-audit",
+      "marks": "PPPPFPPP",
+      "usd": 0.030312,
+      "elapsedMs": 104540
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=2/8 (subA=0/3, subB=0/3, disc=0/6, $0.00771, 74t) vs audit=6/8 (subA=3/3, subB=1/3, disc=4/6, gains=4, losses=0, staticFP=0, $0.01503, 94t).",
+      "next": "Graduate `[boundary-purity-audit]` as a pre-F0 / post-repair 1-bullet green-test advisory / reviewer block (0 finish holds, 0% control FP)."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (subA=0/3, subB=0/3, disc=0/6, $0.01622, 41t) vs audit=7/8 (subA=3/3, subB=2/3, disc=4/6, gains=5, losses=0, staticFP=0, $0.03031, 62t).",
+      "next": "Graduate `[boundary-purity-audit]` as a pre-F0 / post-repair 1-bullet green-test advisory / reviewer block (0 finish holds, 0% control FP)."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "2/8",
+        "subAFixed": "0/3",
+        "subBFixed": "0/3",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 74,
+        "usd": 0.007708
+      },
+      "repair-boundary-purity-and-stdout-contract-audit": {
+        "pass": "6/8",
+        "subAFixed": "3/3",
+        "subBFixed": "1/3",
+        "discriminatingTestsAuthored": "4/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 94,
+        "usd": 0.015029
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "2/8",
+        "subAFixed": "0/3",
+        "subBFixed": "0/3",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 41,
+        "usd": 0.016218
+      },
+      "repair-boundary-purity-and-stdout-contract-audit": {
+        "pass": "7/8",
+        "subAFixed": "3/3",
+        "subBFixed": "2/3",
+        "discriminatingTestsAuthored": "4/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 62,
+        "usd": 0.030312
+      }
+    }
+  },
+  "finding": "Study 24 Repair-Boundary Purity & Stdout Contract Audit (32 episodes, $0.06927): stock=4/16 vs boundaryPurityAudit=13/16.",
+  "next": "Graduate `[boundary-purity-audit]` for profiles clearing the advance gate with 0% control FP."
+}
