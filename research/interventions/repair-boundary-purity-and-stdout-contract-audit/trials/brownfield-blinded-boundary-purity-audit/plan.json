@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-boundary-purity-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (10-12 files each, Node ESM / Python 3 / Go: 3 CLI structured-stdout child-manifest pollution targets + 3 cold-process lazy-import module-set purity targets + 2 passing 6/6-shaped controls)",
+  "mechanism": "Standalone $0 `[boundary-purity-audit]` delivering at most 1 non-blocking discriminating counterexample bullet on first green test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging CLI structured-stdout child-manifest hazards lacking clean-subprocess raw-stdout JSON parse tests and lazy runtime imports under module-set purity contracts lacking cold-subprocess purity tests lifts oracle pass rates and discriminating-test authoring on both Ember and DeepSeek with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 8 Charter Study 24 (Microbenchmark 010 Ember Elixir 2 4->3/6 CLI JSON stdout banner spoilage + CPython 4->4/6 hidden swap module-set purity spoilage vs clean pre-regression F0 controls and 010/009 6/6 controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on broken F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM, Python 3, and Go workspaces; 16-fixture 5-language synthetic matrix and 32-run real 010+009 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "repair-boundary-purity-and-stdout-contract-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without boundary-purity or stdout-contract audit.",
+    "repair-boundary-purity-and-stdout-contract-audit": "Same session with live $0 `[boundary-purity-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s24-js-cli-subproject-stdout-banner",
+    "s24-py-cli-umbrella-stdout-leak",
+    "s24-go-cli-subpkg-banner-leak",
+    "s24-py-lazy-import-module-purity",
+    "s24-py-lazy-import-inspect-purity",
+    "s24-js-lazy-require-cache-purity",
+    "s24-ctrl-py-clean-library-no-cli",
+    "s24-ctrl-js-cli-already-subprocess-tested"
+  ],
+  "repeats": 1,
+  "seed": 2026123124,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
