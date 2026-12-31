@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-shared-graph-selection",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-file brownfield workspaces (3 Python shared-graph repos with failing alternate-source integration tests starved by 10 unit tests + 3 JS ORM repos with failing opaque GHxxxx/issue_* composite-PK regression tests + 2 fast single-module controls)",
+  "mechanism": "Rothermel test-selection ranking upgrade within the existing 8-file cap: reserves 1 integration slot + 1 alternate-subsystem / search-hit slot on high-fan-in core edits (`>= 12` affected tests across `>= 3` buckets) AND scores opaque issue-numbered test bodies (`GHxxxx` / `issue_*`) against diff data-shape/symbol signatures.",
+  "hypothesis": "Reserving shared-core alternate-integration slots and scoring opaque ticket-file bodies surfaces hidden regressions starved by unit-first path-only ranking, lifting oracle pass rates on both models with 0 slow-integration leakage on single-module edits.",
+  "trigger": "Real-time first-green `[affected-tests]` advisory within the identical 8-file cap (0 extra builder finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 18-turn cap, 110s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 6 Charter Priority 2 Study 16 (Microbenchmark 007 Ember Conan 2 1/6 41 missed integration/alt-source failures & DeepSeek MikroORM 4/6 GH3737)",
+  "outcome": "Independent hidden executable oracle pass rate, target surfacing rate, slow-integration control leakage, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 slow integration leaks.",
+  "limits": "Executable Python and Node ESM brownfield workspaces; Conan-scale & MikroORM-scale offline mirrors and 005+006/007 patch signature replay verified in check.mjs.",
+  "primary": [
+    "stock-unit-first-selector",
+    "alternate-integration-and-issue-body"
+  ],
+  "arms": {
+    "stock-unit-first-selector": "Current unit-first, path-weighted Rothermel ranking (8-file cap).",
+    "alternate-integration-and-issue-body": "Shared-core alternate-integration + search-hit slot reservation & opaque-issue body-signature rescue (same 8-file cap)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "sg-01",
+    "sg-02",
+    "sg-03",
+    "sg-04",
+    "sg-05",
+    "sg-06",
+    "sg-07",
+    "sg-08"
+  ],
+  "repeats": 1,
+  "seed": 202612316,
+  "budgetUsd": 1.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
