@@ -1974,7 +1974,9 @@ export function createPiHookController({
         turn,
         seq: v2Event.seq,
         gitRevision: evidenceRevision(observations.git),
-        outputExcerpt: outputSummary.output_excerpt ?? '',
+        // The pytest failure summary can follow a long traceback. The ledger
+        // extracts node IDs before retaining its bounded excerpt.
+        outputExcerpt: rawText,
       });
       for (const tr of observations.test_runs) {
         if (typeof tr?.command !== 'string' || tr.passed == null) continue;
@@ -3165,14 +3167,12 @@ export function createPiHookController({
       ].filter(Boolean);
       const verifiedRecs = rawRecs.filter((rec) => {
         if (!rec || typeof rec.test_file !== 'string' || !rec.test_file.trim()) return false;
-        if (rec.diffDigest) return true;
-        return (
-          typeof rec.spec_quote === 'string' &&
-          reqSources.length > 0 &&
-          quotesRequirement(rec.spec_quote, reqSources)
-        );
+        // Baseline edits require the entire clause, unlike a review rebuttal
+        // which may include a quoted fragment within a longer explanation.
+        const quote = typeof rec.spec_quote === 'string' ? rec.spec_quote.trim() : '';
+        return quote.length >= 8 && /[\p{L}\p{N}]/u.test(quote) &&
+          reqSources.some(source => typeof source === 'string' && source.includes(quote));
       });
-      latestFinishBaselineRecs = verifiedRecs;
       ceSnapshot = contradictoryEvidence.evaluate({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
@@ -3180,6 +3180,10 @@ export function createPiHookController({
         reconciledTestFiles: verifiedRecs,
         retiredChecks: retiredTestChecks,
       });
+      const digests = new Map(ceSnapshot.modifiedHeadTests.map(edit => [edit.path, edit.diffDigest]));
+      latestFinishBaselineRecs = verifiedRecs
+        .filter(rec => digests.has(rec.test_file))
+        .map(rec => ({ ...rec, diffDigest: rec.diffDigest ?? digests.get(rec.test_file) }));
       contradictoryEvidenceReason = contradictoryEvidence.evaluateFinishHold(ceSnapshot, { preview: true });
     }
 

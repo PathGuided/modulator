@@ -652,7 +652,7 @@ function hasUnwindStatement(snippet, exitIdents) {
   if (!snippet || !snippet.trim()) return false;
   if (extractUnwoundDepthCounters(snippet).length > 0) return true;
   if (/\b(?:exit|leave|unwind|restore|release|pop|dec)[A-Za-z0-9_]*\s*\(/.test(snippet)) return true;
-  return [...exitIdents].some((id) => new RegExp(`\\b${escapeRegExp(id)}\\b`).test(snippet));
+  return [...exitIdents].some((id) => new RegExp(`\\b${escapeRegExp(id)}\\s*\\(`).test(snippet));
 }
 
 /**
@@ -889,17 +889,22 @@ function extractActiveDeferredScopeSlices(cleanBody) {
       continue;
     }
     const blk = findInnermostEnclosingBraceBlock(cleanBody, r.start);
+    // A callback constructed between depth entry and defer can be handed
+    // to middleware after the defer. Include it, but exclude earlier branches.
+    const blockStart = blk ? blk.openIdx + 1 : 0;
+    const before = cleanBody.slice(blockStart, r.start);
+    const entry = /\b(?:enter|push|acquire|begin)\w*(?:Depth|Subroute|Container|Scope|Level)\s*\(|\b\w*depth\w*\s*(?:\+\+|\+=|=(?!=))/i.exec(before);
+    const start = entry ? blockStart + entry.index : r.start;
     if (blk && !blk.isOutermost) {
       const blkText = cleanBody.slice(blk.openIdx, blk.closeIdx);
       if (blockEndsWithTerminalExit(blkText)) {
         // `defer` is registered inside a conditional block that unconditionally returns at the end
         // of that block, so sibling branches after `blk.closeIdx` never registered this `defer`.
-        const relDefer = r.start - blk.openIdx;
-        slices.push(blkText.slice(relDefer));
+        slices.push(cleanBody.slice(start, blk.closeIdx));
         continue;
       }
     }
-    slices.push(cleanBody.slice(r.start));
+    slices.push(cleanBody.slice(start));
   }
   return slices.length > 0 ? slices : [cleanBody];
 }

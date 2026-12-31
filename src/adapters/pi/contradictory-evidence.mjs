@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { auditCommand } from '../../junior-protocol.mjs';
-import { testCaseName, testCheckKey } from '../../shell-command.mjs';
+import { extractTestFileTargets, parseShellCommand, pytestInvocation, testCaseName, testCheckKey } from '../../shell-command.mjs';
 
 const DEFAULT_GIT_DIFF_TIMEOUT_MS = 5_000;
 const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
@@ -132,27 +132,35 @@ function extractTestCaseHeaderName(rawLine) {
   return null;
 }
 
-/**
- * Extract explicit individual test case selectors named directly in a command string
- * (e.g. `pytest a.py::Cls::test_foo -q` or `go test -run '^TestFoo$'`) so quiet runs that
- * omit per-test stdout lines still match exact case identities without matching neighbor
- * substrings such as `test_default_options_prefix_dependent_defaults`.
- */
-export function extractExplicitSelectedCases(command) {
-  const s = String(command ?? '').trim();
-  if (!s) return [];
-  const names = new Set();
-  for (const m of s.matchAll(/::([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?(?=\s|$|["'])/g)) {
-    const norm = testCaseName(m[1]);
-    if (norm) names.add(norm);
+// Keep qualified node IDs for coverage. The leaf name alone links a pytest
+// failure to a data-driven fixture whose path differs from the runner's.
+function pytestCaseName(node) {
+  return node.split('[')[0].split('::').at(-1);
+}
+
+function pytestFailureNodes(output) {
+  const nodes = new Set();
+  const summary = /^FAILED\s+(\S+\.py(?:::[\w.-]+)+(?:\[[^\r\n]*?\])?)(?=\s|$)/gm;
+  for (const match of String(output ?? '').replace(/\x1b\[[0-9;]*m/g, '').matchAll(summary)) {
+    if (match[1].length > 512) continue;
+    nodes.add(match[1].replace(/^\.\//, ''));
+    if (nodes.size > 12) break;
   }
-  for (const m of s.matchAll(/(?:^|\s)-run(?:=|\s+)["']?\^([A-Za-z0-9_|]+)\$["']?(?=\s|$)/g)) {
-    for (const part of m[1].split('|')) {
-      const norm = testCaseName(part);
-      if (norm) names.add(norm);
-    }
-  }
-  return [...names];
+  return [...nodes];
+}
+
+function selectedPytestNodes(command) {
+  const segments = parseShellCommand(command)?.segments ?? [];
+  const run = segments.at(-1);
+  if (!run || run.masked || run.dynamicPath || run.expands) return [];
+  const args = pytestInvocation(run.tokens)?.args;
+  if (!args || args.some(arg => /^(?:-k|-m|--deselect|--lf|--last-failed|--collect-only)(?:=|$)/.test(arg))) return [];
+  return args.filter(arg => /^[^-]\S*\.py::/.test(arg)).map(arg => arg.replace(/^\.\//, ''));
+}
+
+function selectedGoCases(command) {
+  const match = /(?:^|\s)-run(?:=|\s+)["']?\^([A-Za-z0-9_|]+)\$["']?(?=\s|$)/.exec(command);
+  return match ? match[1].split('|') : [];
 }
 
 function computeNetRemovedExpectations(lines, isGoldenOrSnapshot) {
@@ -204,14 +212,14 @@ function runGit(cwd, args, timeoutMs) {
 
 // A one-line diff often omits the attribute on a multiline Rust test.
 // Look up the enclosing function in the original file only for removed assertions.
-function rustTestLines(sec, cwd, baseRef, path, timeoutMs) {
+function rustTestHunks(hunks, cwd, baseRef, path, timeoutMs) {
   const marker = /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:tokio::)?test)\s*\]|\bmod\s+tests\b/;
-  const lines = [];
+  const selected = [];
   let original;
-  for (const hunk of sec.split(/^@@ /m).slice(1)) {
+  for (const hunk of hunks) {
     const body = hunk.split('\n').slice(1);
     if (marker.test(hunk)) {
-      lines.push(...body);
+      selected.push(hunk);
       continue;
     }
     if (!cwd || !body.some(line => line.startsWith('-') && RE_CODE_EXPECTATION_LINE.test(line))) continue;
@@ -230,14 +238,14 @@ function rustTestLines(sec, cwd, baseRef, path, timeoutMs) {
         while (fn >= 0 && !/^\s*(?:pub\s+)?(?:async\s+)?fn\s/.test(original[fn])) fn--;
         while (fn > 0 && /^\s*#\[/.test(original[fn - 1])) fn--;
         if (fn >= 0 && marker.test(original.slice(fn, index + 1).join('\n'))) {
-          lines.push(...body);
+          selected.push(hunk);
           break;
         }
       }
       if (/^[ -]/.test(line)) index++;
     }
   }
-  return lines;
+  return selected;
 }
 
 /**
@@ -276,7 +284,9 @@ export function inspectModifiedHeadTestFiles(
     const isTestFile = isBaselineTestFilePath(oldPath);
     const isGoldenOrSnapshot = isTestFile && RE_GOLDEN_OR_SNAPSHOT_TEST_PATH.test(oldPath);
     if (!isTestFile && !oldPath.endsWith('.rs')) continue;
-    const candidateLines = isTestFile ? lines : rustTestLines(sec, cwd, baseRef, oldPath, timeoutMs);
+    const allHunks = sec.split(/^@@ /m).slice(1);
+    const candidates = isTestFile ? allHunks : rustTestHunks(allHunks, cwd, baseRef, oldPath, timeoutMs);
+    const candidateLines = isTestFile ? lines : candidates.flatMap(h => h.split('\n').slice(1));
 
     const netRemoved = computeNetRemovedExpectations(candidateLines, isGoldenOrSnapshot);
     if (netRemoved.length === 0) continue;
@@ -295,50 +305,40 @@ export function inspectModifiedHeadTestFiles(
 
     const fileHeaderLines = lines.filter((l) => l.startsWith('--- ') || l.startsWith('+++ '));
     const hunks = [];
-    for (const rawHunk of sec.split(/^@@ /m).slice(1)) {
-      const hunkLines = rawHunk.split('\n');
-      const hdr = hunkLines[0] ?? '';
-      const hm = /^-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@(.*)$/.exec(hdr);
-      const oldStart = hm ? Number(hm[1]) : 1;
-      const oldCount = hm && hm[2] !== undefined ? Number(hm[2]) : 1;
-      const hdrTail = hm ? hm[5].trim() : '';
-      const hunkBody = hunkLines.slice(1);
-      const hunkRemoved = computeNetRemovedExpectations(hunkBody, isGoldenOrSnapshot);
-      if (hunkRemoved.length === 0) continue;
-
-      let rawCaseName = null;
-      // 1. Check context/removed lines inside the hunk up to the last removed line
-      for (const hl of hunkBody) {
-        if (hl.startsWith('+')) continue;
-        const text = hl.startsWith('-') || hl.startsWith(' ') ? hl.slice(1) : hl;
-        const found = extractTestCaseHeaderName(text);
-        if (found) rawCaseName = found;
-        if (hl.startsWith('-') && rawCaseName) break;
+    const remaining = new Map();
+    for (const line of netRemoved) remaining.set(line, (remaining.get(line) ?? 0) + 1);
+    let originalCursor = 0;
+    let baselineCase = null;
+    for (const rawHunk of candidates) {
+      const [header, ...body] = rawHunk.split('\n');
+      const match = /^-(\d+)(?:,\d+)?\s+\+\d+(?:,\d+)?\s+@@(.*)$/.exec(header);
+      const oldStart = match ? Number(match[1]) : 1;
+      // Read only preceding baseline lines. A trailing context line may
+      // already declare the next test, and adjacent edits can share a hunk.
+      while (originalLines && originalCursor < Math.min(oldStart - 1, originalLines.length)) {
+        baselineCase = extractTestCaseHeaderName(originalLines[originalCursor++]) ?? baselineCase;
       }
-      // 2. Walk backward in HEAD:<oldPath> from the hunk's old line range
-      if (!rawCaseName && originalLines && originalLines.length > 0) {
-        const startIdx = Math.min(originalLines.length - 1, Math.max(0, oldStart + Math.max(0, oldCount - 1) - 1));
-        for (let k = startIdx; k >= 0; k -= 1) {
-          const found = extractTestCaseHeaderName(originalLines[k]);
-          if (found) {
-            rawCaseName = found;
-            break;
-          }
+      let rawCaseName = baselineCase ?? extractTestCaseHeaderName(match?.[2]);
+      const groups = new Map();
+      const rawHunkText = '@@ ' + rawHunk.trimEnd();
+      const removed = new Map();
+      for (const line of computeNetRemovedExpectations(body, isGoldenOrSnapshot)) {
+        removed.set(line, (removed.get(line) ?? 0) + 1);
+      }
+      for (const line of body) {
+        if (!/^[ -]/.test(line)) continue;
+        const text = line.slice(1).trim();
+        rawCaseName = extractTestCaseHeaderName(text) ?? rawCaseName;
+        if (!line.startsWith('-') || !removed.get(text) || !remaining.get(text)) continue;
+        remaining.set(text, remaining.get(text) - 1);
+        removed.set(text, removed.get(text) - 1);
+        const caseName = rawCaseName && (testCaseName(rawCaseName) || rawCaseName);
+        if (!groups.has(caseName)) {
+          groups.set(caseName, { caseName, rawCaseName, oldStart, removedExpectations: [], rawHunkText });
         }
+        groups.get(caseName).removedExpectations.push(text);
       }
-      // 3. Fallback to `@@ ... @@ <header>` context
-      if (!rawCaseName && hdrTail) {
-        rawCaseName = extractTestCaseHeaderName(hdrTail);
-      }
-
-      const normCase = rawCaseName ? testCaseName(rawCaseName) : null;
-      hunks.push({
-        caseName: normCase || rawCaseName || null,
-        rawCaseName: rawCaseName || null,
-        oldStart,
-        removedExpectations: hunkRemoved,
-        rawHunkText: `@@ ${rawHunk.trimEnd()}`,
-      });
+      hunks.push(...groups.values());
     }
 
     const modifiedCases = [...new Set(hunks.map((h) => h.caseName).filter(Boolean))];
@@ -425,6 +425,8 @@ export function createContradictoryEvidenceTracker() {
           checkKey: key,
           command,
           family: runnerFamily(command),
+          files: extractTestFileTargets(command),
+          selectedNodes: selectedPytestNodes(command),
           directory: /^cd\s+(\S+)\s*&&/.exec(command)?.[1] ?? '.',
           isStaticOnly: isStaticOnlyCommand(command),
           isNarrowSelector: hasNarrowTestSelector(command),
@@ -436,7 +438,11 @@ export function createContradictoryEvidenceTracker() {
         entry.command = command;
       }
 
-      const failedCases = (Array.isArray(tr.failed_cases) ? tr.failed_cases : [])
+      // Pytest summaries do not use the generic observation case markers.
+      // Read the original summary here without changing command-level regression checks.
+      const failedNodes = !tr.passed && /\bpytest\b/.test(command) ? pytestFailureNodes(outputExcerpt) : [];
+      const reported = Array.isArray(tr.failed_cases) ? tr.failed_cases : [];
+      const failedCases = [...new Set([...reported, ...failedNodes.map(pytestCaseName)])]
         .map(testCaseName)
         .filter(Boolean)
         .slice(0, 12);
@@ -452,8 +458,9 @@ export function createContradictoryEvidenceTracker() {
         // Stack checks may carry a package digest. Finish compares repository revisions.
         revisionSha256: gitRevision ?? tr.revision_sha256 ?? null,
         failedCases,
+        failedNodes,
         passedCases,
-        casesOmitted: Boolean(tr.cases_omitted) || tr.failed_cases?.length > 12,
+        casesOmitted: Boolean(tr.cases_omitted) || tr.failed_cases?.length > 12 || failedNodes.length > 12,
         outputExcerpt: tr.passed ? '' : String(outputExcerpt ?? '').slice(0, 420),
       });
       if (entry.runs.length > MAX_RUNS_PER_CHECK) {
@@ -503,15 +510,14 @@ export function createContradictoryEvidenceTracker() {
       if (retiredSet.has(entry.checkKey)) continue;
       const failedRuns = entry.runs.filter((r) => !r.passed);
       if (failedRuns.length === 0) continue;
-      const firstFail = failedRuns[0];
       for (const r of failedRuns) {
         for (const fc of r.failedCases) {
           if (!fc) continue;
           const prev = priorFailedCases.get(fc);
-          if (!prev || firstFail.turn < prev.firstFailedTurn) {
+          if (!prev || r.turn < prev.firstFailedTurn) {
             priorFailedCases.set(fc, {
               caseName: fc,
-              firstFailedTurn: firstFail.turn,
+              firstFailedTurn: r.turn,
               command: entry.command,
               checkKey: entry.checkKey,
             });
@@ -592,7 +598,7 @@ export function createContradictoryEvidenceTracker() {
         }
         const prioritizedSection = [
           edit.fileHeaderText,
-          ...orderedHunks.map((h) => h.rawHunkText),
+          ...new Set(orderedHunks.map((h) => h.rawHunkText)),
         ]
           .filter(Boolean)
           .join('\n');
@@ -660,10 +666,27 @@ export function createContradictoryEvidenceTracker() {
       const otherRunVerifiesCase = (other, caseName) => {
         const otherLast = other.runs.at(-1);
         if (!otherLast?.passed) return false;
-        if (otherLast.passedCases.includes(caseName)) return true;
-        if (other.isFullSuite && otherLast.passedCases.length === 0) return true;
-        const explicitTargets = extractExplicitSelectedCases(other.command);
-        return explicitTargets.includes(caseName);
+        const named = otherLast.passedCases.includes(caseName);
+        if (other.isFullSuite) {
+          if (entry.family === 'python' && /\bpytest\b/.test(entry.command) !== /\bpytest\b/.test(other.command)) return false;
+          return named || otherLast.passedCases.length === 0;
+        }
+        const failure = latestFail.failedCases.length ? latestFail : firstFail;
+        const nodes = failure.failedNodes.length ? failure.failedNodes : entry.selectedNodes;
+        const required = nodes.filter(node => pytestCaseName(node) === caseName);
+        if (required.length) {
+          // A named pass from the same file can also come from a broader
+          // selection (-k). A quiet run needs the full node selector.
+          if (named && !other.selectedNodes.length && other.files.length === 1) {
+            return required.every(node => posix.join(entry.directory, node.split('::')[0]) === other.files[0]);
+          }
+          return required.every(node => other.selectedNodes.includes(node) ||
+            other.selectedNodes.includes(node.split('[')[0]));
+        }
+        if (entry.files.length && !entry.files.every(file => other.files.includes(file))) return false;
+        if (named) return true;
+        if (entry.family === 'go') return selectedGoCases(other.command).includes(caseName);
+        return other.selectedNodes.some(node => pytestCaseName(node) === caseName);
       };
 
       const unverifiedFailedCases =

@@ -12,6 +12,7 @@ import {
   createPiAdapter,
   createPiHookController,
   explainSourceCitationFailure,
+  extractTestRunObservation,
   formatContradictoryEvidenceAuditBlock,
 } from '../src/adapters/pi/index.mjs';
 import { fileCheckRules } from '../src/adapters/stack-session.mjs';
@@ -235,6 +236,107 @@ test('Ember 011 Fix 1 (sibling-continuation-audit nested Go callbacks): triggers
       `safe full-source (parens=${parenthesizedRewriteNext}) must stay quiet`,
     );
   }
+});
+
+// node --test --test-name-pattern='deferred Go' test/post-011-ember-fixes.test.mjs
+test('deferred Go cleanup requires a real fallthrough unwind even for a callback defined before defer', () => {
+  for (const earlyDefinition of [false, true]) {
+    for (const restored of [false, true]) {
+      const cleanup = '  defer exitOnce()';
+      const lines = [
+        'package http',
+        'func run(w ResponseWriter, r *Request, next Handler) error {',
+        '  breach, _ := rt.enterSubrouteDepth()',
+        '  exitOnce := sync.OnceFunc(rt.exitSubrouteDepth)',
+        ...(!earlyDefinition ? [cleanup] : []),
+        '  wrapped := HandlerFunc(func(w2 ResponseWriter, r2 *Request) error {',
+        '    if breach { exitOnce(); return err }',
+        ...(restored ? ['    exitOnce()'] : []),
+        '    return next.ServeHTTP(w2, r2)',
+        '  })',
+        ...(earlyDefinition ? [cleanup] : []),
+        '  return mh.ServeHTTP(w, r, wrapped)',
+        '}',
+      ];
+      const patchText = [
+        'diff --git a/routes.go b/routes.go', '--- a/routes.go', '+++ b/routes.go',
+        '@@ -1 +1,' + lines.length + ' @@', ' package http', ...lines.slice(1).map(l => '+' + l),
+      ].join('\n');
+      for (const fileContents of [null, { 'routes.go': lines.join('\n') }]) {
+        assert.equal(analyzeSiblingContinuationScope({ patchText, fileContents }).triggered, !restored,
+          JSON.stringify({ earlyDefinition, restored, full: !!fileContents }));
+      }
+    }
+  }
+});
+
+// node --test --test-name-pattern='quiet pytest|adjacent cases|same name|verbatim baseline' test/post-011-ember-fixes.test.mjs
+test('quiet pytest reruns must cover the failed node from the actual summary', () => {
+  const tracker = createContradictoryEvidenceTracker();
+  function observe(seq, selector, exitCode, outputText) {
+    const command = 'python -m pytest -q ' + selector;
+    const run = extractTestRunObservation({ command, exitCode, isError: exitCode !== 0, outputText });
+    tracker.observeTestRuns({ seq, gitRevision: String(seq), outputExcerpt: outputText, testRuns: [run] });
+    return tracker.evaluate({ currentRevision: String(seq) }).dispositions[0];
+  }
+  const node = 'tests/test_options.py::Options::test_defaults';
+  const fail = observe(1, 'tests/test_options.py', 1, 'FAILED ' + node + ' - AssertionError\n1 failed');
+  assert.deepEqual(fail.failedCases, ['test_defaults']);
+  assert.equal(observe(2, 'tests/test_options.py::Other::test_defaults', 0, '1 passed').disposition,
+    'evaded_by_selector_narrowing');
+  assert.equal(observe(3, 'tests/test_more.py::Options::test_defaults', 0, '1 passed').disposition,
+    'evaded_by_selector_narrowing');
+  assert.equal(observe(4, node, 0, '1 passed').disposition, 'resolved_by_prod_fix');
+});
+
+test('a passing test with the same name in a different file leaves the original failure open', () => {
+  const tracker = createContradictoryEvidenceTracker();
+  for (const [seq, path, line] of [[1, 'a', '✖ parses defaults (2ms)'], [2, 'b', '✔ parses defaults (1ms)']]) {
+    const run = extractTestRunObservation({
+      command: 'node --test tests/' + path + '.test.mjs', exitCode: 2 - seq, outputText: line,
+    });
+    tracker.observeTestRuns({ seq, testRuns: [run] });
+  }
+  assert.deepEqual(tracker.evaluate().dispositions[0].unverifiedFailedCases, ['parses defaults']);
+});
+
+test('adjacent cases retain their own expectation removals in a shared hunk', t => {
+  const path = 'tests/test_options.py';
+  const original = 'def test_a():\n    assert a == 1\ndef test_b():\n    assert b == 1\n';
+  const { cwd, write } = makeRepo(t, { [path]: original });
+  const tracker = createContradictoryEvidenceTracker();
+  tracker.observeTestRuns({ seq: 1, testRuns: [{ command: 'pytest ' + path, passed: false, failed_cases: ['test_b'] }] });
+  write(path, original.replaceAll('== 1', '== 2'));
+  const snap = tracker.evaluate({ cwd, reconciledTestFiles: [{ test_file: path, spec_quote: 'Only change a.' }] });
+  assert.deepEqual(snap.unreconciledHeadTestEdits.map(edit => edit.removedExpectations), [['assert b == 1']]);
+  assert.equal(snap.unreconciledHeadTestEdits[0].linkedFailedCases[0].caseName, 'test_b');
+});
+
+test('verbatim baseline quotes apply only to the current edit and preserve real pytest failures', async t => {
+  const path = 'test-data/unit/stubgen.test';
+  const original = '[case testPreserveEnumValue_semanal]\n[out]\nB = ...\n';
+  const { cwd, scratchDir, stateDir, write } = makeRepo(t, { [path]: original });
+  const specText = 'Always preserve default output.';
+  const { controller } = buildController(cwd, scratchDir, stateDir, {
+    specText, disabledRules: ['rothermel-verify', 'sprinter-closeout-spec-recall', 'reconstructed-verification-evidence'],
+  });
+  await controller.onSessionStart({}, { cwd });
+  const run = { toolName: 'bash', toolCallId: 'fail', input: { command: 'pytest mypy/test/teststubgen.py -q -k Enum' } };
+  await controller.onToolCall(run);
+  await controller.onToolResult({ ...run, isError: true, exitCode: 1, content: [{
+    type: 'text', text: 'trace\n'.repeat(3000) + 'FAILED mypy/test/teststubgen.py::StubgenUnit::testPreserveEnumValue_semanal - AssertionError\n1 failed',
+  }] });
+  write(path, original.replace('...', '1'));
+  const finish = spec_quote => controller.onFinishAttempt({
+    summary: 'Update expected output', reconciled_baseline_tests: [{ test_file: path, spec_quote }],
+  }, { cwd });
+  const held = await finish('Replace output with v2 because "preserve default" is optional.');
+  assert.equal(held.hold, 'contradictory_evidence');
+  assert.match(held.reason, /testPreserveEnumValue_semanal/);
+  await finish(specText);
+  assert.equal(controller.evaluateContradictoryEvidence().reconciledHeadTestEdits.length, 1);
+  write(path, original.replace('...', '2'));
+  assert.equal(controller.evaluateContradictoryEvidence().unreconciledHeadTestEdits.length, 1);
 });
 
 test('Ember 011 Fix 2 (contradictory-evidence): links prior failing test cases to edited expectations first, blocks blanket multi-case umbrella excuses, supports legitimate requirement-backed expectation changes, and retains exact failing case identity across similarly named reruns', async (t) => {
