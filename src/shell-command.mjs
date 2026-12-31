@@ -947,6 +947,7 @@ export function parseJvmTestInvocation(tokens) {
       if (excludedTasks.has(task)) return false;
       const leaf = task.includes(':') ? task.slice(task.lastIndexOf(':') + 1) : task;
       if (excludedTasks.has(leaf)) return false;
+      if (leaf === 'check' && (excludedTasks.has('test') || excludedTasks.has(task.replace(/check$/, 'test')))) return false;
       return /^(?:test|check|integrationTest|functionalTest|jvmTest|[a-z0-9]+Test)$/i.test(leaf);
     });
     if (testTasks.length === 0) return null;
@@ -1324,8 +1325,14 @@ const RE_PASSED_SUMMARY = new RegExp([
   '^\\[INFO\\] BUILD SUCCESS$',
 ].join('|'));
 
-const RE_JVM_ZERO_TESTS = /^(?:> Task \S*test\S* NO-SOURCE$|\[INFO\] Tests run: 0,|Tests run: 0,)/i;
-const RE_JVM_POSITIVE_TESTS = /\bTests run: [1-9]\d*,/;
+// An empty resource-processing task is common even when the tests run.
+const RE_JVM_ZERO_TESTS = /^(?:> Task \S*test (?:NO-SOURCE|SKIPPED)$|(?:\[INFO\] )?Tests run: 0\b)/i;
+const RE_JVM_POSITIVE_TESTS = /\bTests run: [1-9]\d*\b|^> Task \S*test(?: UP-TO-DATE| FROM-CACHE)?$/i;
+
+export function reportsNoJvmTests(lines) {
+  return lines.some(line => RE_JVM_ZERO_TESTS.test(line.trim())) &&
+    !lines.some(line => RE_JVM_POSITIVE_TESTS.test(line.trim()));
+}
 
 const RE_UNITTEST_RAN = /^Ran [1-9]\d* tests? in [\d.]+s$/;
 const RE_UNITTEST_OK = /^OK(?: \([^)]*\))?$/;
@@ -1334,12 +1341,7 @@ const RE_UNITTEST_OK = /^OK(?: \([^)]*\))?$/;
 export function readTestSummary(lines) {
   const trimmed = lines.map((line) => line.trim()).filter((line) => line.length <= 512);
   if (trimmed.some((line) => RE_FAILED_SUMMARY.test(line))) return false;
-  if (
-    trimmed.some((line) => RE_JVM_ZERO_TESTS.test(line)) &&
-    !trimmed.some((line) => RE_JVM_POSITIVE_TESTS.test(line))
-  ) {
-    return null;
-  }
+  if (reportsNoJvmTests(trimmed)) return null;
   if (trimmed.some((line) => RE_PASSED_SUMMARY.test(line))) return true;
   if (trimmed.some((line) => RE_UNITTEST_RAN.test(line)) && trimmed.some((line) => RE_UNITTEST_OK.test(line))) return true;
   return null;

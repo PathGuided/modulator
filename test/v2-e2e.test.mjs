@@ -2125,6 +2125,24 @@ test('an isolated review asks for the missing blocking description before return
   }
 });
 
+// node --test --test-name-pattern='only placeholder blockers' test/v2-e2e.test.mjs
+test('an isolated JSON review with only placeholder blockers fails after one clarification', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const reviewers = scriptReviewers({ reviews: [() => piAi.fauxAssistantMessage(
+    reviewReply('pass', [{ severity: 'blocking', summary: 'placeholder' }]),
+  )] });
+  const result = await runPiSubsessionReview({
+    ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
+    reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
+    piAi, retryDelayMs: 0,
+  });
+  assert.equal(reviewers.requests.length, 2);
+  assert.equal(result.verdict, 'failed');
+  assert.deepEqual(result.findings, []);
+  assert.match(result.error, /blocking finding lacked a defect description/);
+});
+
 test('an isolated review leaves its final answer to the build that started it', async t => {
   const events = mkdtempSync(join(tmpdir(), 'pi-v2-reviewer-events-'));
   t.after(() => rmSync(events, { recursive: true, force: true }));

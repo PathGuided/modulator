@@ -45,7 +45,7 @@ import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { readShellCommand, RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import {
-  exitCodeProves, parseJvmTestInvocation, parseShellCommand, powerShellToPosix, readPowerShellResult, readTestSummary,
+  exitCodeProves, parseJvmTestInvocation, parseShellCommand, powerShellToPosix, readPowerShellResult, readTestSummary, reportsNoJvmTests,
   splitShellCommand, testCaseName, testCheckKey,
 } from '../../shell-command.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks, stopsReviews } from '../unresolved-checks.mjs';
@@ -251,9 +251,7 @@ function passingTailAfterEdit(command, cwd) {
 function isJvmTestCommand(command, output) {
   const segment = parseShellCommand(command)?.segments.at(-1);
   if (!segment || segment.masked || segment.expands || segment.dynamicPath) return false;
-  if (/\bTests run: 0\b/.test(output) && !/\bTests run: [1-9]/.test(output)) return false;
-  if (/^> Task \S*test\S* NO-SOURCE$/im.test(output)) return false;
-  return Boolean(parseJvmTestInvocation(segment.tokens));
+  return Boolean(parseJvmTestInvocation(segment.tokens)) && !reportsNoJvmTests(output.split(/\r?\n/));
 }
 
 // The general coverage classifier accepts compile-only checks. For first-green
@@ -1716,6 +1714,10 @@ export function createPiHookController({
     const inCheckout = Boolean(pathVal && resolveInsideCheckout(sessionCwd, pathVal).ok);
     const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && inCheckout;
     const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
+    const jvmOutput = shellPassed && /\b(?:gradlew?|mvnw?)\b/i.test(shellCommand)
+      ? rawText.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/) : [];
+    const failedJvmRun = jvmOutput.length > 0 && readTestSummary(jvmOutput) === false;
+    const emptyJvmRun = !failedJvmRun && reportsNoJvmTests(jvmOutput);
     const integrityCheck =
       role === 'build' && currentMode === 'active' && !cancelled && !timedOut &&
       (guardOn('verification-integrity') || guardOn('repetitive-new-test-breadth'))
@@ -1724,12 +1726,13 @@ export function createPiHookController({
             toolName,
             pathVal,
             command: checked.command ?? rawCommand ?? '',
-            passed: Boolean(shellPassed),
+            passed: Boolean(shellPassed && !failedJvmRun),
+            emptyJvmRun,
           })
         : { taintedVerification: false };
     // Keep the raw event and failures. A substituted success cannot establish
     // a stack digest, clear a prior failure, or satisfy a command-only obligation.
-    const withholdPass = shellPassed && guardOn('verification-integrity') && integrityCheck.taintedVerification;
+    const withholdPass = emptyJvmRun || (shellPassed && guardOn('verification-integrity') && integrityCheck.taintedVerification);
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
       disabledRules: roleDisabledRules(),

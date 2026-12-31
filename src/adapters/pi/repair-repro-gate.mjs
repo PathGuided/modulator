@@ -17,6 +17,7 @@ import {
   parseJvmTestInvocation,
   parseShellCommand,
   readTestSummary,
+  reportsNoJvmTests,
   shellCommandTexts,
   splitShellCommand,
   unwrapCommand,
@@ -35,7 +36,7 @@ const NON_PROD_DIR_SEGMENTS = new Set([
 ]);
 
 const RE_TEST_OR_PROBE_CMD =
-  /\b(?:node\s+(?:--[\w=-]+\s+)*(?:--test|-e|--eval)\b|node\s+['"]?[^|&;\n]*(?:test|repro|probe|check|workbench)|go\s+test|pytest|py\.test|python3?\s+-(?:m\s+(?:pytest|unittest)|c\b)|cargo\s+test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test|vitest|jest|mocha|ava|mix\s+test|bin\/elixir\b[^\n]*\.exs|rspec|phpunit|mvn\s+test|gradle\w*\s+test|dotnet\s+test|ctest)\b/i;
+  /\b(?:node\s+(?:--[\w=-]+\s+)*(?:--test|-e|--eval)\b|node\s+['"]?[^|&;\n]*(?:test|repro|probe|check|workbench)|go\s+test|pytest|py\.test|python3?\s+-(?:m\s+(?:pytest|unittest)|c\b)|cargo\s+test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+(?:run\s+)?test|bun\s+test|vitest|jest|mocha|ava|mix\s+test|bin\/elixir\b[^\n]*\.exs|rspec|phpunit|dotnet\s+test|ctest)\b/i;
 
 const RE_SHELL_INFRA_TYPO =
   /(?:command not found|No such file or directory|SyntaxError: Unexpected token|unknown flag|unrecognized arguments)/i;
@@ -337,6 +338,7 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
     const out = String(outputText ?? '');
     const cleanLines = out.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
     const summaryVerdict = readTestSummary(cleanLines);
+    if (jvmInvocations.length && testPassed && summaryVerdict !== false && reportsNoJvmTests(cleanLines)) return;
     const isMaskedPipeline = Boolean(parseShellCommand(command)?.segments?.some((s) => s.masked));
     const effectivePassed =
       summaryVerdict === false

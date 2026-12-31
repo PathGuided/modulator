@@ -29,7 +29,7 @@ import {
 import { collectCheckoutInventory, commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
   extractTestFileTargets, filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
-  npxCommandIndex, parseJvmTestInvocation, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
+  npxCommandIndex, parseJvmTestInvocation, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary, reportsNoJvmTests,
   pytestInvocation, pythonToolInvocation, testCaseName, testCheckKey, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
@@ -2887,9 +2887,14 @@ export function extractTestRunObservation({
     }
   }
 
+  const jvmRun = analysis?.testRunSegments.some(run => run.isJvm);
   let passed;
   if (knownMixFailure || cancelled || timedOut || lintErrors || failedCases.length > 0) {
     passed = false;
+  } else if (succeeded && jvmRun && readTestSummary(lines) === false) {
+    passed = false;
+  } else if (succeeded && jvmRun && reportsNoJvmTests(lines)) {
+    passed = null;
   } else if (conclusive) {
     passed = succeeded;
   } else {

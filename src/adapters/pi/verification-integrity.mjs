@@ -85,7 +85,7 @@ const RE_PACKAGE_TEST_SCRIPT_CMD =
   /\b(?:(?:npm|pnpm|yarn)\s+(?:run\s+|run-script\s+)?|bun\s+run\s+)test\b/i;
 
 const RE_TEST_CMD =
-  /^(?:pytest|py\.test|(?:[\w./-]+\/)?python[\d.]*\s+-m\s+(?:pytest|unittest)|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|mvn\s+test|gradle\w*\s+(?::[\w.-]+:)*test|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test)(?:\s|$)/i;
+  /^(?:pytest|py\.test|(?:[\w./-]+\/)?python[\d.]*\s+-m\s+(?:pytest|unittest)|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test)(?:\s|$)/i;
 const RE_TYPECHECK = /^(?:tsc|mypy|pyright|cargo\s+(?:check|clippy)|go\s+vet|mix\s+compile|(?:(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?)?type-?check)(?:\s|$)/i;
 
 function extractRunnerAndTargetsFromWords(words) {
@@ -124,17 +124,24 @@ function extractRunnerAndTargetsFromWords(words) {
       clean.startsWith('./') ||
       clean.includes('/')
     ) {
-      targets.push(clean.split('::')[0].replace(/^\.\//, ''));
+      targets.push(clean.replace(/^\.\//, ''));
     }
   }
   return { kind, runner, targets: [...new Set(targets)] };
 }
 
-function resolveCommandCwd(cwd, currentDir, targetArg) {
+function checkoutDirectory(cwd) {
+  return (cwd && resolveInsideCheckout(cwd, '.').absPath) || cwd || '/';
+}
+
+function resolveCommandCwd(cwd, currentDir, targetArg, { compound = false } = {}) {
   const next = posix.resolve(currentDir, targetArg);
   if (!cwd) return next;
   const inside = resolveInsideCheckout(cwd, next);
-  return inside.ok && inside.absPath ? inside.absPath : currentDir;
+  // Compound scans can flag a substitution in a sandbox path. Never map
+  // an outside clean rerun back to the checkout to clear a pending check.
+  if (compound && !inside.ok) return currentDir;
+  return inside.absPath ?? next;
 }
 
 // Match the executable of each check, never a test name in search output or
@@ -153,7 +160,7 @@ function verificationChecks(command, cwd) {
     });
   }
   const checks = [];
-  let directory = (cwd && resolveInsideCheckout(cwd, cwd).absPath) || cwd || '/';
+  let directory = checkoutDirectory(cwd);
   for (const { tokens, masked } of segments) {
     const start = tokens.findIndex(t => !/^[A-Za-z_]\w*=/.test(t));
     if (start < 0) continue;
@@ -188,7 +195,7 @@ function scanCompoundVerificationSelections(command, cwd) {
   const stripped = stripNonInterpreterHeredocs(command);
   const rawParts = stripped.split(/(?:&&|\|\||;|\||\r?\n)+/);
   const found = [];
-  let directory = (cwd && resolveInsideCheckout(cwd, cwd).absPath) || cwd || '/';
+  let directory = checkoutDirectory(cwd);
   for (const rawPart of rawParts) {
     let text = rawPart.trim();
     if (!text) continue;
@@ -202,7 +209,7 @@ function scanCompoundVerificationSelections(command, cwd) {
       (text.match(/"(?:\\.|[^"\\])*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^['"]|['"]$/g, ''));
     if (!words.length) continue;
     if (words[0] === 'cd' && words.length === 2 && !words[1].startsWith('-')) {
-      directory = resolveCommandCwd(cwd, directory, words[1]);
+      directory = resolveCommandCwd(cwd, directory, words[1], { compound: true });
       continue;
     }
     const info = extractRunnerAndTargetsFromWords(words);
@@ -560,24 +567,6 @@ export function detectDependencySubstitutionInCommand(cwd, command, knownPkgVars
   };
 }
 
-function cleanVerificationCoversPending(cleanCheck, pendingEntry) {
-  if (cleanCheck.directory !== pendingEntry.directory) return false;
-  if (cleanCheck.kind !== pendingEntry.kind) return false;
-  if (pendingEntry.runner && cleanCheck.runner && pendingEntry.runner !== cleanCheck.runner) {
-    // Allow package script `npm test` matching restored package test script
-    if (!(pendingEntry.cmd === 'npm test' || cleanCheck.cmd === 'npm test')) return false;
-  }
-  if (!pendingEntry.targets || pendingEntry.targets.length === 0) {
-    // Pending check was unfiltered full suite -> requires unfiltered clean run
-    return !cleanCheck.targets || cleanCheck.targets.length === 0 || cleanCheck.cmd === pendingEntry.cmd;
-  }
-  // Pending check had specific target(s) (e.g. `run_meson_command_tests.py`):
-  // resolved by an unfiltered full-suite run OR a clean run covering all tainted targets!
-  if (!cleanCheck.targets || cleanCheck.targets.length === 0) return true;
-  const cleanSet = new Set(cleanCheck.targets);
-  return pendingEntry.targets.every((t) => cleanSet.has(t));
-}
-
 export function createVerificationIntegrityTracker() {
   const fabricatedDepPaths = new Set(); // Workspace-relative paths created under node_modules/.venv
   const activeComputedDepShims = new Set(); // Dynamically computed/external package shims not yet removed
@@ -646,6 +635,7 @@ export function createVerificationIntegrityTracker() {
     pathVal = null,
     command = '',
     passed = false,
+    emptyJvmRun = false,
   } = {}) {
     if ((toolName === 'write' || toolName === 'edit') && pathVal && cwd) {
       const res = resolveInsideCheckout(cwd, String(pathVal));
@@ -675,7 +665,7 @@ export function createVerificationIntegrityTracker() {
     }
 
     const checks = verificationChecks(command, cwd);
-    const verified = checks.filter(check => !check.masked);
+    const verified = checks.filter(check => !check.masked && !emptyJvmRun);
     const compoundSelections = checks.length > 0 ? checks : scanCompoundVerificationSelections(command, cwd);
     const verifiedKind = classifyVerificationKind(verified);
     const vKind = classifyVerificationKind(compoundSelections);
@@ -692,9 +682,9 @@ export function createVerificationIntegrityTracker() {
       activeComputedDepShims.size > 0 ||
       liveStubs.length > 0 ||
       hasEnvOrVendorBypass;
-    const isTainted = Boolean(
-      sub.writesDepStub || (vKind && activeShimDuringCommand),
-    );
+    // A workspace write is tracked on disk. Computed destinations also need
+    // to signal the substitution immediately, even before the first test.
+    const isTainted = sub.computedDepTargets.length > 0 || Boolean(vKind && activeShimDuringCommand);
 
     if (sub.writesDepStub || (vKind && isTainted)) {
       for (const bv of envScan.bypassVars) activeEnvTaintReasons.add(`env bypass ${bv}`);
@@ -714,15 +704,13 @@ export function createVerificationIntegrityTracker() {
         targets: [...new Set(recordedTargets)],
       });
     } else if (vKind && passed && pendingChecks.size) {
-      const packageKey = checkKey({ directory: cwd, cmd: 'npm test' });
+      const directory = checkoutDirectory(cwd);
+      const packageKey = checkKey({ directory, cmd: 'npm test' });
       for (const check of verified) {
-        for (const [pKey, pEntry] of [...pendingChecks.entries()]) {
-          if (pKey === checkKey(check) || cleanVerificationCoversPending(check, pEntry)) {
-            pendingChecks.delete(pKey);
-          }
-        }
-        // A direct run of the restored project test script also verifies that script.
-        if (cwd && check.directory === cwd && pendingChecks.has(packageKey) && check.cmd === packageTestScript(cwd)) {
+        // Targets are for reporting only. A file alone cannot prove coverage
+        // of a pytest node ID, a name filter, or a different test script.
+        pendingChecks.delete(checkKey(check));
+        if (cwd && check.directory === directory && pendingChecks.has(packageKey) && check.cmd === packageTestScript(cwd)) {
           pendingChecks.delete(packageKey);
         }
       }

@@ -148,6 +148,23 @@ test('P0-1 (OPA T162-T163 & 008 Sec 3): peer caller expansion retains distinct c
   assert.match(compacted.text, /\[\.\.\. omitted /);
 });
 
+// node --test --test-name-pattern='sed ranges' test/post-006-runtime-gap-fixes.test.mjs
+test('sed ranges share both budgets and avoid guessed file boundaries after early EOF', () => {
+  const paths = ['a.go', 'b.go', 'c.go', 'd.go'];
+  const command = paths.map(path => "sed -n '1,80p' " + path).join(' && ');
+  const compact = lines => compactOutput({ command, text: lines.join('\n') + '\n' }, { max_lines: 120, max_bytes: 8192 });
+  for (const long of [true, false]) {
+    const lines = paths.flatMap(path => Array.from({ length: 80 }, (_, i) =>
+      long ? path + '.call("' + 'x'.repeat(110) + '")' : i % 3 === 0 ? path + '.call()' : ''));
+    const result = compact(lines);
+    assert.ok(result.output_lines <= 120 && result.output_bytes <= 8192);
+    paths.forEach((path, i) => {
+      assert.ok(result.text.includes('[range ' + (i + 1) + '/4: ' + path + ':1-80]\n' + path + '.call('));
+    });
+    assert.doesNotMatch(compact(lines.slice(1)).text, /\[range /);
+  }
+});
+
 test('P0-2 (OPA T180): placeholder and empty blocking findings trigger correction requests while concise findings with real harm/evidence are retained', async (t) => {
   // 1. Unit checks on `isVacuousBlockingFinding`
   assert.equal(
@@ -360,6 +377,27 @@ test('P0-3 (Spring): module-qualified Gradle tasks are recognized across observa
   assert.equal(blockDecision, null);
 });
 
+// node --test --test-name-pattern='skipped JVM' test/post-006-runtime-gap-fixes.test.mjs
+test('skipped JVM tasks and empty suites cannot establish a passing check', () => {
+  for (const command of ['gradle test --dry-run', './gradlew :app:test -x test', './gradlew check -x test', 'mvn test -DskipTests']) {
+    assert.equal(invokesTestRunner(command), false, command);
+    assert.equal(isTestOrProbeCommand(command), false, command);
+  }
+  const gate = createRepairReproGate();
+  gate.beginRepairRound(1);
+  for (const [command, outputText] of [
+    ['./gradlew :app:test', '> Task :app:test NO-SOURCE\nBUILD SUCCESSFUL in 2s'],
+    ['mvn test', '[INFO] Tests run: 0, Failures: 0\n[INFO] BUILD SUCCESS'],
+  ]) {
+    assert.equal(extractTestRunObservation({ command, exitCode: 0, outputText }).passed, null);
+    gate.observeCommandResult({ command, exitCode: 0, outputText });
+  }
+  assert.equal(gate.getCurrentRoundStats().passingProbes, 0);
+  assert.equal(gate.getCurrentRoundStats().failingProbes, 0);
+  const outputText = '> Task :app:processTestResources NO-SOURCE\n> Task :app:test\nBUILD SUCCESSFUL in 2s';
+  assert.equal(extractTestRunObservation({ command: './gradlew :app:test', exitCode: 0, outputText }).passed, true);
+});
+
 test('P0-4 (Caddy T123 & T101-T103): quoted "with comment" in finding evidence does not suppress repair preservation, and pre-F0 spec reread prompts working-example preservation', (t) => {
   const { cwd } = makeRepo(t, {
     'policy_server.go': [
@@ -552,6 +590,13 @@ test('P0-6 (MikroORM 006): snapshot-rollback-fidelity independently flags partia
   assert.equal(cleared.triggered, false);
   assert.deepEqual(cleared.missingChecks, []);
 
+  const beforeOnly = clearedDiff.replace(
+    'await expect(em.flush()).rejects.toThrow();\n+  expect(n.friend).toBeUndefined();',
+    'expect(n.friend).toBeUndefined();\n+  await expect(em.flush()).rejects.toThrow();',
+  );
+  assert.deepEqual(analyzeSnapshotRollbackFidelity({ diffText: beforeOnly }).missingChecks,
+    ['accessor_property_delete_restore']);
+
   // 3. Also verify against the real MikroORM 006 candidate.patch if available locally in tmp-analysis
   const realMikro006 =
     '/Users/ryanmahoney/tmp-analysis/run-2026-12-30-5/machine-1/deepseek-flash/ts-mikro-orm-rollback-state/p2-default-pack/ts-mikro-orm-rollback-state/p2-default-pack-1/candidate.patch';
@@ -660,6 +705,19 @@ test('P0-7 (Meson T210-T211 & 008 Sec 1): verification-integrity satisfies all 5
   const multiSnap = multiCallTracker.evaluate({ cwd });
   assert.equal(multiSnap.hasIntegrityViolation, true);
   assert.deepEqual(multiSnap.unreconciledTaintedTargets, ['run_meson_command_tests.py']);
+});
+
+// node --test --test-name-pattern='tainted pytest' test/post-006-runtime-gap-fixes.test.mjs
+test('tainted pytest node IDs survive unrelated or collection-only passes', () => {
+  const tracker = createVerificationIntegrityTracker();
+  const run = command => tracker.observeToolResult({ toolName: 'bash', command, passed: true });
+  run('PYTHONPATH=/tmp/shim pytest tests/a.py::test_x');
+  for (const command of ['pytest tests/a.py::test_y', 'pytest -k unrelated', 'pytest --collect-only', 'npm test']) {
+    run(command);
+    assert.deepEqual(tracker.evaluate().unreconciledTaintedTargets, ['tests/a.py::test_x'], command);
+  }
+  run('pytest tests/a.py::test_x');
+  assert.equal(tracker.evaluate().hasIntegrityViolation, false);
 });
 
 test('P0-8 (008 Sec 2): piStudyOptions records submitted_revision, verdict_revision, and final revision hashes in ab-build.jsonl', (t) => {

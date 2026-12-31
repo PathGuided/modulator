@@ -317,14 +317,11 @@ export function evaluateSnapshotRollbackTestCoverage(testSources) {
 
       // 1. Accessor restoration requires a FAILED write/flush (rejects/throws/try-catch around flush/commit/save)
       //    AND an assertion reading a getter-backed property (either defined on a class in the file or via defineProperty).
-      const hasFailedWrite =
-        /(?:\b(?:rejects|throws|pytest\.raises)\b[\s\S]{0,180}\b(?:flush\w*|commit\w*|persist\w*|save\w*)\b|\b(?:flush\w*|commit\w*|persist\w*|save\w*)\s*\([^)]*\)[\s\S]{0,120}\b(?:rejects|throws)\b|\btry\s*\{[\s\S]{0,360}\b(?:flush\w*|commit\w*|persist\w*|save\w*)\s*\([\s\S]{0,360}\bcatch\b)/.test(
-          clean,
-        );
-      if (hasFailedWrite && fileGetterNames.size > 0) {
-        const blockGetters = collectDeclaredGetterNames(body);
-        const candidateGetters = blockGetters.size > 0 ? [...blockGetters, ...fileGetterNames] : [...fileGetterNames];
-        if (candidateGetters.some((prop) => assertionReferencesProperty(clean, prop))) {
+      const failedWrite =
+        /(?:\b(?:rejects|throws|pytest\.raises)\b[\s\S]{0,180}\b(?:flush\w*|commit\w*|persist\w*|save\w*)\b|\b(?:flush\w*|commit\w*|persist\w*|save\w*)\s*\([^)]*\)[\s\S]{0,120}\b(?:rejects|throws)\b|\btry\s*\{[\s\S]{0,360}\b(?:flush\w*|commit\w*|persist\w*|save\w*)\s*\([\s\S]{0,360}\bcatch\b)/.exec(clean);
+      if (failedWrite && fileGetterNames.size > 0) {
+        const afterFailure = clean.slice(failedWrite.index + failedWrite[0].length);
+        if ([...fileGetterNames].some((prop) => assertionReferencesProperty(afterFailure, prop))) {
           accessorCovered = true;
         }
       }

@@ -254,6 +254,11 @@ function parseMultiRangeReadSlices(command, totalLines) {
   // (earlier uncounted grep output would shift subsequent range boundaries unpredictably).
   if (slices.slice(0, -1).some((s) => s.kind !== 'range')) return null;
 
+  // An early EOF shifts every later range. Fall back to an unlabeled
+  // preview when the captured line count contradicts the requested ranges.
+  const expected = slices.reduce((sum, slice) => sum + (slice.expectedLines ?? 0), 0);
+  if (totalLines < expected || (slices.at(-1).kind === 'range' && totalLines !== expected)) return null;
+
   const mapped = [];
   let cursor = 0;
   for (let i = 0; i < slices.length; i += 1) {
@@ -558,99 +563,77 @@ function clusterRuntimeFailureSyndromes(lines) {
       ? parseMultiRangeReadSlices(payload?.command, originalLines)
       : null;
 
-  if (multiRanges && linesLeft >= multiRanges.length * 3) {
-    // Reserve up to 2 metadata lines per range (header + optional internal omission marker)
-    // so every requested file range receives a labeled sample within the fixed budget.
-    const metaReserve = Math.min(linesLeft - multiRanges.length, multiRanges.length * 2);
-    let pool = Math.max(multiRanges.length, linesLeft - metaReserve);
-    const lengths = multiRanges.map((r) => r.endIdx - r.startIdx);
-    const quotas = new Array(multiRanges.length).fill(0);
-    let remainingSlices = multiRanges.length;
-    const settled = new Array(multiRanges.length).fill(false);
+  const headers = multiRanges?.map((sl, i) => sl.kind === 'range'
+    ? `[range ${i + 1}/${multiRanges.length}: ${sl.path}:${sl.startLine}-${sl.endLine}]`
+    : `[segment ${i + 1}/${multiRanges.length}: ${sl.label}]`);
+  const headerBytes = headers?.reduce((sum, hdr) => sum + Buffer.byteLength(hdr) + 1, 0);
+  if (multiRanges && linesLeft >= multiRanges.length * 3 && bytesLeft >= headerBytes + multiRanges.length * 8) {
+    multiRanges.forEach((sl, i) => rangeHeaders.set(sl.startIdx, headers[i]));
+    linesLeft -= headers.length;
+    bytesLeft -= headerBytes;
 
-    // Water-filling allocation: short ranges keep all lines; leftover quota flows to longer ranges.
-    while (remainingSlices > 0 && pool > 0) {
-      const share = Math.max(1, Math.floor(pool / remainingSlices));
-      let anyCapped = false;
-      for (let idx = 0; idx < multiRanges.length; idx += 1) {
-        if (settled[idx]) continue;
-        if (lengths[idx] <= share) {
-          quotas[idx] = lengths[idx];
-          pool -= lengths[idx];
-          settled[idx] = true;
-          remainingSlices -= 1;
-          anyCapped = true;
-        }
+    // Give short slices their full contents first. Share the remaining
+    // lines and bytes, including the actual cost of each omission marker.
+    const length = sl => sl.endIdx - sl.startIdx;
+    const shortestFirst = [...multiRanges].sort((a, b) => length(a) - length(b));
+    for (const [i, sl] of shortestFirst.entries()) {
+      const remaining = shortestFirst.length - i;
+      const lineLimit = Math.floor(linesLeft / remaining);
+      const byteLimit = Math.floor(bytesLeft / remaining);
+      const ranked = [];
+      const diagnosticsInSlice = [];
+      for (let idx = sl.startIdx; idx < sl.endIdx; idx++) {
+        (kept.has(idx) ? diagnosticsInSlice : ranked).push(idx);
       }
-      if (!anyCapped) {
-        for (let idx = 0; idx < multiRanges.length; idx += 1) {
-          if (settled[idx]) continue;
-          const take = Math.min(lengths[idx], Math.max(1, Math.floor(pool / remainingSlices)));
-          quotas[idx] = take;
-          pool -= take;
-          settled[idx] = true;
-          remainingSlices -= 1;
-        }
-        break;
-      }
-    }
+      const priority = idx => idx === sl.startIdx ? 7 : idx === sl.endIdx - 1 ? 6 : lineStructuralPriority(lines[idx]);
+      ranked.sort((a, b) => priority(b) - priority(a) || a - b);
 
-    for (let sIdx = 0; sIdx < multiRanges.length; sIdx += 1) {
-      const sl = multiRanges[sIdx];
-      const quota = Math.max(1, quotas[sIdx]);
-      const hdr =
-        sl.kind === 'range'
-          ? `[range ${sIdx + 1}/${multiRanges.length}: ${sl.path}:${sl.startLine}-${sl.startLine + (sl.endIdx - sl.startIdx) - 1}]`
-          : `[segment ${sIdx + 1}/${multiRanges.length}: ${sl.label}]`;
-      if (linesLeft > 1 && bytesLeft > Buffer.byteLength(hdr) + 2) {
-        rangeHeaders.set(sl.startIdx, hdr);
-        linesLeft -= 1;
-        bytesLeft -= Buffer.byteLength(hdr) + 1;
+      function plan(count) {
+        const chosen = ranked.slice(0, count);
+        const notes = [];
+        if (sl.kind === 'range') {
+          const visible = [...chosen, ...diagnosticsInSlice].sort((a, b) => a - b);
+          visible.forEach((idx, j) => {
+            const next = visible[j + 1] ?? sl.endIdx;
+            if (next <= idx + 1) return;
+            const start = sl.startLine + idx + 1 - sl.startIdx;
+            const end = sl.startLine + next - 1 - sl.startIdx;
+            notes.push([idx, `  [... omitted ${sl.path}:${start}-${end} ...]`]);
+          });
+        }
+        const noteBytes = notes.reduce((n, [, text]) => n + Buffer.byteLength(text) + 1, 0);
+        const bytes = chosen.reduce((n, idx) => n + Buffer.byteLength(lines[idx]) + 1, noteBytes);
+        return { chosen, notes, noteBytes, fits: count + notes.length <= lineLimit && bytes <= byteLimit };
       }
 
-      const indices = [];
-      for (let i = sl.startIdx; i < sl.endIdx; i += 1) indices.push(i);
-      const chosen =
-        indices.length <= quota
-          ? indices
-          : [...indices]
-              .sort((a, b) => {
-                // Pin first and last line of each requested range for boundary orientation,
-                // then rank calls, branches, and declarations ahead of blank/brace lines.
-                const aEdge = a === sl.startIdx || a === sl.endIdx - 1 ? 1 : 0;
-                const bEdge = b === sl.startIdx || b === sl.endIdx - 1 ? 1 : 0;
-                if (aEdge !== bEdge) return bEdge - aEdge;
-                const priDiff = lineStructuralPriority(lines[b]) - lineStructuralPriority(lines[a]);
-                if (priDiff !== 0) return priDiff;
-                return a - b;
-              })
-              .slice(0, quota)
-              .sort((a, b) => a - b);
-
-      let prevKept = sl.startIdx - 1;
-      for (const idx of chosen) {
-        if (idx > prevKept + 1 && sl.kind === 'range' && prevKept >= sl.startIdx) {
-          const omitStart = sl.startLine + (prevKept + 1 - sl.startIdx);
-          const omitEnd = sl.startLine + (idx - 1 - sl.startIdx);
-          const omitCount = idx - prevKept - 1;
-          keepCascadeNote(
-            prevKept,
-            `  [... omitted ${sl.path}:${omitStart}-${omitEnd} (${omitCount} line${omitCount === 1 ? '' : 's'}) ...]`,
-          );
-        }
-        if (keep(idx, false)) {
-          prevKept = idx;
+      // Prefer complete lines. If even the first line exceeds its share,
+      // truncate it within this slice without consuming the next slice.
+      let high = Math.min(ranked.length, lineLimit);
+      let best = plan(high);
+      if (!best.fits && high > 0) {
+        let low = 1;
+        best = plan(low);
+        while (low + 1 < high) {
+          const mid = Math.floor((low + high) / 2);
+          const candidate = plan(mid);
+          if (candidate.fits) {
+            best = candidate;
+            low = mid;
+          } else high = mid;
         }
       }
-      if (prevKept >= sl.startIdx && prevKept < sl.endIdx - 1 && sl.kind === 'range') {
-        const omitStart = sl.startLine + (prevKept + 1 - sl.startIdx);
-        const omitEnd = sl.startLine + (sl.endIdx - 1 - sl.startIdx);
-        const omitCount = sl.endIdx - 1 - prevKept;
-        keepCascadeNote(
-          prevKept,
-          `  [... omitted ${sl.path}:${omitStart}-${omitEnd} (${omitCount} line${omitCount === 1 ? '' : 's'}) ...]`,
-        );
+      const reservedLines = linesLeft - lineLimit;
+      const reservedBytes = bytesLeft - byteLimit;
+      linesLeft = lineLimit;
+      const reserveNotes = best.noteBytes + 8 <= byteLimit ? best.noteBytes : 0;
+      bytesLeft = byteLimit - reserveNotes;
+      for (const idx of best.chosen) keep(idx, false);
+      bytesLeft += reserveNotes;
+      for (const [idx, note] of best.notes) {
+        if (Buffer.byteLength(note) + 1 <= bytesLeft) keepCascadeNote(idx, note);
       }
+      linesLeft += reservedLines;
+      bytesLeft += reservedBytes;
     }
   } else {
     const window = Math.min(originalLines, Math.max(headLines, tailLines));

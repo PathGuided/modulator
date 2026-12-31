@@ -643,8 +643,8 @@ async function reviewOnce(params) {
     ? verdict.findings.filter((f) => f?.severity === 'blocking')
     : [];
   const allBlockingVacuous =
-    verdict?.verdict === 'needs-fix' &&
     blockingFindings.length > 0 &&
+    effectiveReviewVerdict(verdict.verdict, verdict.findings) === 'needs-fix' &&
     verdict.findings.every((f, idx) => f?.severity !== 'blocking' || isVacuousBlockingFinding(f, idx));
   if (allBlockingVacuous) {
     verdict = null;
