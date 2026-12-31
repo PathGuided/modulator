@@ -1,0 +1,44 @@
+# Lima VM definition for running real Windows 11 tests on macOS (Apple Silicon ARM64 or x86_64)
+# or Linux without Docker Desktop. Requires `brew install lima qemu swtpm`.
+#
+# One-time setup:
+#   1. Download the official English (United States) Windows 11 ISO from Microsoft:
+#      https://www.microsoft.com/en-us/software-download/windows11
+#      - Apple Silicon Macs: save as ~/Downloads/Win11_25H2_English_Arm64_v2.iso
+#      - Intel/x86_64 hosts: save as ~/Downloads/Win11_25H2_English_x64_v2.iso
+#   2. Start the VM:
+#      limactl start --name=modulator-win11 containers/lima-windows-11.yaml
+#   3. Inside the VM (`limactl shell modulator-win11`), install Node 24 + Git once:
+#      winget install -e --id OpenJS.NodeJS.24 --accept-package-agreements --accept-source-agreements
+#      winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements
+#      npm install -g @earendil-works/pi-coding-agent
+#   4. Run cross-OS tests from the host:
+#      node scripts/test-matrix.mjs --targets windows
+
+minimumLimaVersion: 2.0.0
+os: "Windows"
+vmType: "qemu"
+cpus: 4
+memory: 6GiB
+disk: 50GiB
+tpm: true
+plain: true
+
+images:
+- location: "~/Downloads/Win11_25H2_English_x64_v2.iso"
+  arch: "x86_64"
+- location: "~/Downloads/Win11_25H2_English_Arm64_v2.iso"
+  arch: "aarch64"
+
+osOpts:
+  Windows:
+    virtioWin:
+    - location: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.271-1/virtio-win-0.1.271.iso
+      arch: "x86_64"
+      digest: "sha256:bbe6166ad86a490caefad438fef8aa494926cb0a1b37fa1212925cfd81656429"
+    - location: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.271-1/virtio-win-0.1.271.iso
+      arch: "aarch64"
+      digest: "sha256:bbe6166ad86a490caefad438fef8aa494926cb0a1b37fa1212925cfd81656429"
+
+video:
+  display: none

@@ -1,0 +1,14 @@
+# Linux test container for Modulator (Podman/Lima compatible, zero Docker Desktop).
+# Uses Microsoft's official Debian Bookworm + Node 24 container image from MCR.
+ARG BASE_IMAGE=mcr.microsoft.com/devcontainers/javascript-node:24-bookworm
+FROM ${BASE_IMAGE}
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git python3 ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g @earendil-works/pi-coding-agent
+
+WORKDIR /work
+ENV MODULATOR_USER_CONFIG=""
+
+CMD ["node", "scripts/test-plugins.mjs"]

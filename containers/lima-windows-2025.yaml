@@ -1,0 +1,33 @@
+# Lima VM definition for Windows Server 2025 Evaluation (auto-downloads Microsoft's official ISO).
+# Note: Windows Server 2025 is x86_64 only; on Apple Silicon Macs it runs under QEMU TCG emulation
+# (slower than containers/lima-windows-11.yaml on ARM64, but requires zero manual ISO downloads).
+#
+# Usage:
+#   limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml
+#   limactl shell modulator-win2025
+#   node scripts/test-matrix.mjs --targets windows --win-vm modulator-win2025
+
+minimumLimaVersion: 2.0.0
+os: "Windows"
+vmType: "qemu"
+arch: "x86_64"
+cpus: 4
+memory: 6GiB
+disk: 50GiB
+tpm: null
+plain: true
+
+images:
+# Microsoft Windows Server 2025 Evaluation ISO (licensing: https://www.microsoft.com/licensing/guidance/Windows-Server-2025)
+- location: "https://aka.ms/WinServ2025iso-enus"
+  arch: "x86_64"
+
+osOpts:
+  Windows:
+    virtioWin:
+    - location: https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.271-1/virtio-win-0.1.271.iso
+      arch: "x86_64"
+      digest: "sha256:bbe6166ad86a490caefad438fef8aa494926cb0a1b37fa1212925cfd81656429"
+
+video:
+  display: none
