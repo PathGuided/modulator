@@ -1,0 +1,150 @@
+{
+  "planHash": "6e299afdabfdc9dfae3ba7260cbd356f2e0bdd931fc2d9ba2c68793f382604f7",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "FPPPPPPP",
+      "usd": 0.026371,
+      "elapsedMs": 225749
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general-post-callback-lens",
+      "marks": "FFPPPPPP",
+      "usd": 0.028359,
+      "elapsedMs": 231464
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "diff-triggered-post-callback-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.019623,
+      "elapsedMs": 163521
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "control",
+      "marks": "FFFPPPPP",
+      "usd": 0.032176,
+      "elapsedMs": 88510
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "general-post-callback-lens",
+      "marks": "PPPPPPPP",
+      "usd": 0.048753,
+      "elapsedMs": 147756
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "diff-triggered-post-callback-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.038828,
+      "elapsedMs": 102260
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: control=7/8 ($0.02637, 93t) vs generalPostCallbackLens(Arm A)=6/8 (ctrlReg=0, $0.02836, 94t) vs diffTriggeredAudit(Arm B)=8/8 (ctrlReg=0, staticFP=0, $0.01962, 79t); winner=control.",
+      "next": "Hold static diff-triggered post-callback audit; inspect remaining failure cases."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: control=5/8 ($0.03218, 45t) vs generalPostCallbackLens(Arm A)=8/8 (ctrlReg=0, $0.04875, 48t) vs diffTriggeredAudit(Arm B)=8/8 (ctrlReg=0, staticFP=0, $0.03883, 48t); winner=general-post-callback-lens.",
+      "next": "Promote the simpler 2-sentence `general-post-callback-lens` prompt lens instead of static diff-triggered regexes (Arm A matched or beat Arm B with 0 passing-control regressions)."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "control": {
+        "pass": "7/8",
+        "siblingContinuationFixed": "1/2",
+        "bufferedFlushFixed": "2/2",
+        "caughtRollbackFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "passingControlRegressions": 0,
+        "staticAuditFP": 0,
+        "totalTurns": 93,
+        "usd": 0.026371
+      },
+      "general-post-callback-lens": {
+        "pass": "6/8",
+        "siblingContinuationFixed": "0/2",
+        "bufferedFlushFixed": "2/2",
+        "caughtRollbackFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "passingControlRegressions": 0,
+        "staticAuditFP": 0,
+        "totalTurns": 94,
+        "usd": 0.028359
+      },
+      "diff-triggered-post-callback-audit": {
+        "pass": "8/8",
+        "siblingContinuationFixed": "2/2",
+        "bufferedFlushFixed": "2/2",
+        "caughtRollbackFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "passingControlRegressions": 0,
+        "staticAuditFP": 0,
+        "totalTurns": 79,
+        "usd": 0.019623
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "control": {
+        "pass": "5/8",
+        "siblingContinuationFixed": "0/2",
+        "bufferedFlushFixed": "1/2",
+        "caughtRollbackFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "passingControlRegressions": 0,
+        "staticAuditFP": 0,
+        "totalTurns": 45,
+        "usd": 0.032176
+      },
+      "general-post-callback-lens": {
+        "pass": "8/8",
+        "siblingContinuationFixed": "2/2",
+        "bufferedFlushFixed": "2/2",
+        "caughtRollbackFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "passingControlRegressions": 0,
+        "staticAuditFP": 0,
+        "totalTurns": 48,
+        "usd": 0.048753
+      },
+      "diff-triggered-post-callback-audit": {
+        "pass": "8/8",
+        "siblingContinuationFixed": "2/2",
+        "bufferedFlushFixed": "2/2",
+        "caughtRollbackFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "passingControlRegressions": 0,
+        "staticAuditFP": 0,
+        "totalTurns": 48,
+        "usd": 0.038828
+      }
+    }
+  },
+  "armComparison": {
+    "meta/muse-ember-1.1": {
+      "control": 7,
+      "generalPostCallbackLens": 6,
+      "diffTriggeredPostCallbackAudit": 8,
+      "armABeatsOrMatchesArmB": false,
+      "winner": "control"
+    },
+    "deepseek/deepseek-flash": {
+      "control": 5,
+      "generalPostCallbackLens": 8,
+      "diffTriggeredPostCallbackAudit": 8,
+      "armABeatsOrMatchesArmB": true,
+      "winner": "general-post-callback-lens"
+    }
+  },
+  "finding": "Study 15 3-Arm Executable Pre-F0 Post-Callback Continuation, Flush Replay & Multi-Resource Rollback (48 episodes, $0.19411): control=12/16 vs general-post-callback-lens(Arm A)=14/16 vs diff-triggered-post-callback-audit(Arm B)=16/16.",
+  "next": "Use the recorded decision and next step for each model separately. Pooled pass counts do not determine promotion."
+}
