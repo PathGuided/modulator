@@ -671,6 +671,14 @@ test('a check that passed and then failed only once holds the finish, but not a 
     ['a failure without an edit', [['a', pass], ['a', fail]], 'a', []],
     ['a trial change that was undone', [['a', pass], ['b', fail]], 'a', []],
     ['a whole suite that names the narrow tests', [['a', pass, narrow], ['b', fail, narrow], ['c', `✔ signup (1ms)\n${pass}`]], 'c', []],
+    ['a pass inside a longer command', [['a', 'ok  \tx/b\t0.1s', 'cd /w && go test ./b'], ['b', 'FAILED TestB', 'cd /w && go test ./b | grep FAIL'],
+      ['c', 'ok  \tx/b\t0.1s', 'cd /w && go test ./a && go test ./b']], 'c', []],
+    ['a longer command in another folder', [['a', 'ok  \tx/b\t0.1s', 'cd /w && go test ./b'], ['b', 'FAILED TestB', 'cd /w && go test ./b'],
+      ['c', 'ok  \tx/b\t0.1s', 'cd /w && cd sub && go test ./b']], 'c', ['cd /w && go test ./b']],
+    ['a longer command without the check', [['a', 'ok  \tx/b\t0.1s', 'cd /w && go test ./b'], ['b', 'FAILED TestB', 'cd /w && go test ./b'],
+      ['c', 'ok  \tx/b\t0.1s', 'cd /w && go test ./a && go test ./c']], 'c', ['cd /w && go test ./b']],
+    ['a longer command that can skip the check', [['a', 'ok  \tx/b\t0.1s', 'cd /w && go test ./b'], ['b', 'FAILED TestB', 'cd /w && go test ./b'],
+      ['c', 'ok  \tx/b\t0.1s', 'cd /w && go test ./a || go test ./b']], 'c', ['cd /w && go test ./b']],
     ['a whole suite that lacks a narrow test', [['a', pass, narrow], ['b', fail, narrow], ['c', '✔ login (1ms)']], 'c', [narrow]],
   ]) {
     const engine = createEngine({ packs, registry, capabilities, mode: 'active' });

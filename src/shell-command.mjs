@@ -882,7 +882,34 @@ export function filtersKeepAll(filters, lineCount) {
  * redirections, output filters, `echo` markers or launchers of pytest surround it.
  */
 export function testCheckKey(command) {
-  const checks = parseShellCommand(command)?.segments
+  const checks = testCheckSteps(command);
+  return checks?.length ? JSON.stringify(checks) : String(command).trim();
+}
+
+/**
+ * True when `chain` joins all its steps with `&&` and they include those of `command` in order.
+ * If the chain passes, `command` passed too. A step that `command` lacks must not change the
+ * folder or the environment, because the check would then run something else.
+ */
+export function chainIncludesCheck(chain, command) {
+  const list = splitShellCommand(String(chain));
+  if (!list || list.nested || list.commands.length < 2) return false;
+  if (list.commands.slice(0, -1).some(({ operator }) => operator !== '&&') || list.commands.at(-1).operator) return false;
+  const steps = testCheckSteps(chain);
+  const wanted = testCheckSteps(command)?.map((tokens) => JSON.stringify(tokens));
+  if (!steps || !wanted?.length) return false;
+  let found = 0;
+  for (const tokens of steps) {
+    if (JSON.stringify(tokens) === wanted[found]) found += 1;
+    else if (found < wanted.length && RE_CHANGES_SHELL.test(tokens[0])) return false;
+  }
+  return found === wanted.length;
+}
+
+const RE_CHANGES_SHELL = /^(?:cd|pushd|popd|export|unset|source|\.|eval|alias|[A-Za-z_]\w*\+?=.*)$/s;
+
+function testCheckSteps(command) {
+  return parseShellCommand(command)?.segments
     .map(({ tokens, filters, raw }) => {
       // Input piped to Mix belongs to the Mix run. Ignore output-only filters.
       for (const words of filters.toReversed()) {
@@ -905,7 +932,6 @@ export function testCheckKey(command) {
       const pytest = pytestInvocation(tokens.slice(index));
       return pytest ? [...tokens.slice(0, index), ...pytest.project, 'pytest', ...pytest.args] : tokens;
     });
-  return checks?.length ? JSON.stringify(checks) : String(command).trim();
 }
 
 const RE_TEST_FILE_EXT = /\.(?:[cm]?[jt]sx?|py|go|rs|exs?|rb|php|java|kt|cs|cpp|cc|c|lua|sh|ps1)$/i;
