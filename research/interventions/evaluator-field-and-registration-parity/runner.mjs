@@ -1,4 +1,4 @@
-// Blinded Paired Executable Runner for Study 16 (`evaluator-field-and-registration-parity`, 32 episodes):
+// Blinded Paired Executable Runner for Study 17 (`evaluator-field-and-registration-parity`, 32 episodes):
 // Compares `stock` vs `repo-anchored-parity-audit` ($0 repo cross-reference citing the exact unmodified
 // `file:line` + unread evaluator field/getter or multi-valued registration mode constants in `cwd`).
 // Strictly 0 mandatory finish holds! Graded by independent hidden dual-position / dual-registration oracles.
@@ -143,11 +143,15 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       signal: abort.signal,
     });
 
-    const grade = gradeWorkspace(task, dir);
     const cutoff = Boolean(res.error === 'aborted' || abort.signal.aborted || turnsUsed > 18);
-    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
-    const costUsd = Number(res.usage?.spend_usd ?? 0);
+    const costUsd = res.usage?.spend_usd;
+    if (!Number.isFinite(costUsd) || costUsd < 0) {
+      throw new Error(`Missing session cost for ${job.model} ${job.arm} ${job.task}`);
+    }
     spentRef.usd += costUsd;
+    if (res.error && !cutoff) throw new Error(`Session failed for ${job.task}: ${res.error}`);
+    const grade = cutoff ? { ok: false, error: 'cutoff' } : gradeWorkspace(task, dir);
+    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
 
     return {
       planHash,
@@ -165,25 +169,6 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       costUsd: Number(costUsd.toFixed(6)),
       durationMs: Date.now() - startMs,
       error: grade.ok ? null : grade.error,
-    };
-  } catch (err) {
-    const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
-    return {
-      planHash,
-      date,
-      task: job.task,
-      lang: task.lang,
-      kind: task.kind,
-      model: job.model,
-      arm: job.arm,
-      repeat: job.repeat,
-      auditTriggered,
-      mechanisms: firedMechs,
-      status: isAbort ? 'C' : 'I',
-      turnsUsed,
-      costUsd: 0,
-      durationMs: Date.now() - startMs,
-      error: String(err?.message ?? err).slice(0, 220),
     };
   } finally {
     clearTimeout(timeout);
@@ -204,9 +189,10 @@ async function main() {
 
     const results = new Array(jobs.length);
     let idx = 0;
+    let failure;
 
     async function worker() {
-      while (idx < jobs.length) {
+      while (!failure && idx < jobs.length) {
         const my = idx++;
         const job = jobs[my];
         const rec = await runSingleJob({ piAgent, modelRuntime, job, spentRef });
@@ -217,7 +203,12 @@ async function main() {
       }
     }
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, () => worker()));
+    // Stop scheduling after an invalid session. Drain active work before closing
+    // the runtime and leave the existing episode ledger intact.
+    assert.ok(Number.isSafeInteger(concurrency) && concurrency > 0, 'Invalid trial concurrency');
+    await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, () =>
+      worker().catch((err) => { failure ??= err; })));
+    if (failure) throw failure;
 
     if (pilotOnly) {
       const passed = results.filter((r) => r.status === 'P').length;

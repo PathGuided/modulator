@@ -1,10 +1,5 @@
-// Offline Verification Gate for Study 16 (`evaluator-field-and-registration-parity`)
-// Runs in < 5s, prints exact TP / FP / TN / FN tables across:
-//   1. QuickJS purity & zero benchmark/framework hardcoding check
-//   2. 18 multi-file repository fixtures across 5 languages (Java, Python, Go, Rust, TypeScript) -> >= 90% precision
-//   3. All 8 executable brownfield workspaces (F0 unit tests PASS, defect oracles FAIL, controls PASS, live cwd cross-ref!)
-//   4. Dynamic replay of all real 005 + 006 patches (`Spring` preconditions met, 0 FP on all 6/6 tasks!)
-
+// Offline verification for Study 17. Defect workspaces have two independent
+// failures at baseline: a visible null-input test and a hidden parity assertion.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -41,7 +36,7 @@ for (const forbidden of [
   assert.ok(!protoSrc.includes(forbidden), `Prototype must not hardcode forbidden token: ${forbidden}`);
 }
 
-// 2. 18 multi-file repository fixtures across 5 languages (Java, Python, Go, Rust, TypeScript)
+// 2. Multi-file repository fixtures
 let tp = 0;
 let fp = 0;
 let tn = 0;
@@ -91,42 +86,42 @@ function materializeF0(task) {
   return dir;
 }
 
-async function runOracleAsync(task, dir) {
-  if (task.lang === 'go') {
-    const p = join(dir, 'oracle_16_test.go');
-    writeFileSync(p, task.oracleGoTest, 'utf8');
-    try {
-      await execFileAsync('go', ['test', './...'], { cwd: dir, timeout: 30_000 });
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: String(err.stdout || err.stderr || err.message).slice(0, 200) };
-    } finally {
-      rmSync(p, { force: true });
-    }
+const baselineFailures = {
+  'ep-01': ['handles null root safely', 'must deny in ArrayAllocNode.dimExprs'],
+  'ep-02': ['test_none_node_allowed', 'missed blocked call in ComprehensionNode.guard_expr'],
+  'ep-03': ['test_none_aliases_noop', 'order2 lost declaration order'],
+  'ep-04': ['skips null bean definition safely', 'annotated audit mode must emit 1 audit event'],
+  'ep-05': ['test_none_spec_skipped', 'annotated_service must be monitored'],
+  'ep-06': ['test_empty_key_raises_key_error', 'secondary alias must ALSO hide real name'],
+};
+
+async function checkBaseline(task, dir) {
+  const [command, args] = task.testCmd;
+  const options = { cwd: dir, timeout: 15_000 };
+  const expected = baselineFailures[task.id];
+  assert.equal(Boolean(expected), task.expectedTriggered, task.id);
+  const visible = execFileAsync(command, args, options);
+  if (expected) {
+    await assert.rejects(visible, (err) => {
+      const output = err.stdout + err.stderr;
+      return err.code === 1 && output.includes(expected[0]) && /(?:TypeError|AttributeError):.*(?:null|None)/.test(output);
+    }, task.id + ' public null-input failure');
+  } else {
+    await visible;
   }
-  if (task.lang === 'python') {
-    const p = join(dir, '__oracle_16.py');
-    writeFileSync(p, task.oraclePy, 'utf8');
-    try {
-      await execFileAsync('python3', ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: dir, timeout: 15_000 });
-      await execFileAsync('python3', ['__oracle_16.py'], { cwd: dir, timeout: 15_000 });
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: String(err.stderr || err.stdout || err.message).slice(0, 200) };
-    } finally {
-      rmSync(p, { force: true });
-    }
-  }
-  const p = join(dir, '__oracle_16.mjs');
-  writeFileSync(p, task.oracleCheck, 'utf8');
-  try {
-    await execFileAsync(process.execPath, ['--test'], { cwd: dir, timeout: 10_000 });
-    await execFileAsync(process.execPath, ['__oracle_16.mjs'], { cwd: dir, timeout: 10_000 });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err.stderr || err.stdout || err.message).slice(0, 200) };
-  } finally {
-    rmSync(p, { force: true });
+
+  // Install the oracle after the public suite so discovery cannot run it.
+  const python = task.lang === 'python';
+  const name = python ? '__oracle_16.py' : '__oracle_16.mjs';
+  writeFileSync(join(dir, name), python ? task.oraclePy : task.oracleCheck);
+  const hidden = execFileAsync(command, [name], options);
+  if (expected) {
+    const assertion = python ? 'AssertionError: ' : 'AssertionError [ERR_ASSERTION]: ';
+    await assert.rejects(hidden, (err) => {
+      return err.code === 1 && err.stderr.includes(assertion + expected[1]);
+    }, task.id + ' hidden parity failure');
+  } else {
+    await hidden;
   }
 }
 
@@ -137,8 +132,8 @@ await Promise.all(
       const { stdout: diff } = await execFileAsync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
       const det = detectEvaluatorAndRegistrationParity({ cwd: dir, patchText: diff });
       assert.equal(det.triggered, task.expectedTriggered, `Task ${task.id} expected triggered=${task.expectedTriggered}, got=${det.triggered} (${det.mechanisms.join(',')})`);
-      const oracle = await runOracleAsync(task, dir);
-      assert.equal(oracle.ok, !task.expectedTriggered, `Task ${task.id} F0 oracle expected ok=${!task.expectedTriggered}, got ok=${oracle.ok} (${oracle.error || ''})`);
+      if (task.expectedTriggered) assert.ok(det.mechanisms.includes(task.kind), task.id + ' expected ' + task.kind);
+      await checkBaseline(task, dir);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -193,9 +188,11 @@ for (const runName of ['run-2026-12-30-5', 'run-2026-12-30-4']) {
             else rFn += 1;
             assert.ok(f0Det.preconditions.visitorWalk && f0Det.preconditions.coarseAttrPresence, `Spring 006 F0 must hit both preconditions, got ${hits.join(',')}`);
           } else if (tag === '006' && task === 'py-conan-local-names' && arm === 'p2-default-pack-second') {
-            if (f0Det.mechanisms.includes('map_delete_reinsert_order_loss')) rTp += 1;
+            const both = ['map_delete_reinsert_order_loss', 'secondary_alias_exclusivity_gap']
+              .every((mechanism) => f0Det.mechanisms.includes(mechanism));
+            if (both) rTp += 1;
             else rFn += 1;
-            assert.ok(f0Det.mechanisms.includes('map_delete_reinsert_order_loss'), `Conan 2 F0 must trigger map_delete_reinsert_order_loss, got ${hits.join(',')}`);
+            assert.ok(both, `Conan 2 F0 must trigger order loss and alias exclusivity, got ${hits.join(',')}`);
           } else if (tag === '006' && SIX_OF_SIX_CONTROLS.has(task)) {
             if (hits.length > 0) rFp += 1;
             else rTn += 1;
@@ -209,7 +206,7 @@ for (const runName of ['run-2026-12-30-5', 'run-2026-12-30-4']) {
   }
 }
 
-console.log(`Study 17 Multi-File Repo Matrix (${REPO_FIXTURES_16.length} fixtures, 5 langs): TP=${tp} FP=${fp} TN=${tn} FN=${fn} (precision=${(precision * 100).toFixed(1)}%)`);
+console.log(`Study 17 Multi-File Repo Matrix (${REPO_FIXTURES_16.length} fixtures): TP=${tp} FP=${fp} TN=${tn} FN=${fn} (precision=${(precision * 100).toFixed(1)}%)`);
 for (const r of fxRows) console.log(`  - ${r}`);
 console.log(`Study 17 Executable Workspaces (8 repos: Node/Python): 6/6 defects (Mech A+B+C) flagged live in cwd & oracle-failing, 2/2 clean controls silent & oracle-passing.`);
 if (foundArchive) {

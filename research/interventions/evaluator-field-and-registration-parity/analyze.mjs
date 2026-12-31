@@ -1,20 +1,29 @@
-// Analyzer for Study 16 (`evaluator-field-and-registration-parity`)
+// Analyzer for Study 17 (`evaluator-field-and-registration-parity`)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
+import { score } from '../../trials/paired.mjs';
+import { summarize } from '../../trials/registry.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-evaluator-registration-parity');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
-checkPlan(plan);
 const episodes = readFileSync(join(trialDir, 'episodes.jsonl'), 'utf8')
   .trim()
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l));
 
-const scores = [];
+const { planHash, date } = episodes[0] ?? {};
+if (episodes.some((row) => row.planHash !== planHash || row.date !== date)) {
+  throw new Error('Mixed plans or trial dates');
+}
+const { scores } = score(plan, {
+  planHash, date,
+  outcomes: episodes.map((row) => ({ ...row, mark: row.status, usd: row.costUsd, elapsedMs: row.durationMs })),
+});
+// Keep the episode ledger's six-decimal precision when serializing arm totals.
+for (const row of scores) row.usd = Number(row.usd.toFixed(6));
 const byModel = {};
 const breakdown = {};
 
@@ -24,15 +33,11 @@ for (const model of plan.models) {
   for (const arm of Object.keys(plan.arms)) {
     const rows = plan.tasks.map((tid) => {
       const m = episodes.find((r) => r.model === model && r.arm === arm && r.task === tid);
-      if (!m) throw new Error(`Missing Study 16 episode: ${model} | ${arm} | ${tid}`);
+      if (!m) throw new Error(`Missing Study 17 episode: ${model} | ${arm} | ${tid}`);
       return m;
     });
-    const marks = rows.map((r) => r.status).join('');
-    const usd = Number(rows.reduce((s, r) => s + r.costUsd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.durationMs, 0);
+    const { usd } = scores.find((row) => row.model === model && row.arm === arm);
     const totalTurns = rows.reduce((s, r) => s + (r.turnsUsed || 0), 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
-
     const pass = rows.filter((r) => r.status === 'P').length;
     const mechA = rows.filter((r) => r.kind === 'visitor_vs_evaluator_field_gap');
     const mechB = rows.filter((r) => r.kind === 'attribute_presence_vs_mode_values');
@@ -84,8 +89,8 @@ for (const model of plan.models) {
 const totalUsd = Number(episodes.reduce((s, r) => s + r.costUsd, 0).toFixed(5));
 const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 const result = {
-  planHash: digest(plan),
-  date: new Date().toISOString().slice(0, 10),
+  planHash,
+  date,
   scores,
   byModel,
   breakdown,
