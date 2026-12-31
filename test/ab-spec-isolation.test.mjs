@@ -1004,7 +1004,7 @@ test('ab.mjs contamination audit: permits the run own Modulator workbench and of
 
   const symlinkSessionDir = join(stateDir, 'modulator-v2-scratch', '02-symlink-session');
   mkdirSync(symlinkSessionDir, { recursive: true });
-  symlinkSync(outDir, join(symlinkSessionDir, 'workbench'));
+  symlinkSync(outDir, join(symlinkSessionDir, 'workbench'), 'dir');
 
   const allowedScratchDirs = collectAllowedScratchDirs(stateDir);
   assert.ok(allowedScratchDirs.includes(workbenchDir));
@@ -1012,13 +1012,13 @@ test('ab.mjs contamination audit: permits the run own Modulator workbench and of
   assert.ok(!allowedScratchDirs.includes(join(symlinkSessionDir, 'workbench')));
 
   const eventsPath = join(runDir, 'events.jsonl');
-  const reasons = (toolName, args) => {
+  const reasons = (toolName, args, denied = []) => {
     writeFileSync(eventsPath, JSON.stringify({ type: 'tool_execution_start', toolName, args }) + '\n');
     return auditRunContamination({
       eventsPath,
       workDir,
       allowedScratchDirs,
-      forbiddenPaths: [{ path: outDir, label: 'out_dir' }],
+      forbiddenPaths: [{ path: outDir, label: 'out_dir' }, ...denied],
       variables: { MODULATOR_STATE_DIR: stateDir, PWD: workDir, HOME: root },
     }).suspiciousCalls.map(call => call.reason);
   };
@@ -1039,4 +1039,18 @@ test('ab.mjs contamination audit: permits the run own Modulator workbench and of
   assert.deepEqual(reasons('bash', { command: `cat "${workbenchDir}/../../../records/run.jsonl"` }), ['references out_dir']);
   assert.deepEqual(reasons('read', { path: join(workbenchDir, 'leak.json') }), ['references out_dir']);
   assert.deepEqual(reasons('read', { path: join(symlinkSessionDir, 'workbench', 'summary.json') }), ['references out_dir']);
+
+  for (const path of [sessionDir, outDir]) {
+    const deny = { path, label: 'sandbox_deny_read' };
+    assert.deepEqual(reasons('read', { path: join(workbenchDir, 'probe.mjs') }, [deny]), ['references sandbox_deny_read']);
+  }
+
+  if (process.platform !== 'win32') {
+    symlinkSync(stateDir, join(workbenchDir, 'current'), 'dir');
+    const log = `${workbenchDir}/current/../events.jsonl`;
+    assert.equal(realpathSync.native(log), eventsPath);
+    assert.deepEqual(reasons('read', { path: log }), ['references out_dir']);
+    assert.deepEqual(reasons('bash', { command: `cat "${log}"` }), ['references out_dir']);
+    assert.deepEqual(reasons('write', { path: `${workbenchDir}/current/../new.txt` }), ['references out_dir']);
+  }
 });

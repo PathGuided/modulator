@@ -2242,6 +2242,26 @@ function expandPathVariants(targetPath) {
   return abs === phys ? [abs] : [abs, phys];
 }
 
+function auditPathVariants(candidate, workDir) {
+  const variants = expandPathVariants(resolve(workDir || '.', candidate));
+  if (process.platform === 'win32' || !candidate.includes('..')) return variants;
+
+  // POSIX follows a directory symlink before applying "..". Preserve that
+  // destination even for a write whose final file does not exist yet.
+  const path = isAbsolute(candidate) ? candidate : `${workDir}/${candidate}`;
+  const parts = path.split('/');
+  const lastParent = parts.lastIndexOf('..');
+  if (lastParent !== -1) {
+    try {
+      const parent = realpathSync.native(parts.slice(0, lastParent + 1).join('/'));
+      variants.push(safePhysicalPath(join(parent, parts.slice(lastParent + 1).join('/'))));
+    } catch {
+      // The prefix may no longer exist when the transcript is inspected.
+    }
+  }
+  return variants;
+}
+
 function pathsOverlap(pathA, pathB) {
   return isPathInside(pathA, pathB) || isPathInside(pathB, pathA);
 }
@@ -2596,7 +2616,7 @@ export function auditRunContamination({
     if (displayPath === sep || displayPath === '/') continue;
     for (const variant of expandPathVariants(displayPath)) {
       if (variant === sep || variant === '/') continue;
-      if (!forbiddenByPath.has(variant)) {
+      if (!forbiddenByPath.has(variant) || label === 'sandbox_deny_read') {
         forbiddenByPath.set(variant, { path: variant, displayPath, label });
       }
     }
@@ -2605,10 +2625,11 @@ export function auditRunContamination({
     .sort((a, b) => b.path.length - a.path.length);
 
   const matchForbidden = (candidatePath) => {
-    const variants = expandPathVariants(candidatePath).filter(path => !isAllowedPath(path));
-    if (!variants.length) return null;
+    const variants = auditPathVariants(candidatePath, workDir);
+    const restricted = variants.filter(path => !isAllowedPath(path));
     for (const entry of forbiddenEntries) {
-      if (variants.some(v => isPathInside(v, entry.path))) {
+      const paths = entry.label === 'sandbox_deny_read' ? variants : restricted;
+      if (paths.some(v => isPathInside(v, entry.path))) {
         return entry;
       }
     }
@@ -2657,11 +2678,8 @@ export function auditRunContamination({
       // 1. Direct path-field resolution (handles relative and ~ paths).
       if (AUDIT_PATH_FIELD_NAMES.has(lowerField)) {
         const expanded = expandLeadingTilde(value.trim());
-        const resolvedCandidate = isAbsolute(expanded)
-          ? resolve(expanded)
-          : workDir ? resolve(workDir, expanded) : null;
-        if (resolvedCandidate) {
-          const hit = matchForbidden(resolvedCandidate);
+        if (isAbsolute(expanded) || workDir) {
+          const hit = matchForbidden(expanded);
           if (hit) recordSuspicious(hit);
           // A path field can contain spaces without shell quoting.
           if (hit || isAbsolute(expanded)) continue;
@@ -2702,7 +2720,7 @@ export function auditRunContamination({
       // quoted names and traversal embedded in the middle of a path.
       if (workDir && (isCommand || value.includes('..'))) {
         for (const token of pathTokens(value)) {
-          const hit = matchForbidden(resolve(workDir, token));
+          const hit = matchForbidden(token);
           if (hit) recordSuspicious(hit);
         }
       }
