@@ -88,13 +88,15 @@ A held finish makes the model continue, which your provider bills like any other
 
 ## Build without a spec
 
-`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start omp with `MODULATOR_ROLE=build omp`.
+`/modulator-build` also takes a plain task description in place of a spec path. To turn the checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config).
 
 ## Turn off or remove
 
+By default (`role: chat`), Modulator stays dormant until you run `/modulator-build`.
+
 | Task | Command |
 | --- | --- |
-| Turn off for one session | `MODULATOR_MODE=off omp` |
+| Turn off in config | `modulator config set mode off` (or `"mode": "off"` in `.modulator/config.json`) |
 | Turn off until you turn it on again | `omp plugin disable @pathguided/modulator`, then `omp plugin enable @pathguided/modulator` |
 | Update | `omp plugin upgrade @pathguided/modulator` |
 | Remove | `omp plugin uninstall @pathguided/modulator` |

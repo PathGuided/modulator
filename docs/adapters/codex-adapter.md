@@ -100,7 +100,7 @@ A held finish makes the model continue, which uses your plan or API credit like 
 
 ## Build without a spec
 
-`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Codex with `MODULATOR_ROLE=build codex`.
+`$modulator:build` also takes a plain task description in place of a spec path. To turn the checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config).
 
 ## Update
 
@@ -120,7 +120,7 @@ codex plugin add modulator@pathguided
 
 ## Turn off or remove
 
-`MODULATOR_MODE=off codex` turns Modulator off for one session.
+By default (`role: chat`), Modulator stays dormant until you run `$modulator:build`. If you enabled `role: build` in config and want to pause Modulator, set `modulator config set mode off` (or `"mode": "off"` in `.modulator/config.json`). To uninstall the plugin:
 
 ```sh
 codex plugin remove modulator@pathguided
@@ -130,17 +130,18 @@ Records of earlier sessions stay in the [state folder](../cli-and-configuration.
 
 ## Set up without the plugin
 
-Codex can also take the hooks from the command line, for one session at a time. This setup has no `$modulator:` commands, so it sets the role:
+Codex can also take the hooks from the command line, for one session at a time. This setup has no `$modulator:` commands, so save `modulator config set role build` in your user config first:
 
 ```sh
+modulator config set role build
 node -e 'import("file:///path/to/modulator/src/adapters/codex/index.mjs").then(m => console.log(m.buildCodexHooks()))' > "$HOME/modulator-codex.toml"
-MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
+codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
 ```
 
 Codex asks you to trust these hooks too. Two other places do not work as well in Codex 0.180:
 
 - **A profile** (`codex -p`): `codex exec` runs its hooks, but the terminal UI ignores them.
-- **`~/.codex/hooks.json`**: Codex then runs in a shared background server. Whether that server sees the variables of your shell, such as `MODULATOR_ROLE`, is not verified.
+- **`~/.codex/hooks.json`**: Codex then runs in a shared background server, which reads your saved user/project config files reliably (shell environment variables may not reach that server).
 
 ## How the adapter works
 

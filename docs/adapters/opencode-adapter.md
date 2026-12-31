@@ -105,7 +105,7 @@ Restart OpenCode after an update.
 
 ## Turn off or remove
 
-`MODULATOR_MODE=off opencode` turns Modulator off for one session.
+By default (`role: chat`), Modulator stays dormant until you run `/modulator-build`. To disable Modulator in config, run `modulator config set mode off` (or set `"mode": "off"` in `.modulator/config.json`).
 
 To remove the plugin on 2.x, run `opencode plugin remove` with the address that you installed. On 1.x, delete its entry from `plugin` in `~/.config/opencode/opencode.json`.
 
@@ -179,7 +179,7 @@ Plugin options are `role`, `mode`, `stacks`, `disabledRules`, `stateDir`, `packs
 | `disabledRules` | List of rule IDs | none | Disables rule IDs after pack layering, merged with `.modulator/config.json` `disabled_rules`. |
 | `stateDir` | Absolute directory outside the repository checkout | `$XDG_STATE_HOME/modulator` or `"$HOME/.local/state/modulator"` *(reuses existing `pi-modulator`)* | Location of the SHA-256 repository trust store (`trust-store.json`) and local JSONL records (`records/`). Fails closed if placed inside the repository checkout. |
 
-`MODULATOR_ROLE`, `MODULATOR_MODE` and `MODULATOR_STATE_DIR` set the role, the mode and the state folder of one session, and `MODULATOR_USER_CONFIG` names another user config. All four are optional.
+For normal use, prefer plugin options, `modulator config set`, or `.modulator/config.json`. Optional environment-variable overrides (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STATE_DIR`, `MODULATOR_USER_CONFIG`) remain available for CI or isolated scripts.
 
 ## Compatible subset configuration
 
@@ -253,7 +253,7 @@ The settings, role, mode, packs, trust and records work as on 1.x. Check a pack 
 
 OpenCode accepts a hook name that it does not know, so the plugin uses the version number. On a version before `2.6.7`, the finish checks are off and the plugin names them. `modulator explain --adapter opencode2` describes `2.6.7` and later. A later 2.x release can change this experimental hook. If that happens, the finish checks stop without a message.
 
-**Where you see messages.** The terminal UI names the rules that are off with your first message. This uses the experimental `experimental.step` hook, which also adds the text `Modulator is active.` to the model's input. `opencode run` does not show that notice; use `modulator explain --adapter opencode2`. If activation fails, each prompt stops with the reason, in the terminal UI and in `opencode run`, and no request reaches the model.
+**Where you see messages.** Once a build is active (dormant in `chat`), the terminal UI names the rules that are off with the first message of the build. This uses the experimental `experimental.step` hook, which also adds the text `Modulator is active.` to the model's input. `opencode run` does not show that notice; use `modulator explain --adapter opencode2`. If activation fails, each prompt stops with the reason, in the terminal UI and in `opencode run`, and no request reaches the model.
 
 **Tool names.** Rules for `bash` apply to the 2.x `shell` tool. Rules for `edit` apply to `patch`, once for each file that the patch names.
 

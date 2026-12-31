@@ -105,7 +105,7 @@ A held finish also makes the model continue, which your provider bills like any 
 
 ## Build without a spec
 
-To turn the checks on in every session, set the role:
+`/modulator:build` also takes a plain task description in place of a spec path. To turn the checks on in every session without typing a build command, set the role in Hermes config:
 
 ```sh
 hermes config set plugins.entries.modulator.settings.role build
@@ -143,7 +143,7 @@ The [Hermes plugin](../../src/adapters/hermes/) runs the same Node.js engine, ru
 
 ## Behavior
 
-- The default `chat` role can supply project context, block a broad search and shorten large results. `build` adds checks such as requesting a typecheck after TypeScript changes, and a review of the finished change.
+- The default `chat` role stays completely dormant until you invoke `/modulator:build` (or configure `role: build`). `build` turns on workspace facts, tool recovery, output compaction, finish checks such as requesting a typecheck after TypeScript changes, and review of the finished change.
 - The plugin maps `terminal`, `read_file`, `write_file`, `patch` and `search_files` to Modulator's shell and file tools. It leaves tool arguments alone. It keeps the exit status and error fields when shortening output. A JSON receipt can carry a separate `modulator_note`.
 - Project context is added to your first message, and again after Hermes compacts the conversation. Hermes keeps it in the history, so later messages do not repeat it.
 - A check counts only for the folder it ran in. The plugin follows the `workdir` argument and an earlier `cd`, so a typecheck in another project does not clear this one. A command that Hermes refused, interrupted, timed out or moved to the background counts as neither passed nor failed. Run it again in the foreground to clear an open check.
@@ -178,7 +178,7 @@ Set these in Hermes with `hermes config set plugins.entries.modulator.settings.<
 | `disable_rules` | Comma-separated rule IDs |
 | `state_dir` | A folder outside your projects |
 
-`MODULATOR_MODE`, `MODULATOR_ROLE` and `MODULATOR_STATE_DIR` replace `mode`, `role` and `state_dir`. They are optional, and count only when they were set for the command that started the gateway, so `MODULATOR_ROLE=build hermes` has no effect while a gateway is running. `modulator explain` reads the user config and the project config, not the Hermes settings. Silent mode records decisions without changing messages or tool calls. Keep state, stored outputs and the trust store outside the project.
+Prefer `hermes config set`, `modulator config set`, or `.modulator/config.json` for configuration. Optional environment-variable overrides (`MODULATOR_MODE`, `MODULATOR_ROLE`, `MODULATOR_STATE_DIR`) exist for CI or scripts, and apply only when set for the command that started the gateway (they have no effect on an already-running gateway). `modulator explain` reads the user config and the project config, not the Hermes settings. Silent mode records decisions without changing messages or tool calls. Keep state, stored outputs and the trust store outside the project.
 
 The checkout's [project config and team pack](../cli-and-configuration.md) apply. Approve team packs through the usual trust workflow. The plugin cannot prompt for trust. Use `modulator explain --adapter hermes` to see which rules are active and why any were skipped.
 
