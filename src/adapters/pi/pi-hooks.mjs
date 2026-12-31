@@ -118,6 +118,10 @@ import {
 } from './context-variation-audit.mjs';
 import { createSetupWeakeningTracker } from './setup-weakening-audit.mjs';
 import { createWorkbenchSoftFailureTracker } from './workbench-soft-failure.mjs';
+import {
+  analyzeConvergentPathAgreement,
+  createConvergentPathTracker,
+} from './convergent-path-agreement.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -248,6 +252,24 @@ function isJvmTestCommand(command, output) {
   return /^(?:\.\/)?(?:mvnw?|gradlew?)$/.test(tool) &&
     args.some(arg => /(?:^|:)test$/.test(arg)) &&
     !args.some(arg => /^(?:-x|--exclude-task|--dry-run|-m|--help|-h|-D(?:skipTests|maven\.test\.skip)(?:=true)?)$/.test(arg));
+}
+
+// The general coverage classifier accepts compile-only checks. For first-green
+// guidance, a recognized native command must actually run tests.
+function isAuditTestCommand(command, cwd, output) {
+  const segment = parseShellCommand(command)?.segments.at(-1);
+  if (segment && !segment.masked && !segment.expands && !segment.dynamicPath) {
+    const start = segment.tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
+    const [tool, sub, ...args] = segment.tokens.slice(start);
+    if (tool === 'cargo' && (sub === 'test' || (sub === 'nextest' && args[0] === 'run'))) {
+      return !args.some(arg => /^(?:--no-run|--list|--help|-h)$/.test(arg));
+    }
+    if (tool === 'go' && sub === 'test') {
+      return !args.some(arg => /^--?(?:c|n|h|help|list(?:=.*)?)$/.test(arg));
+    }
+    if (tool === 'mix' && sub === 'test') return !args.includes('--help');
+  }
+  return classifyVerifiedTestsFromCommand(command, cwd).isTestRun || isJvmTestCommand(command, output);
 }
 
 function normalizeUsage(usage) {
@@ -560,11 +582,13 @@ export function createPiHookController({
     nestedBindingAdvisoryDelivered: 0,
     setupWeakeningDelivered: 0,
     falsificationContractsDelivered: 0,
+    convergentPathsDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
   const setupWeakening = createSetupWeakeningTracker();
   const workbenchSoftFailure = createWorkbenchSoftFailureTracker();
+  const convergentPaths = createConvergentPathTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -1054,10 +1078,12 @@ export function createPiHookController({
     reviewerAuditTelemetry.nestedBindingAdvisoryDelivered = 0;
     reviewerAuditTelemetry.setupWeakeningDelivered = 0;
     reviewerAuditTelemetry.falsificationContractsDelivered = 0;
+    reviewerAuditTelemetry.convergentPathsDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
     workbenchSoftFailure.reset();
+    convergentPaths.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -1798,10 +1824,7 @@ export function createPiHookController({
 
     let greenTestRun = false;
     const auditCommand = tail ?? shellCommand;
-    const isDetectedTestRun = Boolean(
-      auditCommand &&
-      (classifyVerifiedTestsFromCommand(auditCommand, sessionCwd).isTestRun || isJvmTestCommand(auditCommand, rawText)),
-    );
+    const isDetectedTestRun = Boolean(auditCommand && isAuditTestCommand(auditCommand, sessionCwd, rawText));
     const observedTestFailure = Boolean(
       observations.test_runs?.some((run) => run.passed === false) ||
       (isDetectedTestRun && readTestSummary(rawText.split(/\r?\n/)) === false),
@@ -1809,7 +1832,8 @@ export function createPiHookController({
     if (role === 'build' && currentMode === 'active' && auditCommand &&
         !cancelled && !timedOut && !withholdPass &&
         (guardOn('test-setup-weakening-audit') || guardOn('falsification-contract-audit') ||
-          guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification')) &&
+          guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification') ||
+          guardOn('convergent-path-agreement')) &&
         isDetectedTestRun &&
         !reportsZeroTests(rawText)) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2245,6 +2269,21 @@ export function createPiHookController({
       if (greenTestRun && allSessionEditedPaths.size > 0) {
         const baseRef = buildStart?.head || 'HEAD';
         const firstGreenCandidates = [];
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('convergent-path-agreement')) {
+          const bullets = convergentPaths.peekFirstGreenBullets(
+            analyzeConvergentPathAgreement({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'convergent-path-agreement',
+              bullets,
+              commit: () => convergentPaths.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
         if (guardOn('falsification-contract-audit')) {
           const bullets = falsificationContract.peekFirstGreenBullets(
             analyzeFalsificationAndPublicContracts({
@@ -4089,6 +4128,14 @@ export function createPiHookController({
       }
       return res;
     },
+    evaluateConvergentPaths() {
+      const res = analyzeConvergentPathAgreement({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) reviewerAuditTelemetry.convergentPathsDelivered += 1;
+      return res;
+    },
     evaluateWorkbenchSoftFailures() {
       return workbenchSoftFailure.evaluate();
     },
@@ -4129,6 +4176,10 @@ export function createPiHookController({
           falsificationContracts: {
             ...falsificationContract.getState(),
             reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.falsificationContractsDelivered,
+          },
+          convergentPaths: {
+            ...convergentPaths.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.convergentPathsDelivered,
           },
           verificationIntegrity: verificationIntegrity.getState(),
           repairReproGate: {

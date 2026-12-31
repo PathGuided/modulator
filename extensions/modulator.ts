@@ -36,6 +36,7 @@ import {
 	createPiHookController,
 	formatContextVariationAuditBlock,
 	formatContradictoryEvidenceAuditBlock,
+	formatConvergentPathAuditBlock,
 	formatDiscoveredPathAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
@@ -1264,6 +1265,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateSetupWeakening?.(),
 					);
 					pushAudit("test-setup-weakening-audit", swBlock);
+				}
+				if (isGuardEnabled("convergent-path-agreement", guardOptions)) {
+					const cpBlock = formatConvergentPathAuditBlock(
+						v2Controller?.evaluateConvergentPaths?.(),
+					);
+					pushAudit("convergent-path-agreement", cpBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,

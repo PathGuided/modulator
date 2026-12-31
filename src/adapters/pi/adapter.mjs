@@ -1062,6 +1062,11 @@ export function createPiAdapter(options = {}) {
             model: event.model ?? sessionState.model,
             disabledRules: effectiveDisabled,
           });
+        const preserveWorkingControlActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('repair-preserve-working-control', {
+            model: event.model ?? sessionState.model,
+            disabledRules: effectiveDisabled,
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1125,6 +1130,7 @@ export function createPiAdapter(options = {}) {
             siblingAssumptionSweep: siblingSweepActive,
             baseSha: event.observations?.git?.review_base_sha ?? null,
             reproduceBeforeEdit: repairReproActive,
+            preserveWorkingControl: preserveWorkingControlActive,
             specText: attachedSpec()?.markdown ?? null,
             specOmissionGrounding: specOmissionActive,
           }),

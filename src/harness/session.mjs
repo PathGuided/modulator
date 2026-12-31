@@ -6,6 +6,7 @@ import { basename, join } from 'node:path';
 import {
   formatContextVariationAuditBlock,
   formatContradictoryEvidenceAuditBlock,
+  formatConvergentPathAuditBlock,
   formatDiscoveredPathAuditBlock,
   formatFalsificationContractAuditBlock,
   formatInteractionCoverageAuditBlock,
@@ -181,6 +182,8 @@ export async function runSession({
         formatContextVariationAuditBlock(controller.evaluateContextVariation?.()),
       isGuardEnabled('test-setup-weakening-audit', { model, disabledRules: activeDisabledRules }) &&
         formatSetupWeakeningAndMaskingAuditBlock(controller.evaluateSetupWeakening?.()),
+      isGuardEnabled('convergent-path-agreement', { model, disabledRules: activeDisabledRules }) &&
+        formatConvergentPathAuditBlock(controller.evaluateConvergentPaths?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');
