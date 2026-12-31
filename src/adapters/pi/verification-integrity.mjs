@@ -956,7 +956,9 @@ export function createVerificationIntegrityTracker() {
     // Track new-only vs existing-HEAD test coverage on clean test executions
     if (cwd && (verifiedKind === 'test' || verifiedKind === 'both') && !isTainted) {
       const inv = ensureHeadInventory(cwd);
-      const explicitTargets = extractExplicitFileTargets(cwd, command);
+      const explicitTargets = verified
+        .filter(check => check.kind === 'test')
+        .flatMap(check => extractExplicitFileTargets(cwd, check.cmd));
       if (explicitTargets.length === 0) {
         // Package-wide or full-suite test run (no single file restriction) -> counts as running HEAD tests!
         if (inv.headTests.length > 0) {
@@ -976,7 +978,11 @@ export function createVerificationIntegrityTracker() {
       }
     }
 
-    return { taintedVerification: isTainted, vKind };
+    return {
+      taintedVerification: isTainted,
+      externalOnly: externalSelections.length > 0 && compoundSelections.length === 0,
+      vKind,
+    };
   }
 
   /**

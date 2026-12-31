@@ -371,7 +371,7 @@ function unittestDiscoveryScope(args, project, testPaths, prefix, cwd) {
 
 // Keep each directory paired with its own exclusions. A later unfiltered
 // invocation can cover a test that an earlier invocation skipped.
-function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, cwd = null) {
+function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, cwd = null, filteredTargets = null) {
   if (prefix === null) return true;
   const pytest = tool === 'pytest';
   if (!pytest && (args[0] === 'discover' || args.every(arg => UNITTEST_RUN_OPTION.test(arg)))) {
@@ -420,7 +420,8 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
     scoped = true;
     const file = normalizeTestFileArg(arg, prefix);
     if (file?.endsWith('.py')) {
-      targets.push(file);
+      if (filteredTargets && pytest && arg.includes('::')) filteredTargets.add(file);
+      else targets.push(file);
     } else if (pytest) {
       const directory = pytestPath(arg, prefix);
       if (directory) targets.push({ directory, ignored });
@@ -430,8 +431,9 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
     }
   }
   // A marker, keyword or other selection can skip every test in a target.
-  if (!filtered) {
-    for (const target of targets) testPaths.add(target);
+  for (const target of targets) {
+    if (!filtered) testPaths.add(target);
+    else if (typeof target === 'string') filteredTargets?.add(target);
   }
   return scoped;
 }
@@ -449,35 +451,40 @@ export function testDirectoryAfterChange(prefix, cwd, { tokens, masked, expands,
   return next === '.' || next === './' ? '' : next;
 }
 
-export function classifyVerifiedTestsFromCommand(command, cwd) {
+function classifyTestCommand(command, cwd, filteredTargets = null) {
   const testPaths = new Set();
   const fullSuites = new Set();
   let isTestRun = false;
-  let pythonDir = '';
+  let directory = '';
   const parsed = parseShellCommand(command) ?? loggedNodeTest(command, cwd);
   for (const segment of parsed?.segments ?? []) {
     const { tokens, masked, expands, dynamicPath } = segment;
     const start = tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
     if (start < 0) continue;
     if (['cd', 'pushd', 'popd'].includes(tokens[start])) {
-      pythonDir = testDirectoryAfterChange(pythonDir, cwd, segment, start);
+      directory = testDirectoryAfterChange(directory, cwd, segment, start);
       continue;
     }
     if (masked || expands || dynamicPath) continue;
     const run = testInvocation(tokens, start);
     if (!run) continue;
+    if (directory && cwd && !resolveInsideCheckout(cwd, directory).ok) directory = null;
+    if (directory === null && run.tool !== 'pytest' && run.tool !== 'unittest') continue;
     isTestRun = true;
     const { args, tool } = run;
     const node = tool === 'node';
     const vitest = tool === 'vitest';
     if (tool === 'pytest' || tool === 'unittest') {
-      if (!pythonTestScope(run, testPaths, pythonDir, cwd)) fullSuites.add(tool);
+      if (!pythonTestScope(run, testPaths, directory, cwd, filteredTargets)) fullSuites.add(tool);
       continue;
     }
-    let scoped = false;
+    let scoped = Boolean(directory);
+    let filtered = false;
+    const files = [];
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
       if (TEST_FILTER.test(arg)) {
+        filtered = true;
         scoped = true;
         if (!arg.includes('=') && arg !== '--test-only') i++;
         continue;
@@ -489,11 +496,15 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
       if (arg.startsWith('-') || (vitest && i === 0 && arg === 'run')) continue;
       // Node also accepts directories and Vitest accepts filename substrings.
       // Both narrow the run even when we can't identify individual files.
-      const file = node ? normalizeTestFileArg(arg) : TEST_PATH.exec(arg)?.[1];
+      const file = node ? normalizeTestFileArg(arg, directory) : TEST_PATH.exec(arg)?.[1];
       if (file || node || vitest || tool === 'jest' || tool === 'mocha' || tool === 'cargo' || tool === 'go' || tool === 'mix') {
         scoped = true;
       }
-      if (file) testPaths.add(posix.normalize(file));
+      if (file) files.push(node ? file : posix.join(directory, file));
+    }
+    for (const file of files) {
+      if (filtered && filteredTargets) filteredTargets.add(file);
+      else testPaths.add(file);
     }
     if (!scoped) fullSuites.add(tool);
   }
@@ -503,153 +514,24 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
   return { isTestRun, isFullSuite: false, testPaths: [...testPaths] };
 }
 
-/**
- * Distinguish unfiltered module-level test runs (`pytest mypy/test/teststubgen.py`) from
- * selector-narrowed runs (`pytest mypy/test/teststubgen.py -k "Enum or Final"`, `::test_one`,
- * `--test-name-pattern=...`) without altering `classifyVerifiedTestsFromCommand` return shapes.
- */
+export function classifyVerifiedTestsFromCommand(command, cwd) {
+  return classifyTestCommand(command, cwd);
+}
+
+// Keep the existing target classifier's public shape. Module credit additionally
+// distinguishes node IDs and name filters from whole files and directory runs.
 export function classifyModuleVerificationScope(command, cwd) {
-  const unfilteredTestPaths = new Set();
-  const filteredTargetPaths = new Set();
-  const fullSuites = new Set();
-  let isTestRun = false;
-  let pythonDir = '';
-  const parsed = parseShellCommand(command) ?? loggedNodeTest(command, cwd);
-
-  for (const segment of parsed?.segments ?? []) {
-    const { tokens, masked, expands, dynamicPath } = segment;
-    const start = tokens.findIndex((token) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
-    if (start < 0) continue;
-    if (['cd', 'pushd', 'popd'].includes(tokens[start])) {
-      pythonDir = testDirectoryAfterChange(pythonDir, cwd, segment, start);
-      continue;
-    }
-    if (masked || expands || dynamicPath) continue;
-    const run = testInvocation(tokens, start);
-    if (!run) continue;
-    isTestRun = true;
-    const { args, tool, project, launcher } = run;
-
-    if (tool === 'pytest' || tool === 'unittest') {
-      if (pythonDir === null) continue;
-      let prefix = pythonDir;
-      let badProject = false;
-      for (let i = 0; i < project.length; i += 2) {
-        if (project[i] === '--project' && launcher === 'uv') continue;
-        const dir = project[i + 1];
-        if (project[i] !== '--directory' || !dir || posix.isAbsolute(dir) || dir.includes('..')) {
-          badProject = true;
-          break;
-        }
-        prefix = posix.join(prefix, dir);
-      }
-      if (badProject) continue;
-
-      const pytest = tool === 'pytest';
-      if (!pytest && (args[0] === 'discover' || args.every((arg) => UNITTEST_RUN_OPTION.test(arg)))) {
-        const discovered = new Set();
-        const scoped = unittestDiscoveryScope(
-          args[0] === 'discover' ? args.slice(1) : args,
-          project,
-          discovered,
-          prefix,
-          cwd,
-        );
-        if (!scoped) fullSuites.add(tool);
-        for (const f of discovered) unfilteredTestPaths.add(f);
-        continue;
-      }
-
-      let scoped = Boolean(prefix);
-      let hasGlobalFilter = false;
-      const explicitFiles = [];
-      for (let i = 0; i < args.length; i += 1) {
-        const arg = args[i];
-        if (pytest) {
-          if (arg === '--ignore' || arg.startsWith('--ignore=')) {
-            scoped = true;
-            if (arg === '--ignore') i += 1;
-            continue;
-          }
-          if (PYTEST_SELECTION.test(arg) || arg.startsWith('@')) {
-            hasGlobalFilter = true;
-            scoped = true;
-            if (/^(?:--ignore-glob|--deselect|-[lqsvx]*[km])$/.test(arg)) i += 1;
-            continue;
-          }
-          if (PYTEST_VALUE_OPTIONS.has(arg)) {
-            i += 1;
-            continue;
-          }
-          if (arg.startsWith('-')) continue;
-        } else {
-          if (UNITTEST_RUN_OPTION.test(arg)) continue;
-          if (arg === '-k' || arg.startsWith('-k')) {
-            hasGlobalFilter = true;
-            scoped = true;
-            if (arg === '-k') i += 1;
-            continue;
-          }
-        }
-        scoped = true;
-        const hasNodeId = pytest && arg.includes('::');
-        const file = normalizeTestFileArg(arg, prefix);
-        if (file?.endsWith('.py')) {
-          explicitFiles.push({ file, hasNodeId });
-        } else if (!pytest && cwd) {
-          const resolved = resolveUnittestModule(arg, prefix, cwd);
-          if (resolved) explicitFiles.push({ file: resolved, hasNodeId: !resolved.endsWith('.py') || arg.split('.').length > resolved.replace(/\.py$/, '').split('/').length });
-        }
-      }
-
-      if (!scoped && !hasGlobalFilter) {
-        fullSuites.add(tool);
-      }
-      for (const { file, hasNodeId } of explicitFiles) {
-        if (hasGlobalFilter || hasNodeId) filteredTargetPaths.add(file);
-        else unfilteredTestPaths.add(file);
-      }
-      continue;
-    }
-
-    const node = tool === 'node';
-    const vitest = tool === 'vitest';
-    let scoped = false;
-    let hasNameFilter = false;
-    const segFiles = [];
-    for (let i = 0; i < args.length; i += 1) {
-      const arg = args[i];
-      if (TEST_FILTER.test(arg)) {
-        scoped = true;
-        hasNameFilter = true;
-        if (!arg.includes('=') && arg !== '--test-only') i += 1;
-        continue;
-      }
-      if ((node && NODE_VALUE_OPTIONS.has(arg)) || (vitest && VITEST_VALUE_OPTIONS.has(arg))) {
-        i += 1;
-        continue;
-      }
-      if (arg.startsWith('-') || (vitest && i === 0 && arg === 'run')) continue;
-      const file = node ? normalizeTestFileArg(arg) : TEST_PATH.exec(arg)?.[1];
-      if (file || node || vitest || tool === 'jest' || tool === 'mocha' || tool === 'cargo' || tool === 'go' || tool === 'mix') {
-        scoped = true;
-      }
-      if (file) segFiles.push(posix.normalize(file));
-    }
-    if (!scoped && !hasNameFilter) fullSuites.add(tool);
-    for (const f of segFiles) {
-      if (hasNameFilter) filteredTargetPaths.add(f);
-      else unfilteredTestPaths.add(f);
-    }
-  }
-
-  for (const uf of unfilteredTestPaths) filteredTargetPaths.delete(uf);
+  const filtered = new Set();
+  const { isTestRun, isFullSuite, fullSuites = [], testPaths } = classifyTestCommand(command, cwd, filtered);
+  const unfilteredTestPaths = testPaths.filter(path => typeof path === 'string');
+  for (const path of unfilteredTestPaths) filtered.delete(path);
   return {
     isTestRun,
-    isFullSuite: fullSuites.size > 0,
-    fullSuites: [...fullSuites],
-    unfilteredTestPaths: [...unfilteredTestPaths],
-    filteredTargetPaths: [...filteredTargetPaths],
+    isFullSuite,
+    fullSuites,
+    unfilteredTestPaths,
+    directories: testPaths.filter(path => typeof path !== 'string'),
+    filteredTargetPaths: [...filtered],
   };
 }
 
@@ -777,8 +659,9 @@ function extractPythonImports(source, importerRel, dottedToPath) {
   return targets;
 }
 
-function isPyTestCoveredByVerified(testRel, verifiedTestFiles, hasUncheckedPy) {
-  if (hasUncheckedPy) return false;
+export function moduleCoveredByVerification(testRel, verifiedTestFiles) {
+  if (!testRel.endsWith('.py')) return verifiedTestFiles.has('__FULL__') || verifiedTestFiles.has(testRel);
+  if (verifiedTestFiles.has('__PYTHON_FULL__')) return true;
   if (verifiedTestFiles.has(testRel)) return true;
   const matches = path => path === '.' || testRel === path || testRel.startsWith(path + '/');
   for (const entry of verifiedTestFiles) {
@@ -1371,8 +1254,7 @@ export function explainAffectedPythonTestSelection({
     cand.isOpaqueIssue = isOpaqueIssueTestPath(cand.testFile);
     cand.opaqueBodyScore = 0;
     cand.previouslyGreenInvalidated = Boolean(
-      hasUncheckedPy &&
-        !cand.isUnavailableDriver &&
+      !cand.isUnavailableDriver &&
         !verifiedTestFiles.has(cand.testFile) &&
         unfilteredSet.has(cand.testFile) &&
         (narrowedSet.has(cand.testFile) || cand.depth <= 2),
@@ -1407,7 +1289,7 @@ export function explainAffectedPythonTestSelection({
   };
 
   let uncoveredCandidates = pyPool
-    .filter((c) => !isPyTestCoveredByVerified(c.testFile, verifiedTestFiles, hasUncheckedPy))
+    .filter((c) => hasUncheckedPy || !moduleCoveredByVerification(c.testFile, verifiedTestFiles))
     .filter((c) => !(hasDescriptivePyCandidate && c.isOpaqueIssue && c.opaqueBodyScore < 12 && c.symbolCallerHits === 0));
   if (uncoveredCandidates.some((c) => !c.isUnavailableDriver)) {
     uncoveredCandidates = uncoveredCandidates.filter((c) => !c.isUnavailableDriver);
@@ -2468,8 +2350,7 @@ export function explainAffectedJsTestSelection({
     const isOpaqueIssue = isOpaqueIssueTestPath(hit.testFile);
     const opaqueBodyScore = isOpaqueIssue && jsBodySigs ? scoreOpaqueIssueBody(slice, jsBodySigs) : 0;
     const previouslyGreenInvalidated = Boolean(
-      hasUncheckedJs &&
-        !isUnavailableDriver &&
+      !isUnavailableDriver &&
         !verifiedTestFiles.has(hit.testFile) &&
         unfilteredSet.has(hit.testFile) &&
         (narrowedSet.has(hit.testFile) || !hit.viaBroadBarrel || methodHits + symbolHits + domainPathHits > 0),

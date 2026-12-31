@@ -10,6 +10,7 @@ import {
   analyzeEvaluatorRegistrationParity,
   analyzeSiblingContinuationScope,
   classifyModuleVerificationScope,
+  classifyVerifiedTestsFromCommand,
   createPiAdapter,
   createPiHookController,
   createVerificationIntegrityTracker,
@@ -237,7 +238,13 @@ test('DeepSeek 009 Priority 1 (Spring AST walker blind spots): prioritizes walke
   assert.equal(repaired.triggered, false);
 });
 
-test('DeepSeek 009 Priority 2 (mypy stubgen repair scope-narrowing): 5-test -k filter cannot replace an earlier passing module run after bash heredoc repair edits, while a covering unfiltered rerun clears cleanly', async (t) => {
+test('DeepSeek 009 Priority 2 (mypy stubgen repair scope-narrowing): 5-test -k filter cannot replace an earlier passing module run after bash heredoc repair edits, while a covering unfiltered rerun clears cleanly', (t) => exerciseStubgenRepair(t));
+
+// node --test --test-name-pattern='unrelated pass' test/post-009-deepseek-and-wave7.test.mjs
+test('an unrelated pass preserves the repair warning and the same scope only holds once', (t) =>
+  exerciseStubgenRepair(t, { unrelatedPass: true }));
+
+async function exerciseStubgenRepair(t, { unrelatedPass = false } = {}) {
   const { cwd, scratchDir, stateDir, write } = makeRepo(t, {
     'pkg/__init__.py': '',
     'pkg/types.py': 'def check_type(x):\n    return x\n',
@@ -329,6 +336,12 @@ test('DeepSeek 009 Priority 2 (mypy stubgen repair scope-narrowing): 5-test -k f
   write('pkg/stubgen.py', 'def generate_stub(node):\n    return node.is_enum\n');
   await controller.onToolResult({ ...t217, isError: false, exitCode: 0, content: [{ type: 'text', text: '' }] });
 
+  if (unrelatedPass) {
+    const other = { ...t203, toolCallId: 'b-other' };
+    await controller.onToolCall(other);
+    await controller.onToolResult({ ...other, isError: false, exitCode: 0, content: [{ type: 'text', text: '126 passed' }] });
+  }
+
   // 4. T218: Builder runs ONLY a narrowed 5-test `-k` filter on `pkg/test/teststubgen.py` -> immediate warning + repair hold!
   const t218 = {
     toolName: 'bash',
@@ -357,6 +370,12 @@ test('DeepSeek 009 Priority 2 (mypy stubgen repair scope-narrowing): 5-test -k f
   assert.equal(holdRepairScope.hold, 'verify');
   assert.match(holdRepairScope.reason, /Previously passing full test module\(s\) were invalidated.*pkg\/test\/teststubgen\.py/);
 
+  if (unrelatedPass) {
+    const retry = await controller.onFinishAttempt({ summary: 'Retry unchanged repair', fixed_findings: [1] });
+    assert.equal(retry.accepted, true);
+    return;
+  }
+
   // 5. Covering unfiltered rerun of `pkg/test/teststubgen.py` restores full module credit and accepts finish!
   const tCover = {
     toolName: 'bash',
@@ -371,7 +390,7 @@ test('DeepSeek 009 Priority 2 (mypy stubgen repair scope-narrowing): 5-test -k f
     fixed_findings: [1],
   });
   assert.equal(accepted.accepted, true);
-});
+}
 
 test('DeepSeek 009 Priority 3 (worktree subshell integrity & MongoDB opaque suite adaptation): isolates external worktree baseline checks, strips grouping parens on in-checkout subshells, and demotes unavailable MongoDB GH#### suites', (t) => {
   const { cwd } = makeRepo(t, {
@@ -576,4 +595,56 @@ test('Wave 7 Study 20 (sibling-continuation-audit): catches deferred depth exit 
 
   const cleared = analyzeSiblingContinuationScope({ cwd });
   assert.equal(cleared.triggered, false);
+});
+
+// node --test --test-name-pattern='pytest directory credit' test/post-009-deepseek-and-wave7.test.mjs
+test('pytest directory credit respects exclusions and mixed node IDs at finish', async t => {
+  const { cwd } = makeRepo(t, {
+    'parser.py': 'value = 1\n',
+    'tests/test_parser.py': 'from parser import value\ndef test_one(): assert value\n',
+    'tests/test_other.py': 'from parser import value\ndef test_other(): assert value\n',
+  });
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, registry, allowReviewCalls: false });
+  const engine = createEngine({ registry, capabilities: adapter.getCapabilities() });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'build' });
+  async function finish(command) {
+    await controller.onSessionStart({ model: 'deepseek/deepseek-flash' }, { cwd });
+    await controller.onToolResult({ toolName: 'edit', input: { path: 'parser.py' }, content: [] });
+    await controller.onToolResult({
+      toolName: 'bash', input: { command }, exitCode: 0, content: [{ type: 'text', text: '2 passed in 0.01s' }],
+    });
+    return controller.onFinishAttempt({ finish_kind: 'completion_tool' }, { cwd });
+  }
+  for (const command of [
+    'pytest tests --ignore tests/test_parser.py',
+    'pytest tests/test_other.py tests/test_parser.py::test_one',
+  ]) {
+    const pending = await finish(command);
+    assert.match(pending.reason, /test_parser\.py/);
+    assert.doesNotMatch(pending.reason, /test_other\.py/);
+  }
+  assert.equal((await finish('pytest tests')).accepted, true);
+  assert.equal((await finish('pytest .')).accepted, true);
+});
+
+// node --test --test-name-pattern='external Node' test/post-009-deepseek-and-wave7.test.mjs
+test('external Node checks cannot certify local files, suites or HEAD coverage in mixed runs', t => {
+  const { cwd, write } = makeRepo(t, { 'test/old.test.mjs': 'export {};\n' });
+  write('test/new.test.mjs', 'export {};\n');
+  const external = 'cd /tmp/old-checkout && NODE_PATH=/tmp/old-checkout/node_modules node --test';
+  assert.equal(classifyVerifiedTestsFromCommand(external, cwd).isFullSuite, false);
+  assert.equal(classifyModuleVerificationScope(external, cwd).isFullSuite, false);
+  const command = 'node --test test/new.test.mjs && ' + external + ' test/old.test.mjs';
+  assert.deepEqual(classifyVerifiedTestsFromCommand(command, cwd).testPaths, ['test/new.test.mjs']);
+  assert.deepEqual(classifyModuleVerificationScope(command, cwd).unfilteredTestPaths, ['test/new.test.mjs']);
+  const tracker = createVerificationIntegrityTracker();
+  const baseline = tracker.observeToolResult({ cwd, toolName: 'bash', command: external, passed: true });
+  assert.equal(baseline.externalOnly, true);
+  const observed = tracker.observeToolResult({ cwd, toolName: 'bash', command, passed: true });
+  assert.equal(observed.externalOnly, false);
+  assert.equal(observed.taintedVerification, false);
+  const snapshot = tracker.evaluate({ cwd });
+  assert.equal(snapshot.headTestRunsCount, 0);
+  assert.equal(snapshot.totalNewOnlyTestRuns, 1);
 });
