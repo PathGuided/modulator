@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-lifecycle-and-provenance-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (Go / Python 3 / Node ESM: 2 narrow-lifecycle-setup targets + 2 unconditional-lazy-guard explicit-refresh targets + 2 explicit-vs-derived provenance & nested-kind overwrite targets + 2 clean controls)",
+  "mechanism": "Standalone $0 `[lifecycle-and-provenance-audit]` delivering at most 1 non-blocking discriminating counterexample bullet on first green test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging narrow concrete-type lifecycle loops skipping generic interfaces, unguarded lazy-load checks blocking explicit refresh, and merged explicit/derived replacement slices or env-root member-kind overwrites lifts oracle pass rates and discriminating-test authoring on both DeepSeek Flash and Ember 1.1 with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 9B Charter Study 29 (Microbenchmark 011 DeepSeek unchanged lifecycle, explicit-refresh, merged-provenance, and nested-kind failures vs winning 010 6/6 twins and controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on broken F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Go, Python 3, and Node ESM workspaces; 16-fixture 5-language synthetic matrix and 136-run real 011+010 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "lifecycle-consumer-and-request-provenance-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without lifecycle or provenance audit.",
+    "lifecycle-consumer-and-request-provenance-audit": "Same session with live $0 `[lifecycle-and-provenance-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s29-go-lifecycle-type-switch-skips-plugin",
+    "s29-js-lifecycle-instanceof-skips-consumer",
+    "s29-py-explicit-refresh-tripped-lazy-guard",
+    "s29-js-explicit-reload-tripped-lazy-guard",
+    "s29-go-merged-explicit-derived-replace",
+    "s29-go-nested-member-kind-overwrite",
+    "s29-ctrl-go-generic-lifecycle-provision",
+    "s29-ctrl-py-explicit-refresh-guarded"
+  ],
+  "repeats": 1,
+  "seed": 2026123129,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

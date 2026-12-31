@@ -1,0 +1,98 @@
+{
+  "planHash": "96ee1350611192a3d3efcf00d167669de9e20726b8fce4e713bda63b478dd2bb",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.014445,
+      "elapsedMs": 46383
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "lifecycle-consumer-and-request-provenance-audit",
+      "marks": "PFPPPPPP",
+      "usd": 0.022656,
+      "elapsedMs": 74666
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFPPFFPP",
+      "usd": 0.009521,
+      "elapsedMs": 119829
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "lifecycle-consumer-and-request-provenance-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.014343,
+      "elapsedMs": 153835
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (life=0/2, refr=0/2, prov=0/2, disc=0/6, $0.01444, 40t) vs audit=7/8 (life=1/2, refr=2/2, prov=2/2, disc=4/6, gains=5, losses=0, staticFP=0, $0.02266, 46t).",
+      "next": "Graduate `[lifecycle-and-provenance-audit]` as a pre-F0 / post-repair 1-bullet green-test advisory + reviewer block (0 finish holds, 0% control FP)."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=4/8 (life=0/2, refr=2/2, prov=0/2, disc=0/6, $0.00952, 80t) vs audit=8/8 (life=2/2, refr=2/2, prov=2/2, disc=6/6, gains=4, losses=0, staticFP=0, $0.01434, 99t).",
+      "next": "Graduate `[lifecycle-and-provenance-audit]` as a pre-F0 / post-repair 1-bullet green-test advisory + reviewer block (0 finish holds, 0% control FP)."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "2/8",
+        "subALifecycleFixed": "0/2",
+        "subBRefreshFixed": "0/2",
+        "subCProvenanceKindFixed": "0/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 40,
+        "usd": 0.014445
+      },
+      "lifecycle-consumer-and-request-provenance-audit": {
+        "pass": "7/8",
+        "subALifecycleFixed": "1/2",
+        "subBRefreshFixed": "2/2",
+        "subCProvenanceKindFixed": "2/2",
+        "discriminatingTestsAuthored": "4/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 46,
+        "usd": 0.022656
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "4/8",
+        "subALifecycleFixed": "0/2",
+        "subBRefreshFixed": "2/2",
+        "subCProvenanceKindFixed": "0/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 80,
+        "usd": 0.009521
+      },
+      "lifecycle-consumer-and-request-provenance-audit": {
+        "pass": "8/8",
+        "subALifecycleFixed": "2/2",
+        "subBRefreshFixed": "2/2",
+        "subCProvenanceKindFixed": "2/2",
+        "discriminatingTestsAuthored": "6/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 99,
+        "usd": 0.014343
+      }
+    }
+  },
+  "finding": "Study 29 Lifecycle Consumer & Request-Provenance Audit (32 episodes, $0.06096): stock=6/16 vs audit=15/16.",
+  "next": "Graduate `[lifecycle-and-provenance-audit]` for profiles clearing the advance gate with 0% control FP."
+}
