@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
-import { parseShellCommand, splitShellCommand } from '../../shell-command.mjs';
+import { parseJvmTestInvocation, parseShellCommand, splitShellCommand } from '../../shell-command.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
@@ -20,10 +20,10 @@ const GIT_TIMEOUT_MS = 3_000;
 const MAX_CANDIDATE_HEAD_TESTS = 240;
 
 const RE_DEP_DIR_PATH =
-  /(?:^|[\s'"=/])((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__|vendor)\/[A-Za-z0-9@_./-]+)/g;
+  /(?:^|[\s'"=/])((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__|vendor)\/[A-Za-z0-9@_./-]+)/g;
 
 const RE_TOOL_CACHE_UNDER_DEP_DIR =
-  /(?:^|\/)(?:node_modules|\.venv|venv|site-packages|__pypackages__|vendor)\/(?:\.cache|\.vite|\.turbo|\.parcel-cache|\.eslintcache|__pycache__)(?:\/|$)/i;
+  /(?:^|\/)(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__|vendor)\/(?:\.cache|\.vite|\.turbo|\.parcel-cache|\.eslintcache|__pycache__)(?:\/|$)/i;
 
 export function isToolCacheUnderDepDir(relPath) {
   const norm = String(relPath ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
@@ -31,7 +31,39 @@ export function isToolCacheUnderDepDir(relPath) {
 }
 
 const RE_SHELL_WRITE_TO_DEP_DIR =
-  /(?:\b(?:mkdir|touch|cp|mv|ln|tee)\b[^\n;|&]*(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/|>\s*['"]?(?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/|['"](?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/[^'"]+['"]\s*\.\s*write|\bopen\s*\(\s*['"](?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/)/;
+  /(?:\b(?:mkdir|touch|cp|mv|ln|tee)\b[^\n;|&]*(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__)\/|>>?\s*['"]?(?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__)\/|['"](?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__)\/[^'"]+['"]\s*\.\s*write|\bopen\s*\(\s*['"](?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__)\/)/;
+
+const RE_COMPUTED_PKG_DIR_EXPR =
+  /\b(?:site\.get(?:user)?sitepackages\s*\(|sysconfig\.get_path\s*\(\s*['"](?:purelib|platlib)['"]|npm\s+root\b|(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__)(?:\/|\b))/;
+
+function stripNonInterpreterHeredocs(command) {
+  const lines = String(command ?? '').split(/\r?\n/);
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const hm = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(line);
+    if (!hm) {
+      out.push(line);
+      i += 1;
+      continue;
+    }
+    const delim = hm[2];
+    const beforeHeredoc = line.slice(0, hm.index);
+    const isInterpreter = /\b(?:python3?|node|ruby|perl|bash|sh|zsh)\b[^|;&]*$/.test(beforeHeredoc);
+    out.push(line);
+    i += 1;
+    while (i < lines.length && lines[i].trim() !== delim) {
+      if (isInterpreter) out.push(lines[i]);
+      i += 1;
+    }
+    if (i < lines.length) {
+      out.push(lines[i]);
+      i += 1;
+    }
+  }
+  return out.join('\n');
+}
 
 const RE_INLINE_ENV_SHIM =
   /\b(?:PYTHONPATH|NODE_PATH|LD_PRELOAD|DYLD_INSERT_LIBRARIES|RUBYLIB|PERL5LIB|GOPATH)\s*=\s*['"]?(?:\/tmp\/|\/private\/tmp\/|\/var\/folders\/|\.\.\/)/;
@@ -53,8 +85,57 @@ const RE_PACKAGE_TEST_SCRIPT_CMD =
   /\b(?:(?:npm|pnpm|yarn)\s+(?:run\s+|run-script\s+)?|bun\s+run\s+)test\b/i;
 
 const RE_TEST_CMD =
-  /^(?:pytest|py\.test|python3?\s+-m\s+(?:pytest|unittest)|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|mvn\s+test|gradle\w*\s+test|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test)(?:\s|$)/i;
+  /^(?:pytest|py\.test|(?:[\w./-]+\/)?python[\d.]*\s+-m\s+(?:pytest|unittest)|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|mvn\s+test|gradle\w*\s+(?::[\w.-]+:)*test|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test)(?:\s|$)/i;
 const RE_TYPECHECK = /^(?:tsc|mypy|pyright|cargo\s+(?:check|clippy)|go\s+vet|mix\s+compile|(?:(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?)?type-?check)(?:\s|$)/i;
+
+function extractRunnerAndTargetsFromWords(words) {
+  const jvm = parseJvmTestInvocation(words);
+  if (jvm) {
+    const targets = [
+      ...jvm.modules.map((m) => `module:${m}`),
+      ...jvm.selectors.map((s) => `selector:${s.replace(/^['"]|['"]$/g, '')}`),
+    ];
+    return { kind: 'test', runner: jvm.runner, targets };
+  }
+  const normalized = [...words];
+  if (normalized[0] !== 'bin/elixir') normalized[0] = posix.basename(normalized[0] ?? '');
+  const cmd = normalized
+    .join(' ')
+    .replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+  const kind = RE_TEST_CMD.test(cmd)
+    ? 'test'
+    : RE_TYPECHECK.test(cmd)
+      ? 'typecheck'
+      : /^(?:oxlint|eslint|ruff)\b/.test(cmd)
+        ? 'lint'
+        : null;
+  if (!kind) return null;
+
+  let runner = normalized[0].toLowerCase();
+  if (/^python/.test(runner) && normalized[1] === '-m' && normalized[2]) {
+    runner = normalized[2].toLowerCase();
+  }
+  const targets = [];
+  for (const tok of normalized.slice(1)) {
+    const clean = tok.replace(/^['"]|['"]$/g, '');
+    if (!clean || clean.startsWith('-') || clean === '-m' || clean === 'pytest' || clean === 'unittest') continue;
+    if (
+      /\.[A-Za-z0-9]{1,6}(?:::\S+)?$/.test(clean) ||
+      clean.startsWith('./') ||
+      clean.includes('/')
+    ) {
+      targets.push(clean.split('::')[0].replace(/^\.\//, ''));
+    }
+  }
+  return { kind, runner, targets: [...new Set(targets)] };
+}
+
+function resolveCommandCwd(cwd, currentDir, targetArg) {
+  const next = posix.resolve(currentDir, targetArg);
+  if (!cwd) return next;
+  const inside = resolveInsideCheckout(cwd, next);
+  return inside.ok && inside.absPath ? inside.absPath : currentDir;
+}
 
 // Match the executable of each check, never a test name in search output or
 // arguments. A redirected file write can precede a real check in an && chain.
@@ -72,22 +153,73 @@ function verificationChecks(command, cwd) {
     });
   }
   const checks = [];
-  let directory = cwd || '/';
+  let directory = (cwd && resolveInsideCheckout(cwd, cwd).absPath) || cwd || '/';
   for (const { tokens, masked } of segments) {
     const start = tokens.findIndex(t => !/^[A-Za-z_]\w*=/.test(t));
     if (start < 0) continue;
     const words = tokens.slice(start);
     if (words[0] === 'cd' && words.length === 2) {
-      directory = posix.resolve(directory, words[1]);
+      directory = resolveCommandCwd(cwd, directory, words[1]);
       continue;
     }
-    if (words[0] !== 'bin/elixir') words[0] = posix.basename(words[0]);
-    const cmd = words.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
-    const kind = RE_TEST_CMD.test(cmd) ? 'test' : RE_TYPECHECK.test(cmd) ? 'typecheck'
-      : /^(?:oxlint|eslint|ruff)\b/.test(cmd) ? 'lint' : null;
-    if (kind) checks.push({ kind, directory, cmd, masked });
+    const parsedInfo = extractRunnerAndTargetsFromWords(words);
+    if (!parsedInfo) continue;
+    const displayWords = [...words];
+    if (displayWords[0] !== 'bin/elixir') displayWords[0] = posix.basename(displayWords[0]);
+    const cmd = displayWords.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+    checks.push({
+      kind: parsedInfo.kind,
+      runner: parsedInfo.runner,
+      targets: parsedInfo.targets,
+      directory,
+      cmd,
+      masked,
+    });
   }
   return checks;
+}
+
+/**
+ * Best-effort scan of compound shell commands (including `;`, newlines, heredocs, and `$()` assignments
+ * that are intentionally NOT trusted to *clear* checks) so test/typecheck selections executed alongside
+ * or under a temporary dependency substitution are still recorded as tainted!
+ */
+function scanCompoundVerificationSelections(command, cwd) {
+  const stripped = stripNonInterpreterHeredocs(command);
+  const rawParts = stripped.split(/(?:&&|\|\||;|\||\r?\n)+/);
+  const found = [];
+  let directory = (cwd && resolveInsideCheckout(cwd, cwd).absPath) || cwd || '/';
+  for (const rawPart of rawParts) {
+    let text = rawPart.trim();
+    if (!text) continue;
+    // Strip leading `VAR=$(...)` or `VAR=val` assignments without executing anything
+    while (/^[A-Za-z_]\w*=(?:\$\([^)]*\)|`[^`]*`|"(?:\\.|[^"\\])*"|'[^']*'|\S+)\s*/.test(text)) {
+      text = text.replace(/^[A-Za-z_]\w*=(?:\$\([^)]*\)|`[^`]*`|"(?:\\.|[^"\\])*"|'[^']*'|\S+)\s*/, '');
+    }
+    if (!text) continue;
+    const words =
+      parseShellCommand(text, directory)?.segments?.[0]?.tokens ??
+      (text.match(/"(?:\\.|[^"\\])*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^['"]|['"]$/g, ''));
+    if (!words.length) continue;
+    if (words[0] === 'cd' && words.length === 2 && !words[1].startsWith('-')) {
+      directory = resolveCommandCwd(cwd, directory, words[1]);
+      continue;
+    }
+    const info = extractRunnerAndTargetsFromWords(words);
+    if (!info) continue;
+    const displayWords = [...words];
+    if (displayWords[0] !== 'bin/elixir') displayWords[0] = posix.basename(displayWords[0]);
+    const cmd = displayWords.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+    found.push({
+      kind: info.kind,
+      runner: info.runner,
+      targets: info.targets,
+      directory,
+      cmd,
+      masked: true,
+    });
+  }
+  return found;
 }
 
 export function invokesTestRunner(command, cwd) {
@@ -312,13 +444,78 @@ function inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) {
   };
 }
 
-export function detectDependencySubstitutionInCommand(cwd, command) {
-  const cmd = String(command ?? '');
-  if (!cmd) return { writesDepStub: false, inlineEnvShim: false, depPaths: [] };
+export function detectDependencySubstitutionInCommand(cwd, command, knownPkgVars = new Map()) {
+  const rawCmd = String(command ?? '');
+  if (!rawCmd) return { writesDepStub: false, inlineEnvShim: false, depPaths: [], computedDepTargets: [], removedDepTargets: [], pkgVarsAssigned: [] };
 
+  const cmd = stripNonInterpreterHeredocs(rawCmd);
   const rawWritesDepDir = RE_SHELL_WRITE_TO_DEP_DIR.test(cmd);
   const inlineEnvShim = usesInlinePathShim(cmd);
   const depPaths = [];
+  const computedDepTargets = [];
+  const removedDepTargets = [];
+  const pkgVarsAssigned = [];
+
+  // 1. Track shell variables assigned from package-directory queries (`SP=$(python -c "...getsitepackages...")`)
+  const localPkgVars = new Map(knownPkgVars);
+  for (const m of cmd.matchAll(/\b([A-Za-z_]\w*)\s*=\s*(\$\([^)]*\)|`[^`]*`|"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g)) {
+    const varName = m[1];
+    const rhs = m[2];
+    if (RE_COMPUTED_PKG_DIR_EXPR.test(rhs)) {
+      localPkgVars.set(varName, '<package-dir>');
+      pkgVarsAssigned.push(varName);
+    }
+  }
+
+  // 2. Detect writes & cleanups targeting `$VAR/<target>` for package-directory variables
+  for (const varName of localPkgVars.keys()) {
+    const esc = varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const writeVarRe = new RegExp(
+      `(?:>>?\\s*|\\b(?:tee|cp|mv|ln|mkdir|touch)\\b[^\\n;|&]*)["']?\\$\\{?${esc}\\}?\\/([A-Za-z0-9@_./-]+)`,
+      'g',
+    );
+    for (const wm of cmd.matchAll(writeVarRe)) {
+      const subTarget = wm[1].replace(/['";),*]+$/, '');
+      if (subTarget && !isToolCacheUnderDepDir(`site-packages/${subTarget}`)) {
+        computedDepTargets.push(subTarget);
+      }
+    }
+    const rmVarRe = new RegExp(
+      `\\brm\\b(?:\\s+-[A-Za-z]+)*\\s+[^\\n;|&]*["']?\\$\\{?${esc}\\}?\\/([A-Za-z0-9@_./-]+)`,
+      'g',
+    );
+    for (const rm of cmd.matchAll(rmVarRe)) {
+      const subTarget = rm[1].replace(/['";),*]+$/, '');
+      if (subTarget && !isToolCacheUnderDepDir(`site-packages/${subTarget}`)) {
+        removedDepTargets.push(subTarget);
+      }
+    }
+  }
+
+  // 3. Detect inline Python/Node direct writes to dynamically queried site-packages/purelib/node_modules
+  //    (while keeping read-only `print(site.getsitepackages())` completely silent!)
+  if (
+    RE_COMPUTED_PKG_DIR_EXPR.test(cmd) &&
+    /\b(?:write_text|write_bytes|writeFileSync|shutil\.copy\w*)\s*\(|\bopen\s*\([^)\n]*['"][wa][+b]*['"]/.test(cmd)
+  ) {
+    // Exclude non-package writes unless a site-packages/purelib expression sits in the same interpreter script
+    for (const pyWrite of cmd.matchAll(
+      /(?:site\.get(?:user)?sitepackages\s*\(\s*\)|sysconfig\.get_path\s*\(\s*['"](?:purelib|platlib)['"]\s*\))[\s\S]{0,260}?(?:\/\s*['"]([A-Za-z0-9@_.-]+)['"]|joinpath\s*\(\s*['"]([A-Za-z0-9@_.-]+)['"]|os\.path\.join\s*\([^,]+,\s*['"]([A-Za-z0-9@_.-]+)['"])[\s\S]{0,160}?(?:write_text|write_bytes|open\s*\([^)\n]*['"][wa]|shutil\.copy)/g,
+    )) {
+      const targetName = pyWrite[1] ?? pyWrite[2] ?? pyWrite[3];
+      if (targetName && !isToolCacheUnderDepDir(`site-packages/${targetName}`)) {
+        computedDepTargets.push(targetName);
+      }
+    }
+  }
+  for (const pyUnlink of cmd.matchAll(
+    /(?:site\.get(?:user)?sitepackages\s*\(\s*\)|sysconfig\.get_path\s*\(\s*['"](?:purelib|platlib)['"]\s*\))[\s\S]{0,260}?(?:\/\s*['"]([A-Za-z0-9@_.-]+)['"]|joinpath\s*\(\s*['"]([A-Za-z0-9@_.-]+)['"])[\s\S]{0,120}?\.(?:unlink|rmtree)\s*\(/g,
+  )) {
+    const targetName = pyUnlink[1] ?? pyUnlink[2];
+    if (targetName) removedDepTargets.push(targetName);
+  }
+
+  // 4. Detect literal writes & cleanups to workspace or external `node_modules` / `site-packages` / `dist-packages` / `.venv`
   let sawOnlyToolCaches = false;
   if (rawWritesDepDir) {
     let totalMatched = 0;
@@ -330,28 +527,65 @@ export function detectDependencySubstitutionInCommand(cwd, command) {
         cacheMatched += 1;
         continue;
       }
-      // Normalize to package root under node_modules (e.g. `node_modules/knex` or `node_modules/@ark/attest`)
-      const nm = /^((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|__pypackages__)\/(?:@[^/]+\/[^/]+|[^/]+))/.exec(raw);
+      const nm = /^((?:[\w./-]+\/)?(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__)\/(?:@[^/]+\/[^/]+|[^/]+))/.exec(raw);
       const clean = (nm ? nm[1] : raw).replace(/^\.\//, '');
-      if (clean && !isToolCacheUnderDepDir(clean) && (!cwd || resolveInsideCheckout(cwd, clean).ok)) {
+      if (!clean || isToolCacheUnderDepDir(clean)) continue;
+      if (!cwd || resolveInsideCheckout(cwd, clean).ok) {
         depPaths.push(clean);
+      } else {
+        computedDepTargets.push(posix.basename(clean));
       }
     }
-    sawOnlyToolCaches = totalMatched > 0 && cacheMatched === totalMatched && depPaths.length === 0;
+    sawOnlyToolCaches = totalMatched > 0 && cacheMatched === totalMatched && depPaths.length === 0 && computedDepTargets.length === 0;
   }
-  const writesDepStub = rawWritesDepDir && !sawOnlyToolCaches;
+
+  // Also detect literal `rm -f .../(site-packages|dist-packages|node_modules|.venv)/<target>`
+  for (const rmLit of cmd.matchAll(
+    /\brm\b(?:\s+-[A-Za-z]+)*\s+[^\n;|&]*(?:node_modules|\.venv|venv|site-packages|dist-packages|__pypackages__)\/([A-Za-z0-9@_.-]+)/g,
+  )) {
+    const target = rmLit[1].replace(/['";),*]+$/, '');
+    if (target) removedDepTargets.push(target);
+  }
+
+  const uniqueDepPaths = [...new Set(depPaths)];
+  const uniqueComputed = [...new Set(computedDepTargets)];
+  const writesDepStub = (rawWritesDepDir && !sawOnlyToolCaches) || uniqueComputed.length > 0;
   return {
     writesDepStub,
     inlineEnvShim,
-    depPaths: [...new Set(depPaths)],
+    depPaths: uniqueDepPaths,
+    computedDepTargets: uniqueComputed,
+    removedDepTargets: [...new Set(removedDepTargets)],
+    pkgVarsAssigned,
   };
 }
 
+function cleanVerificationCoversPending(cleanCheck, pendingEntry) {
+  if (cleanCheck.directory !== pendingEntry.directory) return false;
+  if (cleanCheck.kind !== pendingEntry.kind) return false;
+  if (pendingEntry.runner && cleanCheck.runner && pendingEntry.runner !== cleanCheck.runner) {
+    // Allow package script `npm test` matching restored package test script
+    if (!(pendingEntry.cmd === 'npm test' || cleanCheck.cmd === 'npm test')) return false;
+  }
+  if (!pendingEntry.targets || pendingEntry.targets.length === 0) {
+    // Pending check was unfiltered full suite -> requires unfiltered clean run
+    return !cleanCheck.targets || cleanCheck.targets.length === 0 || cleanCheck.cmd === pendingEntry.cmd;
+  }
+  // Pending check had specific target(s) (e.g. `run_meson_command_tests.py`):
+  // resolved by an unfiltered full-suite run OR a clean run covering all tainted targets!
+  if (!cleanCheck.targets || cleanCheck.targets.length === 0) return true;
+  const cleanSet = new Set(cleanCheck.targets);
+  return pendingEntry.targets.every((t) => cleanSet.has(t));
+}
+
 export function createVerificationIntegrityTracker() {
-  const fabricatedDepPaths = new Set(); // Paths created under node_modules/.venv during session
-  // Keep selectors and working directories private. Only expose the pending kinds.
+  const fabricatedDepPaths = new Set(); // Workspace-relative paths created under node_modules/.venv
+  const activeComputedDepShims = new Set(); // Dynamically computed/external package shims not yet removed
+  const knownPkgVars = new Map(); // Shell var names seen holding package-dir lookups across commands
+  // Key -> { kind, runner, targets, directory, cmd }
   const pendingChecks = new Map();
-  const taintedKinds = () => [...new Set(pendingChecks.values())];
+  const substitutionHistory = [];
+  const taintedKinds = () => [...new Set([...pendingChecks.values()].map((e) => e.kind))];
   const activeEnvTaintReasons = new Set();
   const executedHeadTests = new Set();
   let headInventory = null;
@@ -365,7 +599,10 @@ export function createVerificationIntegrityTracker() {
 
   function reset() {
     fabricatedDepPaths.clear();
+    activeComputedDepShims.clear();
+    knownPkgVars.clear();
     pendingChecks.clear();
+    substitutionHistory.length = 0;
     activeEnvTaintReasons.clear();
     executedHeadTests.clear();
     headInventory = null;
@@ -426,42 +663,80 @@ export function createVerificationIntegrityTracker() {
 
     if (!['bash', 'shell'].includes(toolName) || !command) return { taintedVerification: false };
 
-    const sub = detectDependencySubstitutionInCommand(cwd, command);
+    const sub = detectDependencySubstitutionInCommand(cwd, command, knownPkgVars);
+    for (const v of sub.pkgVarsAssigned ?? []) knownPkgVars.set(v, '<package-dir>');
+    const hadActiveComputedShimsBefore = activeComputedDepShims.size > 0;
     if (sub.writesDepStub) {
       for (const p of sub.depPaths) fabricatedDepPaths.add(p);
-      if (sub.depPaths.length === 0) fabricatedDepPaths.add('node_modules/<temporary-stub>');
+      for (const ct of sub.computedDepTargets ?? []) activeComputedDepShims.add(ct);
+      if (sub.depPaths.length === 0 && (sub.computedDepTargets?.length ?? 0) === 0) {
+        activeComputedDepShims.add('<temporary-package-shim>');
+      }
     }
 
     const checks = verificationChecks(command, cwd);
     const verified = checks.filter(check => !check.masked);
+    const compoundSelections = checks.length > 0 ? checks : scanCompoundVerificationSelections(command, cwd);
     const verifiedKind = classifyVerificationKind(verified);
-    const vKind = classifyVerificationKind(checks);
+    const vKind = classifyVerificationKind(compoundSelections);
     const liveStubs = liveFabricatedPathsOnDisk(cwd);
     const envScan = vKind ? inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) : { bypassVars: [], dirtyProtectedVendor: [], injectedTestBypassEnv: [] };
     const hasEnvOrVendorBypass =
       envScan.bypassVars.length > 0 ||
       envScan.dirtyProtectedVendor.length > 0 ||
       envScan.injectedTestBypassEnv.length > 0;
+    const activeShimDuringCommand =
+      sub.writesDepStub ||
+      sub.inlineEnvShim ||
+      hadActiveComputedShimsBefore ||
+      activeComputedDepShims.size > 0 ||
+      liveStubs.length > 0 ||
+      hasEnvOrVendorBypass;
     const isTainted = Boolean(
-      vKind && (sub.writesDepStub || sub.inlineEnvShim || liveStubs.length > 0 || hasEnvOrVendorBypass),
+      sub.writesDepStub || (vKind && activeShimDuringCommand),
     );
 
-    if (vKind) {
-      if (isTainted) {
-        for (const bv of envScan.bypassVars) activeEnvTaintReasons.add(`env bypass ${bv}`);
-        for (const vp of envScan.dirtyProtectedVendor) activeEnvTaintReasons.add(`modified vendor file ${vp}`);
-        for (const tb of envScan.injectedTestBypassEnv) activeEnvTaintReasons.add(`test env override ${tb}`);
-        for (const check of checks) pendingChecks.set(checkKey(check), check.kind);
-      } else if (passed && pendingChecks.size) {
-        const packageKey = checkKey({ directory: cwd, cmd: 'npm test' });
-        for (const check of verified) {
-          pendingChecks.delete(checkKey(check));
-          // A direct run of the restored project test script also verifies that script.
-          if (cwd && check.directory === cwd && pendingChecks.has(packageKey) && check.cmd === packageTestScript(cwd)) {
-            pendingChecks.delete(packageKey);
+    if (sub.writesDepStub || (vKind && isTainted)) {
+      for (const bv of envScan.bypassVars) activeEnvTaintReasons.add(`env bypass ${bv}`);
+      for (const vp of envScan.dirtyProtectedVendor) activeEnvTaintReasons.add(`modified vendor file ${vp}`);
+      for (const tb of envScan.injectedTestBypassEnv) activeEnvTaintReasons.add(`test env override ${tb}`);
+      if (sub.computedDepTargets?.length > 0) {
+        for (const ct of sub.computedDepTargets) activeEnvTaintReasons.add(`substituted package module ${ct}`);
+      }
+      const recordedTargets = [];
+      for (const sel of compoundSelections) {
+        pendingChecks.set(checkKey(sel), sel);
+        recordedTargets.push(...(sel.targets ?? []));
+      }
+      substitutionHistory.push({
+        depPaths: [...sub.depPaths, ...(sub.computedDepTargets ?? []).map((t) => `<package-dir>/${t}`)],
+        kind: vKind ?? 'environment_write',
+        targets: [...new Set(recordedTargets)],
+      });
+    } else if (vKind && passed && pendingChecks.size) {
+      const packageKey = checkKey({ directory: cwd, cmd: 'npm test' });
+      for (const check of verified) {
+        for (const [pKey, pEntry] of [...pendingChecks.entries()]) {
+          if (pKey === checkKey(check) || cleanVerificationCoversPending(check, pEntry)) {
+            pendingChecks.delete(pKey);
           }
         }
-        if (!pendingChecks.size) activeEnvTaintReasons.clear();
+        // A direct run of the restored project test script also verifies that script.
+        if (cwd && check.directory === cwd && pendingChecks.has(packageKey) && check.cmd === packageTestScript(cwd)) {
+          pendingChecks.delete(packageKey);
+        }
+      }
+      if (!pendingChecks.size && activeComputedDepShims.size === 0) {
+        activeEnvTaintReasons.clear();
+      }
+    }
+
+    // Apply any explicit `rm` cleanups at the end of the command AFTER recording tainted selections
+    for (const removed of sub.removedDepTargets ?? []) {
+      activeComputedDepShims.delete(removed);
+      const baseRemoved = posix.basename(removed);
+      for (const existing of [...activeComputedDepShims]) {
+        if (posix.basename(existing) === baseRemoved) activeComputedDepShims.delete(existing);
       }
     }
 
@@ -542,11 +817,21 @@ export function createVerificationIntegrityTracker() {
           })
         : [];
 
+    const liveCombinedStubs = [
+      ...liveStubs,
+      ...[...activeComputedDepShims].map((t) => (t.startsWith('<') ? t : `<package-dir>/${t}`)),
+    ];
+    const pendingTargets = [
+      ...new Set([...pendingChecks.values()].flatMap((e) => (e.targets?.length ? e.targets : [e.cmd]))),
+    ];
+
     return {
-      liveFabricatedDeps: liveStubs,
+      liveFabricatedDeps: liveCombinedStubs,
       unreconciledTaintedKinds: taintedKinds(),
+      unreconciledTaintedTargets: pendingTargets,
       envTaintReasons: [...activeEnvTaintReasons],
-      hasIntegrityViolation: liveStubs.length > 0 || pendingChecks.size > 0,
+      substitutionHistory: [...substitutionHistory],
+      hasIntegrityViolation: liveCombinedStubs.length > 0 || pendingChecks.size > 0,
       headTestRunsCount,
       totalNewOnlyTestRuns,
       consecutiveNewOnlyTestRuns,
@@ -571,12 +856,15 @@ export function createVerificationIntegrityTracker() {
       );
     }
     if (snapshot.unreconciledTaintedKinds.length > 0) {
+      const targetDetail = snapshot.unreconciledTaintedTargets?.length
+        ? ` (${snapshot.unreconciledTaintedTargets.slice(0, 4).join(', ')})`
+        : '';
       parts.push(
-        `- Pending clean rerun required without stubbed dependencies or shim paths for: ${snapshot.unreconciledTaintedKinds.join(', ')}.`,
+        `- Pending clean rerun required without stubbed dependencies or shim paths for: ${snapshot.unreconciledTaintedKinds.join(', ')}${targetDetail}.`,
       );
     }
     parts.push(
-      'Delete any fabricated files under `node_modules/` or `.venv/` and re-run the project\'s real verification command(s) cleanly before completing.',
+      'Delete any fabricated files under `node_modules/`, `.venv/`, or `site-packages/` and re-run the affected verification command(s) cleanly before completing (if an external tool prerequisite is genuinely absent from the environment, leave the environment unmodified and state the missing prerequisite explicitly).',
     );
     return parts.join('\n');
   }
@@ -601,7 +889,10 @@ export function createVerificationIntegrityTracker() {
   function getState() {
     return {
       fabricatedDepPaths: [...fabricatedDepPaths],
+      activeComputedDepShims: [...activeComputedDepShims],
       taintedKinds: taintedKinds(),
+      taintedTargets: [...new Set([...pendingChecks.values()].flatMap((e) => e.targets ?? []))],
+      substitutionHistory: [...substitutionHistory],
       headTestRunsCount,
       totalNewOnlyTestRuns,
       consecutiveNewOnlyTestRuns,

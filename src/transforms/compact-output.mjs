@@ -187,6 +187,111 @@ function truncateLineUtf8(line, maxBytes) {
   return line.slice(0, read) + '…';
 }
 
+function parseMultiRangeReadSlices(command, totalLines) {
+  if (typeof command !== 'string' || !command.trim() || totalLines < 4) return null;
+  const rawSteps = command
+    .split(/\s*(?:&&|;)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const slices = [];
+  let rangeCount = 0;
+
+  for (const step of rawSteps) {
+    if (/^cd\s+\S+$/.test(step)) continue;
+    // Redirects or mutations disqualify multi-range read mode.
+    if (/(?:^|\s)\d*>>?\s*\S|\b(?:sed\s+-[A-Za-z]*i|perl\s+-[A-Za-z]*i|tee|rm|mv|cp|mkdir|touch)\b/.test(step)) {
+      return null;
+    }
+    // Form 1: `sed -n '120,150p' path/to/file` (optionally piped from `nl`)
+    const nlSed =
+      /^nl(?:\s+-\S+)*\s+['"]?([^\s|'"`]+)['"]?\s*\|\s*sed\s+-n\s+['"]?(\d+)(?:,(\d+))?p['"]?$/.exec(step);
+    const plainSed =
+      /^sed\s+-n\s+['"]?(\d+)(?:,(\d+))?p['"]?\s+['"]?([^\s|'"`]+)['"]?$/.exec(step);
+    if (nlSed) {
+      const startLine = Number(nlSed[2]);
+      const endLine = Number(nlSed[3] ?? nlSed[2]);
+      if (startLine >= 1 && endLine >= startLine) {
+        slices.push({
+          kind: 'range',
+          path: nlSed[1],
+          startLine,
+          endLine,
+          expectedLines: endLine - startLine + 1,
+        });
+        rangeCount += 1;
+        continue;
+      }
+    }
+    if (plainSed) {
+      const startLine = Number(plainSed[1]);
+      const endLine = Number(plainSed[2] ?? plainSed[1]);
+      if (startLine >= 1 && endLine >= startLine) {
+        slices.push({
+          kind: 'range',
+          path: plainSed[3],
+          startLine,
+          endLine,
+          expectedLines: endLine - startLine + 1,
+        });
+        rangeCount += 1;
+        continue;
+      }
+    }
+    // Allow a trailing read-only `grep -n` / `rg -n` / `head` / `tail` step after >= 1 sed range
+    if (/^(?:grep|rg|head|tail)\b/.test(step)) {
+      slices.push({
+        kind: 'aux',
+        label: step.slice(0, 72),
+        expectedLines: null,
+      });
+      continue;
+    }
+    return null;
+  }
+
+  if (rangeCount < 2) return null;
+  // Map slices sequentially across `[0, totalLines)`. Only allow an `aux` step at the end
+  // (earlier uncounted grep output would shift subsequent range boundaries unpredictably).
+  if (slices.slice(0, -1).some((s) => s.kind !== 'range')) return null;
+
+  const mapped = [];
+  let cursor = 0;
+  for (let i = 0; i < slices.length; i += 1) {
+    const sl = slices[i];
+    if (cursor >= totalLines) break;
+    const isLast = i === slices.length - 1;
+    const endIdx =
+      sl.kind === 'aux' || (isLast && sl.expectedLines === null)
+        ? totalLines
+        : Math.min(totalLines, cursor + sl.expectedLines);
+    if (endIdx > cursor) {
+      mapped.push({
+        ...sl,
+        startIdx: cursor,
+        endIdx,
+      });
+      cursor = endIdx;
+    }
+  }
+  return mapped.filter((m) => m.kind === 'range').length >= 2 ? mapped : null;
+}
+
+function lineStructuralPriority(line) {
+  const trimmed = String(line ?? '').trim();
+  if (!trimmed) return 0; // blank line: drop first
+  if (/^[{}()[\];,]+$/.test(trimmed)) return 1; // closing delimiter only
+  if (/^(?:\/\/|#|\/\*|\*)/.test(trimmed)) return 2; // comment
+  // High-priority: method/function calls, branch/loop conditions, declarations, returns/errors
+  if (
+    /\b(?:if|else|for|while|switch|case|match|return|throw|panic|defer|err)\b|[A-Za-z_$][\w$]*(?:\.|->)[A-Za-z_$][\w$]*\s*\(|\b(?:func|fn|def|class)\s+\w+/.test(
+      trimmed,
+    )
+  ) {
+    return 5;
+  }
+  return 3;
+}
+
 /**
  * Deterministically compact verbose tool output while preserving error/diagnostic lines and exit status.
  *
@@ -447,11 +552,113 @@ function clusterRuntimeFailureSyndromes(lines) {
       }
     }
   }
-  const window = Math.min(originalLines, Math.max(headLines, tailLines));
-  for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
-    const tail = originalLines - 1 - i;
-    if (i < headLines && !parsed?.has(i)) keep(i, false);
-    if (i < tailLines && !parsed?.has(tail)) keep(tail, false);
+  const rangeHeaders = new Map();
+  const multiRanges =
+    !isError && !rankedCompiler && !runtimeSyndromes
+      ? parseMultiRangeReadSlices(payload?.command, originalLines)
+      : null;
+
+  if (multiRanges && linesLeft >= multiRanges.length * 3) {
+    // Reserve up to 2 metadata lines per range (header + optional internal omission marker)
+    // so every requested file range receives a labeled sample within the fixed budget.
+    const metaReserve = Math.min(linesLeft - multiRanges.length, multiRanges.length * 2);
+    let pool = Math.max(multiRanges.length, linesLeft - metaReserve);
+    const lengths = multiRanges.map((r) => r.endIdx - r.startIdx);
+    const quotas = new Array(multiRanges.length).fill(0);
+    let remainingSlices = multiRanges.length;
+    const settled = new Array(multiRanges.length).fill(false);
+
+    // Water-filling allocation: short ranges keep all lines; leftover quota flows to longer ranges.
+    while (remainingSlices > 0 && pool > 0) {
+      const share = Math.max(1, Math.floor(pool / remainingSlices));
+      let anyCapped = false;
+      for (let idx = 0; idx < multiRanges.length; idx += 1) {
+        if (settled[idx]) continue;
+        if (lengths[idx] <= share) {
+          quotas[idx] = lengths[idx];
+          pool -= lengths[idx];
+          settled[idx] = true;
+          remainingSlices -= 1;
+          anyCapped = true;
+        }
+      }
+      if (!anyCapped) {
+        for (let idx = 0; idx < multiRanges.length; idx += 1) {
+          if (settled[idx]) continue;
+          const take = Math.min(lengths[idx], Math.max(1, Math.floor(pool / remainingSlices)));
+          quotas[idx] = take;
+          pool -= take;
+          settled[idx] = true;
+          remainingSlices -= 1;
+        }
+        break;
+      }
+    }
+
+    for (let sIdx = 0; sIdx < multiRanges.length; sIdx += 1) {
+      const sl = multiRanges[sIdx];
+      const quota = Math.max(1, quotas[sIdx]);
+      const hdr =
+        sl.kind === 'range'
+          ? `[range ${sIdx + 1}/${multiRanges.length}: ${sl.path}:${sl.startLine}-${sl.startLine + (sl.endIdx - sl.startIdx) - 1}]`
+          : `[segment ${sIdx + 1}/${multiRanges.length}: ${sl.label}]`;
+      if (linesLeft > 1 && bytesLeft > Buffer.byteLength(hdr) + 2) {
+        rangeHeaders.set(sl.startIdx, hdr);
+        linesLeft -= 1;
+        bytesLeft -= Buffer.byteLength(hdr) + 1;
+      }
+
+      const indices = [];
+      for (let i = sl.startIdx; i < sl.endIdx; i += 1) indices.push(i);
+      const chosen =
+        indices.length <= quota
+          ? indices
+          : [...indices]
+              .sort((a, b) => {
+                // Pin first and last line of each requested range for boundary orientation,
+                // then rank calls, branches, and declarations ahead of blank/brace lines.
+                const aEdge = a === sl.startIdx || a === sl.endIdx - 1 ? 1 : 0;
+                const bEdge = b === sl.startIdx || b === sl.endIdx - 1 ? 1 : 0;
+                if (aEdge !== bEdge) return bEdge - aEdge;
+                const priDiff = lineStructuralPriority(lines[b]) - lineStructuralPriority(lines[a]);
+                if (priDiff !== 0) return priDiff;
+                return a - b;
+              })
+              .slice(0, quota)
+              .sort((a, b) => a - b);
+
+      let prevKept = sl.startIdx - 1;
+      for (const idx of chosen) {
+        if (idx > prevKept + 1 && sl.kind === 'range' && prevKept >= sl.startIdx) {
+          const omitStart = sl.startLine + (prevKept + 1 - sl.startIdx);
+          const omitEnd = sl.startLine + (idx - 1 - sl.startIdx);
+          const omitCount = idx - prevKept - 1;
+          keepCascadeNote(
+            prevKept,
+            `  [... omitted ${sl.path}:${omitStart}-${omitEnd} (${omitCount} line${omitCount === 1 ? '' : 's'}) ...]`,
+          );
+        }
+        if (keep(idx, false)) {
+          prevKept = idx;
+        }
+      }
+      if (prevKept >= sl.startIdx && prevKept < sl.endIdx - 1 && sl.kind === 'range') {
+        const omitStart = sl.startLine + (prevKept + 1 - sl.startIdx);
+        const omitEnd = sl.startLine + (sl.endIdx - 1 - sl.startIdx);
+        const omitCount = sl.endIdx - 1 - prevKept;
+        keepCascadeNote(
+          prevKept,
+          `  [... omitted ${sl.path}:${omitStart}-${omitEnd} (${omitCount} line${omitCount === 1 ? '' : 's'}) ...]`,
+        );
+      }
+    }
+  } else {
+    const window = Math.min(originalLines, Math.max(headLines, tailLines));
+    for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
+      const tail = originalLines - 1 - i;
+      if (i < headLines && !parsed?.has(i)) keep(i, false);
+      if (i < tailLines && !parsed?.has(tail)) keep(tail, false);
+    }
   }
 
   const sections = [];
@@ -462,10 +669,24 @@ function clusterRuntimeFailureSyndromes(lines) {
     if (parsed?.has(b)) return 1;
     return a - b;
   });
+  let nextRangeHdrIdx = 0;
+  const sortedRangeStarts = [...rangeHeaders.keys()].sort((a, b) => a - b);
   for (const idx of orderedKeys) {
     if (idx === summary) continue;
+    while (
+      nextRangeHdrIdx < sortedRangeStarts.length &&
+      sortedRangeStarts[nextRangeHdrIdx] <= idx &&
+      !parsed?.has(idx)
+    ) {
+      sections.push(rangeHeaders.get(sortedRangeStarts[nextRangeHdrIdx]));
+      nextRangeHdrIdx += 1;
+    }
     sections.push(kept.get(idx));
     if (cascadeNotes.has(idx)) sections.push(cascadeNotes.get(idx));
+  }
+  while (nextRangeHdrIdx < sortedRangeStarts.length) {
+    sections.push(rangeHeaders.get(sortedRangeStarts[nextRangeHdrIdx]));
+    nextRangeHdrIdx += 1;
   }
   if (kept.has(summary)) sections.push(kept.get(summary));
   const outText = sections.join('\n');

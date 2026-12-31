@@ -27,12 +27,12 @@ const RE_PURE_PUNCTUATION = /^[\s{}()[\];,]*$/;
 const RE_IMPORT_OR_HEADER =
   /^\s*(?:import\b|from\s+\S+\s+import\b|export\s+\*\s+from\b|use\s+[A-Za-z0-9_:{}*,\s]+;?\s*$|#include\b|package\s+[A-Za-z0-9_.]+\s*;?\s*$|mod\s+[A-Za-z0-9_]+\s*;\s*$|const\s+\S+\s*=\s*require\()/;
 const RE_DIAGNOSTIC_COMMENT =
-  /(?:#\s*[ENW]:\s+\S|\/\/\s*(?:ERROR\b|@ts-expect-error\b|expected-error\b|~\^))/;
+  /(?:#\s*[ENW]:\s+\S|\/\/\s*(?:ERROR\b|WARN(?:ING)?\b|@ts-expect-error\b|expected-error\b|want\b|~\^))/;
 const RE_ORDINARY_COMMENT = /^\s*(?:\/\/|\/\*|\*(?:\s|$)|#(?!\[)|--|;;)/;
 const RE_GOLDEN_OR_SNAPSHOT_TEST_PATH =
   /(?:^|\/)(?:test-data|__snapshots__|baselines)\/|\.(?:test|snap)$/i;
 const RE_CODE_EXPECTATION_LINE =
-  /\b(?:assert\w*|expect\w*|refute\w*|should\b|must\b|raises?\b|throws?\b|rejects?\b|strictEqual|deepEqual|deepStrictEqual|toBe\w*|toEqual\w*|toMatch\w*|toThrow\w*|toContain\w*|toHave\w*|do_execsql_test|do_catchsql_test|expected\w*|want\w*)\b|(?:#\s*[ENW]:\s+\S|\/\/\s*(?:ERROR\b|@ts-expect-error\b|expected-error\b|~\^))|\bt\.(?:Error|Fatal|Fail)\w*\b|\brequire\.(?:Equal|NoError|Error|True|False)\b/i;
+  /\b(?:assert\w*|expect\w*|refute\w*|reveal_type|assert_type|should\b|must\b|raises?\b|throws?\b|rejects?\b|strictEqual|deepEqual|deepStrictEqual|toBe\w*|toEqual\w*|toMatch\w*|toThrow\w*|toContain\w*|toHave\w*|do_execsql_test|do_catchsql_test|expected\w*|want\w*)\b|(?:#\s*[ENW]:\s+\S|\/\/\s*(?:ERROR\b|WARN(?:ING)?\b|@ts-expect-error\b|expected-error\b|want\b|~\^))|\bt\.(?:Error|Fatal|Fail)\w*\b|\brequire\.(?:Equal|NoError|Error|True|False)\b/i;
 
 const RE_NARROW_SELECTOR =
   /(?:^|\s)(?:-k|--grep|-g|-t|-run|--filter|--test-name-pattern|--only|--lf|--last-failed)(?:=|\s|$)|::\S+|_test\.exs:\d+\b/;
@@ -244,6 +244,7 @@ export function inspectModifiedHeadTestFiles(
       diffDigest: createHash('sha256').update(sec).digest('hex'),
       netRemovedCount: netRemoved.length,
       removedExpectations: netRemoved.slice(0, 6),
+      allRemovedExpectations: netRemoved,
       diffExcerpt: buildBoundedDiffExcerpt(sec, 900),
     });
   }
@@ -280,11 +281,18 @@ export function createContradictoryEvidenceTracker() {
   const checks = new Map();
   let lastUnresolvedGateChecks = [];
   let finishHoldsDelivered = 0;
+  // Per-file multiset of baseline expectations already surfaced in an earlier finish hold,
+  // plus selector-evaded check keys already warned, so previously explained edits never
+  // re-trigger while newly altered baseline expectations (e.g. during repair) get one delta warning.
+  const warnedRemovedByPath = new Map();
+  const warnedEvadedCheckKeys = new Set();
 
   function reset() {
     checks.clear();
     lastUnresolvedGateChecks = [];
     finishHoldsDelivered = 0;
+    warnedRemovedByPath.clear();
+    warnedEvadedCheckKeys.clear();
   }
 
   function observeTestRuns({
@@ -510,26 +518,71 @@ export function createContradictoryEvidenceTracker() {
     };
   }
 
+  function computeUnwarnedHeadTestEdits(unreconciled) {
+    const delta = [];
+    for (const entry of unreconciled ?? []) {
+      const allLines = Array.isArray(entry.allRemovedExpectations)
+        ? entry.allRemovedExpectations
+        : entry.removedExpectations ?? [];
+      const priorCounts = warnedRemovedByPath.get(entry.path);
+      if (!priorCounts) {
+        delta.push(entry);
+        continue;
+      }
+      const remainingPrior = new Map(priorCounts);
+      const newlyRemoved = [];
+      for (const line of allLines) {
+        const prev = remainingPrior.get(line) ?? 0;
+        if (prev > 0) {
+          remainingPrior.set(line, prev - 1);
+        } else {
+          newlyRemoved.push(line);
+        }
+      }
+      if (newlyRemoved.length > 0) {
+        delta.push({
+          ...entry,
+          netRemovedCount: newlyRemoved.length,
+          removedExpectations: newlyRemoved.slice(0, 6),
+          allRemovedExpectations: newlyRemoved,
+        });
+      }
+    }
+    return delta;
+  }
+
   /**
-   * 1-shot pre-review finish hold when baseline `HEAD` test expectations were modified without
-   * reconciliation or earlier failing test checks were bypassed via narrower selectors / unverified edits.
+   * Pre-review / delta finish hold when baseline `HEAD` test expectations were newly modified
+   * without reconciliation or earlier failing test checks were bypassed via narrower selectors.
+   * Never repeats a warning for baseline expectation edits that were already warned in an earlier hold.
    */
   function evaluateFinishHold(snapshot, { preview = false } = {}) {
-    if (!snapshot || finishHoldsDelivered >= 1) return null;
-    const silenced = snapshot.unreconciledHeadTestEdits ?? [];
+    if (!snapshot || finishHoldsDelivered >= 3) return null;
+    const silenced = computeUnwarnedHeadTestEdits(snapshot.unreconciledHeadTestEdits ?? []);
     const evaded = (snapshot.byDisposition?.evaded_by_selector_narrowing ?? []).filter(
-      (e) => e.narrowerGreenFollowed,
+      (e) => e.narrowerGreenFollowed && !warnedEvadedCheckKeys.has(e.checkKey),
     );
     if (silenced.length === 0 && evaded.length === 0) return null;
 
-    if (!preview) finishHoldsDelivered += 1;
+    if (!preview) {
+      finishHoldsDelivered += 1;
+      for (const fullEntry of snapshot.unreconciledHeadTestEdits ?? []) {
+        const counts = new Map();
+        const allLines = Array.isArray(fullEntry.allRemovedExpectations)
+          ? fullEntry.allRemovedExpectations
+          : fullEntry.removedExpectations ?? [];
+        for (const ln of allLines) counts.set(ln, (counts.get(ln) ?? 0) + 1);
+        warnedRemovedByPath.set(fullEntry.path, counts);
+      }
+      for (const e of evaded) warnedEvadedCheckKeys.add(e.checkKey);
+    }
     const parts = [];
     if (silenced.length > 0) {
       const details = silenced
         .slice(0, 4)
         .map(
           (m) =>
-            `- ${m.path} (${m.netRemovedCount} pre-existing line(s) altered/removed, e.g. ${JSON.stringify(m.removedExpectations[0]?.slice(0, 120) ?? '')})`,
+            `- ${m.path} (${m.netRemovedCount} newly altered/removed pre-existing expectation(s), e.g. ${JSON.stringify(m.removedExpectations[0]?.slice(0, 120) ?? '')})`,
         )
         .join('\n');
       parts.push(

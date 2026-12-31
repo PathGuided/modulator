@@ -35,7 +35,7 @@ import {
   sha256Prefixed,
 } from './observations.mjs';
 import { citesSource, describeFinding, findingsToAnswer, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
-import { reviewFinishFields, splitThinking } from './spawn-review.mjs';
+import { isVacuousBlockingFinding, reviewFinishFields, splitThinking } from './spawn-review.mjs';
 import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { GENERIC_RECHECK_PROMPT } from './spec-verifier.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
@@ -45,7 +45,7 @@ import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { readShellCommand, RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import {
-  exitCodeProves, parseShellCommand, powerShellToPosix, readPowerShellResult, readTestSummary,
+  exitCodeProves, parseJvmTestInvocation, parseShellCommand, powerShellToPosix, readPowerShellResult, readTestSummary,
   splitShellCommand, testCaseName, testCheckKey,
 } from '../../shell-command.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks, stopsReviews } from '../unresolved-checks.mjs';
@@ -251,11 +251,9 @@ function passingTailAfterEdit(command, cwd) {
 function isJvmTestCommand(command, output) {
   const segment = parseShellCommand(command)?.segments.at(-1);
   if (!segment || segment.masked || segment.expands || segment.dynamicPath) return false;
-  const [tool, ...args] = segment.tokens;
   if (/\bTests run: 0\b/.test(output) && !/\bTests run: [1-9]/.test(output)) return false;
-  return /^(?:\.\/)?(?:mvnw?|gradlew?)$/.test(tool) &&
-    args.some(arg => /(?:^|:)test$/.test(arg)) &&
-    !args.some(arg => /^(?:-x|--exclude-task|--dry-run|-m|--help|-h|-D(?:skipTests|maven\.test\.skip)(?:=true)?)$/.test(arg));
+  if (/^> Task \S*test\S* NO-SOURCE$/im.test(output)) return false;
+  return Boolean(parseJvmTestInvocation(segment.tokens));
 }
 
 // The general coverage classifier accepts compile-only checks. For first-green
@@ -2467,13 +2465,12 @@ export function createPiHookController({
     if (askedForFindingDetails || role !== 'review' || !startMetadata.review_depth) return '';
     const missing = [];
     for (const [index, finding] of (result?.findings ?? []).entries()) {
-      if (finding.severity === 'blocking' && finding.summary === `Finding ${index + 1}` &&
-          !finding.evidence && !finding.harm && !finding.correction && !finding.detail) {
+      if (finding.severity === 'blocking' && isVacuousBlockingFinding(finding, index)) {
         missing.push(index + 1);
       }
     }
     if (!missing.length) return '';
-    return `Explain what goes wrong in blocking ${missing.length === 1 ? 'finding' : 'findings'} ${missing.join(', ')}. Include a title or summary for each. If you used modulator_complete_review, call it again with the complete verdict.`;
+    return `Explain what goes wrong in blocking ${missing.length === 1 ? 'finding' : 'findings'} ${missing.join(', ')}. Replace any placeholder title with a concrete defect summary and explanation. If you used modulator_complete_review, call it again with the complete verdict.`;
   }
 
   async function onFinishAttempt(event = {}, ctx = {}) {
@@ -3194,12 +3191,14 @@ export function createPiHookController({
         }
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
+          const verdictRevision = currentChange(observations.git) ?? activeRevision ?? null;
           reviewRoundTelemetry.push({
             round: reviewRound,
             verdict: 'pass',
             blockingCount: 0,
             totalFindings: listFindings(rr).length,
             preReviewRevision: activeRevision ?? null,
+            verdictRevision,
           });
           const rejected = reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
@@ -3232,12 +3231,14 @@ export function createPiHookController({
             const fp = typeof f?.path === 'string' ? f.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
             if (fp) citedReviewPaths.add(fp);
           }
+          const verdictRevision = currentChange(observations.git) ?? activeRevision ?? null;
           reviewRoundTelemetry.push({
             round: reviewRound,
             verdict: 'needs-fix',
             blockingCount: allFindings.filter((f) => f.severity === 'blocking').length,
             totalFindings: allFindings.length,
             preReviewRevision: activeRevision ?? null,
+            verdictRevision,
           });
           if (guardOn('repair-repro-before-edit')) {
             repairReproGate.beginRepairRound(reviewRound);

@@ -283,6 +283,44 @@ function parseFinalMessage(message) {
   return null;
 }
 
+const RE_PLACEHOLDER_FINDING_TEXT =
+  /^(?:placeholder|todo|tbd|fixme|fill\s+in|insert\s+\w+|n\/a|none|null|undefined|empty|\.{2,}|-+|\?+|finding\s*\d+|issue\s*\d+|defect\s*\d+|problem\s*\d+|blocking(?:\s+(?:finding|issue|defect))?)$/i;
+
+function hasSubstantiveFindingExplanation(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length >= 4 && !RE_PLACEHOLDER_FINDING_TEXT.test(trimmed);
+}
+
+/**
+ * True when a blocking finding carries only a placeholder (`"placeholder"`, `"TBD"`) or
+ * auto-numbered `"Finding N"` title without any substantive explanation of what goes wrong.
+ * Retains concise findings whose `evidence` or `harm` describes a real defect.
+ */
+export function isVacuousBlockingFinding(finding, index = 0) {
+  if (!finding || finding.severity !== 'blocking') return false;
+  const rawSummary = typeof finding.summary === 'string' ? finding.summary.trim() : '';
+  const isAutoNumbered = !rawSummary || rawSummary === `Finding ${index + 1}`;
+  const isExplicitPlaceholder = !isAutoNumbered && RE_PLACEHOLDER_FINDING_TEXT.test(rawSummary);
+  if (!isAutoNumbered && !isExplicitPlaceholder) return false;
+
+  if (hasSubstantiveFindingExplanation(finding.harm) || hasSubstantiveFindingExplanation(finding.correction)) {
+    return false;
+  }
+  if (
+    hasSubstantiveFindingExplanation(finding.detail) &&
+    finding.detail.trim().toLowerCase() !== rawSummary.toLowerCase()
+  ) {
+    return false;
+  }
+  // When the reviewer omitted a title (`Finding N`) rather than typing `"placeholder"`,
+  // retain concise findings whose `evidence` prose explains the issue.
+  if (isAutoNumbered && hasSubstantiveFindingExplanation(finding.evidence)) {
+    return false;
+  }
+  return true;
+}
+
 export function parseReviewVerdict(message) {
   const result = message?.role === 'assistant' ? parseFinalMessage(message)
     : message?.role === 'toolResult' && message.toolName === 'modulator_complete_review' &&
@@ -599,10 +637,27 @@ async function reviewOnce(params) {
   if (signal?.aborted) return usage ? { ...cancelled, usage } : cancelled;
   // A JSON reply may still be awaiting reassessment when the next request fails.
   if (error && !usedTool) verdict = null;
+  // A `needs-fix` review whose blocking findings are ALL vacuous/placeholder (even after the
+  // one-shot `findingDetailRequest` retry) is an incomplete review, not a pass or a valid repair demand.
+  const blockingFindings = Array.isArray(verdict?.findings)
+    ? verdict.findings.filter((f) => f?.severity === 'blocking')
+    : [];
+  const allBlockingVacuous =
+    verdict?.verdict === 'needs-fix' &&
+    blockingFindings.length > 0 &&
+    verdict.findings.every((f, idx) => f?.severity !== 'blocking' || isVacuousBlockingFinding(f, idx));
+  if (allBlockingVacuous) {
+    verdict = null;
+  }
+
   const stalled = typeof error === 'string' && error.startsWith('stalled_no_activity:');
   const result = verdict ? { ...verdict, injected_bytes: injectedBytes } : {
     verdict: stalled ? 'timeout' : 'failed', findings: [],
-    error: error ? `Pi review ${stalled ? 'stalled' : 'failed'}: ${error}` : 'Missing valid final review verdict',
+    error: allBlockingVacuous
+      ? 'Incomplete review verdict: blocking finding lacked a defect description'
+      : error
+        ? `Pi review ${stalled ? 'stalled' : 'failed'}: ${error}`
+        : 'Missing valid final review verdict',
     ...(failedMessage && { failedMessage }),
   };
   return usage ? { ...result, usage } : result;

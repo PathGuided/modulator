@@ -29,7 +29,7 @@ import {
 import { collectCheckoutInventory, commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
   extractTestFileTargets, filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
-  npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
+  npxCommandIndex, parseJvmTestInvocation, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
   pytestInvocation, pythonToolInvocation, testCaseName, testCheckKey, unwrapCommand, withoutToolExtension,
   exposeCommandSubstitutions, timingCommands,
 } from '../../shell-command.mjs';
@@ -2301,6 +2301,10 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     // An umbrella project keeps testing after one app fails, and each app prints its own totals.
     const umbrella = Boolean(segCwd && existsSync(join(segCwd, 'apps')));
     return { kind: 'test_run', raw: rawText, summaryIsFinal: !umbrella, isMix: true, isMixCompile: rest[1] === 'compile' };
+  }
+  const jvmTest = parseJvmTestInvocation(rest);
+  if (jvmTest) {
+    return { kind: 'test_run', raw: rawText, isJvm: true, jvmRunner: jvmTest.runner };
   }
   const pytest = pytestInvocation(rest);
   // A project manager can run an unrelated executable named unittest.

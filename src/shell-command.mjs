@@ -891,6 +891,110 @@ export function testCheckKey(command) {
   return checks?.length ? JSON.stringify(checks) : String(command).trim();
 }
 
+/**
+ * Parse a direct Gradle (`gradle`, `./gradlew`) or Maven (`mvn`, `./mvnw`) test invocation.
+ * Recognizes module-qualified Gradle tasks (`:spring-context:test`, `:a:b:integrationTest`, `:mod:check`)
+ * as well as root `test`/`check`/`verify`, while rejecting dry-run, help, version, and skipped-test flags.
+ */
+export function parseJvmTestInvocation(tokens) {
+  if (!Array.isArray(tokens) || tokens.length === 0) return null;
+  const index = tokens.findIndex((token) => !RE_ENV_ASSIGN.test(token));
+  if (index < 0) return null;
+  const rawTool = String(tokens[index] ?? '').replaceAll('\\', '/');
+  const base = posix.basename(rawTool).replace(/\.(?:bat|cmd|exe)$/i, '').toLowerCase();
+  const isGradle = base === 'gradle' || base === 'gradlew';
+  const isMaven = base === 'mvn' || base === 'mvnw';
+  if (!isGradle && !isMaven) return null;
+
+  const args = tokens.slice(index + 1);
+  if (args.some((a) => /^(?:--help|-h|-\?|--version|-v|-V)$/.test(a))) return null;
+
+  if (isGradle) {
+    if (args.some((a) => /^(?:--dry-run|-m)$/.test(a))) return null;
+    const excludedTasks = new Set();
+    const tasks = [];
+    const modules = new Set();
+    const selectors = [];
+    for (let i = 0; i < args.length; i += 1) {
+      const arg = args[i];
+      if (arg === '-x' || arg === '--exclude-task') {
+        if (args[i + 1]) excludedTasks.add(args[++i]);
+        continue;
+      }
+      if (arg.startsWith('--exclude-task=')) {
+        excludedTasks.add(arg.slice('--exclude-task='.length));
+        continue;
+      }
+      if (arg === '--tests') {
+        if (args[i + 1]) selectors.push(args[++i]);
+        continue;
+      }
+      if (arg.startsWith('--tests=')) {
+        selectors.push(arg.slice('--tests='.length));
+        continue;
+      }
+      if (arg === '-p' || arg === '--project-dir' || arg === '-b' || arg === '--build-file' || arg === '-c' || arg === '--settings-file' || arg === '-g' || arg === '--gradle-user-home' || arg === '--console' || arg === '--warning-mode') {
+        if (arg === '-p' || arg === '--project-dir') {
+          if (args[i + 1]) modules.add(posix.basename(args[i + 1].replaceAll('\\', '/')));
+        }
+        i += 1;
+        continue;
+      }
+      if (arg.startsWith('-')) continue;
+      tasks.push(arg);
+    }
+    const testTasks = tasks.filter((task) => {
+      if (excludedTasks.has(task)) return false;
+      const leaf = task.includes(':') ? task.slice(task.lastIndexOf(':') + 1) : task;
+      if (excludedTasks.has(leaf)) return false;
+      return /^(?:test|check|integrationTest|functionalTest|jvmTest|[a-z0-9]+Test)$/i.test(leaf);
+    });
+    if (testTasks.length === 0) return null;
+    for (const task of testTasks) {
+      if (task.includes(':')) {
+        for (const seg of task.split(':').slice(0, -1)) {
+          if (seg) modules.add(seg);
+        }
+      }
+    }
+    return { runner: 'gradle', tasks: testTasks, modules: [...modules], selectors };
+  }
+
+  // Maven (`mvn` / `mvnw`)
+  if (
+    args.some((a) =>
+      /^-D(?:skipTests(?:=(?!false\b).*)?|maven\.test\.skip(?:=true)?)$/i.test(a),
+    )
+  ) {
+    return null;
+  }
+  const goals = [];
+  const modules = new Set();
+  const selectors = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '-pl' || arg === '--projects' || arg === '-f' || arg === '--file' || arg === '-s' || arg === '--settings') {
+      if ((arg === '-pl' || arg === '--projects') && args[i + 1]) {
+        for (const m of args[i + 1].split(',')) {
+          const clean = m.replace(/^[:!+]/, '').trim();
+          if (clean) modules.add(posix.basename(clean));
+        }
+      }
+      i += 1;
+      continue;
+    }
+    if (/^-D(?:test|it\.test)=/.test(arg)) {
+      selectors.push(arg.slice(arg.indexOf('=') + 1));
+      continue;
+    }
+    if (arg.startsWith('-')) continue;
+    goals.push(arg);
+  }
+  const testGoals = goals.filter((g) => /(?:^|:)(?:test|verify|integration-test)$/.test(g));
+  if (testGoals.length === 0) return null;
+  return { runner: 'maven', tasks: testGoals, modules: [...modules], selectors };
+}
+
 const GO_TEST_SAFE_BOOL_FLAGS = new Set([
   '-v', '-race', '-short', '-failfast', '-cover', '-json', '-benchmem', '-fullpath',
 ]);
@@ -1197,6 +1301,8 @@ const RE_FAILED_SUMMARY = new RegExp([
   '^test result: FAILED', '^error: (?:test|\\d+ targets?) failed', // Cargo
   '^--- FAIL:', // Go
   '^(?:FAILURES|ERRORS)!$', // PHPUnit
+  '^BUILD FAILED\\b', '^\\d+ tests? completed,\\s*[1-9]\\d* failed\\b', '^> Task \\S*test\\S* FAILED$', // Gradle
+  '^\\[ERROR\\] BUILD FAILURE\\b', '\\bTests run: \\d+, Failures: (?:[1-9]\\d*|0, Errors: [1-9]\\d*)\\b', // Maven
   '\\berror TS\\d+:', // tsc
   '^(?:npm (?:ERR!|error)|ELIFECYCLE)\\s+Test failed',
   '\\b[Cc]overage\\b.*\\b(?:not met|not meet)\\b',
@@ -1214,7 +1320,12 @@ const RE_PASSED_SUMMARY = new RegExp([
   '^test result: ok\\.',
   '^ok\\s+\\S+\\s+(?:[\\d.]+s|\\(cached\\))',
   '^OK \\(\\d+ tests?, \\d+ assertions?\\)',
+  '^BUILD SUCCESSFUL in \\b',
+  '^\\[INFO\\] BUILD SUCCESS$',
 ].join('|'));
+
+const RE_JVM_ZERO_TESTS = /^(?:> Task \S*test\S* NO-SOURCE$|\[INFO\] Tests run: 0,|Tests run: 0,)/i;
+const RE_JVM_POSITIVE_TESTS = /\bTests run: [1-9]\d*,/;
 
 const RE_UNITTEST_RAN = /^Ran [1-9]\d* tests? in [\d.]+s$/;
 const RE_UNITTEST_OK = /^OK(?: \([^)]*\))?$/;
@@ -1223,6 +1334,12 @@ const RE_UNITTEST_OK = /^OK(?: \([^)]*\))?$/;
 export function readTestSummary(lines) {
   const trimmed = lines.map((line) => line.trim()).filter((line) => line.length <= 512);
   if (trimmed.some((line) => RE_FAILED_SUMMARY.test(line))) return false;
+  if (
+    trimmed.some((line) => RE_JVM_ZERO_TESTS.test(line)) &&
+    !trimmed.some((line) => RE_JVM_POSITIVE_TESTS.test(line))
+  ) {
+    return null;
+  }
   if (trimmed.some((line) => RE_PASSED_SUMMARY.test(line))) return true;
   if (trimmed.some((line) => RE_UNITTEST_RAN.test(line)) && trimmed.some((line) => RE_UNITTEST_OK.test(line))) return true;
   return null;

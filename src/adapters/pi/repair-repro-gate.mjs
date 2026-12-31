@@ -12,7 +12,15 @@
 
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
-import { filtersKeepEnd, parseShellCommand, shellCommandTexts } from '../../shell-command.mjs';
+import {
+  filtersKeepEnd,
+  parseJvmTestInvocation,
+  parseShellCommand,
+  readTestSummary,
+  shellCommandTexts,
+  splitShellCommand,
+  unwrapCommand,
+} from '../../shell-command.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
@@ -50,8 +58,23 @@ export function isProductionCheckoutSourcePath(relPath) {
   return true;
 }
 
+function extractJvmTestInvocations(command) {
+  const list = splitShellCommand(String(command ?? ''));
+  const texts = list?.commands ? list.commands.map((c) => c.text) : String(command ?? '').split(/\s*(?:&&|\|\||;|\||\n)\s*/);
+  const found = [];
+  for (const seg of texts) {
+    const tokens = parseShellCommand(seg)?.segments?.[0]?.tokens ?? seg.trim().split(/\s+/).map((t) => t.replace(/^['"]|['"]$/g, ''));
+    const unwrapped = unwrapCommand(tokens).tokens;
+    const jvm = parseJvmTestInvocation(unwrapped);
+    if (jvm) found.push(jvm);
+  }
+  return found;
+}
+
 export function isTestOrProbeCommand(command) {
-  return RE_TEST_OR_PROBE_CMD.test(String(command ?? ''));
+  const raw = String(command ?? '');
+  if (RE_TEST_OR_PROBE_CMD.test(raw)) return true;
+  return extractJvmTestInvocations(raw).length > 0;
 }
 
 // Project scripts have no standard exit status. Only trust a unittest failure
@@ -308,22 +331,56 @@ export function createRepairReproGate({ maxBlocksPerFile = 1, maxBlocksPerRound 
       }
       return;
     }
-    if (!isTestOrProbeCommand(command)) return;
+    const jvmInvocations = extractJvmTestInvocations(command);
+    if (!RE_TEST_OR_PROBE_CMD.test(String(command ?? '')) && jvmInvocations.length === 0) return;
 
-    if (testPassed) {
+    const out = String(outputText ?? '');
+    const cleanLines = out.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+    const summaryVerdict = readTestSummary(cleanLines);
+    const isMaskedPipeline = Boolean(parseShellCommand(command)?.segments?.some((s) => s.masked));
+    const effectivePassed =
+      summaryVerdict === false
+        ? false
+        : isMaskedPipeline && summaryVerdict === null
+          ? null
+          : testPassed;
+    if (effectivePassed === null) return;
+
+    if (effectivePassed) {
       roundPassingProbes += 1;
       return;
     }
 
     // Ignore pure command typos that did not execute code/assertions
-    const out = String(outputText ?? '');
-    if (RE_SHELL_INFRA_TYPO.test(out) && !RE_RUNTIME_FAILURE_SIGNAL.test(out)) {
+    if (RE_SHELL_INFRA_TYPO.test(out) && !RE_RUNTIME_FAILURE_SIGNAL.test(out) && summaryVerdict !== false) {
       return;
     }
 
     roundFailingProbes += 1;
     let matchedSpecific = false;
     const combined = `${command}\n${out.slice(0, 12_000)}`;
+
+    for (const jvm of jvmInvocations) {
+      for (const mod of jvm.modules) {
+        const cleanMod = mod.toLowerCase();
+        if (cleanMod.length >= 2) {
+          reproducedStems.add(cleanMod);
+          reproducedStems.add(`pkg:${cleanMod}`);
+          matchedSpecific = true;
+        }
+      }
+      for (const sel of jvm.selectors) {
+        const parts = sel.replace(/^['"]|['"]$/g, '').split('.').filter((p) => p && p !== '*');
+        for (const part of parts.slice(-2)) {
+          const stem = productionModuleStem(`${part}.java`);
+          if (stem.length >= 2) {
+            reproducedStems.add(stem);
+            reproducedStems.add(`pkg:${part.toLowerCase()}`);
+            matchedSpecific = true;
+          }
+        }
+      }
+    }
 
     for (const m of combined.matchAll(/\b([A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,6})\b/g)) {
       const token = m[1].replaceAll('\\', '/');

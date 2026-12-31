@@ -146,6 +146,7 @@ export function buildLateSpecRecallNote({ specPath, lastReadTurn, currentTurn, c
     '1. Exact required identifiers, option/field names, exit codes, and output or error schemas (not approximate substitutes).',
     '2. Malformed-input, missing-target, refusal, and boundary rules (just below, at, and just above each limit).',
     '3. Cross-clause interactions (retries, rollback/cleanup, caching, or combined options) and caller/non-mutation invariants.',
+    '4. Preserve already-passing examples: before changing any behavior your tests already pass, keep the existing passing test case visible, confirm the specification explicitly requires a different outcome, and verify paired observable effects together (e.g. explanation output alongside actual handler execution).',
     'Fix and test any omitted or drifted requirement before finishing.',
   ].join('\n');
 }
@@ -157,6 +158,7 @@ export function buildLateSpecFinishHold({ specPath, lastReadTurn, currentTurn, c
   return [
     `${LATE_SPEC_RECALL_MARK} Hold before review: ${staleness}.`,
     `Re-read \`${specPath}\` in full now and compare every explicit requirement, refusal/error contract, boundary condition, and invariant against your current \`git diff\`.`,
+    'Before flipping any contract that an existing passing test already checks, preserve that passing example and verify all observable effects of the case together rather than replacing a working expectation in place.',
     'If every requirement is already satisfied and verified, finish immediately after re-reading; otherwise fix any gap and re-run the affected tests first.',
   ].join('\n');
 }
