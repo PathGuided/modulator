@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
+  formatContainerInheritanceAuditBlock,
   formatContextVariationAuditBlock,
   formatContradictoryEvidenceAuditBlock,
   formatConvergentPathAuditBlock,
@@ -12,6 +13,7 @@ import {
   formatExpectedOutputFormatAuditBlock,
   formatFalsificationContractAuditBlock,
   formatInteractionCoverageAuditBlock,
+  formatPartialLoadWriteSetAuditBlock,
   formatProbeRatchetAuditBlock,
   formatRecursionCutoffAuditBlock,
   formatRepresentationConsumerAuditBlock,
@@ -199,6 +201,10 @@ export async function runSession({
         formatExpectedOutputFormatAuditBlock(controller.evaluateExpectedOutputFormat?.()),
       isGuardEnabled('sibling-continuation-audit', { model, disabledRules: activeDisabledRules }) &&
         formatSiblingContinuationAuditBlock(controller.evaluateSiblingContinuation?.()),
+      isGuardEnabled('container-inheritance-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatContainerInheritanceAuditBlock(controller.evaluateContainerInheritance?.()),
+      isGuardEnabled('partial-load-write-set-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatPartialLoadWriteSetAuditBlock(controller.evaluatePartialLoadWriteSet?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

@@ -151,6 +151,14 @@ import {
   analyzeSiblingContinuationScope,
   createSiblingContinuationTracker,
 } from './sibling-continuation-audit.mjs';
+import {
+  analyzeContainerGateAndInheritanceInvalidation,
+  createContainerInheritanceTracker,
+} from './container-inheritance-audit.mjs';
+import {
+  analyzePartialLoadWriteSet,
+  createPartialLoadWriteSetTracker,
+} from './partial-load-write-set-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -640,6 +648,8 @@ export function createPiHookController({
     recursionCutoffDelivered: 0,
     expectedOutputFormatDelivered: 0,
     siblingContinuationDelivered: 0,
+    containerInheritanceDelivered: 0,
+    partialLoadWriteSetDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -651,6 +661,8 @@ export function createPiHookController({
   const recursionCutoff = createRecursionCutoffTracker();
   const expectedOutputFormat = createExpectedOutputFormatTracker();
   const siblingContinuation = createSiblingContinuationTracker();
+  const containerInheritance = createContainerInheritanceTracker();
+  const partialLoadWriteSet = createPartialLoadWriteSetTracker();
   let modeScopeHoldDelivered = false;
   let lastStoppedFinishKey = null;
   let lastKnownMatrixRows = [];
@@ -1157,6 +1169,8 @@ export function createPiHookController({
     reviewerAuditTelemetry.recursionCutoffDelivered = 0;
     reviewerAuditTelemetry.expectedOutputFormatDelivered = 0;
     reviewerAuditTelemetry.siblingContinuationDelivered = 0;
+    reviewerAuditTelemetry.containerInheritanceDelivered = 0;
+    reviewerAuditTelemetry.partialLoadWriteSetDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
@@ -1167,6 +1181,8 @@ export function createPiHookController({
     recursionCutoff.reset();
     expectedOutputFormat.reset();
     siblingContinuation.reset();
+    containerInheritance.reset();
+    partialLoadWriteSet.reset();
     modeScopeHoldDelivered = false;
     lastStoppedFinishKey = null;
     lastKnownMatrixRows = [];
@@ -1929,7 +1945,8 @@ export function createPiHookController({
           guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification') ||
           guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity') ||
           guardOn('evaluator-registration-parity') || guardOn('recursion-cutoff-audit') ||
-          guardOn('expected-output-format-validity') || guardOn('sibling-continuation-audit')) &&
+          guardOn('expected-output-format-validity') || guardOn('sibling-continuation-audit') ||
+          guardOn('container-inheritance-audit') || guardOn('partial-load-write-set-audit')) &&
         isDetectedTestRun &&
         !ranZeroTests) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2494,6 +2511,36 @@ export function createPiHookController({
               tag: 'sibling-continuation-audit',
               bullets,
               commit: () => siblingContinuation.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('container-inheritance-audit')) {
+          const bullets = containerInheritance.peekFirstGreenBullets(
+            analyzeContainerGateAndInheritanceInvalidation({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'container-inheritance-audit',
+              bullets,
+              commit: () => containerInheritance.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('partial-load-write-set-audit')) {
+          const bullets = partialLoadWriteSet.peekFirstGreenBullets(
+            analyzePartialLoadWriteSet({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'partial-load-write-set-audit',
+              bullets,
+              commit: () => partialLoadWriteSet.markFirstGreenNoteDelivered(),
             });
           }
         }
@@ -4617,6 +4664,44 @@ export function createPiHookController({
           };
         }
         reviewerAuditTelemetry.siblingContinuationDelivered += 1;
+      }
+      return res;
+    },
+    evaluateContainerInheritance() {
+      const res = analyzeContainerGateAndInheritanceInvalidation({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.containerInheritanceDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'container_inheritance_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.containerInheritanceDelivered += 1;
+      }
+      return res;
+    },
+    evaluatePartialLoadWriteSet() {
+      const res = analyzePartialLoadWriteSet({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.partialLoadWriteSetDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'partial_load_write_set_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.partialLoadWriteSetDelivered += 1;
       }
       return res;
     },
