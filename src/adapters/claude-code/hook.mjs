@@ -20,7 +20,6 @@ import {
 import { redactText } from '../../packs/record-store.mjs';
 import { parseWorkflowCommand } from '../../workflow/commands.mjs';
 import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
-import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
 import { activityLine, describeActivity, describeSkippedChecks, ruleDescriptions } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
@@ -493,7 +492,7 @@ function onCompacted({ st, engine }) {
   return { contexts: [st.start_text] };
 }
 
-function onSessionStart(session, payload, { cfg, active, host, env }) {
+function onSessionStart(session, payload, { cfg, active, host }) {
   const { st } = session;
   // A resumed conversation still has the start text and the reminders.
   if (st.started) return payload.source === 'compact' ? onCompacted(session) : { contexts: [] };
@@ -501,9 +500,7 @@ function onSessionStart(session, payload, { cfg, active, host, env }) {
     try { active.recordStore.write({ ...record, mode: session.mode, role: st.role }); } catch { /* The rules still apply. */ }
   }
   const contexts = session.ensureStarted();
-  const command = host.workflowCommand?.(env);
-  const activity = ['resume', 'fork'].includes(payload.source) ? null
-    : activityLine(command ? `on. Start with ${command('spec')} <goal>` : 'on');
+  const activity = st.role === 'chat' || ['resume', 'fork'].includes(payload.source) ? null : activityLine('on');
   const { unsupportedRules, warnings } = active.resolution;
   const own = new Set([...active.warnings, ...cfg.witness.warnings]);
   const notices = [...warnings, ...[...own].map((warning) => `${warning}.`)].map((warning) => `modulator: ${warning}`);
@@ -532,7 +529,10 @@ function onUserPromptSubmit(session, payload, context) {
   st.reviewCommand = parseWorkflowCommand(payload.prompt)?.command === 'review';
   if (build) startBuild(session, build);
   const activity = build && activityLine('checks are on. A finish is held until they pass');
-  const contexts = session.ensureStarted().filter((text) => !earlierStart.includes(text));
+  // The first workflow command may be the first active hook in a chat session.
+  if (!st.started) context.pruneOnStart = true;
+  const { contexts: start, notice } = onSessionStart(session, payload, context);
+  const contexts = start.filter((text) => !earlierStart.includes(text));
   const workflowContext = active.mode === 'active' ? host.workflowPromptContext?.(payload.prompt) : null;
   if (workflowContext) contexts.unshift(workflowContext);
   st.turn += 1;
@@ -542,7 +542,7 @@ function onUserPromptSubmit(session, payload, context) {
   if (hasExtraChecks(cfg) && typeof payload.prompt === 'string' && payload.prompt.trim()) {
     st.prompts = [...st.prompts, payload.prompt.slice(0, MAX_PROMPT_CHARS)].slice(-MAX_PROMPTS);
   }
-  return { contexts, activity };
+  return { contexts, activity, notice };
 }
 
 /** The folder of a shell command. Claude Code keeps a `cd` into a subfolder for the next command. */
@@ -647,12 +647,9 @@ function onToolResult(session, payload, { active, host, env }) {
     ...(result.timedOut ? { timed_out: true } : {}),
     observations,
   });
-  const workflow = host.workflowCommand?.(env);
-  const unchecked = workflow && st.role === 'chat' && inProject && !result.isError && ['edit', 'write'].includes(call.tool) &&
-    RE_SOURCE_FILE.test(call.path) && isFirst(st, 'checks-off');
   return {
     contexts: [...contexts, ...ctx.contexts],
-    activity: [activity, unchecked && activityLine(`checks are off. Use ${workflow('build')} to turn them on`)].filter(Boolean).join('\n'),
+    activity,
   };
 }
 
@@ -1060,12 +1057,6 @@ function mergeAnswers(answers) {
   };
 }
 
-/** Read the build command from a prompt: `{ spec }` with the path that the user named, or null for another prompt. */
-function readBuildCommand({ hook_event_name: name, prompt }) {
-  const command = name === 'UserPromptSubmit' ? parseWorkflowCommand(prompt) : null;
-  return command?.command === 'build' ? { spec: command.specPath } : null;
-}
-
 /** Add the line about what Modulator did. `host.activity` names the field that the host shows to the user only. */
 function withActivity(output, activity, host, notices) {
   if (!activity || !host.activity || notices !== 'on') return output;
@@ -1096,11 +1087,27 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     const settings = resolveSessionConfig({ adapterId: host.id, cwd: repoRoot, env });
     const cfg = resolveHookConfig(env, host, settings.sources.role === 'default' && defaultRole ? defaultRole : settings.role);
     const sessionId = normalizeSessionId(payload.session_id);
-    const build = readBuildCommand(payload);
-    const running = build ?? readSessionState({ stateDir: cfg.stateDir, host, sessionId })?.build;
+    const workflowCommand = eventName === 'UserPromptSubmit' ? parseWorkflowCommand(payload.prompt) : null;
+    const build = workflowCommand?.command === 'build' ? { spec: workflowCommand.specPath } : null;
+    const savedState = readSessionState({ stateDir: cfg.stateDir, host, sessionId });
+    const running = build ?? savedState?.build;
     if (running) {
       cfg.role = 'build';
       cfg.build = running; // A session that starts again in another project is still a build.
+    }
+    const isReview = workflowCommand?.command === 'review' ||
+      (Boolean(savedState?.reviewCommand) && (eventName !== 'UserPromptSubmit' || workflowCommand?.command === 'review'));
+    // Dormant during ordinary chat: zero hooks, rules, state files, records, or notices until explicitly invoked.
+    if (cfg.role === 'chat' && !isReview) {
+      if (eventName === 'UserPromptSubmit' && savedState?.reviewCommand) {
+        const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot, host });
+        store.update(sessionId, (saved) => ({ state: saved ? { ...saved, reviewCommand: false } : saved, value: null }));
+      }
+      if (workflowCommand && host.workflowPromptContext && settings.mode === 'active') {
+        const promptContext = host.workflowPromptContext(payload.prompt);
+        if (promptContext) return toHookOutput(eventName, { contexts: [promptContext] });
+      }
+      return {};
     }
     const active = activate(cfg, root, env, { host, payload, events, repoRoot, settings });
     if (active.mode === 'off') return {};
@@ -1132,7 +1139,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
         const answer = HANDLERS[event.hook_event_name](session, event, context);
         return event.problem ? { ...answer, notice: noticeOnce(session.st, 'event-problem', event.problem) } : answer;
       })));
-    if (eventName === 'SessionStart') {
+    if (eventName === 'SessionStart' || context.pruneOnStart) {
       store.prune();
       pruneWitnessDirs(cfg.stateDir);
     }

@@ -223,12 +223,19 @@ async function attach(ctx, runtime, host) {
   });
 
   const notice = formatStartNotice(runtime, { host: 'OpenCode 2', adapter: 'opencode2' }).trim();
-  if (notice) process.stderr.write(`${notice}\n`);
+  let logged = false;
+  function logNotice() {
+    if (!notice || logged) return;
+    logged = true;
+    process.stderr.write(notice + '\n');
+  }
+  if (runtime.role !== 'chat') logNotice();
   // Only the description of a step message is visible to the user. The model reads the text.
   const told = new Set();
   if (mode === 'active' && (notice || checksFinish)) await ctx.session.hook('experimental.step', async (event) => {
     const { sessionID } = event;
-    if (!event.first) return;
+    if (!event.first || runtime.controller.isDormant(sessionID)) return;
+    logNotice();
     if (notices.has(sessionID)) {
       event.messages.push({ text: 'The last turn ended with unresolved checks.', description: notices.get(sessionID) });
       notices.delete(sessionID);

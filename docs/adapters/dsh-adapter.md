@@ -40,7 +40,7 @@ dsh plugin --profile headless add ~/modulator-plugins/dsh
 
 The installer can say that the `skills` of the package wait for approval. The commands work without it.
 
-Until you start a build, a session has only the safety and recovery rules, and long output is shortened.
+Until you start a build with `/modulator-build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero records).
 
 The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 

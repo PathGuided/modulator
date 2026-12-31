@@ -368,7 +368,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     t.after(() => ws.cleanup());
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', captureEvents: true,
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', captureEvents: true,
       disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('host-outcome');
@@ -490,7 +490,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     t.after(() => ws.cleanup());
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'chat', mode: 'active',
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active',
       disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('sess-cut-write');
@@ -704,7 +704,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     writeFileSync(join(ws.repoDir, 'long.mjs'), lines.join('\n'));
     const cordis = createCordisMock({ cwd: ws.repoDir });
     const handle = attachDshModulator(cordis.ctx, {
-      cwd: ws.repoDir, stateDir: ws.stateDir, mode: 'active', disabledRules: WITHOUT_REVIEW, env: {},
+      cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', disabledRules: WITHOUT_REVIEW, env: {},
     });
     const agent = cordis.makeAgent('sess-late-edit');
     await cordis.emitSerial('agent/created', { agent });
@@ -1317,6 +1317,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const chatHandle = attachDshModulator(cordisChat.ctx, {
       cwd: ws.repoDir,
       stateDir: chatStateDir,
+      captureEvents: true,
       role: 'chat',
       mode: 'active',
       stacks: ['typescript-node'],
@@ -1326,8 +1327,10 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const chatAgent = cordisChat.makeAgent('sess-chat-1');
     await cordisChat.emitSerial('agent/created', { agent: chatAgent });
     await cordisChat.preStep(chatAgent);
+    cordisChat.guards[0]({ agent: chatAgent, name: 'read', arguments: { path: 'a.ts' }, callId: 'read' });
     const chatSteered = await cordisChat.turnStopping(chatAgent, 1);
     assert.equal(chatSteered.length, 0);
+    assert.deepEqual(chatHandle.getEmittedEvents(), []);
     chatHandle.dispose();
   });
 

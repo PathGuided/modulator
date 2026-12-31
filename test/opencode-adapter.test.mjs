@@ -368,7 +368,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     const { disabled_rules: disabledRules } = computeOpenCodeCompatibleDisables(
       loadBundledPacks({ registry: createDefaultRegistry() }).packs,
     );
-    const { hooks } = await createOpenCodePluginRuntime({ directory: dir }, { stateDir, mode: 'active', disabledRules }, {});
+    const { hooks } = await createOpenCodePluginRuntime({ directory: dir }, { stateDir, role: 'build', mode: 'active', disabledRules }, {});
     const args = { filePath: join(dir, 'long.js'), oldString: 'const setting900 = load(900)\n', newString: '' };
     await hooks['experimental.chat.system.transform'](
       { sessionID: 'ses_late', model: { providerID: 'mocklocal', id: 'mock-model' } }, { system: [] },
@@ -617,7 +617,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       { directory: dir },
       {
         stateDir,
-        role: 'chat',
+        role: 'build',
         mode: 'active',
         disabledRules: compat.disabled_rules,
       },
@@ -822,7 +822,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
         {
           id: 'team-start-banner',
           pack: 'team',
-          when: { event: 'start', role: 'chat', detector: 'always' },
+          when: { event: 'start', role: 'build', detector: 'always' },
           do: { tell: 'TEAM_TRUSTED_BANNER' },
         },
       ],
@@ -833,7 +833,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     // 1. Unapproved repo pack is skipped fail-closed and audited in local JSONL store.
     const unapprovedRt = await createOpenCodePluginRuntime(
       { directory: dir },
-      { stateDir, role: 'chat', mode: 'active', disabledRules: compat.disabled_rules },
+      { stateDir, role: 'build', mode: 'active', disabledRules: compat.disabled_rules },
       {},
     );
     const sysUnapproved = { system: ['base'] };
@@ -841,7 +841,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       { sessionID: 'ses_unapproved', model: { providerID: 'mocklocal', id: 'mock-model' } },
       sysUnapproved,
     );
-    assert.deepEqual(sysUnapproved.system, ['base'], 'unapproved team pack must not activate');
+    assert.ok(!sysUnapproved.system.join('\n').includes('TEAM_TRUSTED_BANNER'), 'unapproved team pack must not activate');
 
     const auditRecs = unapprovedRt.recordSink
       .readAll()
@@ -855,7 +855,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
 
     const approvedRt = await createOpenCodePluginRuntime(
       { directory: dir },
-      { stateDir, role: 'chat', mode: 'active', disabledRules: compat.disabled_rules },
+      { stateDir, role: 'build', mode: 'active', disabledRules: compat.disabled_rules },
       {},
     );
     const sysApproved = { system: ['base'] };
@@ -863,7 +863,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       { sessionID: 'ses_approved', model: { providerID: 'mocklocal', id: 'mock-model' } },
       sysApproved,
     );
-    assert.equal(sysApproved.system[1], 'TEAM_TRUSTED_BANNER');
+    assert.ok(sysApproved.system.join('\n').includes('TEAM_TRUSTED_BANNER'));
 
     // 3. Modifying the team pack invalidates approval and fails closed again.
     const modifiedPack = signPack({
@@ -872,7 +872,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
         {
           id: 'team-start-banner',
           pack: 'team',
-          when: { event: 'start', role: 'chat', detector: 'always' },
+          when: { event: 'start', role: 'build', detector: 'always' },
           do: { tell: 'TAMPERED_BANNER' },
         },
       ],
@@ -881,7 +881,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
 
     const modifiedRt = await createOpenCodePluginRuntime(
       { directory: dir },
-      { stateDir, role: 'chat', mode: 'active', disabledRules: compat.disabled_rules },
+      { stateDir, role: 'build', mode: 'active', disabledRules: compat.disabled_rules },
       {},
     );
     const sysModified = { system: ['base'] };
@@ -889,7 +889,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       { sessionID: 'ses_modified', model: { providerID: 'mocklocal', id: 'mock-model' } },
       sysModified,
     );
-    assert.deepEqual(sysModified.system, ['base'], 'modified pack must fail closed until re-approved');
+    assert.ok(!sysModified.system.join('\n').includes('TAMPERED_BANNER'), 'modified pack must fail closed until re-approved');
   });
 
   // node --test --test-name-pattern='records folder' test/opencode-adapter.test.mjs
@@ -949,7 +949,11 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
         // The screen never answers, which must not hold up the session.
         const client = { tui: { showToast: ({ body }) => { toasts.push(body.message); return new Promise(() => {}); } } };
         const hooks = await plugin({ directory: workerData.root, client }, { stateDir: workerData.stateDir });
+        const config = {};
+        await hooks.config(config);
+        await hooks['chat.message']({ sessionID: 's1' }, { message: { id: 'chat' }, parts: [] });
         const atStart = toasts.length;
+        await hooks['command.execute.before']({ command: 'modulator-review', sessionID: 's1' });
         for (const id of ['m1', 'm2']) await hooks['chat.message']({ sessionID: 's1' }, { message: { id }, parts: [] });
         parentPort.postMessage({ atStart, toasts });
       })();
@@ -963,7 +967,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     worker.stderr.on('data', (text) => { stderr += text; });
     const [{ atStart, toasts }] = await once(worker, 'message');
     await worker.terminate();
-    assert.equal(atStart, 0, 'the UI drops a toast sent before its screen is up');
+    assert.equal(atStart, 0, 'ordinary chat must not show activation notices');
     assert.equal(toasts.length, 1);
     assert.match(toasts[0], /OpenCode cannot run these rules.*green-checkpoint/);
     assert.equal(stderr, '');
@@ -996,13 +1000,13 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     await own.run('plain');
     await own.hooks.event({ event: { type: 'session.created', properties: { info: { id: 'sub', parentID: 'build' } } } });
     await own.run('sub');
-    assert.deepEqual(own.roles, { build: 'build', spec: 'chat', plain: 'chat', sub: 'build' });
+    assert.deepEqual(own.roles, { build: 'build', sub: 'build' });
 
     const mine = { template: 'mine' };
     const users = await start({ 'modulator-build': mine });
     assert.equal(users.config.command['modulator-build'], mine);
     await users.run('s', 'modulator-build');
-    assert.deepEqual(users.roles, { s: 'chat' });
+    assert.deepEqual(users.roles, {});
   });
 
   it('opens a session when a caller supplies a stack options object', async () => {
@@ -1046,7 +1050,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       /outside the repository checkout/);
     const events = [];
     const runtime = await createOpenCodePluginRuntime({ directory }, {
-      stateDir: join(root, 'state'), includeUniversal: false, onEvent: event => events.push(event),
+      stateDir: join(root, 'state'), role: 'build', includeUniversal: false, onEvent: event => events.push(event),
     }, {});
     assert.ok(runtime.resolution.explain.some(r => r.rule_id === 'batch-calls' && r.status === 'disabled'));
     const { hooks } = runtime;
@@ -1157,7 +1161,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     const directory = join(root, 'repo');
     initGitRepo(directory, { 'a.txt': 'a\n' });
     const { hooks } = await createOpenCodePluginRuntime({ directory }, {
-      stateDir: join(root, 'state'), role: 'chat', mode: 'active',
+      stateDir: join(root, 'state'), role: 'build', mode: 'active',
       disabledRules: computeOpenCodeCompatibleDisables(loadBundledPacks({ registry: createDefaultRegistry() }).packs).disabled_rules,
     }, {});
     const write = async (name, content, onDisk = content) => {

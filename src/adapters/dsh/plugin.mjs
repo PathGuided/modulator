@@ -27,7 +27,7 @@ import {
   runIsolatedReview,
   withoutFindingDetails,
 } from '../pi/isolated-review.mjs';
-import { isChangedInGit, runGit } from '../pi/observations.mjs';
+import { runGit } from '../pi/observations.mjs';
 import { captureBuildBaseline, captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { reviewFinishFields, splitThinking } from '../pi/spawn-review.mjs';
 import {
@@ -40,7 +40,6 @@ import { PARENT_LIMIT_REASONS, describeUnresolvedChecks, stopsReviews } from '..
 import { resolveSessionConfig } from '../../config/resolve-config.mjs';
 import { parseWitnessModels, resolveWitnessModel } from '../../config/user-config.mjs';
 import { createEngine } from '../../core/index.mjs';
-import { EDIT_TOOLS, RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
   createTrustStore,
@@ -389,17 +388,21 @@ export function attachDshModulator(ctx, options = {}) {
       mode: effectiveMode,
     });
 
-  // Persist fail-closed trust audit records (e.g. skipped unapproved `.modulator/` team packs).
-  if (recordStore && Array.isArray(resolution.auditRecords)) {
-    for (const auditRec of resolution.auditRecords) {
+  // Chat may be the only use of this plugin instance. Audit once when checks first run.
+  let audited = false;
+  function auditActivation(role) {
+    if (audited) return;
+    audited = true;
+    for (const auditRec of resolution.auditRecords ?? []) {
       try {
-        recordStore.write({ ...auditRec, mode: effectiveMode, role: cfg.role });
+        recordStore.write({ ...auditRec, mode: effectiveMode, role });
       } catch {
         // best-effort audit write
       }
     }
   }
 
+  if (cfg.role !== 'chat') auditActivation(cfg.role);
   if (!discovered.ok || !resolution.ok) {
     const allErrors = [...new Set([...discovered.errors, ...resolution.errors])];
     const message = `Modulator dsh activation failed (fail-closed): ${allErrors.join('; ')}`;
@@ -490,7 +493,14 @@ export function attachDshModulator(ctx, options = {}) {
   // Only the agent of the user is reviewed. Its subagents return their work to it.
   const reviewsBuild = (st) => canReview && st.role === 'build' && !st.parentId;
   const configuredSpec = canReview && cfg.role === 'build' ? loadSpec(cfg.cwd, cfg.specPath) : null;
-  for (const warning of settings.warnings) warnUser(`${warning}.`);
+  let warnedSettings = false;
+  function reportSettings(st) {
+    if (warnedSettings) return;
+    warnedSettings = true;
+    options.onActivate?.(resolution);
+    for (const warning of settings.warnings) warnUser(warning + '.', st);
+  }
+  if (cfg.role !== 'chat') reportSettings();
   let witnessModels = null; // Read by `getWitnessModels`.
   if (canReview && cfg.role === 'build' && cfg.witness) getWitnessModels(); // Report an unusable setting before the work starts.
   const stopReviews = new AbortController();
@@ -625,7 +635,7 @@ export function attachDshModulator(ctx, options = {}) {
     const { test_runs: runs, missing_observations: missing } = event.observations;
     if (missing || !runs?.some((run) => run.passed)) return;
     for (const other of sessionStates.values()) {
-      if (other === st || other.verified !== st.verified) continue;
+      if (other === st || isDormant(other) || other.verified !== st.verified) continue;
       engine.applySharedCheck({ ...event, session_id: other.id, turn: other.turn, seq: nextSeq(other) });
     }
   }
@@ -638,7 +648,7 @@ export function attachDshModulator(ctx, options = {}) {
     let parent = sessionStates.get(st.parentId);
     while (parent?.parentId && parent.ended) parent = sessionStates.get(parent.parentId);
     // After its accepted attempt, an agent does not look at its checks again in this turn.
-    if (!parent || parent.pendingFinish || !sameDirectory(parent.cwd, resolveSessionCwd(session))) return false;
+    if (!parent || isDormant(parent) || parent.pendingFinish || !sameDirectory(parent.cwd, resolveSessionCwd(session))) return false;
     ensureStarted(parent); // Someone can continue a subagent before its resumed parent.
     engine.adoptOpenChecks(st.id, { session_id: parent.id, turn: parent.turn, seq: nextSeq(parent) });
     return true;
@@ -730,17 +740,8 @@ export function attachDshModulator(ctx, options = {}) {
     if (cost) st.told.add('review-cost');
   }
 
-  /** Say that Modulator is there, in a new session only. */
-  function tellStart(st) {
-    if (!st.parentId) tellUser(st, activityLine(`on. Start with ${dshCommand('spec')} <goal>`), 'on');
-  }
-
-  /** Say once that nothing checks the source that the agent edits. */
-  function tellChecksOff(st, tool, path) {
-    if (st.role !== 'chat' || !EDIT_TOOLS.has(tool) || !path || !RE_SOURCE_FILE.test(path)) return;
-    if (userSession(st).told.has('checks-off') || !isChangedInGit(st.cwd, path)) return;
-    tellUser(st, activityLine(`checks are off. Use ${dshCommand('build')} <spec.md> to turn them on`), 'checks-off');
-  }
+  /** Normal chat sessions stay dormant until build or review is explicitly invoked. */
+  const isDormant = (st) => st.role === 'chat' && !userSession(st).reviewCommand;
 
   /** The files and the project at the start. It also sets what the stack checks compare with. */
   function observeStart(st) {
@@ -757,6 +758,9 @@ export function attachDshModulator(ctx, options = {}) {
 
   function ensureStarted(st) {
     if (st.started) return;
+    auditActivation(st.role);
+    reportSettings(st);
+    if (cfg.role === 'chat') st.startedAtMs = clock();
     st.started = true;
     const observations = observeStart(st);
     const startEvent = recordEvent({
@@ -1190,6 +1194,7 @@ export function attachDshModulator(ctx, options = {}) {
           agent: assembleCtx.scope,
           modelSelection: assembleCtx.modelSelection,
         });
+        if (isDormant(st)) return '';
         ensureStarted(st);
         const startText = adapter.getStartPrefixText(st.id);
         if (!st.startSettled && startText.length > 0) {
@@ -1208,7 +1213,6 @@ export function attachDshModulator(ctx, options = {}) {
       if (!agent) return;
       const st = getSession(agent.session?.id ?? agent.id, { agent });
       if (source === 'resume' || source === 'compact') st.told.add('on');
-      if (notices.hasWeb) tellStart(st); // Before the first message, while the page is still empty.
     });
     if (typeof dCreated === 'function') disposers.push(dCreated);
 
@@ -1228,7 +1232,12 @@ export function attachDshModulator(ctx, options = {}) {
       // A /modulator-review request can run inside a chat or build without changing its role.
       const latest = messages.findLast(message => message?.source?.kind === 'user');
       if (latest) st.reviewCommand = st.commands.get(latest.id) === 'review';
-      tellStart(st);
+      const skills = messages.flatMap((message) => loadSkill(st, message));
+      if (isDormant(st)) {
+        const decision = await next();
+        if (!skills.length || decision?.kind === 'reject') return decision;
+        return { ...decision, messages: [...(decision?.messages ?? messages), ...skills] };
+      }
       ensureStarted(st);
       st.turn += 1;
       st.ended = false;
@@ -1243,7 +1252,6 @@ export function attachDshModulator(ctx, options = {}) {
           if (text) st.requests.set(message.id ?? text, text);
         }
       }
-      const skills = messages.flatMap((message) => loadSkill(st, message));
       const decision = await next();
       if (!skills.length || decision?.kind === 'reject') return decision;
       return { ...decision, messages: [...(decision?.messages ?? messages), ...skills] };
@@ -1252,6 +1260,8 @@ export function attachDshModulator(ctx, options = {}) {
 
     // 3. Call refusal via `tools/pre-execute`.
     const dPreExec = ctx.on('tools/pre-execute', async (exec, next) => {
+      const st = getSession(exec.agent?.session?.id ?? exec.agent?.id, { agent: exec.agent });
+      if (isDormant(st)) return next();
       const tracked = evaluateToolCallOnce(exec);
       if (effectiveMode === 'active' && tracked.blocked) {
         return { kind: 'deny', reason: tracked.blockReason };
@@ -1279,6 +1289,7 @@ export function attachDshModulator(ctx, options = {}) {
       const st = getSession(tracked?.sessionId ?? exec.agent?.session?.id ?? exec.agent?.id, {
         agent: exec.agent,
       });
+      if (isDormant(st)) return next();
       ensureStarted(st);
       if (st.turn === 0) st.turn = 1;
 
@@ -1420,7 +1431,6 @@ export function attachDshModulator(ctx, options = {}) {
 
         evaluateAndDeliver(v2Event, deliveryCtx);
         shareCheck(st, v2Event);
-        if (!fileError) tellChecksOff(st, toolName, call.path);
       }
 
       // Strict silent-mode zero-mutation guarantee.
@@ -1464,6 +1474,7 @@ export function attachDshModulator(ctx, options = {}) {
     // 6. Synchronous finish gate via awaited serial `agent/turn-stopping` + `agent.steer()`.
     const dTurnStopping = ctx.on('agent/turn-stopping', async ({ agent, signal } = {}) => {
       const st = getSession(agent?.session?.id ?? agent?.id, { agent });
+      if (isDormant(st)) return;
       ensureStarted(st);
       if (st.turn === 0) st.turn = 1;
 
@@ -1593,7 +1604,7 @@ export function attachDshModulator(ctx, options = {}) {
           dropWitnesses(st);
         }
         // A cancelled or failed subagent can also leave checks open.
-        const handedOver = st?.parentId ? handOverChecks(st, session) : false;
+        const handedOver = st?.parentId && !isDormant(st) ? handOverChecks(st, session) : false;
         if (finishKind && event.data?.reason?.kind === 'completed') {
           if (!handedOver) {
             const unresolved = st.pendingUnresolved;
@@ -1634,6 +1645,8 @@ export function attachDshModulator(ctx, options = {}) {
   if (typeof ctx?.tools?.guard === 'function') {
     const dGuard = ctx.tools.guard((exec) => {
       if (effectiveMode !== 'active') return undefined;
+      const st = getSession(exec.agent?.session?.id ?? exec.agent?.id, { agent: exec.agent });
+      if (isDormant(st)) return undefined;
       const tracked = evaluateToolCallOnce(exec);
       return tracked.blocked ? tracked.blockReason : undefined;
     });
@@ -1690,10 +1703,13 @@ export function apply(ctx, config = {}) {
     settingsKey: () => JSON.stringify(readSettings(config)),
     onProblem: (problem, session) => notices.warn(problem, session),
     attach(hostCtx, cwd, sessionId) {
-      const result = attachDshModulator(hostCtx, { cwd, ...readSettings(config), notices, sessionId, strictActivation: false });
-      const notice = result.active ? formatUnsupportedRules(result.resolution, { host: 'dsh', adapter: 'dsh' }) : '';
-      if (notice) process.stderr.write(notice);
-      return result;
+      return attachDshModulator(hostCtx, {
+        cwd, ...readSettings(config), notices, sessionId, strictActivation: false,
+        onActivate(resolution) {
+          const notice = formatUnsupportedRules(resolution, { host: 'dsh', adapter: 'dsh' });
+          if (notice) process.stderr.write(notice);
+        },
+      });
     },
   });
 

@@ -1,7 +1,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -127,6 +127,19 @@ describe('the build command in the hooks', () => {
     assert.equal((await session.stop()).decision, 'block');
   });
 
+  it('prunes expired sessions only when a command activates the hooks', async t => {
+    const session = createSession(t);
+    const dir = join(session.settings.MODULATOR_STATE_DIR, 'claude-code-sessions');
+    mkdirSync(dir, { recursive: true });
+    const stale = join(dir, 'expired.json');
+    writeFileSync(stale, '{}');
+    utimesSync(stale, 1, 1);
+    await session.start();
+    assert.ok(existsSync(stale));
+    await session.prompt('/modulator:build spec.md');
+    assert.equal(existsSync(stale), false);
+  });
+
   it('gives the start text of a build when it is the first prompt', async (t) => {
     const chat = createSession(t);
     const build = createSession(t, { env: { MODULATOR_ROLE: 'build' } });
@@ -192,13 +205,13 @@ describe('the activity line in the hooks', () => {
     assert.equal(line(held), null);
   });
 
-  it('says once that the checks are off, and only where the build command exists', async (t) => {
+  it('stays completely dormant in chat with zero notices, rules, or state until build is invoked', async (t) => {
     const session = createSession(t);
-    await session.prompt('Change x');
-    assert.match(line(await session.edit('app.py', 'x = 2\n')), /checks are off/);
-    assert.equal(line(await session.edit('app.py', 'x = 3\n')), null);
-    const settings = createSession(t, { env: { CLAUDE_PLUGIN_ROOT: undefined } });
-    assert.equal(line(await settings.edit('app.py', 'x = 2\n')), null);
+    assert.deepEqual(await session.start(), {});
+    assert.deepEqual(await session.prompt('Change x'), {});
+    assert.deepEqual(await session.edit('app.py', 'x = 2\n'), {});
+    assert.deepEqual(await session.stop(), {});
+    assert.equal(existsSync(join(session.outer, 'state')), false, 'dormant chat must not create state files or records');
   });
 
   it('says once that nothing checked a build whose tool is not installed', async (t) => {

@@ -1,0 +1,31 @@
+# escape=`
+# Windows container image for Modulator testing on Windows hosts / Windows CI runners.
+# Requires a Windows container host (Windows kernel); on macOS/Linux use the Lima Windows VM
+# templates in containers/lima-windows-*.yaml instead.
+# Uses Microsoft's official Windows Server Core LTSC 2025 base image from MCR.
+ARG BASE_IMAGE=mcr.microsoft.com/windows/servercore:ltsc2025
+FROM ${BASE_IMAGE}
+
+SHELL ["powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
+
+ARG NODE_VERSION=24.13.0
+ARG GIT_VERSION=2.49.0
+
+# Install Node.js 24 LTS + MinGit (git.exe + Git Bash) + Pi CLI.
+RUN New-Item -ItemType Directory -Force -Path C:\tools | Out-Null; `
+    Invoke-WebRequest -Uri "https://nodejs.org/dist/v$env:NODE_VERSION/node-v$env:NODE_VERSION-win-x64.zip" -OutFile C:\tools\node.zip; `
+    Expand-Archive -Path C:\tools\node.zip -DestinationPath C:\tools -Force; `
+    Rename-Item -Path "C:\tools\node-v$env:NODE_VERSION-win-x64" -NewName C:\tools\node; `
+    Remove-Item C:\tools\node.zip; `
+    Invoke-WebRequest -Uri "https://github.com/git-for-windows/git/releases/download/v$env:GIT_VERSION.windows.1/PortableGit-$env:GIT_VERSION-64-bit.7z.exe" -OutFile C:\tools\git.exe; `
+    Start-Process -FilePath C:\tools\git.exe -ArgumentList '-oC:\tools\git', '-y' -Wait; `
+    Remove-Item C:\tools\git.exe; `
+    $newPath = "C:\tools\node;C:\tools\git\cmd;C:\tools\git\bin;$env:PATH"; `
+    [Environment]::SetEnvironmentVariable('PATH', $newPath, 'Machine'); `
+    $env:PATH = $newPath; `
+    npm install -g @earendil-works/pi-coding-agent
+
+WORKDIR C:\work
+ENV MODULATOR_USER_CONFIG=""
+
+CMD ["node", "scripts/test-plugins.mjs"]

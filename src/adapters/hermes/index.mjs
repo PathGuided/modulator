@@ -134,7 +134,7 @@ function captureBaseline(cwd, repoPath, scratchDir, warn) {
   }
 }
 
-async function openSession({ cwd, session_id, model, build = false, can_review: canReview = false }, env, settings, session) {
+async function openSession({ cwd, session_id, model, build = false, can_review: canReview = false, prompt = '' }, env, settings, session) {
   const warn = message => session.warnings.push(message);
   if (env.MODULATOR_MODE?.trim().toLowerCase() === 'off') return null;
   const repoPath = checkoutRoot(cwd);
@@ -144,7 +144,12 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
   session.mode = mode;
   if (mode === 'off') return null;
   if (!['build', 'chat'].includes(config.role)) throw new SettingError('Set the role of the plugin, or MODULATOR_ROLE, to chat or build.');
-  const role = build ? 'build' : config.role;
+  const command = readHermesCommand(prompt)?.command ?? null;
+  const role = build || command === 'build' ? 'build' : config.role;
+  // Stay completely dormant during ordinary chat until build or review is explicitly invoked.
+  if (role === 'chat' && command !== 'review') {
+    return { controller: null, activity: null, role: 'chat', dormant: true };
+  }
   for (const warning of warnings) warn(`${warning}.`);
   loadBehavioralProfileOverrides(repoPath, env, warn, { setting: config.behavioralProfiles });
   const discovery = discoverPacks({
@@ -228,15 +233,20 @@ export function createHermesHandler(env = process.env, settings = {}) {
       return {};
     }
     if (event === 'compact') return compact(sessions, request);
+    if (event === 'role') return { role: readSettings(checkoutRoot(cwd), env, settings).role };
     let session = sessions.get(id);
     if (event === 'review_task' || event === 'review_result') {
       const reply = session?.controller ? await answerReviewTool(session, request) : { message: 'Modulator has no open review for this session.' };
       return withWarnings(reply, session);
     }
     try {
+      const command = event === 'start' ? readHermesCommand(request.prompt)?.command ?? null : null;
       // The build command starts again from the files as they are now: earlier edits are not part of the build.
-      const startsBuild = session?.cwd === cwd && event === 'start' && readHermesCommand(request.prompt)?.command === 'build';
-      if (!session || session.cwd !== cwd || startsBuild) {
+      const startsBuild = session?.cwd === cwd && event === 'start' && command === 'build';
+      const wakesReview = session?.cwd === cwd && session?.dormant && event === 'start' && command === 'review';
+      const returnsDormant = session?.cwd === cwd && !session?.dormant && session?.role === 'chat' &&
+        event === 'start' && command !== 'review' && command !== 'build';
+      if (!session || session.cwd !== cwd || startsBuild || wakesReview || returnsDormant) {
         await closeSession(session);
         const kept = startsBuild && session ? {
           folder: session.folder, prompts: session.prompts, nextSeq: session.nextSeq,
@@ -248,6 +258,12 @@ export function createHermesHandler(env = process.env, settings = {}) {
         };
         Object.assign(session, await openSession(request, env, settings, session));
         sessions.set(id, session);
+      }
+      if (session.dormant) {
+        if (event === 'status') {
+          return { message: `Modulator is dormant in chat. Use ${commandName('spec')} <goal> or ${commandName('build')} <spec.md> to start.` };
+        }
+        return event === 'start' ? { dormant: true } : {};
       }
       if (!session.controller) return event === 'status' ? { message: 'Modulator is off in this project.' } : {};
       if (event === 'status') return withWarnings({ message: describeSession(session) }, session);

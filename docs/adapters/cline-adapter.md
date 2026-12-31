@@ -30,7 +30,7 @@ To update it, run the command again with `--force`.
 
 The `node` on your `PATH` must be 22.19 or later.
 
-Until you start a build, a session has only the safety and recovery rules.
+Until you start a build with `/modulator-build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero state files).
 
 The install and the commands were tried on Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 
@@ -103,7 +103,7 @@ Records of earlier sessions stay in the [state folder](../cli-and-configuration.
 
 ## How the adapter works
 
-The adapter in [`src/adapters/cline/`](../../src/adapters/cline/index.mjs) runs the Modulator engine from a Cline plugin. The Cline CLI runs plugins in Bun, and the checks of the engine need Node.js. The [plugin](../../src/adapters/cline/plugin.js) therefore starts [`hook.mjs`](../../src/adapters/cline/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It has no other dependencies. It does not give Cline the skills in `skills/`, which are written for Pi.
+The adapter in [`src/adapters/cline/`](../../src/adapters/cline/index.mjs) runs the Modulator engine from a Cline plugin. The Cline CLI runs plugins in Bun, and the checks of the engine need Node.js. The [plugin](../../src/adapters/cline/plugin.js) therefore starts [`hook.mjs`](../../src/adapters/cline/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It has no other dependencies. It does not give Cline the skills in `pi-skills/`, which are written for Pi.
 
 ## Capabilities
 

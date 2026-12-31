@@ -43,7 +43,7 @@ claude plugin install modulator@pathguided
 
 If you added Modulator's hooks to a settings file earlier, remove them first, or both run.
 
-Until you start a build, a session has only the safety and recovery rules, such as help after a failed tool call.
+Until you start a build with `/modulator:build`, Modulator stays completely dormant in ordinary chat (zero rules, zero notices, zero state files).
 
 The install and the commands were tried on macOS and Linux, not on Windows. [What Modulator reads, stores, blocks and sends](../../SECURITY.md#what-modulator-can-do-on-your-machine) is the same in every agent.
 
@@ -219,7 +219,7 @@ Your own settings for every project are in the user config, which `modulator con
 
 | Setting | Where | Effect |
 | --- | --- | --- |
-| `role` | User config | `chat` keeps only safety and recovery rules, and never reviews. `build` adds the finish checks. The default is `chat`, and `/modulator:build` starts a build |
+| `role` | User config | `chat` stays completely dormant. `build` turns on all build rules and finish checks from session start. The default is `chat`, and `/modulator:build` starts a build |
 | `mode` | Either file | `active`, `silent` or `off`. `silent` records what the rules would do and changes nothing. `off` does nothing |
 | `review_model` | User config | Turns on the [review](#isolated-review-and-second-look) with this model |
 | `second_look_model` | User config | Turns on the [second look](#isolated-review-and-second-look) with this model |

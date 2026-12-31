@@ -31,9 +31,6 @@ export function createWorkflow({ host, runtime, show }) {
   let hasCommands = false;
   if (isShown) {
     controller.onActivity(show);
-    controller.onUncheckedEdit((sessionID) => {
-      if (hasCommands) say(`${holdsFinish ? 'checks' : 'build reminders'} are off. Use ${command('build')} to turn them on`, sessionID);
-    });
   }
   return {
     commands: readWorkflowCommands(host),
@@ -41,11 +38,8 @@ export function createWorkflow({ host, runtime, show }) {
     registered() {
       hasCommands = true;
     },
-    /** A new session of the user got its first message. */
-    started(sessionID) {
-      const step = used.get(sessionID);
-      if (step !== 'build') say(hasCommands && !step ? `on. Start with ${command('spec')} <goal>` : 'on', sessionID);
-    },
+    /** A new session of the user got its first message. Dormant in chat until explicitly invoked. */
+    started() {},
     /** The review command narrows test scope until idle. Only build changes the session role. */
     run(step, sessionID) {
       used.set(sessionID, step);

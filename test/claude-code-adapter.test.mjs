@@ -518,7 +518,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
   });
 
   it('counts turns past a call that never gets a result', async (t) => {
-    const session = createSession(t, { files: STACK_FILES.plain });
+    const session = createSession(t, { files: STACK_FILES.plain, env: BUILD });
     await session.pre('Bash', { command: 'rm notes.txt' }); // The user's permissions deny it.
     await session.bash('ls');
     await session.bash('ls');
@@ -538,20 +538,22 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.equal(await invoke('pytest'), undefined);
   });
 
-  it('denies a search of the whole disk in both roles', async (t) => {
-    for (const env of [{}, BUILD]) {
-      const session = createSession(t, { env });
-      for (const [tool, input] of [['Glob', { pattern: '/**/*.py' }], ['Grep', { pattern: 'x', path: '~' }]]) {
-        const { hookSpecificOutput: answer } = await session.pre(tool, input);
-        assert.deepEqual([answer.hookEventName, answer.permissionDecision], ['PreToolUse', 'deny']);
-        assert.match(answer.permissionDecisionReason, /inside the repository/);
-      }
-      assert.deepEqual(await session.pre('Grep', { pattern: 'x', path: session.repo }), {});
+  it('denies a search of the whole disk in build and stays dormant in chat', async (t) => {
+    const chat = createSession(t);
+    for (const [tool, input] of [['Glob', { pattern: '/**/*.py' }], ['Grep', { pattern: 'x', path: '~' }]]) {
+      assert.deepEqual(await chat.pre(tool, input), {});
     }
+    const build = createSession(t, { env: BUILD });
+    for (const [tool, input] of [['Glob', { pattern: '/**/*.py' }], ['Grep', { pattern: 'x', path: '~' }]]) {
+      const { hookSpecificOutput: answer } = await build.pre(tool, input);
+      assert.deepEqual([answer.hookEventName, answer.permissionDecision], ['PreToolUse', 'deny']);
+      assert.match(answer.permissionDecisionReason, /inside the repository/);
+    }
+    assert.deepEqual(await build.pre('Grep', { pattern: 'x', path: build.repo }), {});
   });
 
   it('answers a missing path with the files next to it', async (t) => {
-    const session = createSession(t);
+    const session = createSession(t, { env: BUILD });
     const call = { tool_name: 'Read', tool_input: { file_path: join(session.repo, 'ap.py') }, tool_use_id: 'r1' };
     await session.hook('PreToolUse', call);
     const output = await session.hook('PostToolUseFailure', { ...call, error: 'File does not exist. Note: your current working directory is /repo.' });

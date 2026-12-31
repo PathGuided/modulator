@@ -98,7 +98,7 @@ if (skillErrors.length > 0) {
   process.exit(1);
 }
 const expectedSkills = ["modulator-spec", "modulator-build", "modulator-review", "modulator-rule"];
-const bundledDirs = readdirSync("./skills", { withFileTypes: true })
+const bundledDirs = readdirSync("./pi-skills", { withFileTypes: true })
   .filter(d => d.isDirectory())
   .map(d => d.name)
   .sort();
@@ -114,7 +114,7 @@ for (const name of expectedSkills) {
     console.error(`Missing expected skill ${name}. Loaded:`, [...loadedByName.keys()]);
     process.exit(1);
   }
-  if (realpathSync(skill.filePath) !== realpathSync(`./skills/${name}/SKILL.md`)) {
+  if (realpathSync(skill.filePath) !== realpathSync(`./pi-skills/${name}/SKILL.md`)) {
     console.error(`Unexpected filePath for skill ${name}: ${skill.filePath}`);
     process.exit(1);
   }

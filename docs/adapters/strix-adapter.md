@@ -17,7 +17,7 @@ Use it in place of `strix --target .`. Every option of `strix` works. If you ins
 
 The launcher depends on internal functions of Strix, so another version can need changes here. If a function is missing, the launcher stops with a message and starts no scan. Report problems with it [here](https://github.com/PathGuided/modulator/issues), not to Strix.
 
-A scan has the build rules. For a scan that only looks for vulnerabilities, add `--modulator-role chat`, which keeps only the safety and recovery rules.
+A scan has the build rules. For a scan that only looks for vulnerabilities without Modulator rules, add `--modulator-role chat`, which leaves Modulator dormant.
 
 The `node` on your `PATH` must be 22.19 or later. When a check cannot run, the model is asked once to tell you that the rules are not in force, and the scan continues without them.
 

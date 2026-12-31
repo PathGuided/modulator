@@ -1210,6 +1210,22 @@ export function createPiHookController({
       return { started: true, mode: 'off', event: null, decision: null, outcomes: [] };
     }
 
+    if (event.switchedFromChat && role !== 'chat') {
+      systemPromptRules.delete(role);
+      captureObservationsForEvent({
+        cwd: sessionCwd,
+        eventType: 'start',
+        disabledRules: roleDisabledRules(),
+        role,
+        elapsedMs: elapsedMs(),
+        maxElapsedMs,
+        ...stackSession.contexts(),
+      });
+      engineMode = currentMode;
+      updateUiStatus(ctx);
+      return { started: true, mode: currentMode, event: null, decision: null, outcomes: [] };
+    }
+
     return emitSessionStart(currentMode, ctx, event.facts);
   }
 
