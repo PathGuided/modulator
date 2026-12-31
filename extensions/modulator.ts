@@ -45,6 +45,7 @@ import {
 	formatRepresentationConsumerAuditBlock,
 	formatSetupWeakeningAndMaskingAuditBlock,
 	formatSiblingSearchAuditBlock,
+	formatSnapshotRollbackAuditBlock,
 	formatVerificationIntegrityAuditBlock,
 	formatWorkbenchSoftFailureAuditBlock,
 	inspectModifiedHeadTestFiles,
@@ -1271,6 +1272,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateConvergentPaths?.(),
 					);
 					pushAudit("convergent-path-agreement", cpBlock);
+				}
+				if (isGuardEnabled("snapshot-rollback-fidelity", guardOptions)) {
+					const srBlock = formatSnapshotRollbackAuditBlock(
+						v2Controller?.evaluateSnapshotRollback?.(),
+					);
+					pushAudit("snapshot-rollback-fidelity", srBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,

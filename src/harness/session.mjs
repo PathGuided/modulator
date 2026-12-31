@@ -14,6 +14,7 @@ import {
   formatRepresentationConsumerAuditBlock,
   formatSetupWeakeningAndMaskingAuditBlock,
   formatSiblingSearchAuditBlock,
+  formatSnapshotRollbackAuditBlock,
   formatVerificationIntegrityAuditBlock,
   formatWorkbenchSoftFailureAuditBlock,
   isPathOutsideCheckout,
@@ -184,6 +185,8 @@ export async function runSession({
         formatSetupWeakeningAndMaskingAuditBlock(controller.evaluateSetupWeakening?.()),
       isGuardEnabled('convergent-path-agreement', { model, disabledRules: activeDisabledRules }) &&
         formatConvergentPathAuditBlock(controller.evaluateConvergentPaths?.()),
+      isGuardEnabled('snapshot-rollback-fidelity', { model, disabledRules: activeDisabledRules }) &&
+        formatSnapshotRollbackAuditBlock(controller.evaluateSnapshotRollback?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

@@ -27,9 +27,10 @@ import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 
 const CODE_EXT_RE = /\.(?:go|[cm]?[jt]sx?|py|rs|java|rb|ex|exs|cs|kt)$/i;
 const HIERARCHICAL_CONTEXT_TERM_RE =
-  /\b(?:NameTransformer|chainedTransformer|Unwrapping\w*|JsonUnwrapped|parentPrefix|outerPrefix|activePrefix|prefixStack|scopeStack|currentNs|contextStack|planCache|compiledCache|nameTransformer|_nameTransformer|_boundSerializer|boundSerializer|unwrapped)\b/i;
+  /\b(?:NameTransformer|chainedTransformer|JsonUnwrapped|parentPrefix|outerPrefix|activePrefix|prefixStack|scopeStack|currentNs|contextStack|planCache|compiledCache|nameTransformer|_nameTransformer|_boundSerializer|boundSerializer)\b/i;
+const HIERARCHICAL_UNWRAPPING_TYPE_RE = /\bUnwrapping[A-Z]\w*/;
 const HIERARCHICAL_PREFIX_PLUS_PROPAGATION_RE =
-  /\b(?:prefix|namespace)\b[\s\S]{0,240}\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter|parent|child|outer|inner|nested|chained|inherit|recursive|delegate)\b|\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter)\b[\s\S]{0,240}\b(?:prefix|namespace|unwrap)\b/i;
+  /\b(?:prefix|namespace)\b[\s\S]{0,240}\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter|parent|child|outer|inner|nested|chained|inherit|recursive|delegate)\b|\b(?:Serializer|Encoder|Mapper|Flattener|Compiler|Writer|Emitter)\b[\s\S]{0,240}\b(?:prefix|namespace)\b/i;
 
 const UPDATE_REPLAY_DIFF_RE =
   /\b(?:readerForUpdating|updateValue|readAndUpdate|applyPatch|replayChanges|deserializeAndUpdate|mergeUpdate)\b/i;
@@ -157,6 +158,7 @@ function isHierarchicalContextDiff(prodDiff) {
   if (!prodDiff || !prodDiff.trim()) return false;
   return (
     HIERARCHICAL_CONTEXT_TERM_RE.test(prodDiff) ||
+    HIERARCHICAL_UNWRAPPING_TYPE_RE.test(prodDiff) ||
     HIERARCHICAL_PREFIX_PLUS_PROPAGATION_RE.test(prodDiff)
   );
 }

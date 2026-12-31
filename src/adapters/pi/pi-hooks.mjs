@@ -122,6 +122,10 @@ import {
   analyzeConvergentPathAgreement,
   createConvergentPathTracker,
 } from './convergent-path-agreement.mjs';
+import {
+  analyzeSnapshotRollbackFidelity,
+  createSnapshotRollbackTracker,
+} from './snapshot-rollback-fidelity.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -562,6 +566,8 @@ export function createPiHookController({
   const rothermelAllEditedSources = new Set();
   const rothermelLastCheckedContent = new Map();
   const rothermelVerifiedTests = new Set();
+  const rothermelEverVerifiedTests = new Set();
+  const rothermelPriorHoldContent = new Map();
   const rothermelUnavailableDrivers = new Set();
   let rothermelRefusals = 0;
   const lateSpecRecall = createLateSpecRecallTracker({
@@ -583,12 +589,14 @@ export function createPiHookController({
     setupWeakeningDelivered: 0,
     falsificationContractsDelivered: 0,
     convergentPathsDelivered: 0,
+    snapshotRollbackDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
   const setupWeakening = createSetupWeakeningTracker();
   const workbenchSoftFailure = createWorkbenchSoftFailureTracker();
   const convergentPaths = createConvergentPathTracker();
+  const snapshotRollback = createSnapshotRollbackTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -1062,6 +1070,8 @@ export function createPiHookController({
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
     rothermelVerifiedTests.clear();
+    rothermelEverVerifiedTests.clear();
+    rothermelPriorHoldContent.clear();
     rothermelUnavailableDrivers.clear();
     rothermelRefusals = 0;
     lateSpecRecall.reset();
@@ -1079,11 +1089,13 @@ export function createPiHookController({
     reviewerAuditTelemetry.setupWeakeningDelivered = 0;
     reviewerAuditTelemetry.falsificationContractsDelivered = 0;
     reviewerAuditTelemetry.convergentPathsDelivered = 0;
+    reviewerAuditTelemetry.snapshotRollbackDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
     workbenchSoftFailure.reset();
     convergentPaths.reset();
+    snapshotRollback.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -1833,7 +1845,7 @@ export function createPiHookController({
         !cancelled && !timedOut && !withholdPass &&
         (guardOn('test-setup-weakening-audit') || guardOn('falsification-contract-audit') ||
           guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification') ||
-          guardOn('convergent-path-agreement')) &&
+          guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity')) &&
         isDetectedTestRun &&
         !reportsZeroTests(rawText)) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2284,6 +2296,21 @@ export function createPiHookController({
             });
           }
         }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('snapshot-rollback-fidelity')) {
+          const bullets = snapshotRollback.peekFirstGreenBullets(
+            analyzeSnapshotRollbackFidelity({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'snapshot-rollback-fidelity',
+              bullets,
+              commit: () => snapshotRollback.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
         if (guardOn('falsification-contract-audit')) {
           const bullets = falsificationContract.peekFirstGreenBullets(
             analyzeFalsificationAndPublicContracts({
@@ -2389,7 +2416,10 @@ export function createPiHookController({
           for (const tool of cls.fullSuites ?? []) {
             rothermelVerifiedTests.add(tool === 'pytest' || tool === 'unittest' ? '__PYTHON_FULL__' : '__FULL__');
           }
-          for (const tp of cls.testPaths) rothermelVerifiedTests.add(tp);
+          for (const tp of cls.testPaths) {
+            rothermelVerifiedTests.add(tp);
+            rothermelEverVerifiedTests.add(tp);
+          }
         }
       }
     }
@@ -2560,6 +2590,8 @@ export function createPiHookController({
         lastCheckedContent: rothermelLastCheckedContent,
         allEditedSources: rothermelAllEditedSources,
         verifiedTestFiles: rothermelVerifiedTests,
+        previouslyPassedTestFiles: rothermelEverVerifiedTests,
+        priorHoldContent: rothermelPriorHoldContent,
         unavailableDrivers: rothermelUnavailableDrivers,
       });
     }
@@ -2965,6 +2997,10 @@ export function createPiHookController({
 
     if (rothermelReason) {
       rothermelRefusals += 1;
+      for (const rel of rothermelAllEditedSources) {
+        const snap = readBoundedCheckoutText(sessionCwd, rel);
+        if (snap != null) rothermelPriorHoldContent.set(rel, snap);
+      }
       return {
         accepted: false,
         refused: true,
@@ -4104,18 +4140,20 @@ export function createPiHookController({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
       });
-      if (res?.triggered && res.reason === 'nested_binding_mode_myopia') {
-        if (reviewerAuditTelemetry.nestedBindingAdvisoryDelivered >= 2) {
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.contextVariationDelivered >= 2) {
           return {
             ...res,
             triggered: false,
-            reason: 'nested_binding_mode_myopia_advisory_cap_reached',
+            reason: `${res.reason}_advisory_cap_reached`,
             bullets: [],
           };
         }
-        reviewerAuditTelemetry.nestedBindingAdvisoryDelivered += 1;
+        if (res.reason === 'nested_binding_mode_myopia') {
+          reviewerAuditTelemetry.nestedBindingAdvisoryDelivered += 1;
+        }
+        reviewerAuditTelemetry.contextVariationDelivered += 1;
       }
-      if (res?.triggered) reviewerAuditTelemetry.contextVariationDelivered += 1;
       return res;
     },
     evaluateSetupWeakening() {
@@ -4134,6 +4172,24 @@ export function createPiHookController({
         baseRef: buildStart?.head || 'HEAD',
       });
       if (res?.triggered) reviewerAuditTelemetry.convergentPathsDelivered += 1;
+      return res;
+    },
+    evaluateSnapshotRollback() {
+      const res = analyzeSnapshotRollbackFidelity({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.snapshotRollbackDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'snapshot_rollback_advisory_cap_reached',
+            bullets: [],
+          };
+        }
+        reviewerAuditTelemetry.snapshotRollbackDelivered += 1;
+      }
       return res;
     },
     evaluateWorkbenchSoftFailures() {
@@ -4180,6 +4236,10 @@ export function createPiHookController({
           convergentPaths: {
             ...convergentPaths.getState(),
             reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.convergentPathsDelivered,
+          },
+          snapshotRollback: {
+            ...snapshotRollback.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.snapshotRollbackDelivered,
           },
           verificationIntegrity: verificationIntegrity.getState(),
           repairReproGate: {
