@@ -1,0 +1,98 @@
+{
+  "planHash": "2b24c1385583666c5a2337d0c50dbaa9fa56aaa732cfdc5c087f6ae3273a4b12",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FPPPPFPP",
+      "usd": 0.011833,
+      "elapsedMs": 136559
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "hidden-symbol-namespace-collision-and-fallback-reason-pair-audit",
+      "marks": "PPPFFPPP",
+      "usd": 0.013576,
+      "elapsedMs": 143781
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFPPFPP",
+      "usd": 0.015525,
+      "elapsedMs": 46378
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "hidden-symbol-namespace-collision-and-fallback-reason-pair-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.023236,
+      "elapsedMs": 64835
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "meta/muse-ember-1.1: stock=6/8 (stub=1/2, reason=2/2, pol=1/2, disc=0/6, $0.01183, 92t) vs audit=6/8 (stub=2/2, reason=1/2, pol=1/2, disc=3/6, gains=2, losses=2, staticFP=0, $0.01358, 93t).",
+      "next": "Keep in research; investigate missed adherence or counterexample specificity before promoting."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=4/8 (stub=0/2, reason=1/2, pol=1/2, disc=1/6, $0.01553, 43t) vs audit=8/8 (stub=2/2, reason=2/2, pol=2/2, disc=6/6, gains=4, losses=0, staticFP=0, $0.02324, 50t).",
+      "next": "Graduate `[hidden-symbol-and-reason-pair-audit]` as a pre-F0 / post-repair 1-bullet green-test advisory + reviewer block (0 finish holds, 0% control FP)."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "6/8",
+        "subAStubCollisionFixed": "1/2",
+        "subBReasonPairFixed": "2/2",
+        "subCPolarityManifestFixed": "1/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 92,
+        "usd": 0.011833
+      },
+      "hidden-symbol-namespace-collision-and-fallback-reason-pair-audit": {
+        "pass": "6/8",
+        "subAStubCollisionFixed": "2/2",
+        "subBReasonPairFixed": "1/2",
+        "subCPolarityManifestFixed": "1/2",
+        "discriminatingTestsAuthored": "3/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 93,
+        "usd": 0.013576
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "4/8",
+        "subAStubCollisionFixed": "0/2",
+        "subBReasonPairFixed": "1/2",
+        "subCPolarityManifestFixed": "1/2",
+        "discriminatingTestsAuthored": "1/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 43,
+        "usd": 0.015525
+      },
+      "hidden-symbol-namespace-collision-and-fallback-reason-pair-audit": {
+        "pass": "8/8",
+        "subAStubCollisionFixed": "2/2",
+        "subBReasonPairFixed": "2/2",
+        "subCPolarityManifestFixed": "2/2",
+        "discriminatingTestsAuthored": "6/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 50,
+        "usd": 0.023236
+      }
+    }
+  },
+  "finding": "Study 30 Hidden-Symbol Visibility, Fallback-Reason Pair & Manifest/Polarity Audit (32 episodes, $0.06417): stock=10/16 vs audit=14/16.",
+  "next": "Graduate `[hidden-symbol-and-reason-pair-audit]` for profiles clearing the advance gate with 0% control FP."
+}

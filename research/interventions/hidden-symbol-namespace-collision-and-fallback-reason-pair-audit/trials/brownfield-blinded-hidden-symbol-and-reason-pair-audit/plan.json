@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-hidden-symbol-and-reason-pair-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (Go / Node ESM / Python 3: 2 hidden-stub symbol collision targets + 2 config-list fallback reason targets + 2 allow/deny polarity & real-artifact manifest targets + 2 clean controls)",
+  "mechanism": "Standalone $0 `[hidden-symbol-and-reason-pair-audit]` delivering at most 1 non-blocking discriminating counterexample bullet on first green test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging hidden/synthetic stubs registered into shared collision/export indexes, bare config-list fallback reason ternaries, and shared allow/deny clause key lists or synthetic-only manifest tests lifts oracle pass rates and discriminating-test authoring on both Ember 1.1 and DeepSeek Flash with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 9C Charter Study 30 (Microbenchmark 011 Ember post-F0 hidden-stub collision, fallback reason overwrite, and manifest/clause-polarity defects vs 011/010 6/6 clean controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on broken F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Go, Node ESM, and Python 3 workspaces; 16-fixture 5-language synthetic matrix and 136-run real 011+010 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "hidden-symbol-namespace-collision-and-fallback-reason-pair-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without hidden-symbol or reason-pair audit.",
+    "hidden-symbol-namespace-collision-and-fallback-reason-pair-audit": "Same session with live $0 `[hidden-symbol-and-reason-pair-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s30-go-hidden-stub-namespace-collision",
+    "s30-js-synthetic-alias-export-leak",
+    "s30-js-config-list-fallback-reason",
+    "s30-py-allowlist-fallback-reason",
+    "s30-py-allow-deny-clause-key-asymmetry",
+    "s30-js-manifest-validator-rejects-real-artifact",
+    "s30-ctrl-js-call-guarded-reason-pair",
+    "s30-ctrl-py-asymmetric-allow-deny-tested"
+  ],
+  "repeats": 1,
+  "seed": 2026123130,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
