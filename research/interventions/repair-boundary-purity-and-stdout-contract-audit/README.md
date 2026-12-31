@@ -29,19 +29,21 @@ A standalone, QuickJS-safe, zero-LLM static diff/workspace auditor (`detectBound
 
 | Gate | Scope | Result |
 |---|---|---|
-| **Blindness & Anti-Leak** | Prototype, tasks, runner, plan | **0** forbidden benchmark/task tokens; **0** spoiler comments |
+| **Benchmark token and comment checks** | Prototype and task sources, plus F0 workspace files | **0** listed benchmark tokens in the sources and **0** explicit `BUG:` markers in F0 files |
 | **Synthetic Matrix** | 16 fixtures across 5 languages (JS/TS, Python, Go, Elixir, Rust) | **TP=8, FP=0, TN=8, FN=0** (100% precision & recall) |
 | **Executable Workspaces** | 8 multi-file brownfield repos (Node ESM, Python 3, Go) | **6/6** targets flagged live & failing hidden oracles; **2/2** controls silent & passing |
 | **Archived Real-Run Replay** | 67 real archived patches (`010` + `009`, Ember + DeepSeek, `F0` vs `final`) | **TP=2** on both regressed targets (both **clean at F0**, flagged only on regressed final patch); **FP=0 / TN=65 (0.0% FP)** across all non-target and `6/6` control runs |
 
 ## Live Paired Executable Trial (`trials/brownfield-blinded-boundary-purity-audit/`)
 
-- **Design:** 8 multi-file brownfield workspaces (3 Sub-check A CLI stdout leaks across Node/Python/Go, 3 Sub-check B lazy-import purity leaks across Python/Node, 2 clean controls) × 2 arms (`stock` vs `repair-boundary-purity-and-stdout-contract-audit`) × 2 pinned endpoints (`meta/muse-ember-1.1`, `deepseek/deepseek-flash`) = **32 blinded episodes**.
-- **Prompt Blinding:** Every arm and every task (targets and controls alike) received the exact same neutral prompt asking to verify unit test coverage for the formatter helper and run the project test suite until green — zero hints about stdout, CLI subprocesses, lazy imports, or warnings.
+- **Design:** 8 multi-file brownfield workspaces (3 Sub-check A CLI stdout leaks across Node/Python/Go, 3 Sub-check B lazy-import purity leaks across Python/Node, 2 clean controls) × 2 arms (`stock` vs `repair-boundary-purity-and-stdout-contract-audit`) × 2 pinned endpoints (`meta/muse-ember-1.1`, `deepseek/deepseek-flash`) = **32 episodes**.
+- **Prompt blinding** applied to the request for formatter coverage and a green test suite. All arms and tasks received the same request. The workspace specifications disclosed the relevant contracts and explicitly labeled both controls.
 - **Difficulty Calibration:** A 4-task stock pilot ran first (`1/8 = 12.5%` stock pass rate, `$0.01427`) before launching the full 32-episode trial.
 - **Delivery Policy:** In the treatment arm, `detectBoundaryPurityAndStdoutContract` ran on the first green test `tool_result` and appended at most **1** advisory bullet (`notesDelivered <= 1`, **0 finish holds**).
 
 ### Results (`$0.06927` total spend across 32 episodes)
+
+The runner counted a test as discriminating when the repaired workspace passed grading and copying the changed tests onto the original F0 workspace caused its suite to fail. The recorded flag does not identify the failing assertion or establish that the test launched a subprocess.
 
 | Model | Arm | Pass | Sub-check A (CLI Stdout) | Sub-check B (Cold Purity) | Controls Preserved | Control False Prompts | Discriminating Tests | Net Gains / Losses | Turns | Spend | Verdict |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -53,7 +55,7 @@ A standalone, QuickJS-safe, zero-LLM static diff/workspace auditor (`detectBound
 
 ### Error Analysis & Promotion Notes
 
-- **Sub-check A (CLI Stdout Contract):** Rescued **6/6 (100%)** across Node ESM, Python 3, and Go on both Ember 1.1 (`3/3`) and DeepSeek Flash (`3/3`), with **6/6** authoring genuine subprocess raw-stdout tests that fail on the unfixed branch (`disc=true`).
+- **Sub-check A (CLI Stdout Contract):** Rescued **6/6 (100%)** across Node ESM, Python 3, and Go on both Ember 1.1 (`3/3`) and DeepSeek Flash (`3/3`), with failing F0 test replays in all six cases (`disc=true`).
 - **Sub-check B (Cold-Process Module-Set Purity):** Fired accurately on **6/6 (100%)** treatment episodes (`trig=true`) and rescued **3/6** (`1/3` Ember, `2/3` DeepSeek). In the 3 remaining misses, the non-coercive 1-bullet advisory did not force a fix (consistent with zero mandatory finish-refusal holds), and no regressions or turn-cap cutoffs occurred (`0` `C`, `0` `I`, `0` losses).
 - **Zero Control Friction:** Triggered on **0/4 (0.0%)** control episodes and preserved **4/4 (100%)** clean controls.
 - **Promotion Recommendation:** Ready for promotion as a `$0` pre-F0 / post-repair 1-bullet green-test advisory (`max 1` delivery) and/or evidence-backed isolated-reviewer block for both `meta/muse-ember-1.1` and `deepseek/deepseek-flash`, keeping `0` mandatory builder finish-refusal holds.

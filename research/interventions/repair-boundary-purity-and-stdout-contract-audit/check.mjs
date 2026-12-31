@@ -34,6 +34,7 @@ const FORBIDDEN_TOKENS = [
   'hasCss',
   'SQLAlchemy',
   'explain_policy',
+  '_policy_register_module',
   'schema_translate_map',
   'Jackson',
   'BeanPropertyWriter',

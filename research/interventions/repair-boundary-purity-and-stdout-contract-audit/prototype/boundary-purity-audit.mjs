@@ -364,7 +364,7 @@ function checkSubcheckB(prodFiles, testFiles, { cwd = null, beforePatchText = ''
   const hasPurityContract =
     PURITY_CONTRACT_RE.test(combinedSpec) ||
     PURITY_CONTRACT_RE.test(allTestText) ||
-    (prodFiles.some((f) => /sys\.modules\.get\(|_policy_register_module|require\.cache/.test(f.added)));
+    (prodFiles.some((f) => /sys\.modules\.get\(|require\.cache/.test(f.added)));
 
   if (!hasPurityContract) return null;
 
