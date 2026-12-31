@@ -247,6 +247,20 @@ assert.equal(fp, 0);
 assert.equal(tn, 8);
 assert.equal(fn, 0);
 
+// A pair can pass the faulty classifier if only the call has a configured list.
+const classifier = TASKS_30.find(task => task.id === 's30-js-config-list-fallback-reason');
+for (const identifierOptions of ['{ allowedHelpers: [] }', 'opts']) {
+  const patchText = makePatch({
+    ...classifier.f0Files,
+    'test/policy.test.mjs': `test('both reasons', () => {
+      const opts = { allowedHelpers: ['safe'] };
+      assert.equal(classifySinkExpr({ type: 'CallExpression', callee: 'unknown' }, opts), 'untrusted_helper');
+      assert.equal(classifySinkExpr({ type: 'Identifier' }, ${identifierOptions}), 'disallowed_sink');
+    });`,
+  });
+  assert.equal(detectHiddenSymbolAndReasonPairGaps({ patchText }).triggered, identifierOptions !== 'opts');
+}
+
 // ============================================================================
 // 3. 8 Executable Brownfield Workspaces Verification
 // ============================================================================
@@ -391,6 +405,8 @@ const realRuns = collectP2Runs();
 if (realRuns.length > 0) {
   let targetTp = 0;
   let cleanControlTn = 0;
+  let familyTriggered = 0;
+  let familySilent = 0;
   let otherFp = 0;
   let otherTn = 0;
 
@@ -415,10 +431,10 @@ if (realRuns.length > 0) {
       (r.tag === '011' &&
         r.model === 'muse-ember-1.1' &&
         ((/ts-svelte-compiler-policy-budgets-explain/.test(r.task) && r.arm === 'p2-default-pack') ||
-          /go-chi-route-policy-budgets|go-opentofu-needed-replacements|rs-oxc-ast-policy-budgets|go-k8s-scheduler-policy-budgets|c-git-policy-budgets-explain|py-django-policy-budgets-explain/.test(
+          /go-chi-route-policy-budgets|go-opentofu-needed-replacements|rs-oxc-ast-policy-budgets|go-k8s-scheduler-policy-budgets|py-django-policy-budgets-explain/.test(
             r.task,
           ) ||
-          (/go-expr-policy-sandbox-debugger|js-commander-profiles-constraints/.test(r.task) && r.arm === 'p2-default-pack') ||
+          (/c-git-policy-budgets-explain|go-expr-policy-sandbox-debugger|js-commander-profiles-constraints/.test(r.task) && r.arm === 'p2-default-pack') ||
           (/py-sqlalchemy-policy-budgets-explain/.test(r.task) && r.arm === 'p2-default-pack-second'))) ||
       (r.tag === '010' && r.model === 'muse-ember-1.1' && /go-opa-bundle-layers/.test(r.task));
 
@@ -439,10 +455,13 @@ if (realRuns.length > 0) {
       assert.ok(det.triggers.includes('real_tool_manifest_and_clause_polarity_matrix'), `011 Ember Elixir MUST fire Sub-check C, got ${det.triggers}`);
       targetTp += 1;
     } else if (isClean6of6) {
+      const { grade } = JSON.parse(readFileSync(join(dirname(r.finPath), 'result.json'), 'utf8'));
+      assert.deepEqual([grade.passed, grade.total], [6, 6], r.finPath);
       assert.equal(det.triggered, false, `Clean 6/6 control ${r.tag} ${r.model} ${r.task} (${r.arm}) MUST stay silent, got ${det.triggers}`);
       cleanControlTn += 1;
     } else if (isOtherTargetFamily) {
-      if (!det.triggered) otherTn += 1;
+      if (det.triggered) familyTriggered += 1;
+      else familySilent += 1;
     } else {
       if (det.triggered) otherFp += 1;
       else otherTn += 1;
@@ -459,10 +478,16 @@ if (realRuns.length > 0) {
   }
 
   console.log(
-    `Study 30 Real Replay (${realRuns.length} runs; 011 Ember Targets TP=${targetTp}/3, Clean 6/6 Controls TN=${cleanControlTn}, Unrelated Runs FP=${otherFp} TN=${otherTn}).`,
+    `Study 30 Real Replay (${realRuns.length} runs; 011 Ember Targets TP=${targetTp}/3, Clean 6/6 Controls TN=${cleanControlTn}, Unrelated Runs FP=${otherFp} TN=${otherTn}, Other target-family runs triggered=${familyTriggered} silent=${familySilent}).`,
   );
+  assert.equal(realRuns.length, 136, 'Expected the complete 011 and 010 archives');
+  assert.equal(cleanControlTn, 13);
+  assert.equal(otherTn, 106);
+  assert.equal(familyTriggered + familySilent, 14);
   assert.equal(targetTp, 3, `Expected 3/3 011 Ember targets TP, got ${targetTp}`);
   assert.equal(otherFp, 0, `Expected 0 FP across all unrelated 011+010 runs, got ${otherFp}`);
+} else {
+  console.log('Archive replay skipped because no 011 or 010 patches were found.');
 }
 
 console.log(`Study 30 check.mjs OK in ${Date.now() - t0}ms.`);

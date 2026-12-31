@@ -198,22 +198,36 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
 const OPTION_PRESENCE_FALLBACK_REASON_RE =
   /(?:\breturn\s+[A-Za-z0-9_.]+\.length\s*>\s*0\s*\?\s*['"](?:untrusted|invalid|unknown)_[a-z0-9_]+['"]\s*:\s*['"](?:disallowed|forbidden|blocked|denied)_[a-z0-9_]+['"]|\breturn\s+['"](?:untrusted|invalid|unknown)_[a-z0-9_]+['"]\s+if\s+len\s*\([^)]+\)\s*>\s*0\s+else\s+['"](?:disallowed|forbidden|blocked|denied)_[a-z0-9_]+['"]|\bif\s*\(\s*[A-Za-z0-9_.]+\.length\s*>\s*0\s*\)\s*return\s*['"](?:untrusted|invalid|unknown)_[a-z0-9_]+['"]\s*;?\s*\n\s*(?:\}\s*\n\s*)?return\s*['"](?:disallowed|forbidden|blocked|denied)_[a-z0-9_]+['"])/;
 
-function evaluateSubcheckBTests(testFiles) {
-  let hasBothReasonsWithNonEmptyList = false;
-  for (const tf of testFiles) {
-    const blocks = splitIntoTestBlocks(tf.added, tf.path);
-    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
-    const isRust = /\.rs$/i.test(tf.path);
-    for (const blk of list) {
-      const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, isRust });
-      const hasSpecializedReason = /['"](?:untrusted|invalid|unknown)_[a-z0-9_]+['"]/.test(noComments);
-      const hasBaselineReason = /['"](?:disallowed|forbidden|blocked|denied)_[a-z0-9_]+['"]/.test(noComments);
-      const hasAssertion = /\b(?:assert|expect|t\.Error|t\.Fatal|self\.assert|assertEqual|toBe|===)\b/.test(noComments);
-      if (hasSpecializedReason && hasBaselineReason && hasAssertion) {
-        hasBothReasonsWithNonEmptyList = true;
-      }
+// Recognize the inline lists and local options used by the JS and Python
+// fixtures. A populated list on the call alone says nothing about the fallback.
+function hasConfiguredReasonPair(body) {
+  const populated = /\[\s*['"][^'"]+['"]/;
+  const configured = new Set();
+  let specialized = false;
+  let baseline = false;
+  for (const statement of body.split(/[;\n]/)) {
+    const binding = /^\s*(?:(?:const|let|var)\s+)?(\w+)\s*=\s*(.+)/.exec(statement);
+    if (binding) {
+      if (populated.test(binding[2])) configured.add(binding[1]);
+      else configured.delete(binding[1]);
     }
+    if (!/\b(?:assert\w*|expect)\b/.test(statement)) continue;
+    const usesConfigured = [...statement.matchAll(/,\s*(\w+)\s*\)/g)].some(m => configured.has(m[1]));
+    if (!populated.test(statement) && !usesConfigured) continue;
+    if (/['"](?:untrusted|invalid|unknown)_[a-z0-9_]+['"]/.test(statement)) specialized = true;
+    if (/['"](?:disallowed|forbidden|blocked|denied)_[a-z0-9_]+['"]/.test(statement)) baseline = true;
   }
+  return specialized && baseline;
+}
+
+function evaluateSubcheckBTests(testFiles) {
+  const hasBothReasonsWithNonEmptyList = testFiles.some(tf => {
+    const blocks = splitIntoTestBlocks(tf.added, tf.path);
+    const list = blocks.length > 0 ? blocks : [{ body: tf.added }];
+    return list.some(blk => hasConfiguredReasonPair(stripCommentsAndStrings(blk.body, {
+      stripStrings: false, isRust: /\.rs$/i.test(tf.path),
+    })));
+  });
   return { hasBothReasonsWithNonEmptyList, satisfied: hasBothReasonsWithNonEmptyList };
 }
 

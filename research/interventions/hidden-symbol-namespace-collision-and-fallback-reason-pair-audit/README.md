@@ -31,13 +31,17 @@ A standalone, QuickJS-safe, zero-LLM diff/workspace auditor (`detectHiddenSymbol
 | **Blindness & Anti-Leak** | Prototype, tasks, runner | **0** forbidden benchmark/task tokens; **0** spoiler comments |
 | **Synthetic Matrix** | 16 fixtures across 5 languages (Go, JS/TS, Python, Elixir, Rust) | **TP=8, FP=0, TN=8, FN=0** (100% precision & recall) |
 | **Executable Workspaces** | 8 multi-file brownfield repos (Go, Node ESM, Python 3) | **6/6** targets flagged live & failing hidden oracles; **2/2** controls silent & passing |
-| **Archived Real-Run Replay** | **136** real archived patches (`011` + `010`, Ember + DeepSeek) | **TP=3/3** on all three `011` Ember targets (`OPA`, `Svelte 2`, `Elixir`); **14/14** clean `6/6` controls silent (`011` Ember `Svelte 1`, `Chi`, `OpenTofu`, `Oxc`, `K8s`, `Expr 1`, `Commander 1`, `Git 1`, `Django`, `SQLA 2`, and `010` Ember `OPA 1 & 2`); **FP=0 / TN=113 (0.00% FP)** across all unrelated runs |
+| **Archived Real-Run Replay** | 136 archived patches from `011` and `010` | All three `011` Ember targets fired (OPA, Svelte 2 and Elixir). All 13 named 6/6 controls and 106 unrelated patches stayed silent. Of 14 other patches in the target families, six fired and eight stayed silent. These 14 lack a target or control label and are reported separately. |
+
+Archive replay reads candidate patches and control grades under `~/tmp-analysis/run-2026-12-31-{3,2}`. The check reports a skip if no archives are present. Git 1 passed 6/6 and is a control. Git 2 passed 5/6 and is in the unrelated group.
 
 ## Live Paired Executable Trial (`trials/brownfield-blinded-hidden-symbol-and-reason-pair-audit/`)
 
 - **Design:** 8 multi-file brownfield workspaces (2 Sub A stub collisions, 2 Sub B fallback reasons, 2 Sub C clause polarity + real manifest, 2 clean controls) × 2 arms (`stock` vs `hidden-symbol-namespace-collision-and-fallback-reason-pair-audit`) × 2 pinned endpoints (`meta/muse-ember-1.1`, `deepseek/deepseek-flash`) = **32 blinded episodes**.
 - **Calibration:** 4-task stock pilot ran first (`3/8 = 37.5%` stock pass rate, `$0.01544`).
 - **Delivery Policy:** Identical neutral prompt across all arms and tasks; `detectHiddenSymbolAndReasonPairGaps` ran on the first green test `tool_result` (`max 1` bullet, `0` finish holds).
+
+The recorded episodes used the original detector. The offline check now also covers a mixed pair in which only the call uses a populated list. The detector looks for inline lists or local options on single-line assertions in the same test. It does not trace arbitrary data flow. The trial results below describe the original run.
 
 ### Results (`$0.06417` total spend across 32 episodes)
 
@@ -53,7 +57,7 @@ A standalone, QuickJS-safe, zero-LLM diff/workspace auditor (`detectHiddenSymbol
 
 - **DeepSeek Flash Sweep (`advance`):** Cleared every pre-registered threshold with a perfect **8/8** pass rate (`+4` gains, `0` losses, `6/6` discriminating tests, `0%` control FP, only `+7` turns total).
 - **Ember 1.1 (`retire` for builder advisory):** Stock already solved `6/8` tasks (`4/6` targets) on these compact workspaces, leaving little headroom (`+2` gains on Sub A / real manifest offset by `-2` non-adherence misses on Python tasks where the non-blocking 1-bullet advisory did not force edits). Notably, Ember still lifted discriminating test authoring from `0/6 → 3/6`, rescued Sub A `1/2 → 2/2`, and had `0/2` control FP.
-- **Promotion Recommendation:** Promote as a `$0` pre-F0 / post-repair 1-bullet green-test advisory + reviewer block (`0` finish holds) for `deepseek/deepseek-flash`; keep out of the builder advisory for `meta/muse-ember-1.1` (eligible only as an evidence-backed isolated-reviewer block where `0/127` offline FP guarantees zero reviewer noise).
+- **Promotion Recommendation:** Promote as a `$0` pre-F0 / post-repair 1-bullet green-test advisory + reviewer block (`0` finish holds) for `deepseek/deepseek-flash`; keep out of the builder advisory for `meta/muse-ember-1.1` (consider only for isolated review, where the false-prompt rate on new patches remains unknown).
 
 ## Reproducing
 

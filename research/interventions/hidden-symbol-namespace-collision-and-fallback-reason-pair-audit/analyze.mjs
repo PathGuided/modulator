@@ -3,53 +3,55 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { digest } from '../../trials/registry.mjs';
+import assert from 'node:assert/strict';
+import { digest, summarize } from '../../trials/registry.mjs';
+import { score } from '../../trials/paired.mjs';
+import { assessModels } from '../../trials/decisions.mjs';
+import { TASKS_30 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-blinded-hidden-symbol-and-reason-pair-audit');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
-const planHash = digest(plan);
 const episodes = readFileSync(join(trialDir, 'episodes.jsonl'), 'utf8')
   .trim()
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l));
 
-const scores = [];
+const { planHash, date } = episodes[0] ?? {};
+assert.equal(planHash, digest(plan), 'Episodes do not match the registered plan');
+const tasks = new Map(TASKS_30.map(task => [task.id, task]));
+const outcomes = episodes.map(row => {
+  assert.equal(row.planHash, planHash, 'Mixed plans');
+  assert.equal(row.date, date, 'Mixed trial dates');
+  assert.equal(row.kind, tasks.get(row.task)?.kind, 'Unexpected task kind');
+  assert.equal(typeof row.auditTriggered, 'boolean');
+  assert.equal(typeof row.discriminatingTest, 'boolean');
+  return { ...row, mark: row.status, usd: row.costUsd, elapsedMs: row.durationMs };
+});
+
+// The paired scorer requires exactly one outcome for every scheduled assignment.
+const run = score(plan, { planHash, date, outcomes });
+const scores = run.scores.map(row => ({ ...row, usd: Number(row.usd.toFixed(6)) }));
+const pending = { planHash, date, scores, finding: 'Pending', next: 'Assess registered criteria',
+  byModel: Object.fromEntries(plan.models.map(model => [model, {
+    decision: 'hold', finding: 'Pending', next: 'Assess registered criteria',
+  }])) };
+const assessments = assessModels(plan, pending, summarize(plan, pending));
 const byModel = {};
 const breakdown = {};
 
 let totalStockPass = 0;
 let totalTreatPass = 0;
 let totalTasks = 0;
-let totalSpend = 0;
+const totalSpend = scores.reduce((sum, row) => sum + row.usd, 0);
 
 for (const model of plan.models) {
   const mRows = episodes.filter((e) => e.model === model);
   const stockRows = mRows.filter((e) => e.arm === 'stock');
   const treatRows = mRows.filter((e) => e.arm !== 'stock');
 
-  const stockByTask = new Map(stockRows.map((r) => [r.task, r]));
-  const treatByTask = new Map(treatRows.map((r) => [r.task, r]));
-
-  for (const arm of Object.keys(plan.arms)) {
-    const armRows = arm === 'stock' ? stockRows : treatRows;
-    const byTask = arm === 'stock' ? stockByTask : treatByTask;
-    const marks = plan.tasks.map((t) => byTask.get(t)?.status ?? 'I').join('');
-    const usd = Number(armRows.reduce((s, r) => s + Number(r.costUsd || 0), 0).toFixed(6));
-    const elapsedMs = armRows.reduce((s, r) => s + Number(r.durationMs || 0), 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
-    totalSpend += usd;
-  }
-
-  let gains = 0;
-  let losses = 0;
-  for (const t of plan.tasks) {
-    const sp = stockByTask.get(t)?.status === 'P';
-    const tp = treatByTask.get(t)?.status === 'P';
-    if (!sp && tp) gains += 1;
-    if (sp && !tp) losses += 1;
-  }
+  const { validGains: gains, losses, status } = assessments.find(row => row.model === model);
 
   const summarizeArm = (rows) => {
     const pass = rows.filter((r) => r.status === 'P').length;
@@ -87,12 +89,7 @@ for (const model of plan.models) {
   const ctrlFp = treatRows.filter((r) => r.kind === 'control' && r.auditTriggered).length;
   const net = gains - losses;
   let decision = 'hold';
-  if (
-    net >= plan.criteria.minNetGains &&
-    gains >= plan.criteria.minImprovedTasks &&
-    losses <= plan.criteria.maxLosses &&
-    ctrlFp === 0
-  ) {
+  if (status === 'promising' && ctrlFp === 0) {
     decision = 'advance';
   } else if (net <= 0) {
     decision = 'retire';
@@ -110,7 +107,7 @@ for (const model of plan.models) {
 
 const result = {
   planHash,
-  date: new Date().toISOString().slice(0, 10),
+  date,
   scores,
   byModel,
   breakdown,
@@ -118,5 +115,6 @@ const result = {
   next: 'Graduate `[hidden-symbol-and-reason-pair-audit]` for profiles clearing the advance gate with 0% control FP.',
 };
 
+summarize(plan, result);
 writeFileSync(join(trialDir, 'result.json'), JSON.stringify(result, null, 2) + '\n', 'utf8');
 console.log(JSON.stringify(result, null, 2));
