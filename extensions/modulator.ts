@@ -45,8 +45,11 @@ import {
 	formatExpectedOutputFormatAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
+	formatHiddenSymbolAndReasonPairAuditBlock,
 	formatInteractionCoverageAuditBlock,
+	formatLifecycleAndProvenanceAuditBlock,
 	formatPartialLoadWriteSetAuditBlock,
+	formatPostF0PreservationAuditBlock,
 	formatProbeRatchetAuditBlock,
 	formatRecursionCutoffAuditBlock,
 	formatRepresentationConsumerAuditBlock,
@@ -1329,6 +1332,24 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateExceptionAndCachedDelegate?.(),
 					);
 					pushAudit("exception-and-cached-delegate-audit", ecAuditBlock);
+				}
+				if (isGuardEnabled("lifecycle-and-provenance-audit", guardOptions)) {
+					const lpAuditBlock = formatLifecycleAndProvenanceAuditBlock(
+						v2Controller?.evaluateLifecycleAndProvenance?.(),
+					);
+					pushAudit("lifecycle-and-provenance-audit", lpAuditBlock);
+				}
+				if (isGuardEnabled("post-f0-preservation-audit", guardOptions)) {
+					const pfpAuditBlock = formatPostF0PreservationAuditBlock(
+						v2Controller?.evaluatePostF0Preservation?.(),
+					);
+					pushAudit("post-f0-preservation-audit", pfpAuditBlock);
+				}
+				if (isGuardEnabled("hidden-symbol-and-reason-pair-audit", guardOptions)) {
+					const hsrAuditBlock = formatHiddenSymbolAndReasonPairAuditBlock(
+						v2Controller?.evaluateHiddenSymbolAndReasonPair?.(),
+					);
+					pushAudit("hidden-symbol-and-reason-pair-audit", hsrAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
