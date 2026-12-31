@@ -79,6 +79,7 @@ Choose one of two options:
   LIMA_HOME=/Volumes/modulator-lima-windows/lima limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml
   ```
   `scripts/test-matrix.mjs` automatically checks `/Volumes/modulator-lima-windows/lima`, or you can save `"winLimaHome"` in `~/.config/modulator/test-matrix.json` (or pass `--win-lima-home <dir>`).
+  When running x86_64 Windows Server 2025 on Apple Silicon under QEMU TCG, `containers/lima-windows-2025.yaml` pins `cpus: 1` and `vmOpts.qemu.cpuType.x86_64: "Haswell-v4"` (and `scripts/test-matrix.mjs` enables `--jitless` for cross-arch `x86_64`-on-`arm64` emulation) to eliminate QEMU TCG crashes (`0xC0000005`) in V8/.NET. `scripts/test-matrix.mjs` connects via Lima's generated `ssh.config` (`ssh -F` / `scp -F`) so Windows exit codes propagate reliably.
 
 Once the VM is provisioned, run all three platforms with one command:
 

@@ -1,21 +1,28 @@
 # Lima VM definition for Windows Server 2025 Evaluation (auto-downloads Microsoft's official ISO).
 # Note: Windows Server 2025 is x86_64 only; on Apple Silicon Macs it runs under QEMU TCG emulation
 # (slower than containers/lima-windows-11.yaml on ARM64, but requires zero manual ISO downloads).
+# Combining `cpus: 1` (single-threaded TCG) with `vmOpts.qemu.cpuType.x86_64: "Haswell-v4"` avoids
+# QEMU MTTCG memory-ordering and `-cpu max` AVX-512/CET crashes (0xC0000005) in V8/.NET on ARM64 hosts.
+# On native x86_64 hosts with KVM/HVF, set `cpus: 4`.
 #
 # Usage:
 #   limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml
-#   limactl shell modulator-win2025
 #   node scripts/test-matrix.mjs --targets windows --win-vm modulator-win2025
 
 minimumLimaVersion: 2.0.0
 os: "Windows"
 vmType: "qemu"
 arch: "x86_64"
-cpus: 4
+cpus: 1
 memory: 6GiB
 disk: 50GiB
 tpm: null
 plain: true
+
+vmOpts:
+  qemu:
+    cpuType:
+      x86_64: "Haswell-v4"
 
 images:
 # Microsoft Windows Server 2025 Evaluation ISO (licensing: https://www.microsoft.com/licensing/guidance/Windows-Server-2025)

@@ -11,7 +11,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, platform, tmpdir } from 'node:os';
+import { arch, homedir, platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -129,10 +129,13 @@ function pluginTestArgs(opts) {
   return args;
 }
 
-/** Create a clean tarball of the tracked + untracked non-ignored files (excluding node_modules and .git). */
+/** Create a clean tarball of the tracked + untracked non-ignored files (excluding node_modules, .git, and large research archives). */
 function createSourceTarball(tmpDir) {
   const tarPath = join(tmpDir, 'modulator-src.tar');
-  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+  const files = execFileSync('git', [
+    'ls-files', '-z', '--cached', '--others', '--exclude-standard',
+    '--', '.', ':!research', ':!docs/pg17-sysver',
+  ], {
     cwd: ROOT, encoding: 'utf8',
   }).split('\0').filter((f) => f && existsSync(join(ROOT, f)));
   const listPath = join(tmpDir, 'files.txt');
@@ -234,32 +237,45 @@ function runWindows(opts) {
   const scratch = mkdtempSync(join(tmpdir(), 'modulator-win-tar-'));
   try {
     const tarPath = createSourceTarball(scratch);
+    const sshConfig = join(vm.dir || join(winLimaHome || join(homedir(), '.lima'), vm.name), 'ssh.config');
+    const sshHost = `lima-${vm.name}`;
     // SCP's relative destination is the guest user's home. Never remove a pre-existing directory.
     const run = `modulator-${randomUUID()}`;
+    const isEmulatedX64 = vm.arch === 'x86_64' && arch() === 'arm64';
     const psScript = `
       $ErrorActionPreference = 'Stop'
+      $ProgressPreference = 'SilentlyContinue'
+      $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+      ${isEmulatedX64 ? "$env:NODE_OPTIONS = '--jitless'" : ''}
       $archive = Join-Path $env:USERPROFILE '${run}.tar'
       $work = Join-Path $env:USERPROFILE '${run}'
       $created = $false
+      $exitCode = 0
       try {
         New-Item -ItemType Directory -Path $work | Out-Null
         $created = $true
         tar.exe -xf $archive -C $work
-        if ($LASTEXITCODE) { throw 'Source extraction failed' }
+        if ($LASTEXITCODE) { throw "Source extraction failed (exit $LASTEXITCODE)" }
         Push-Location -LiteralPath $work
         try {
           ${opts.full && !opts.skipUnit ? `npm.cmd ${INSTALL}
-          if ($LASTEXITCODE) { throw 'Dependency installation failed' }` : ''}
+          if ($LASTEXITCODE) { throw "Dependency installation failed (exit $LASTEXITCODE)" }` : ''}
           node ${pluginTestArgs(opts).join(' ')}
-          if ($LASTEXITCODE) { throw 'Plugin tests failed' }
+          if ($LASTEXITCODE) { $exitCode = $LASTEXITCODE }
         } finally { Pop-Location }
+      } catch {
+        Write-Error $_
+        if ($exitCode -eq 0) { $exitCode = 1 }
       } finally {
-        Remove-Item -LiteralPath $archive -Force
-        if ($created) { Remove-Item -LiteralPath $work -Recurse -Force }
-      }`;
-    runInherited('limactl', ['copy', '--backend=scp', tarPath, `${vm.name}:${run}.tar`], { env: winEnv });
-    runInherited('limactl', ['shell', vm.name, 'powershell', '-NoProfile', '-EncodedCommand',
-      Buffer.from(psScript, 'utf16le').toString('base64')], { env: winEnv });
+        Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+        if ($created) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+      }
+      exit $exitCode`;
+    runInherited('scp', ['-F', sshConfig, tarPath, `${sshHost}:${run}.tar`], { env: winEnv });
+    const res = spawnSync('ssh', ['-F', sshConfig, sshHost, 'PowerShell.exe', '-NoProfile', '-NonInteractive', '-EncodedCommand',
+      Buffer.from(psScript, 'utf16le').toString('base64')], { cwd: ROOT, env: winEnv, stdio: 'inherit' });
+    if (res.error) throw res.error;
+    if (res.status !== 0) throw new Error(`Windows VM verification exited with code ${res.status}`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
