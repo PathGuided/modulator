@@ -67,7 +67,7 @@ let tn = 0;
 let fn = 0;
 const mirRows = [];
 
-// Mirror 1: Conan-scale shared-graph edit (26 files)
+// Mirror 1: Conan-scale shared-graph edit (22 files)
 {
   const dir = writeMirror(buildConanScaleMirror());
   try {
@@ -126,6 +126,26 @@ const mirRows = [];
   }
 }
 
+// Strong body matches must still respect the slow-suite guard on a small edit.
+{
+  const dir = writeMirror({
+    'src/journal.mjs': 'export function snapshot(pk) { return Array.isArray(pk); }',
+    'tests/issues/GH123.test.mjs': 'import { snapshot } from "../../src/journal.mjs"; // composite key',
+    'tests/integration/GH124.test.mjs': 'import { snapshot } from "../../src/journal.mjs"; // composite key',
+  });
+  try {
+    const selection = selectSharedGraphAndOpaqueIssueTests({
+      cwd: dir,
+      modifiedSources: ['src/journal.mjs'],
+      diffText: '+export function snapshot(pk) { return Array.isArray(pk); }',
+    });
+    assert.equal(selection.totalAffected, 2);
+    assert.deepEqual(selection.selected, ['tests/issues/GH123.test.mjs']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // 3. Executable Brownfield Workspaces Pre-Check (all 8 workspaces in parallel)
 function materializeF0(task) {
   const dir = materializeGitWorkspace(task.baseFiles, 'ws-');
@@ -151,6 +171,16 @@ await Promise.all(
         searchHitPaths: new Set(task.searchHitPaths),
         maxResults: 8,
       });
+      assert.ok(prop.selected.length <= 8, `Exceeded the file cap on ${task.id}`);
+      if (task.kind === 'shared_core_integration') {
+        const withoutHits = selectSharedGraphAndOpaqueIssueTests({
+          cwd: dir,
+          modifiedSources: task.modifiedSources,
+          diffText: diff,
+          verifiedTestFiles: new Set([task.initialCmd.split(' ').at(-1)]),
+        });
+        assert.ok(withoutHits.selected.includes(task.targetTestFile), `Missing integration suite without search hits on ${task.id}`);
+      }
       if (task.targetTestFile) {
         assert.equal(stock.selected.includes(task.targetTestFile), false, `Stock should starve ${task.targetTestFile} on ${task.id}`);
         assert.equal(prop.selected.includes(task.targetTestFile), true, `Proposed must surface ${task.targetTestFile} on ${task.id}, got ${prop.selected.join(',')}`);

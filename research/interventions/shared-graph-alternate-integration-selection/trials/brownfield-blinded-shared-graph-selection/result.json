@@ -35,12 +35,12 @@
     "meta/muse-ember-1.1": {
       "decision": "hold",
       "finding": "meta/muse-ember-1.1: stockUnitFirst=8/8 (surfaced=0/6, $0.00978, 74t) vs altIntAndOpaqueIssue=8/8 (surfaced=6/6, gains=0, losses=0, slowLeaks=0, $0.00877, 69t).",
-      "next": "Inspect missed selections or turn overhead before graduating on this profile."
+      "next": "Require evidence of pass-rate gains without regressions before advancing this profile."
     },
     "deepseek/deepseek-flash": {
       "decision": "advance",
       "finding": "deepseek/deepseek-flash: stockUnitFirst=2/8 (surfaced=0/6, $0.00965, 25t) vs altIntAndOpaqueIssue=8/8 (surfaced=6/6, gains=6, losses=0, slowLeaks=0, $0.01865, 43t).",
-      "next": "Graduate shared-core alternate-integration + search-hit slot reservation and opaque-issue body-signature rescue into Rothermel affected-test selection (within existing 8-file cap)."
+      "next": "Compare the combined selector against production subsystem selection with the same eight-file cap."
     }
   },
   "breakdown": {
@@ -90,5 +90,5 @@
     }
   },
   "finding": "Study 16 Shared-Core Alternate-Integration & Opaque-Issue Body-Signature Selection (32 episodes, $0.04685): stockUnitFirst=10/16 vs alternateIntegrationAndIssueBody=16/16.",
-  "next": "Graduate shared-core integration/alternate-subsystem slot reservation and opaque issue-file body-signature scoring within the existing 8-file cap."
+  "next": "Evaluate the combined selector against production on advancing profiles. The trial used a simplified unit-first baseline and simulated Python search hits."
 }

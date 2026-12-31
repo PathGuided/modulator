@@ -77,8 +77,8 @@ for (const model of plan.models) {
     decision: advance ? 'advance' : losses > 0 || prim.ctrlReg > 0 ? 'retire' : 'hold',
     finding: `${model}: stockUnitFirst=${base.pass}/8 (surfaced=${base.surfaced}/6, $${base.usd.toFixed(5)}, ${base.totalTurns}t) vs altIntAndOpaqueIssue=${prim.pass}/8 (surfaced=${prim.surfaced}/6, gains=${validGains}, losses=${losses}, slowLeaks=${prim.slowLeaks}, $${prim.usd.toFixed(5)}, ${prim.totalTurns}t).`,
     next: advance
-      ? 'Graduate shared-core alternate-integration + search-hit slot reservation and opaque-issue body-signature rescue into Rothermel affected-test selection (within existing 8-file cap).'
-      : 'Inspect missed selections or turn overhead before graduating on this profile.',
+      ? 'Compare the combined selector against production subsystem selection with the same eight-file cap.'
+      : 'Require evidence of pass-rate gains without regressions before advancing this profile.',
   };
 }
 
@@ -91,7 +91,7 @@ const result = {
   byModel,
   breakdown,
   finding: `Study 16 Shared-Core Alternate-Integration & Opaque-Issue Body-Signature Selection (32 episodes, $${totalUsd.toFixed(5)}): stockUnitFirst=${sumArm('stock-unit-first-selector')}/16 vs alternateIntegrationAndIssueBody=${sumArm('alternate-integration-and-issue-body')}/16.`,
-  next: 'Graduate shared-core integration/alternate-subsystem slot reservation and opaque issue-file body-signature scoring within the existing 8-file cap.',
+  next: 'Evaluate the combined selector against production on advancing profiles. The trial used a simplified unit-first baseline and simulated Python search hits.',
 };
 
 summarize(plan, result);

@@ -1,14 +1,12 @@
 # Shared-Core Alternate-Integration & Opaque-Issue Body-Signature Test Selection (Study 16)
 
-## Promotion Recommendation
+## What the trial supports
 
-- **Recommendation:** **Promote to `src/` for `both` profiles** inside existing Rothermel affected-test selection (within the identical 8-file cap, 0 new builder finish holds).
-- **Per-model verdicts (32 live executable Python + Node ESM episodes, `$0.04685` total spend):**
-  - **`deepseek/deepseek-flash` (`marathoner`):** **`advance`** — **`2/8 (FFFFFFPP) -> 8/8 (PPPPPPPP)` (`+6` net gains on `6/6` defects, `0` losses, `targetsSurfaced: 0/6 -> 6/6`, `slowControlLeaks: 2 -> 0`, `-52%` cost per pass `$0.00483 -> $0.00233`)**; lifted shared-core alternate-integration recovery from `0/3 -> 3/3` and opaque `GHxxxx`/`issue_*` composite-PK regression recovery from `0/3 -> 3/3`.
-  - **`meta/muse-ember-1.1` (`sprinter`):** **`hold`** on strict pass-count delta (`8/8 -> 8/8` because Ember proactively ran whole-repo `unittest discover`/`node --test` on compact workspaces), while still delivering **`targetsSurfaced: 0/6 -> 6/6`**, **`slowControlLeaks: 2 -> 0`**, **`-10%` spend (`$0.00978 -> $0.00877`)**, **`-22%` latency (`107.9s -> 84.3s`)**, and fewer turns (`74 -> 69`) — directly closing the `Conan 2` blind spot where whole-repo test execution is infeasible.
-- **Control false-positive / slow-integration leakage count:** **`0/4` (`0.0%`)** slow integration leaks on fast single-module edits (`Commander`-scale CLI & `Chi`-scale router controls), down from **`4/4` (`100%`)** on stock.
+Advance the combined selector for further evaluation on DeepSeek Flash. It passed 8/8 tasks against 2/8 for the unit-first baseline, with six gains and no losses. Ember stays on hold. Both arms passed 8/8, so Ember missed the required two gains despite lower spend and fewer turns.
 
----
+The frozen plan calls the baseline the current Rothermel ranking. The trial actually used a simplified unit-first sort. The [production selector](../../../src/adapters/pi/rothermel-verify.mjs) already draws from several subsystem buckets and can include slow tests in a mixed batch. Compare against that implementation before deciding on production adoption.
+
+The three shared-graph Python tasks each supply the target path as a simulated search hit. Each has only one integration suite, and all three still surface it offline with no hits when the initial test is marked verified. The trial measures the combined selector and cannot isolate the benefit of search history. The two controls per model measure whether the selector recommended a slow suite, regardless of what the model ran.
 
 ## Problem & Algorithm (`$0` LLM, Zero Hardcoded Filenames/Issue IDs, 8-File Cap Preserved)
 
@@ -30,10 +28,10 @@ Zero hardcoded filenames or ticket numbers (`GH3737`, `cmaketoolchain`, `platfor
 ## Offline Verification Gate ([check.mjs](check.mjs) — `0.96s`)
 
 - **Scale Mirrors + 8 Executable Workspaces:** `TP = 8, FP = 0, TN = 4, FN = 0` (`100%` precision & recall):
-  - **Conan-scale Python shared-graph mirror (26 files, 14 unit + 4 integration/alt-source):** Stock surfaced `0` integration / `0` search-hit suites; proposed surfaced **both** integration and search-hit alternate-source suites within `8/8` slots.
-  - **MikroORM-scale JS ORM mirror (19 files, 15 descriptive + 2 opaque `GHxxxx`):** Stock starved `GH4102.test.mjs`; proposed rescued `GH4102.test.mjs` via composite-PK body signature while skipping unrelated `GH9001.test.mjs` within `8/8` slots.
+  - **Python shared-graph mirror (22 files, 4 production + 14 unit + 4 integration/alt-source):** The baseline omitted all integration tests. The proposed selector included the alternate-source integration suite marked as a search hit within eight slots.
+  - **JS ORM mirror (19 files, 2 production + 15 descriptive + 2 opaque `GHxxxx`):** The baseline omitted `GH4102.test.mjs`. The proposed selector rescued `GH4102.test.mjs` via composite-PK body signature while skipping unrelated `GH9001.test.mjs` within `8/8` slots.
   - **Fast single-module control (Commander-scale CLI):** `isSharedCore = false`, `0` slow integration suites leaked.
-- **Dynamic Replay Across All 26 Graded `005` + `006/007` Patches:** Verified `extractDiffBodySignatures` extracts `composite_key_array + nullable_snapshot_key` on `MikroORM 006` and `shared_graph_resolution` on `Conan 2`.
+- **Optional replay of 26 archived patches from `005` and `006/007`** checks signature extraction only. The replay verified that `extractDiffBodySignatures` extracts `composite_key_array + nullable_snapshot_key` on `MikroORM 006` and `shared_graph_resolution` on `Conan 2`.
 
 ---
 

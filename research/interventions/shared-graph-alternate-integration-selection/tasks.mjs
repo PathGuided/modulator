@@ -1,7 +1,7 @@
 // Study 16 Offline Mirrors & Executable Brownfield Workspaces:
 // 1. Offline scale mirrors for `check.mjs`:
-//    - Conan-scale 26-test Python shared-graph mirror (unit + integration + alternate dependency sources + search hit)
-//    - MikroORM-scale 20-test JS/TS ORM mirror (descriptive feature tests + opaque GHxxxx composite-PK regression file)
+//    - Conan-scale 22-file Python shared-graph mirror (unit + integration + alternate dependency sources + search hit)
+//    - MikroORM-scale 19-file JS/TS ORM mirror (descriptive feature tests + opaque GHxxxx composite-PK regression file)
 //    - Fast single-module Commander-scale JS CLI + Chi-scale router controls (0 unrelated integration leakage!)
 // 2. `TASKS_16_SEL`: 8 executable brownfield workspaces (Python 3 + Node ESM) for the 32-episode live paired trial
 //    comparing `stock-unit-first-selector` vs `alternate-integration-and-issue-body` under the exact 8-file cap!

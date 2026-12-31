@@ -218,7 +218,7 @@ function discoverAffectedTestCandidates({ cwd, modifiedSources = [], diffText = 
 }
 
 /**
- * Baseline comparator: current Rothermel unit-first, path-weighted ranking (`!isSlow` strictly before `isSlow`).
+ * Simplified baseline: unit-first, path-weighted ranking (`!isSlow` strictly before `isSlow`).
  */
 export function selectUnitFirstStock({
   cwd,
@@ -311,7 +311,7 @@ export function selectSharedGraphAndOpaqueIssueTests({
 
   // 2. Opaque issue-numbered regression rescue via body-signature scoring (up to 1-2 slots when bodyScore >= 12)
   const opaquePool = unverified
-    .filter((c) => c.isOpaqueIssue && c.bodyScore >= 12)
+    .filter((c) => c.isOpaqueIssue && c.bodyScore >= 12 && (isSharedCore || !c.isIntegration))
     .sort((a, b) => (b.bodyScore !== a.bodyScore ? b.bodyScore - a.bodyScore : a.path.localeCompare(b.path)));
   const reservedOpaque = opaquePool.slice(0, Math.min(2, Math.max(1, Math.floor(maxResults / 4))));
 
