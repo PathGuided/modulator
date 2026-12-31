@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-pre-f0-post-callback-escape-3arm",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-file brownfield workspaces (Go, Node ESM, Python 3: 2 sequential-sibling vs nested continuation defects + 2 buffered flush replay drop defects + 2 caught-inner-exception multi-resource rollback defects + 2 clean passing controls)",
+  "mechanism": "3-arm pre-F0 first-green advisory comparison (0 mandatory finish holds): Arm 0 (`control`), Arm A (`general-post-callback-lens`, fixed 2-sentence prompt lens with 0 diff regexes), and Arm B (`diff-triggered-post-callback-audit`, $0 live `git diff HEAD` structural sub-hazard bullet).",
+  "hypothesis": "Delivering either the 2-sentence post-callback lens (Arm A) or the $0 structural diff+test-gap advisory (Arm B) at first green causes builders to fix sibling depth leaks, dropped buffered flushes, and committed multi-resource rollbacks with 0 regressions on passing controls; Arm B earns promotion ONLY if it beats BOTH Arm 0 and Arm A.",
+  "trigger": "Zero-hold pre-F0 first-green advisory evaluated against live `git diff HEAD` in neutral `ws-*` workspaces.",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 18-turn cap, 110s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 3 arms x 8 workspaces x 2 models (48 episodes)",
+  "source": "Wave 6 Charter Priority 1 Study 15 (Microbenchmark 006 Caddy 1 & 2, Django 1 vs 2; Chi/Commander/Jackson/OXC/K8s/PostgreSQL 006 controls)",
+  "outcome": "Independent hidden executable oracle pass rate across all 3 post-callback escape classes plus passing-control preservation, turns, and spend.",
+  "decision": "Advance Arm B per model ONLY if it beats both Arm 0 (net gains >= 2, losses == 0) AND Arm A with 0 passing-control regressions; if Arm A ties or beats Arm B, recommend the 2-sentence prompt lens instead.",
+  "limits": "Executable multi-file repos across Go, Node ESM, and Python 3; full 5-language offline TP/FP/TN/FN plus dynamic 005+006 patch replay verified in check.mjs.",
+  "primary": [
+    "control",
+    "diff-triggered-post-callback-audit"
+  ],
+  "arms": {
+    "control": "Stock pre-submission self-check without post-callback lens or structural diff advisory.",
+    "general-post-callback-lens": "Pre-submission check with fixed 2-sentence post-callback state-escape prompt lens (0 static regexes).",
+    "diff-triggered-post-callback-audit": "Pre-submission check with $0 live `git diff HEAD` structural sub-hazard advisory."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "pc-01",
+    "pc-02",
+    "pc-03",
+    "pc-04",
+    "pc-05",
+    "pc-06",
+    "pc-07",
+    "pc-08"
+  ],
+  "repeats": 1,
+  "seed": 202612315,
+  "budgetUsd": 1.5,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
