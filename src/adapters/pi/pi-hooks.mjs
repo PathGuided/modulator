@@ -74,6 +74,7 @@ import {
   classifyVerifiedTestsFromCommand,
   detectUnavailableTestDrivers,
   evaluateRothermelVerifyGate,
+  extractSearchTestHitPaths,
   sourceChangedSinceCheck,
 } from './rothermel-verify.mjs';
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
@@ -126,6 +127,14 @@ import {
   analyzeSnapshotRollbackFidelity,
   createSnapshotRollbackTracker,
 } from './snapshot-rollback-fidelity.mjs';
+import {
+  analyzeEvaluatorRegistrationParity,
+  createEvaluatorParityTracker,
+} from './evaluator-registration-parity.mjs';
+import {
+  analyzeRecursionCutoffAndSymbolicStop,
+  createRecursionCutoffTracker,
+} from './recursion-cutoff-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -327,6 +336,9 @@ export function extractCommandFromInput(toolName, input) {
     ? input.command.slice(0, 32768)
     : undefined;
 }
+
+const RE_SEARCH_OR_LIST_SHELL_CMD =
+  /\b(?:git\s+grep|git\s+ls-files|rg|ripgrep|egrep|fgrep|grep|find|fd|ls)\b/;
 
 // Rules and checks know one shell tool, `bash`. Pi's `powershell` takes the same input and returns
 // the same result, so only its commands need another reading.
@@ -565,6 +577,7 @@ export function createPiHookController({
   const rothermelEverVerifiedTests = new Set();
   const rothermelPriorHoldContent = new Map();
   const rothermelUnavailableDrivers = new Set();
+  const rothermelSearchHitTests = new Set();
   let rothermelRefusals = 0;
   const lateSpecRecall = createLateSpecRecallTracker({
     getSpecPath,
@@ -586,6 +599,8 @@ export function createPiHookController({
     falsificationContractsDelivered: 0,
     convergentPathsDelivered: 0,
     snapshotRollbackDelivered: 0,
+    evaluatorParityDelivered: 0,
+    recursionCutoffDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -593,6 +608,8 @@ export function createPiHookController({
   const workbenchSoftFailure = createWorkbenchSoftFailureTracker();
   const convergentPaths = createConvergentPathTracker();
   const snapshotRollback = createSnapshotRollbackTracker();
+  const evaluatorParity = createEvaluatorParityTracker();
+  const recursionCutoff = createRecursionCutoffTracker();
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
@@ -1069,6 +1086,7 @@ export function createPiHookController({
     rothermelEverVerifiedTests.clear();
     rothermelPriorHoldContent.clear();
     rothermelUnavailableDrivers.clear();
+    rothermelSearchHitTests.clear();
     rothermelRefusals = 0;
     lateSpecRecall.reset();
     contradictoryEvidence.reset();
@@ -1086,12 +1104,16 @@ export function createPiHookController({
     reviewerAuditTelemetry.falsificationContractsDelivered = 0;
     reviewerAuditTelemetry.convergentPathsDelivered = 0;
     reviewerAuditTelemetry.snapshotRollbackDelivered = 0;
+    reviewerAuditTelemetry.evaluatorParityDelivered = 0;
+    reviewerAuditTelemetry.recursionCutoffDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
     workbenchSoftFailure.reset();
     convergentPaths.reset();
     snapshotRollback.reset();
+    evaluatorParity.reset();
+    recursionCutoff.reset();
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
@@ -1846,7 +1868,8 @@ export function createPiHookController({
         !cancelled && !timedOut && !withholdPass &&
         (guardOn('test-setup-weakening-audit') || guardOn('falsification-contract-audit') ||
           guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification') ||
-          guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity')) &&
+          guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity') ||
+          guardOn('evaluator-registration-parity') || guardOn('recursion-cutoff-audit')) &&
         isDetectedTestRun &&
         !reportsZeroTests(rawText)) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2146,6 +2169,11 @@ export function createPiHookController({
             startLine,
             endLine: startLine + returnedLines - 1,
           });
+          if (guardOn('rothermel-verify') && rothermelSearchHitTests.size < 200) {
+            for (const tp of extractSearchTestHitPaths(sessionCwd, pathVal)) {
+              rothermelSearchHitTests.add(tp);
+            }
+          }
         }
         if (inCheckout && returnedLines > 0 && guardOn('fisheye-read')) {
           const outline = buildFisheyeOutlineNote(
@@ -2198,6 +2226,26 @@ export function createPiHookController({
       currentMode === 'active' &&
       !cancelled &&
       !timedOut &&
+      toolName === 'find' &&
+      !isError &&
+      rawText
+    ) {
+      if (guardOn('discovered-path-radar')) {
+        discoveredPathRadar.observeSearchOrListOutput({ cwd: sessionCwd, outputText: rawText });
+      }
+      if (guardOn('rothermel-verify') && rothermelSearchHitTests.size < 200) {
+        for (const tp of extractSearchTestHitPaths(sessionCwd, rawText)) {
+          rothermelSearchHitTests.add(tp);
+          if (rothermelSearchHitTests.size >= 200) break;
+        }
+      }
+    }
+
+    if (
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut &&
       (toolName === 'grep' || SHELL_TOOLS.has(toolName))
     ) {
       if (!isError && rawText) {
@@ -2210,6 +2258,17 @@ export function createPiHookController({
         });
         if (guardOn('discovered-path-radar')) {
           discoveredPathRadar.observeSearchOrListOutput({ cwd: sessionCwd, outputText: rawText });
+        }
+        const effectiveSearchCmd = checked.command ?? commandVal ?? '';
+        if (
+          guardOn('rothermel-verify') &&
+          rothermelSearchHitTests.size < 200 &&
+          (toolName === 'grep' || RE_SEARCH_OR_LIST_SHELL_CMD.test(effectiveSearchCmd))
+        ) {
+          for (const tp of extractSearchTestHitPaths(sessionCwd, rawText)) {
+            rothermelSearchHitTests.add(tp);
+            if (rothermelSearchHitTests.size >= 200) break;
+          }
         }
       }
       const zeroQuery = extractZeroHitSearchQuery({
@@ -2310,6 +2369,55 @@ export function createPiHookController({
               bullets,
               commit: () => snapshotRollback.markFirstGreenNoteDelivered(),
             });
+          }
+        }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('evaluator-registration-parity')) {
+          const bullets = evaluatorParity.peekFirstGreenBullets(
+            analyzeEvaluatorRegistrationParity({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'evaluator-registration-parity',
+              bullets,
+              commit: () => evaluatorParity.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('recursion-cutoff-audit')) {
+          const bullets = recursionCutoff.peekFirstGreenBullets(
+            analyzeRecursionCutoffAndSymbolicStop({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'recursion-cutoff-audit',
+              bullets,
+              commit: () => recursionCutoff.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if (reviewRound > 0 && guardOn('recursion-cutoff-audit')) {
+          const repairBullets = recursionCutoff.peekRepairInflationBullets(
+            analyzeRecursionCutoffAndSymbolicStop({
+              cwd: sessionCwd,
+              baseRef,
+              beforeGuards: recursionCutoff.getPreReviewGuards(),
+              includeRemovedBaselineAsBefore: true,
+            }),
+          );
+          if (repairBullets.length > 0) {
+            recursionCutoff.markRepairInflationNoteDelivered();
+            allNotes.push(
+              [
+                '[recursion-cutoff-audit] Before wrapping up repair verification, resolve recursion-cutoff threshold inflation:',
+                ...repairBullets,
+              ].join('\n'),
+            );
           }
         }
         if (guardOn('falsification-contract-audit')) {
@@ -2593,6 +2701,7 @@ export function createPiHookController({
         previouslyPassedTestFiles: rothermelEverVerifiedTests,
         priorHoldContent: rothermelPriorHoldContent,
         unavailableDrivers: rothermelUnavailableDrivers,
+        searchHitPaths: rothermelSearchHitTests,
       });
     }
     let lateSpecRecallReason;
@@ -3254,6 +3363,12 @@ export function createPiHookController({
               changedFiles: observations.git?.changed_files ?? [],
               untrackedFiles: observations.git?.untracked_files ?? [],
               reviewRound,
+            });
+          }
+          if (guardOn('recursion-cutoff-audit')) {
+            recursionCutoff.snapshotBeforeReview({
+              cwd: sessionCwd,
+              baseRef: buildStart?.head || 'HEAD',
             });
           }
         }
@@ -4196,6 +4311,44 @@ export function createPiHookController({
       }
       return res;
     },
+    evaluateEvaluatorParity() {
+      const res = analyzeEvaluatorRegistrationParity({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.evaluatorParityDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'evaluator_parity_advisory_cap_reached',
+            bullets: [],
+          };
+        }
+        reviewerAuditTelemetry.evaluatorParityDelivered += 1;
+      }
+      return res;
+    },
+    evaluateRecursionCutoff() {
+      const res = analyzeRecursionCutoffAndSymbolicStop({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+        beforeGuards: recursionCutoff.getPreReviewGuards(),
+        includeRemovedBaselineAsBefore: reviewRound > 0,
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.recursionCutoffDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'recursion_cutoff_advisory_cap_reached',
+            bullets: [],
+          };
+        }
+        reviewerAuditTelemetry.recursionCutoffDelivered += 1;
+      }
+      return res;
+    },
     evaluateWorkbenchSoftFailures() {
       return workbenchSoftFailure.evaluate();
     },
@@ -4245,6 +4398,14 @@ export function createPiHookController({
             ...snapshotRollback.getState(),
             reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.snapshotRollbackDelivered,
           },
+          evaluatorParity: {
+            ...evaluatorParity.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.evaluatorParityDelivered,
+          },
+          recursionCutoff: {
+            ...recursionCutoff.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.recursionCutoffDelivered,
+          },
           verificationIntegrity: verificationIntegrity.getState(),
           repairReproGate: {
             totalBlocks: repairReproGate.getState().totalBlocks,
@@ -4289,6 +4450,8 @@ export function createPiHookController({
         contextVariation: contextVariation.getState(),
         setupWeakening: setupWeakening.getState(),
         workbenchSoftFailure: workbenchSoftFailure.getState(),
+        evaluatorParity: evaluatorParity.getState(),
+        recursionCutoff: recursionCutoff.getState(),
         buildLifecycle: {
           f0: f0LifecycleSnapshot,
           reviewRounds: structuredClone(reviewRoundTelemetry),

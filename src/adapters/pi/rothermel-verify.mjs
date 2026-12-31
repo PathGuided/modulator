@@ -637,8 +637,132 @@ function isPyTestCoveredByVerified(testRel, verifiedTestFiles, hasUncheckedPy) {
   return false;
 }
 
-function isSlowPyIntegrationPath(rel) {
+function isSlowIntegrationPath(rel) {
   return /(?:^|\/)(?:integration|functional|e2e|end_to_end|system|performance|benchmarks?)\//i.test(rel);
+}
+
+const isSlowPyIntegrationPath = isSlowIntegrationPath;
+const OPAQUE_ISSUE_BASENAME_RE = /^(?:test[_-]?)?(?:gh|issue|bug|pr|ticket)[-_]?\d+(?:[._-]|$)/i;
+
+function isOpaqueIssueTestPath(rel) {
+  return OPAQUE_ISSUE_BASENAME_RE.test(posix.basename(String(rel ?? '')));
+}
+
+function stemTokensForPath(filePath) {
+  const rawStem = posix.basename(String(filePath ?? ''))
+    .replace(/\.(?:test|spec|py|[cm]?[jt]sx?|go)$/gi, '')
+    .toLowerCase();
+  const parts = rawStem
+    .replace(/^test[_-]?/i, '')
+    .replace(/([a-z])([A-Z])/g, '$1_$2')
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !['test', 'tests', 'spec', 'unit', 'index', 'main', 'mod', 'core', 'src', 'pkg', 'lib'].includes(w));
+  if (rawStem.length >= 3 && !['index', 'main', '__init__', 'mod'].includes(rawStem)) parts.push(rawStem);
+  return [...new Set(parts)];
+}
+
+export function extractDiffBodySignaturesFromSource(addedText = '', modifiedSources = []) {
+  const added = String(addedText ?? '');
+  const symbols = new Set();
+  for (const m of added.matchAll(/\b(?:function|def|class|export\s+(?:async\s+)?function|export\s+(?:abstract\s+)?class)\s+([A-Za-z_][A-Za-z0-9_]{3,})/g)) {
+    symbols.add(m[1]);
+  }
+  for (const m of added.matchAll(/^[ \t]+(?:(?:public|protected|private|async|static)\s+)*([a-zA-Z_][A-Za-z0-9_]{3,})\s*(?:<[^>{]*>)?\s*\([^)]*\)\s*(?::[^{;\n]+)?(?:\{|:)/gm)) {
+    if (!['if', 'for', 'while', 'switch', 'catch', 'return', 'super', 'constructor'].includes(m[1])) {
+      symbols.add(m[1]);
+    }
+  }
+  for (const src of modifiedSources) {
+    for (const tok of stemTokensForPath(src)) symbols.add(tok);
+  }
+
+  const shapes = [];
+  if (/(?:\.map\s*\([^)]*=>|Array\.isArray\s*\(|isinstance\s*\([^,]+,\s*(?:tuple|list)\)|composite|primaryKeys|pk\s*\[|__primaryKeys)/i.test(added)) {
+    shapes.push({
+      id: 'composite_key_array',
+      testRe: /\b(?:composite|primaryKey|PrimaryKey|tuple_key|compound_key|\[[^\]]*,\s*(?:undefined|None|null)\]|\[[^\]]+,\s*[^\]]+\]\s*as|two_part_id|multi_key)\b/i,
+    });
+  }
+  if (/\b(?:undefined|None|null)\b/.test(added) && /\b(?:id|key|pk|identifier|snapshot|restore|rollback|journal)\b/i.test(added)) {
+    shapes.push({
+      id: 'nullable_snapshot_key',
+      testRe: /\b(?:undefined|None|null)\b[\s\S]{0,160}\b(?:rollback|restore|flush|snapshot|pk|id|key)\b|\b(?:rollback|restore|flush|snapshot)\b[\s\S]{0,160}\b(?:undefined|None|null)\b/i,
+    });
+  }
+  if (/\b(?:graph|edge|node|requires|dependency|deps|alias|override|resolve)\b/i.test(added)) {
+    shapes.push({
+      id: 'shared_graph_resolution',
+      testRe: /\b(?:graph|dependency|requires|resolve|override|alias|tool_requires|platform|preset)\b/i,
+    });
+  }
+
+  return {
+    symbols: [...symbols].slice(0, 36),
+    shapes,
+  };
+}
+
+function extractDiffBodySignaturesForSeeds(cwd, seeds, readFileText) {
+  if (!cwd || !seeds.length) return { symbols: [], shapes: [] };
+  const addedChunks = [];
+  try {
+    const diffOut = execFileSync('git', ['diff', '-U0', 'HEAD', '--', ...seeds.slice(0, 40)], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 1200,
+      maxBuffer: 2 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    for (const line of diffOut.split(/\r?\n/)) {
+      if (line.startsWith('+') && !line.startsWith('+++')) addedChunks.push(line.slice(1));
+    }
+  } catch {
+    // non-git fallback below
+  }
+  if (addedChunks.length === 0) {
+    for (const seed of seeds.slice(0, 20)) {
+      const txt = readFileText(seed);
+      if (txt) addedChunks.push(txt.slice(0, MAX_JS_SCAN_SLICE_CHARS));
+    }
+  }
+  return extractDiffBodySignaturesFromSource(addedChunks.join('\n'), seeds);
+}
+
+function scoreOpaqueIssueBody(bodySlice, signatures) {
+  if (!bodySlice || !signatures) return 0;
+  let score = 0;
+  for (const sym of signatures.symbols ?? []) {
+    if (sym.length >= 4 && new RegExp(`\\b${sym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(bodySlice)) {
+      score += 6;
+    }
+  }
+  for (const sh of signatures.shapes ?? []) {
+    if (sh.testRe.test(bodySlice)) score += 12;
+  }
+  return score;
+}
+
+export function extractSearchTestHitPaths(cwd, outputText) {
+  const hits = new Set();
+  if (!cwd || typeof outputText !== 'string' || !outputText.trim()) return hits;
+  const grepLineRe = /^(?:\.\/)?([^\s:\0][^:\0]{1,220}?)(?::\d{1,7}(?::|$)|$)/;
+  for (const rawLine of outputText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.length > 1000) continue;
+    const m = grepLineRe.exec(trimmed);
+    if (!m) continue;
+    const cand = m[1].trim().replace(/^['"`]|['"`,;]+$/g, '');
+    if (!cand || cand.startsWith('-')) continue;
+    const resolved = resolveInsideCheckout(cwd, cand);
+    if (!resolved.ok || !resolved.relPath) continue;
+    const rel = resolved.relPath.replaceAll('\\', '/');
+    if (isRunnablePythonTestFile(rel) || isRunnableJsTestFile(rel)) {
+      hits.add(rel);
+      if (hits.size >= 200) break;
+    }
+  }
+  return hits;
 }
 
 const GENERIC_PY_SYMBOL_NAMES = new Set([
@@ -725,11 +849,22 @@ function extractModifiedPythonSymbols(cwd, seeds) {
   };
 }
 
-function selectSubsystemDiverseCandidates(sortedEntries, { maxFast = 8, maxSlow = 5 } = {}) {
+function selectSubsystemDiverseCandidates(
+  sortedEntries,
+  {
+    maxFast = 8,
+    maxSlow = 5,
+    isSharedCore = false,
+    seeds = [],
+    searchHitPaths = null,
+    previouslyPassedTestFiles,
+  } = {},
+) {
   if (sortedEntries.length === 0) return { selected: [], evicted: [] };
   const hasFast = sortedEntries.some((e) => !e.isSlow);
   const limit = hasFast ? maxFast : maxSlow;
-  const maxSlowInMixedBatch = 2;
+  // Fast single-module edits (`!isSharedCore`) never pull slow integration suites when fast unit tests exist.
+  const maxSlowInMixedBatch = isSharedCore ? 2 : 0;
 
   const buckets = new Map();
   for (const entry of sortedEntries) {
@@ -773,8 +908,88 @@ function selectSubsystemDiverseCandidates(sortedEntries, { maxFast = 8, maxSlow 
     }
   }
 
-  const evicted = sortedEntries.filter((e) => !selectedSet.has(e.testFile));
-  return { selected, evicted };
+  let evicted = sortedEntries.filter((e) => !selectedSet.has(e.testFile));
+  const protectedIndices = new Set([0, 1]);
+
+  // Shared-core high-fan-in reservation (`>= 12` affected candidates across `>= 3` buckets):
+  //   1. Ensure 1 integration slot (prioritizing session search hits) when >= 8 unit buckets would starve it.
+  //   2. Ensure 1 alternate-feature / search-surfaced subsystem slot without displacing top-2 primary suites.
+  if (isSharedCore && selected.length >= 3 && evicted.length > 0) {
+    const searchSet = searchHitPaths instanceof Set ? searchHitPaths : new Set(searchHitPaths ?? []);
+    const swapIntoTailSlot = (incoming, preferReplacingSlow = false) => {
+      if (!incoming || selectedSet.has(incoming.testFile)) return false;
+      let targetIdx = -1;
+      if (preferReplacingSlow) {
+        for (let i = selected.length - 1; i >= 2; i -= 1) {
+          if (!protectedIndices.has(i) && selected[i].isSlow) {
+            targetIdx = i;
+            break;
+          }
+        }
+      }
+      if (targetIdx === -1) {
+        for (let i = selected.length - 1; i >= 2; i -= 1) {
+          if (protectedIndices.has(i)) continue;
+          if (incoming.isSlow && !selected[i].isSlow && slowChosen >= maxSlowInMixedBatch) continue;
+          targetIdx = i;
+          break;
+        }
+      }
+      if (targetIdx === -1) return false;
+      const outgoing = selected[targetIdx];
+      if (outgoing.isSlow) slowChosen -= 1;
+      if (incoming.isSlow) slowChosen += 1;
+      selectedSet.delete(outgoing.testFile);
+      selected[targetIdx] = incoming;
+      selectedSet.add(incoming.testFile);
+      protectedIndices.add(targetIdx);
+      evicted = sortedEntries.filter((e) => !selectedSet.has(e.testFile));
+      return true;
+    };
+
+    const isHealthyIntegration = (c) =>
+      !c.isUnavailableDriver && Boolean(c.isIntegrationPath ?? isSlowIntegrationPath(c.testFile));
+    // Reserve one integration and one alternate, including suites already
+    // chosen by the bucket pass. A listing must not lock every search hit.
+    const isSearchHit = (c) => searchSet.has(c.testFile);
+    const searchedIntegration = selected.findIndex((c) => isHealthyIntegration(c) && isSearchHit(c));
+    const integration = searchedIntegration >= 0 ? searchedIntegration : selected.findIndex(isHealthyIntegration);
+    const searchedAlternate = selected.findIndex((c, i) => i !== integration && isSearchHit(c));
+    if (searchedAlternate >= 0) protectedIndices.add(searchedAlternate);
+
+    const preferred = searchedIntegration < 0 && evicted.find((c) => isHealthyIntegration(c) && isSearchHit(c));
+    if (preferred) {
+      swapIntoTailSlot(preferred, slowChosen >= maxSlowInMixedBatch);
+    } else if (integration < 0) {
+      swapIntoTailSlot(evicted.find(isHealthyIntegration));
+    }
+    const reservedIntegration = selected.findIndex((c) => isHealthyIntegration(c) && isSearchHit(c));
+    if (reservedIntegration >= 0) protectedIndices.add(reservedIntegration);
+    else if (integration >= 0) protectedIndices.add(integration);
+
+    const seedStems = new Set(seeds.flatMap((s) => stemTokensForPath(s)));
+    const isAltBucket = (bucket) => {
+      const parts = String(bucket || '').split(/[^a-z0-9]+/).filter(Boolean);
+      return parts.length > 0 && !parts.some((p) => seedStems.has(p));
+    };
+    const selectedBuckets = new Set(selected.map((c) => c.bucket || '.'));
+
+    const altPool = evicted
+      .filter((c) => !c.isUnavailableDriver && (searchSet.has(c.testFile) || (isAltBucket(c.bucket) && !selectedBuckets.has(c.bucket || '.'))))
+      .sort((a, b) => {
+        const hitDiff = Number(searchSet.has(b.testFile)) - Number(searchSet.has(a.testFile));
+        if (hitDiff !== 0) return hitDiff;
+        const bucketNovelty = Number(!selectedBuckets.has(b.bucket || '.')) - Number(!selectedBuckets.has(a.bucket || '.'));
+        if (bucketNovelty !== 0) return bucketNovelty;
+        return Number(a.isSlow) - Number(b.isSlow);
+      });
+
+    if (altPool.length > 0 && (searchedAlternate < 0 || !selectedBuckets.has(altPool[0].bucket || '.'))) {
+      swapIntoTailSlot(altPool[0], altPool[0].isSlow && slowChosen >= maxSlowInMixedBatch);
+    }
+  }
+
+  return rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTestFiles, protectedIndices);
 }
 
 export function explainAffectedPythonTestSelection({
@@ -783,6 +998,7 @@ export function explainAffectedPythonTestSelection({
   allModifiedPy = [],
   verifiedTestFiles = new Set(),
   previouslyPassedTestFiles = new Set(),
+  searchHitPaths = new Set(),
   maxFastResults = 8,
   maxSlowResults = 5,
 } = {}) {
@@ -975,10 +1191,43 @@ export function explainAffectedPythonTestSelection({
     }
   }
 
+  const allPyCandidates = [...candidateMap.values()];
+  const distinctPyBuckets = new Set(allPyCandidates.map((c) => c.bucket || '.'));
+  const isSharedCorePy = allPyCandidates.length >= 12 && distinctPyBuckets.size >= 3;
+  const pyBodySigs = allPyCandidates.some((c) => isOpaqueIssueTestPath(c.testFile))
+    ? extractDiffBodySignaturesForSeeds(cwd, seeds, (rel) => readBounded(cwd, rel))
+    : null;
+  // Decide which suites are eligible before crediting passed tests. A passing
+  // unit suite still provides fast coverage on the next finish attempt.
+  const pyPool = !isSharedCorePy && allPyCandidates.some((c) => !c.isSlow)
+    ? allPyCandidates.filter((c) => !c.isSlow)
+    : allPyCandidates;
+  const hasDescriptivePyCandidate = pyPool.some((c) => !isOpaqueIssueTestPath(c.testFile));
+
+  for (const cand of pyPool) {
+    cand.isIntegrationPath = cand.isSlow;
+    cand.isOpaqueIssue = isOpaqueIssueTestPath(cand.testFile);
+    cand.opaqueBodyScore = 0;
+    if (cand.isOpaqueIssue && pyBodySigs && (isSharedCorePy || !cand.isSlow)) {
+      const body = readBounded(cwd, cand.testFile) ?? '';
+      cand.opaqueBodyScore = scoreOpaqueIssueBody(body.slice(0, MAX_PY_SCAN_SLICE_CHARS), pyBodySigs);
+      if (cand.opaqueBodyScore >= 12) {
+        cand.score = Math.min(cand.score, 0.5);
+        cand.symbolCallerHits += Math.floor(cand.opaqueBodyScore / 6);
+      }
+    }
+  }
+
   const compareCandidates = (a, b) => {
     const slowDiff = Number(a.isSlow) - Number(b.isSlow);
     if (slowDiff !== 0) return slowDiff;
+    const aZeroOpaque = Number(hasDescriptivePyCandidate && a.isOpaqueIssue && a.opaqueBodyScore < 12 && a.symbolCallerHits === 0);
+    const bZeroOpaque = Number(hasDescriptivePyCandidate && b.isOpaqueIssue && b.opaqueBodyScore < 12 && b.symbolCallerHits === 0);
+    if (aZeroOpaque !== bZeroOpaque) return aZeroOpaque - bZeroOpaque;
     if (a.score !== b.score) return a.score - b.score;
+    if (a.isOpaqueIssue && b.isOpaqueIssue && b.opaqueBodyScore !== a.opaqueBodyScore) {
+      return b.opaqueBodyScore - a.opaqueBodyScore;
+    }
     if (a.symbolCallerHits !== b.symbolCallerHits) return b.symbolCallerHits - a.symbolCallerHits;
     const aMock = Number(a.depth >= 2 && mockCallerTests.has(a.testFile));
     const bMock = Number(b.depth >= 2 && mockCallerTests.has(b.testFile));
@@ -986,21 +1235,21 @@ export function explainAffectedPythonTestSelection({
     return a.testFile.localeCompare(b.testFile);
   };
 
-  const uncoveredCandidates = [...candidateMap.values()]
+  const uncoveredCandidates = pyPool
     .filter((c) => !isPyTestCoveredByVerified(c.testFile, verifiedTestFiles, hasUncheckedPy))
+    .filter((c) => !(hasDescriptivePyCandidate && c.isOpaqueIssue && c.opaqueBodyScore < 12 && c.symbolCallerHits === 0))
     .sort(compareCandidates);
 
-  const { selected: initialSelected, evicted: initialEvicted } = selectSubsystemDiverseCandidates(
+  const { selected, evicted } = selectSubsystemDiverseCandidates(
     uncoveredCandidates,
     {
       maxFast: maxFastResults,
       maxSlow: maxSlowResults,
+      isSharedCore: isSharedCorePy,
+      seeds,
+      searchHitPaths,
+      previouslyPassedTestFiles,
     },
-  );
-  const { selected, evicted } = rotateRepeatedSelectionForNovelty(
-    initialSelected,
-    initialEvicted,
-    previouslyPassedTestFiles,
   );
 
   return {
@@ -1010,6 +1259,7 @@ export function explainAffectedPythonTestSelection({
     scannedFilesCount: scanList.length,
     truncatedFromScanCount: Math.max(0, fullOrderedScan.length - scanList.length),
     modifiedSymbols,
+    isSharedCore: isSharedCorePy,
     candidates: uncoveredCandidates,
     selected: selected.map((c) => c.testFile),
     evictedByCap: evicted.map((c) => c.testFile),
@@ -1022,6 +1272,7 @@ function collectPythonAffectedTests({
   allModifiedPy,
   verifiedTestFiles,
   previouslyPassedTestFiles = new Set(),
+  searchHitPaths = new Set(),
 }) {
   return explainAffectedPythonTestSelection({
     cwd,
@@ -1029,6 +1280,7 @@ function collectPythonAffectedTests({
     allModifiedPy,
     verifiedTestFiles,
     previouslyPassedTestFiles,
+    searchHitPaths,
   }).selected;
 }
 
@@ -1457,7 +1709,7 @@ function collectAssumptionTokensFromLines(lines, excludedSymbols = new Set(), { 
   return [...out].slice(0, 40);
 }
 
-function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTestFiles) {
+function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTestFiles, protectedIndices) {
   if (
     !previouslyPassedTestFiles ||
     previouslyPassedTestFiles.size === 0 ||
@@ -1485,9 +1737,9 @@ function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTe
   const maxSwaps = Math.min(2, Math.max(1, Math.floor(selected.length / 4)), unseenCandidates.length);
   const nextSelected = [...selected];
   const replaceIndices = [];
-  // Never displace top-2 broad/core suites (`index < 2`) or any not-yet-passed test.
+  // Keep the primary suites, shared-core reservations and all unrun tests.
   for (let i = nextSelected.length - 1; i >= 2 && replaceIndices.length < maxSwaps; i -= 1) {
-    if (previouslyPassedTestFiles.has(nextSelected[i].testFile)) {
+    if (!protectedIndices.has(i) && previouslyPassedTestFiles.has(nextSelected[i].testFile)) {
       replaceIndices.push(i);
     }
   }
@@ -1704,6 +1956,7 @@ export function explainAffectedJsTestSelection({
   previouslyPassedTestFiles = new Set(),
   priorHoldContent = null,
   unavailableDrivers = new Set(),
+  searchHitPaths = new Set(),
   maxFastResults = 8,
   maxSlowResults = 5,
 } = {}) {
@@ -1914,6 +2167,10 @@ export function explainAffectedJsTestSelection({
       .filter((tok) => tok.length >= 4 && !/^(?:packages|src|lib|core|index|ts|js|mjs|test|tests)$/.test(tok)),
   );
 
+  const jsBodySigs = [...rawHits.keys()].some((tf) => isOpaqueIssueTestPath(tf))
+    ? extractDiffBodySignaturesForSeeds(cwd, seeds, getText)
+    : null;
+
   const scored = [];
   for (const hit of rawHits.values()) {
     const src = getText(hit.testFile) ?? '';
@@ -1955,18 +2212,24 @@ export function explainAffectedJsTestSelection({
     const driver = jsTestDriverTag(hit.testFile);
     const isUnavailableDriver = Boolean(driver && unavailableSet.has(driver));
     const isExternalDbDriver = Boolean(driver && driver !== 'sqlite' && EXTERNAL_DB_DRIVERS.includes(driver));
+    const isIntegrationPath = isSlowIntegrationPath(hit.testFile);
+    const isOpaqueIssue = isOpaqueIssueTestPath(hit.testFile);
+    const opaqueBodyScore = isOpaqueIssue && jsBodySigs ? scoreOpaqueIssueBody(slice, jsBodySigs) : 0;
 
     scored.push({
       ...hit,
       driver,
       isUnavailableDriver,
       isExternalDbDriver,
+      isIntegrationPath,
+      isOpaqueIssue,
+      opaqueBodyScore,
       symbolHits,
       methodHits,
       domainPathHits,
       assumptionHits,
       incrementalHits,
-      totalSignalHits: methodHits * 2 + symbolHits + domainPathHits,
+      totalSignalHits: methodHits * 2 + symbolHits + domainPathHits + (opaqueBodyScore >= 12 ? 1 : 0),
       bucket: testSubsystemBucket(hit.testFile),
     });
   }
@@ -1979,11 +2242,32 @@ export function explainAffectedJsTestSelection({
   if (filtered.some((c) => c.viaBroadBarrel && c.totalSignalHits > 0)) {
     filtered = filtered.filter((c) => !c.viaBroadBarrel || c.totalSignalHits > 0);
   }
+
+  const distinctJsBuckets = new Set(filtered.map((c) => c.bucket || '.'));
+  const isSharedCoreJs = filtered.length >= 12 && distinctJsBuckets.size >= 3;
+  // As in Python, choose the small-edit pool before removing verified tests.
+  const fastJs = filtered.filter((c) => !c.isUnavailableDriver && !c.isIntegrationPath);
+  if (!isSharedCoreJs && fastJs.length) filtered = fastJs;
+  const hasNonOpaqueOrMatchedOpaque = filtered.some(
+    (c) => (!c.isOpaqueIssue && (isSharedCoreJs || !c.isIntegrationPath)) || (c.isOpaqueIssue && c.opaqueBodyScore >= 12 && (isSharedCoreJs || !c.isIntegrationPath)),
+  );
+  if (hasNonOpaqueOrMatchedOpaque) {
+    filtered = filtered.filter(
+      (c) =>
+        !c.isOpaqueIssue ||
+        c.opaqueBodyScore >= 12 ||
+        c.assumptionHits > 0 ||
+        c.incrementalHits > 0 ||
+        c.methodHits > 0,
+    );
+  }
+
   const candidates = filtered
     .filter((c) => hasUncheckedJs || !verifiedTestFiles.has(c.testFile))
     .map((c) => {
-      const isSlow = c.isUnavailableDriver;
-      const baseScore = c.viaAlias ? 2 : 1;
+      const isSlow = c.isUnavailableDriver || c.isIntegrationPath;
+      const rescuedOpaque = c.isOpaqueIssue && c.opaqueBodyScore >= 12 && (isSharedCoreJs || !isSlow);
+      const baseScore = rescuedOpaque ? 1 : c.viaAlias ? 2 : 1;
       return {
         ...c,
         isSlow,
@@ -1995,22 +2279,24 @@ export function explainAffectedJsTestSelection({
       const slowDiff = Number(a.isSlow) - Number(b.isSlow);
       if (slowDiff !== 0) return slowDiff;
       if (a.score !== b.score) return a.score - b.score;
+      if (a.isOpaqueIssue && b.isOpaqueIssue && b.opaqueBodyScore !== a.opaqueBodyScore) {
+        return b.opaqueBodyScore - a.opaqueBodyScore;
+      }
       if (a.symbolCallerHits !== b.symbolCallerHits) return b.symbolCallerHits - a.symbolCallerHits;
       if (a.depth !== b.depth) return a.depth - b.depth;
       return a.testFile.localeCompare(b.testFile);
     });
 
-  const { selected: initialSelected, evicted: initialEvicted } = selectSubsystemDiverseCandidates(
+  const { selected, evicted } = selectSubsystemDiverseCandidates(
     candidates,
     {
       maxFast: maxFastResults,
       maxSlow: maxSlowResults,
+      isSharedCore: isSharedCoreJs,
+      seeds,
+      searchHitPaths,
+      previouslyPassedTestFiles,
     },
-  );
-  const { selected, evicted } = rotateRepeatedSelectionForNovelty(
-    initialSelected,
-    initialEvicted,
-    previouslyPassedTestFiles,
   );
 
   return {
@@ -2020,6 +2306,7 @@ export function explainAffectedJsTestSelection({
     scannedFilesCount: orderedScan.length,
     modifiedSymbols: classOrFnSymbols,
     modifiedMethods: [...facadeMethods],
+    isSharedCore: isSharedCoreJs,
     candidates,
     selected: selected.map((c) => c.testFile),
     evictedByCap: evicted.map((c) => c.testFile),
@@ -2035,6 +2322,7 @@ export function evaluateRothermelVerifyGate({
   previouslyPassedTestFiles = new Set(),
   priorHoldContent = null,
   unavailableDrivers = new Set(),
+  searchHitPaths = new Set(),
 }) {
   if (!cwd) return null;
 
@@ -2112,6 +2400,7 @@ export function evaluateRothermelVerifyGate({
     previouslyPassedTestFiles,
     priorHoldContent,
     unavailableDrivers,
+    searchHitPaths,
     maxFastResults: 8,
     maxSlowResults: 5,
   }).selected;
@@ -2122,6 +2411,7 @@ export function evaluateRothermelVerifyGate({
     allModifiedPy: allModifiedNonTest.filter((rel) => rel.endsWith('.py')),
     verifiedTestFiles,
     previouslyPassedTestFiles,
+    searchHitPaths,
   });
 
   // Stay silent unless static pre-screen caught a real syntax/import error OR a concrete

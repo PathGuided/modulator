@@ -8,9 +8,11 @@ import {
   formatContradictoryEvidenceAuditBlock,
   formatConvergentPathAuditBlock,
   formatDiscoveredPathAuditBlock,
+  formatEvaluatorParityAuditBlock,
   formatFalsificationContractAuditBlock,
   formatInteractionCoverageAuditBlock,
   formatProbeRatchetAuditBlock,
+  formatRecursionCutoffAuditBlock,
   formatRepresentationConsumerAuditBlock,
   formatSetupWeakeningAndMaskingAuditBlock,
   formatSiblingSearchAuditBlock,
@@ -187,6 +189,10 @@ export async function runSession({
         formatConvergentPathAuditBlock(controller.evaluateConvergentPaths?.()),
       isGuardEnabled('snapshot-rollback-fidelity', { model, disabledRules: activeDisabledRules }) &&
         formatSnapshotRollbackAuditBlock(controller.evaluateSnapshotRollback?.()),
+      isGuardEnabled('evaluator-registration-parity', { model, disabledRules: activeDisabledRules }) &&
+        formatEvaluatorParityAuditBlock(controller.evaluateEvaluatorParity?.()),
+      isGuardEnabled('recursion-cutoff-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatRecursionCutoffAuditBlock(controller.evaluateRecursionCutoff?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

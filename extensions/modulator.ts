@@ -38,10 +38,12 @@ import {
 	formatContradictoryEvidenceAuditBlock,
 	formatConvergentPathAuditBlock,
 	formatDiscoveredPathAuditBlock,
+	formatEvaluatorParityAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
 	formatInteractionCoverageAuditBlock,
 	formatProbeRatchetAuditBlock,
+	formatRecursionCutoffAuditBlock,
 	formatRepresentationConsumerAuditBlock,
 	formatSetupWeakeningAndMaskingAuditBlock,
 	formatSiblingSearchAuditBlock,
@@ -1278,6 +1280,18 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateSnapshotRollback?.(),
 					);
 					pushAudit("snapshot-rollback-fidelity", srBlock);
+				}
+				if (isGuardEnabled("evaluator-registration-parity", guardOptions)) {
+					const epBlock = formatEvaluatorParityAuditBlock(
+						v2Controller?.evaluateEvaluatorParity?.(),
+					);
+					pushAudit("evaluator-registration-parity", epBlock);
+				}
+				if (isGuardEnabled("recursion-cutoff-audit", guardOptions)) {
+					const rcAuditBlock = formatRecursionCutoffAuditBlock(
+						v2Controller?.evaluateRecursionCutoff?.(),
+					);
+					pushAudit("recursion-cutoff-audit", rcAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,

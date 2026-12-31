@@ -229,6 +229,14 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('snapshot-rollback-fidelity',
     'Prompt a storage-representation counterexample before first finish on mutable snapshot-and-restore code and audit accessor, embedded-instance, and durable-retry gaps in review',
     ['pi', 'harness']),
+  guard('evaluator-registration-parity',
+    'Cross-reference tree walkers, metadata attribute checks, and ordered map rewrites against unmodified repository evaluators and modes before first finish and in review',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
+  guard('recursion-cutoff-audit',
+    'Flag recursive budget simulators lacking shallow zero-diagnostic controls and >= 3x repair-time recursion or step cutoff inflation',
+    ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',
