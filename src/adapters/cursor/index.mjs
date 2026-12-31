@@ -62,8 +62,9 @@ export function hasOwnHooks(folders, event, value) {
 }
 
 /** The `hooks` of a Cursor `hooks.json` or plugin. `program` is the quoted path of the hook program. */
-export function buildCursorHooks(program) {
-  const hook = { command: `node ${program} build`, timeout: 60 };
+export function buildCursorHooks(program, { role = 'chat' } = {}) {
+  const command = role === 'chat' ? `node ${program}` : `node ${program} ${role}`;
+  const hook = { command, timeout: 60 };
   const tools = { ...hook, matcher: `^(${CURSOR_TOOLS.join('|')})$` };
   // Modulator limits the held finishes itself.
   return { sessionStart: hook, beforeSubmitPrompt: hook, preToolUse: tools, postToolUse: tools, postToolUseFailure: tools, stop: { ...hook, loop_limit: null } };
@@ -73,7 +74,7 @@ export function buildCursorHooks(program) {
  * Add the hooks of this checkout to a Cursor `hooks.json`, and keep the other hooks in the file. Cursor has
  * no option that adds hooks to one session, and its CLI ignores the `stop` hook of a plugin.
  */
-export function writeCursorHooks(file, { hookPath = HOOK_PATH, platform = process.platform } = {}) {
+export function writeCursorHooks(file, { hookPath = HOOK_PATH, platform = process.platform, role = 'chat' } = {}) {
   if (typeof file !== 'string' || !isAbsolute(file)) throw new TypeError('The path of hooks.json must be absolute');
   // The setup command targets .cursor/hooks.json under the chosen project or home directory.
   const dir = dirname(file);
@@ -88,7 +89,7 @@ export function writeCursorHooks(file, { hookPath = HOOK_PATH, platform = proces
   if (!config || typeof config.hooks !== 'object' || !config.hooks) throw new Error(`${file} has no "hooks" object`);
   const quoted = platform === 'win32' ? `"${hookPath}"` : `'${hookPath.replaceAll("'", `'\\''`)}'`;
   const hooks = { ...config.hooks };
-  for (const [event, entry] of Object.entries(buildCursorHooks(quoted))) {
+  for (const [event, entry] of Object.entries(buildCursorHooks(quoted, { role }))) {
     hooks[event] = [...(hooks[event] ?? []).filter((item) => !isOwn(item)), entry];
   }
   writeFileAtomic(file, `${JSON.stringify({ ...config, hooks }, null, 2)}\n`);

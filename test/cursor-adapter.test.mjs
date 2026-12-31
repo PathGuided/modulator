@@ -165,8 +165,8 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
     }
   });
 
-  it('stays completely dormant in chat until the build command turns checks on, for the edits after it', async (t) => {
-    const session = createSession(t, { args: ['chat'] });
+  it('stays completely dormant by default (no role arg) until the build command turns checks on, for the edits after it', async (t) => {
+    const session = createSession(t, { args: [] });
     assert.deepEqual(await session.hook('sessionStart'), {});
     assert.deepEqual(await session.hook('beforeSubmitPrompt', { prompt: 'Just chatting' }), {});
     assert.deepEqual(await session.edit('src/app.ts', BAD), {});
@@ -240,6 +240,14 @@ describe('writeCursorHooks', () => {
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     return join(dir, '.cursor/hooks.json');
   };
+
+  it('defaults written hooks to dormant chat (no hardcoded build role)', (t) => {
+    const file = folder(t);
+    writeCursorHooks(file);
+    const { hooks } = JSON.parse(readFileSync(file, 'utf8'));
+    assert.doesNotMatch(hooks.sessionStart[0].command, /\sbuild$/);
+    assert.doesNotMatch(hooks.stop[0].command, /\sbuild$/);
+  });
 
   it('keeps the other hooks, and replaces its own', (t) => {
     const file = folder(t);

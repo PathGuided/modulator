@@ -89,7 +89,7 @@ A held finish makes the model continue, which uses your plan like any other turn
 
 ## Build without a spec
 
-`/modulator-build` also takes a plain task description in place of a spec path. When installed via `hooks.json` with the `build` argument (or with `modulator config set role build` in your user config), checks run in every session. For the plugin install (the default `role: chat`), Modulator stays completely dormant in ordinary chat until you invoke `/modulator-build`.
+`/modulator-build` also takes a plain task description in place of a spec path. By default (`role: chat`), both the plugin and `hooks.json` stay completely dormant in ordinary chat until you invoke `/modulator-build`. To turn checks on in every session without typing a build command, run `modulator config set role build` (saved in your user config).
 
 ## Update
 
