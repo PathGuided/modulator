@@ -1363,6 +1363,34 @@ test('v2 E2E: a configured review limit of zero turns reviews off without a skip
   assert.deepEqual(run.uiNotices.filter(n => /self-review|verification/.test(n.message)), []);
 });
 
+test('v2 E2E: modulator_complete_build surfaces skipped self-review in completion tool text when git_diff_incomplete occurs', async t => {
+  const ws = makeTempGitRepo({ 'README.md': 'Start\n' });
+  t.after(ws.cleanup);
+  const subDir = join(ws.dir, 'embedded-repo');
+  mkdirSync(subDir, { recursive: true });
+  execFileSync('git', ['init', '-q'], { cwd: subDir });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: subDir });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: subDir });
+  writeFileSync(join(subDir, 'sub.txt'), 'sub\n', 'utf8');
+  execFileSync('git', ['add', 'sub.txt'], { cwd: subDir });
+  execFileSync('git', ['commit', '-qm', 'sub'], { cwd: subDir });
+  execFileSync('git', ['add', 'embedded-repo'], { cwd: ws.dir });
+
+  const call = (name, input) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall(name, input)], { stopReason: 'toolUse' });
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Update the README'],
+    responses: [
+      call('write', { path: 'README.md', content: 'Changed\n' }),
+      call('modulator_complete_build', { summary: 'Updated README', tests_run: [] }),
+    ],
+    env: { MODULATOR_ROLE: 'build' },
+  });
+  assert.equal(run.toolResults[1].details.ok, true, run.toolResults[1].firstText);
+  assert.match(run.toolResults[1].details.reviewSkipReason, /Git could not provide a complete diff of the changes/);
+  assert.match(run.toolResults[1].firstText, /The current changes did not get a self-review: Git could not provide a complete diff of the changes \(embedded-repo is not a regular checkout file\)\./);
+});
+
 test('v2 CLI integration: explain, trust approve/check/list/revoke, replay, scorecard, records data-flow/export/prune', async () => {
   const teamPack = makeSignedTeamPack({
     packId: 'cli-team-pack',

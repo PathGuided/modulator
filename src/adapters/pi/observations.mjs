@@ -2,10 +2,24 @@
 // All filesystem I/O, Git inspection, and clock reads live strictly in the adapter
 // (never inside the deterministic engine or pure detectors).
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
+import {
+  accessSync,
+  closeSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  readSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
@@ -52,6 +66,8 @@ const MAX_SCHEMA_OUTPUT_EXCERPT_CHARS = 65536;
 const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
 const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
+const MAX_STREAMED_OBSERVATION_BYTES = 256 * 1024 * 1024;
+const STREAM_CHUNK_BYTES = 64 * 1024;
 const MAX_INPUT_FILES = 4000;
 // Limits that a project does not leave by retrying. Keyed by the end of the digest problem.
 const INPUT_LIMITS = {
@@ -472,28 +488,34 @@ function unquoteGitPath(path) {
   return Buffer.from(bytes, 'latin1').toString('utf8');
 }
 
+function recordDiffBlock(blocks, block, body) {
+  // A rename or copy names its destination explicitly. Otherwise the two
+  // header paths have equal lengths, even when names contain spaces.
+  const destination = /^(?:rename|copy) to (.+)$/m.exec(block)?.[1];
+  const header = block.slice(0, block.indexOf('\n'));
+  const middle = Math.floor(header.length / 2);
+  const left = unquoteGitPath(header.slice(0, middle));
+  const right = unquoteGitPath(header.slice(middle + 1));
+  let path;
+  if (destination) path = unquoteGitPath(destination);
+  else if (left === right) path = right; // --no-prefix
+  else if (left[1] === '/' && right[1] === '/' && left.slice(2) === right.slice(2)) path = right.slice(2);
+  else return null;
+  const [, before, after] = /^index ([0-9a-f]{4,})\.\.([0-9a-f]{4,})/m.exec(block) ?? [];
+  const metadata = destination ? 'rename or copy'
+    : /^(?:new file mode|deleted file mode|new mode) .+$/m.exec(block)?.[0];
+  if (!blocks.has(path)) blocks.set(path, []);
+  const entry = { before, after, body, metadata };
+  blocks.get(path).push(entry);
+  return entry;
+}
+
 function diffBlocksByPath(text) {
   const blocks = new Map();
   const plain = text.replace(/\x1b\[[0-9;]*[mK]/g, '').replace(/\r\n/g, '\n');
   for (const block of plain.split(/^diff --git /m).slice(1)) {
-    // A rename or copy names its destination explicitly. Otherwise the two
-    // header paths have equal lengths, even when names contain spaces.
-    const destination = /^(?:rename|copy) to (.+)$/m.exec(block)?.[1];
-    const header = block.slice(0, block.indexOf('\n'));
-    const middle = Math.floor(header.length / 2);
-    const left = unquoteGitPath(header.slice(0, middle));
-    const right = unquoteGitPath(header.slice(middle + 1));
-    let path;
-    if (destination) path = unquoteGitPath(destination);
-    else if (left === right) path = right; // --no-prefix
-    else if (left[1] === '/' && right[1] === '/' && left.slice(2) === right.slice(2)) path = right.slice(2);
-    else continue;
-    const [, before, after] = /^index ([0-9a-f]{4,})\.\.([0-9a-f]{4,})/m.exec(block) ?? [];
     const body = /^@@ .*@@.*\n(?: .*\n)*[+-]|^Binary files .* differ$|^GIT binary patch\n(?:literal|delta) /m.test(block);
-    const metadata = destination ? 'rename or copy'
-      : /^(?:new file mode|deleted file mode|new mode) .+$/m.exec(block)?.[0];
-    if (!blocks.has(path)) blocks.set(path, []);
-    blocks.get(path).push({ before, after, body, metadata });
+    recordDiffBlock(blocks, block, body);
   }
   return blocks;
 }
@@ -512,8 +534,7 @@ function addedLinesByPath(patch) {
   return added;
 }
 
-function pathsShownInDiff(patch, output) {
-  const current = diffBlocksByPath(patch);
+function pathsShownInDiff(current, output) {
   const shown = diffBlocksByPath(output);
   const sameBlob = (a, b) => a.startsWith(b) || b.startsWith(a); // abbreviations may differ
   return (path) => current.get(path)?.every(file => shown.get(path)?.some(candidate => {
@@ -523,6 +544,315 @@ function pathsShownInDiff(patch, output) {
     return candidate.after && sameBlob(candidate.after, file.after) &&
       (!/^0+$/.test(file.after) || sameBlob(candidate.before, file.before));
   }));
+}
+
+export function formatObservationBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.floor(bytes || 0))} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+function inspectSampleBuffer(buf, len) {
+  let hasNul = false;
+  let crlfCount = 0;
+  let bareLfCount = 0;
+  const end = Math.min(len, buf.length, 8192);
+  for (let i = 0; i < end; i += 1) {
+    const b = buf[i];
+    if (b === 0x00) hasNul = true;
+    else if (b === 0x0a) {
+      if (i > 0 && buf[i - 1] === 0x0d) crlfCount += 1;
+      else bareLfCount += 1;
+    }
+  }
+  const eolStyle =
+    crlfCount > 0 && bareLfCount === 0
+      ? 'crlf'
+      : bareLfCount > 0 && crlfCount === 0
+        ? 'lf'
+        : crlfCount > 0 && bareLfCount > 0
+          ? 'mixed'
+          : 'none';
+  return { isBinary: hasNul, eolStyle };
+}
+
+// Git headers and hygiene patterns start at the beginning of a line. Retain
+// only a prefix across reads, even for a generated file with no newlines.
+function lineScanner(onLine) {
+  const prefix = Buffer.allocUnsafe(STREAM_CHUNK_BYTES);
+  let used = 0;
+  let bytes = 0;
+  function emit() {
+    onLine(prefix.toString('utf8', 0, used), bytes);
+    used = bytes = 0;
+  }
+  return {
+    push(chunk) {
+      let start = 0;
+      while (start < chunk.length) {
+        const end = chunk.indexOf(0x0a, start);
+        used += chunk.copy(prefix, used, start, end < 0 ? chunk.length : end);
+        if (end < 0) {
+          bytes += chunk.length - start;
+          break;
+        }
+        bytes += end + 1 - start;
+        emit();
+        start = end + 1;
+      }
+    },
+    finish() {
+      if (bytes) emit();
+    },
+  };
+}
+
+function checkAddedLine(result, line) {
+  result.conflict ||= RE_CONFLICT_MARKER.test(line);
+  result.focused ||= RE_FOCUSED_TEST.test(line);
+}
+
+// Retain the same path and blob evidence as a buffered patch. Only added
+// hunk lines can introduce a problem, never context or binary patch data.
+function patchScanner(blocks) {
+  let header = '';
+  let entry;
+  let headerBytes = 0;
+  function finishHeader(body) {
+    if (!header) return;
+    entry = recordDiffBlock(blocks, header, body);
+    if (entry) entry.bytes = headerBytes;
+    header = '';
+  }
+  const lines = lineScanner((line, bytes) => {
+    if (line.startsWith('diff --git ')) {
+      finishHeader(false);
+      entry = null;
+      header = line.slice('diff --git '.length) + '\n';
+      headerBytes = bytes;
+    } else if (header) {
+      headerBytes += bytes;
+      if (line.startsWith('@@ ') || line === 'GIT binary patch' || line.startsWith('Binary files ')) {
+        finishHeader(true);
+      } else {
+        header += line + '\n';
+      }
+    } else if (entry) {
+      entry.bytes += bytes;
+      if (line.startsWith('+')) checkAddedLine(entry, line.slice(1));
+    }
+  });
+  return {
+    push: lines.push,
+    finish() {
+      lines.finish();
+      finishHeader(false);
+    },
+  };
+}
+
+function streamGitDiffToHash(root, hash, timeoutMs, blocks) {
+  const tempDir = mkdtempSync(join(tmpdir(), 'pi-modulator-diff-'));
+  const patchPath = join(tempDir, 'diff.patch');
+  const env = { ...gitEnv(root), GIT_OPTIONAL_LOCKS: '0' };
+  try {
+    const wfd = openSync(patchPath, 'w');
+    let res;
+    try {
+      res = spawnSync(
+        'git',
+        [
+          '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary',
+          '--src-prefix=a/', '--dst-prefix=b/', 'HEAD', '--',
+        ],
+        {
+          cwd: root,
+          env,
+          timeout: Math.max(timeoutMs, 15_000),
+          stdio: ['ignore', wfd, 'pipe'],
+        },
+      );
+    } finally {
+      closeSync(wfd);
+    }
+    if (res.error) throw res.error;
+    if (res.signal || res.status !== 0) {
+      throw new Error(`git diff failed (${res.signal ?? res.status})`);
+    }
+
+    const rfd = openSync(patchPath, 'r');
+    const scanner = patchScanner(blocks);
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const buf = Buffer.allocUnsafe(STREAM_CHUNK_BYTES);
+    let totalBytes = 0;
+    let newlineCount = 0;
+    try {
+      while (true) {
+        const n = readSync(rfd, buf, 0, STREAM_CHUNK_BYTES, null);
+        if (n <= 0) break;
+        const slice = buf.subarray(0, n);
+        decoder.decode(slice, { stream: true });
+        scanner.push(slice);
+        hash.update(slice);
+        totalBytes += n;
+        for (let i = 0; i < n; i += 1) {
+          if (slice[i] === 0x0a) newlineCount += 1;
+        }
+      }
+      decoder.decode();
+      scanner.finish();
+    } finally {
+      closeSync(rfd);
+    }
+    return { diffBytes: totalBytes, diffLines: totalBytes > 0 ? newlineCount : 0 };
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+function streamFileToHash(filePath, size, { mainHash = null, relPath = '', mode = 0 } = {}) {
+  const fileHash = createHash('sha256');
+  if (mainHash) {
+    mainHash.update(JSON.stringify([relPath, mode, size]));
+  }
+  const hygiene = {};
+  const scanner = mainHash ? lineScanner(line => checkAddedLine(hygiene, line)) : null;
+  const fd = openSync(filePath, 'r');
+  const buf = Buffer.allocUnsafe(STREAM_CHUNK_BYTES);
+  let totalRead = 0;
+  let newlineCount = 0;
+  let sampleInfo = { isBinary: false, eolStyle: 'none' };
+  let sampled = false;
+  try {
+    while (true) {
+      const n = readSync(fd, buf, 0, STREAM_CHUNK_BYTES, null);
+      if (n <= 0) break;
+      const slice = buf.subarray(0, n);
+      if (!sampled) {
+        sampleInfo = inspectSampleBuffer(slice, n);
+        sampled = true;
+      }
+      fileHash.update(slice);
+      if (mainHash) {
+        mainHash.update(slice);
+        scanner.push(slice);
+        for (let i = 0; i < n; i += 1) {
+          if (slice[i] === 0x0a) newlineCount += 1;
+        }
+      }
+      totalRead += n;
+    }
+  } finally {
+    closeSync(fd);
+  }
+  if (totalRead !== size) throw new Error('File size changed during observation');
+  scanner?.finish();
+  const lineCount = totalRead === 0 ? 0 : newlineCount + 1;
+  return {
+    sha256Hex: fileHash.digest('hex'),
+    lineCount,
+    ...sampleInfo,
+    hygiene,
+  };
+}
+
+function parseNumstatZero(raw) {
+  const entries = [];
+  const fields = String(raw || '').split('\0');
+  let i = 0;
+  while (i < fields.length) {
+    const rec = fields[i];
+    if (!rec) {
+      i += 1;
+      continue;
+    }
+    const parts = rec.split('\t');
+    if (parts.length < 3) {
+      i += 1;
+      continue;
+    }
+    const [addedStr, deletedStr, ...pathParts] = parts;
+    const inlinePath = pathParts.join('\t');
+    let filePath = inlinePath;
+    if (!inlinePath && i + 2 < fields.length) {
+      filePath = fields[i + 2];
+      i += 3;
+    } else {
+      i += 1;
+    }
+    if (!filePath) continue;
+    const isBinary = addedStr === '-' || deletedStr === '-';
+    entries.push({
+      path: filePath,
+      isBinary,
+      added: isBinary ? 0 : Number.parseInt(addedStr, 10) || 0,
+      deleted: isBinary ? 0 : Number.parseInt(deletedStr, 10) || 0,
+    });
+  }
+  return entries;
+}
+
+function diagnoseOversizedChanges(root, { changedFiles, untrackedFiles, fileMeta, streamedBlocks, diffBytes, totalFileBytes, timeoutMs }) {
+  const findings = new Map();
+  if (diffBytes > DEFAULT_GIT_MAX_BUFFER) {
+    let stats = new Map();
+    try {
+      const raw = runGit(root, ['diff', '--numstat', '-z', 'HEAD', '--'], timeoutMs);
+      stats = new Map(parseNumstatZero(raw).map(item => [item.path, item]));
+    } catch { /* Patch sizes still identify the largest contributors. */ }
+
+    // Binary patches and long generated lines can dominate the byte budget
+    // while contributing few or no lines to numstat.
+    const sizes = [...(streamedBlocks ?? [])].map(([path, blocks]) =>
+      [path, blocks.reduce((sum, block) => sum + block.bytes, 0)]);
+    if (!sizes.length && changedFiles.length) sizes.push([changedFiles[0], null]);
+    for (const [path, bytes] of sizes.sort((a, b) => b[1] - a[1]).slice(0, 5)) {
+      const meta = fileMeta.get(path);
+      const item = stats.get(path);
+      const isBinary = Boolean(item?.isBinary || meta?.isBinary);
+      const finding = {
+        path, bytes, isBinary, totalBytes: diffBytes, limitBytes: DEFAULT_GIT_MAX_BUFFER,
+        scope: 'patch', kind: isBinary ? 'tracked_binary_artifact' : 'large_tracked_diff',
+      };
+      findings.set(path, finding);
+      if (!item || isBinary || item.added + item.deleted < 2000) continue;
+      const rawLines = item.added + item.deleted;
+      try {
+        const eolRaw = runGit(root, [
+          '--literal-pathspecs', 'diff', '--ignore-space-at-eol', '--numstat', '-z', 'HEAD', '--', path,
+        ], timeoutMs);
+        const eol = parseNumstatZero(eolRaw)[0];
+        const eolLines = eol ? eol.added + eol.deleted : 0;
+        if (eolLines * 5 < rawLines && rawLines - eolLines >= 1000) {
+          finding.kind = 'line_ending_churn';
+          finding.rawChangedLines = rawLines;
+          finding.contentChangedLines = eolLines;
+          finding.eolTransition = meta?.eolStyle === 'lf' ? 'CRLF -> LF'
+            : meta?.eolStyle === 'crlf' ? 'LF -> CRLF' : 'CRLF/LF';
+        }
+      } catch { /* Keep the measured patch size. */ }
+    }
+  }
+
+  const untracked = new Set(untrackedFiles);
+  const aggregate = totalFileBytes > MAX_OBSERVATION_BYTES;
+  for (const [path, meta] of fileMeta) {
+    if (findings.has(path)) continue;
+    const isNew = untracked.has(path);
+    if (!aggregate && !(isNew && meta.size >= DEFAULT_GIT_MAX_BUFFER)) continue;
+    findings.set(path, {
+      path, bytes: meta.size, isBinary: meta.isBinary,
+      kind: isNew ? (meta.isBinary ? 'untracked_binary_artifact' : 'untracked_large_file')
+        : (meta.isBinary ? 'tracked_binary_artifact' : 'large_tracked_diff'),
+      scope: aggregate ? 'files' : 'untracked',
+      totalBytes: aggregate ? totalFileBytes : meta.size,
+      limitBytes: aggregate ? MAX_OBSERVATION_BYTES : DEFAULT_GIT_MAX_BUFFER,
+    });
+  }
+  // Name the largest contributors without blaming incidental small edits.
+  const ranked = [...findings.values()].sort((a, b) => b.bytes - a.bytes);
+  return ranked.filter((item, index) => index === 0 || item.bytes >= 1024 * 1024 ||
+    item.kind === 'line_ending_churn').slice(0, 5);
 }
 
 /**
@@ -613,17 +943,45 @@ export function captureGitObservation(cwd, options = {}) {
 
   // Never issue a revision digest for a partial diff. Include raw bytes,
   // paths and modes so binary and untracked changes invalidate old evidence.
+  // When tracked diffs exceed the 4 MiB in-memory buffer or file sizes exceed
+  // 16 MiB (up to 256 MiB), stream bytes directly into SHA-256 while diagnosing
+  // unintended CRLF/LF churn or oversized build artifacts.
   const problems = [];
+  const fileMeta = new Map();
+  let streamedBlocks;
+  let diffBytes = 0;
+  let totalFileBytes = 0;
+  let incompleteDetail = null;
   try {
     if (!git.head_sha && changedFiles.length) throw new Error('Unborn HEAD');
-    const patch = git.head_sha ? runGit(root, [
-      '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary',
-      '--src-prefix=a/', '--dst-prefix=b/', 'HEAD', '--',
-    ], timeoutMs) : '';
-    if (patch.includes('\uFFFD')) throw new Error('Non-UTF8 diff');
-    const hash = createHash('sha256').update(git.head_sha ?? '').update('\0').update(patch);
-    let lines = patch ? patch.split('\n').length - 1 : 0;
-    let remaining = MAX_OBSERVATION_BYTES;
+    const hash = createHash('sha256').update(git.head_sha ?? '').update('\0');
+    let patch = '';
+    let lines = 0;
+    if (git.head_sha) {
+      try {
+        patch = runGit(root, [
+          '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary',
+          '--src-prefix=a/', '--dst-prefix=b/', 'HEAD', '--',
+        ], timeoutMs);
+        if (patch.includes('\uFFFD')) throw new Error('Non-UTF8 diff');
+        diffBytes = Buffer.byteLength(patch, 'utf8');
+        hash.update(patch);
+        lines = patch ? patch.split('\n').length - 1 : 0;
+      } catch (diffErr) {
+        if (
+          diffErr?.code !== 'ENOBUFS' &&
+          diffErr?.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+        ) {
+          throw diffErr;
+        }
+        streamedBlocks = new Map();
+        const streamed = streamGitDiffToHash(root, hash, timeoutMs, streamedBlocks);
+        diffBytes = streamed.diffBytes;
+        lines = streamed.diffLines;
+      }
+    }
+
+    let remainingInMemory = MAX_OBSERVATION_BYTES;
     const untracked = new Set(untrackedFiles);
     const contents = new Map();
     let added;
@@ -639,24 +997,75 @@ export function captureGitObservation(cwd, options = {}) {
         if (untracked.has(path)) hash.update(JSON.stringify([path, 'link', readlinkSync(file)]));
         continue;
       }
-      if (!stat?.isFile() || isPathOutsideCheckout(file, root) || stat.size > remaining) {
+      if (!stat?.isFile() || isPathOutsideCheckout(file, root)) {
+        incompleteDetail = `${path} is not a regular checkout file`;
         throw new Error('Incomplete file observation');
       }
-      remaining -= stat.size;
-      const data = readFileSync(file);
-      const body = data.toString('utf8');
-      contents.set(path, `${stat.mode}:${createHash('sha256').update(data).digest('hex')}`);
-      if (untracked.has(path)) {
-        hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
-        lines += body ? body.split(/\r?\n/).length : 0;
+      totalFileBytes += stat.size;
+      if (totalFileBytes > MAX_STREAMED_OBSERVATION_BYTES) {
+        const sample = Buffer.allocUnsafe(Math.min(8192, Math.max(1, stat.size)));
+        let sampleMeta = { isBinary: false, eolStyle: 'none' };
+        try {
+          const sfd = openSync(file, 'r');
+          try {
+            const sn = readSync(sfd, sample, 0, sample.length, 0);
+            sampleMeta = inspectSampleBuffer(sample, sn);
+          } finally {
+            closeSync(sfd);
+          }
+        } catch {
+          // ignore sample error
+        }
+        fileMeta.set(path, { size: stat.size, ...sampleMeta });
+        incompleteDetail = `Changed files total at least ${formatObservationBytes(totalFileBytes)} including ${JSON.stringify(path)} (${formatObservationBytes(stat.size)}). The total exceeds the ${formatObservationBytes(MAX_STREAMED_OBSERVATION_BYTES)} observation ceiling`;
+        throw new Error('Oversized file observation ceiling');
       }
-      const adds = (re) => re.test(body) &&
-        (untracked.has(path) || re.test((added ??= addedLinesByPath(patch)).get(path) ?? ''));
-      if (adds(RE_CONFLICT_MARKER)) {
+
+      let untrackedHygiene;
+      let body;
+      if (stat.size <= remainingInMemory) {
+        remainingInMemory -= stat.size;
+        const data = readFileSync(file);
+        const sampleMeta = inspectSampleBuffer(data, data.length);
+        fileMeta.set(path, { size: stat.size, ...sampleMeta });
+        body = data.toString('utf8');
+        contents.set(path, `${stat.mode}:${createHash('sha256').update(data).digest('hex')}`);
+        if (untracked.has(path)) {
+          hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
+          lines += body ? body.split(/\r?\n/).length : 0;
+          untrackedHygiene = {};
+          checkAddedLine(untrackedHygiene, body);
+        }
+      } else {
+        remainingInMemory = 0;
+        const streamedFile = streamFileToHash(file, stat.size, {
+          mainHash: untracked.has(path) ? hash : null,
+          relPath: path,
+          mode: stat.mode,
+        });
+        fileMeta.set(path, {
+          size: stat.size,
+          isBinary: streamedFile.isBinary,
+          eolStyle: streamedFile.eolStyle,
+        });
+        contents.set(path, `${stat.mode}:${streamedFile.sha256Hex}`);
+        if (untracked.has(path)) {
+          lines += streamedFile.lineCount;
+          untrackedHygiene = streamedFile.hygiene;
+        }
+      }
+
+      const adds = (key, re) => {
+        if (untrackedHygiene) return untrackedHygiene[key];
+        if (streamedBlocks) return streamedBlocks.get(path)?.some(block => block[key]);
+        if (body !== undefined && !re.test(body)) return false;
+        return re.test((added ??= addedLinesByPath(patch)).get(path) ?? '');
+      };
+      if (adds('conflict', RE_CONFLICT_MARKER)) {
         problems.push(('Merge conflict marker found in ' + path).slice(0, 1000));
       }
       if (stat.ctimeMs < sessionStartMs) continue;
-      if (RE_JS_FILE.test(path) && isTestFilePath(path) && adds(RE_FOCUSED_TEST)) {
+      if (RE_JS_FILE.test(path) && isTestFilePath(path) && adds('focused', RE_FOCUSED_TEST)) {
         problems.push(('Focused test that keeps the other tests from running in ' + path).slice(0, 1000));
       }
       if (untracked.has(path) && RE_LEFTOVER_COPY.test(path) && existsSync(file.replace(RE_LEFTOVER_COPY, ''))) {
@@ -679,7 +1088,7 @@ export function captureGitObservation(cwd, options = {}) {
     if (diffReads && diffOutput !== null) {
       // Git never prints untracked files, so reading the diff covers the new files
       // present at that moment. Repeating a diff the host cut short shows no more of it.
-      const shown = pathsShownInDiff(patch, diffOutput);
+      const shown = pathsShownInDiff(streamedBlocks ?? diffBlocksByPath(patch), diffOutput);
       for (const [path, content] of contents) {
         if (diffTruncated || untracked.has(path) || shown(path)) diffReads.set(path, content);
       }
@@ -688,9 +1097,44 @@ export function captureGitObservation(cwd, options = {}) {
       git.diff_read_sha256 = git.diff_sha256;
     }
     git.problems = problems;
-    return { git, missing: null };
+
+    const hasLargeUntracked = untrackedFiles.some((p) => (fileMeta.get(p)?.size ?? 0) >= DEFAULT_GIT_MAX_BUFFER);
+    const oversizedChanges =
+      diffBytes > DEFAULT_GIT_MAX_BUFFER || totalFileBytes > MAX_OBSERVATION_BYTES || hasLargeUntracked
+        ? diagnoseOversizedChanges(root, {
+            changedFiles,
+            untrackedFiles,
+            fileMeta,
+            streamedBlocks,
+            diffBytes,
+            totalFileBytes,
+            timeoutMs,
+          })
+        : [];
+    return {
+      git,
+      missing: null,
+      ...(oversizedChanges.length > 0 ? { oversizedChanges } : {}),
+    };
   } catch {
-    return { git, missing: 'git_diff_incomplete' };
+    const oversizedChanges =
+      diffBytes > DEFAULT_GIT_MAX_BUFFER || totalFileBytes > MAX_OBSERVATION_BYTES || fileMeta.size > 0
+        ? diagnoseOversizedChanges(root, {
+            changedFiles,
+            untrackedFiles,
+            fileMeta,
+            streamedBlocks,
+            diffBytes,
+            totalFileBytes,
+            timeoutMs,
+          })
+        : [];
+    return {
+      git,
+      missing: 'git_diff_incomplete',
+      ...(oversizedChanges.length > 0 ? { oversizedChanges } : {}),
+      ...(incompleteDetail ? { incompleteDetail } : {}),
+    };
   }
 }
 
@@ -3677,6 +4121,9 @@ export function captureObservationsForEvent({
       if (gitObs.problems?.length) {
         facts.problems = gitObs.problems.join('; ').slice(0, 4000);
       }
+    }
+    if (gitRes.incompleteDetail) {
+      facts.git_diff_incomplete_detail = String(gitRes.incompleteDetail).slice(0, 1000);
     }
     if (gitRes.missing && (gitRes.git || eventType !== 'start')) {
       missing.push(gitRes.missing);

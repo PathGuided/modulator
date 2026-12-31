@@ -333,6 +333,27 @@ function isBudgetGuardHelperFunction(fn) {
   return /\breturn\b/.test(fn.body);
 }
 
+const NULL_OBSERVED_METRIC_RE =
+  /(?:["']?observed["']?\s*:\s*(?:null|None)\b|["']?(?:templateDepth|template_depth|templateNodes|template_nodes|cssSelectors|css_selectors|reactiveEffects|reactive_effects|derivedDepth|derived_depth|maxDepth|max_depth|nodeCount|node_count)["']?\s*:\s*(?:null|None)\b)/g;
+
+const PREPARSE_REPORT_HELPER_NAME_RE =
+  /(?:preparse|pre_parse)[A-Za-z0-9_]*(?:report|budget|eval\w*)/i;
+
+function isNullObservedReportFactory(fn) {
+  if (!fn || fn.isExplainEntry) return false;
+  if (
+    STRUCTURAL_PARSE_CALL_RE.test(fn.body) ||
+    /\b(?:analyze\w*|compile_inner|compile_module_inner)\s*\(/.test(fn.body)
+  ) {
+    return false;
+  }
+  // Exclude depth/recursion abort report builders invoked strictly on parser abort errors
+  if (/(?:depth_?abort|recursion_?abort|abort_?report)/i.test(fn.name)) return false;
+  if (PREPARSE_REPORT_HELPER_NAME_RE.test(fn.name)) return true;
+  const matches = fn.body.match(NULL_OBSERVED_METRIC_RE) || [];
+  return matches.length >= 3;
+}
+
 function splitTopLevelCallArgs(rawArgs) {
   const args = [];
   let depth = 0;
@@ -522,6 +543,103 @@ function explainEntryHasEarlyBudgetStub(
   return false;
 }
 
+function explainEntrySubstitutesPreparseReport(
+  fn,
+  fnMap,
+  nullReportFactories,
+  budgetGuardHelpers,
+  boundBoolParams = new Map(),
+  visited = new Set([fn.name]),
+  depth = 0,
+) {
+  if (nullReportFactories.size === 0) return false;
+  for (const guardIdx of findBudgetGuardOffsets(fn.body, budgetGuardHelpers)) {
+    if (isInsideCatchBlock(fn.body, guardIdx)) continue;
+    const windowText = fn.body.slice(guardIdx, guardIdx + 650);
+    for (const factoryName of nullReportFactories) {
+      const esc = factoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp(`\\b${esc}\\s*\\(`).exec(windowText);
+      if (!m) continue;
+      const absCallOffset = guardIdx + m.index;
+      if (isInsideCatchBlock(fn.body, absCallOffset)) continue;
+      if (isUnreachableUnderBoundBools(fn.body.slice(0, absCallOffset), boundBoolParams)) continue;
+      return true;
+    }
+  }
+
+  if (depth >= 2) return false;
+
+  for (const cm of fn.body.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([^();]{0,240})\)/g)) {
+    const calleeName = cm[1];
+    if (!fnMap.has(calleeName) || visited.has(calleeName)) continue;
+    const beforeCall = fn.body.slice(0, cm.index);
+    if (isInsideCatchBlock(fn.body, cm.index) || isUnreachableUnderBoundBools(beforeCall, boundBoolParams)) continue;
+    const target = fnMap.get(calleeName);
+    const rawArgs = splitTopLevelCallArgs(cm[2] ?? '');
+    const childBools = new Map();
+    for (let idx = 0; idx < Math.min(target.params.length, rawArgs.length); idx += 1) {
+      const arg = rawArgs[idx];
+      const paramName = target.params[idx];
+      if (!paramName) continue;
+      if (arg === 'true' || arg === 'True') childBools.set(paramName, true);
+      else if (arg === 'false' || arg === 'False') childBools.set(paramName, false);
+      else if (boundBoolParams.has(arg)) childBools.set(paramName, boundBoolParams.get(arg));
+    }
+    const nextVisited = new Set(visited);
+    nextVisited.add(calleeName);
+    if (
+      explainEntrySubstitutesPreparseReport(
+        target,
+        fnMap,
+        nullReportFactories,
+        budgetGuardHelpers,
+        childBools,
+        nextVisited,
+        depth + 1,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function evaluatePreparseReportTests(testFiles) {
+  let hasConsistentSummaryAndBudgetObservedTest = false;
+  for (const tf of testFiles) {
+    const blocks = splitIntoTestBlocks(tf.added, tf.path);
+    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
+    for (const blk of list) {
+      const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, filePath: tf.path });
+      const callsExplain = /\b[A-Za-z0-9_]*(?:explain|plan|inspect)[A-Za-z0-9_]*\s*\(/i.test(noComments);
+      if (!callsExplain) continue;
+      const assertsNonEmptyViolation =
+        /(?:\b(?:violations|enforcedViolations)\b[\s\S]{0,40}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0|,\s*[1-9]\d*\)|\.length\s*===?\s*[1-9]\d*|\[\s*0\s*\])|\blen\s*\([^)]*violations[^)]*\)\s*(?:>=?\s*1|>\s*0|==\s*[1-9]\d*)|\bexceeded\b[\s\S]{0,30}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\b(?:SOURCE_BYTES_EXCEEDED|MAX_BYTES_EXCEEDED|BUDGET_EXCEEDED|budget_exceeded|sourceBytes)\b[\s\S]{0,60}(?:exceeded|true|[1-9]))/.test(
+          noComments,
+        );
+      const assertsPopulatedStructure =
+        /(?:\b(?:has[A-Z_][A-Za-z0-9_]*|runes|typescript)\b[\s\S]{0,60}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\b(?:ruleCount|block_count|totalSelectors|scopedSelectors|nodeCount|maxDepth|effectCount|sections|blocks)\b[\s\S]{0,45}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0|===?\s*[1-9]\d*|,\s*[1-9]\d*\)|toBe\([1-9]\d*\)))/.test(
+          noComments,
+        );
+      // Source bytes are known before parsing. Only a measured structural
+      // metric can demonstrate that the report and the summary agree.
+      const assertsPositivePostParseObserved =
+        /\b(?:templateDepth|template_depth|templateNodes|template_nodes|cssSelectors|css_selectors|reactiveEffects|reactive_effects|derivedDepth|derived_depth)\b(?:\s*\??\.\s*|["']\s*\]\s*\[\s*["'])observed\b(?:["']\s*\])?\s*(?:===?\s*[1-9]\d*|>\s*0|>=\s*1|,\s*[1-9]\d*\s*\)|\)\.toBe\([1-9]\d*\))/.test(noComments);
+      const assertsNullObserved =
+        /\bobserved\b[\s\S]{0,30}(?:===?\s*null\b|,\s*null\)|toBeNull\s*\(|\bis\s+None\b)/.test(noComments);
+      if (
+        assertsNonEmptyViolation &&
+        assertsPopulatedStructure &&
+        assertsPositivePostParseObserved &&
+        !assertsNullObserved
+      ) {
+        hasConsistentSummaryAndBudgetObservedTest = true;
+      }
+    }
+  }
+  return { hasConsistentSummaryAndBudgetObservedTest, satisfied: hasConsistentSummaryAndBudgetObservedTest };
+}
+
 function evaluateModeA1Tests(testFiles) {
   let hasOverBudgetStructuralTest = false;
   for (const tf of testFiles) {
@@ -596,9 +714,12 @@ function evaluateModeA2Tests(testFiles, optNames) {
 function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
   const stubFiles = [];
   const stubFns = [];
+  const hybridReportFiles = [];
+  const hybridReportFns = [];
   const perFileMaps = [];
   const workspaceFnMap = new Map();
   const stubFactories = new Set();
+  const nullReportFactories = new Set();
   const budgetGuardHelpers = new Set();
 
   for (const pf of prodFiles) {
@@ -611,6 +732,7 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
     for (const fn of fnMap.values()) {
       if (!workspaceFnMap.has(fn.name)) workspaceFnMap.set(fn.name, fn);
       if (isStubFactoryFunction(fn)) stubFactories.add(fn.name);
+      if (isNullObservedReportFactory(fn)) nullReportFactories.add(fn.name);
       if (isBudgetGuardHelperFunction(fn)) budgetGuardHelpers.add(fn.name);
     }
   }
@@ -622,6 +744,11 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
       if (explainEntryHasEarlyBudgetStub(fn, mergedMap, stubFactories, budgetGuardHelpers)) {
         stubFiles.push(path);
         stubFns.push(fn.name);
+      } else if (
+        explainEntrySubstitutesPreparseReport(fn, mergedMap, nullReportFactories, budgetGuardHelpers)
+      ) {
+        hybridReportFiles.push(path);
+        hybridReportFns.push(fn.name);
       }
     }
   }
@@ -638,6 +765,22 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
         functions: fns,
         testCoverage: cov,
         bullet: `- [exception-and-cached-delegate-audit:explain_early_stub_and_enforcement_option_parity] ${files.join(', ')} (${fns.join(', ')}) returns an early hardcoded zero/false stub inside an explain/plan entry point when a budget/limit is breached, skipping structural analysis, and tests do not verify over-budget structural metadata. Check the spec's exact entry-point exception clause (only explicitly listed execution entry points may short-circuit) and add a test calling \`${fns[0]}\` on an input that simultaneously breaches the limit AND contains real structure, asserting both the violation and populated structural metadata (\`has* === true\` / non-zero counts).`,
+      };
+    }
+  }
+
+  if (hybridReportFiles.length > 0) {
+    const cov = evaluatePreparseReportTests(testFiles);
+    if (!cov.satisfied) {
+      const files = [...new Set(hybridReportFiles)].slice(0, 2);
+      const fns = [...new Set(hybridReportFns)].slice(0, 2);
+      return {
+        trigger: 'explain_early_stub_and_enforcement_option_parity',
+        mode: 'hybrid_preparse_budget_report',
+        files,
+        functions: fns,
+        testCoverage: cov,
+        bullet: `- [exception-and-cached-delegate-audit:explain_early_stub_and_enforcement_option_parity] ${files.join(', ')} (${fns.join(', ')}) substitutes a pre-parse / null-observation budget report inside an explain/plan entry point when an enforced size/byte budget is exceeded, pairing an analyzed structural summary (e.g. non-zero depth/nodes) with \`observed: null\` budget metrics. Check the spec's exact entry-point exception clause (pre-parse null observations apply only to execution entry points that abort before parsing unless \`explain*\` itself hit the parser's hard recursion safety abort) and add a test calling \`${fns[0]}\` on an over-byte-limit structured input asserting BOTH populated summary metrics AND matching non-null numeric \`budget.*.observed\` counts together.`,
       };
     }
   }

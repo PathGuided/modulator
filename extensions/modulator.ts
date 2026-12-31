@@ -2275,6 +2275,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							type: "text",
 							text: [
 								result.incompleteVerification ?? "Build completion accepted.",
+								...(!result.incompleteVerification && result.reviewSkipReason
+									? [`The current changes did not get a self-review: ${result.reviewSkipReason}.`]
+									: []),
 								...(rejected.length
 									? [`Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`]
 									: []),
