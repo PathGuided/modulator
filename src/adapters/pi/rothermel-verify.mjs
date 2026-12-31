@@ -4,11 +4,12 @@
 // real syntax/import breaks and unrun downstream regression tests before build completion.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import vm from 'node:vm';
 import { checkoutRoot, isPathOutsideCheckout, resolveInsideCheckout } from './observations.mjs';
-import { normalizeTestFileArg, npxCommandIndex, parseShellCommand, pytestInvocation, pythonToolInvocation, splitShellCommand } from '../../shell-command.mjs';
+import { normalizeTestFileArg, npxCommandIndex, parseShellCommand, pytestInvocation, pythonToolInvocation, readTestSummary, splitShellCommand } from '../../shell-command.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
 const SKIP_DIRS = new Set([
@@ -2635,4 +2636,999 @@ export function explainRothermelVerifyGate({
 
 export function evaluateRothermelVerifyGate(options) {
   return explainRothermelVerifyGate(options ?? {}).reason;
+}
+
+const SELECTION_SOURCE_EXTS = new Set([
+  ...SOURCE_EXTS,
+  '.java', '.kt', '.cs', '.rb', '.php', '.swift', '.c', '.h', '.cc', '.cpp', '.hpp',
+]);
+const MAX_SNAPSHOT_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_NORMALIZED_JS_BYTES = 512 * 1024;
+
+function readGitHeadFingerprint(cwd, normRel) {
+  if (!cwd || !normRel) return null;
+  try {
+    const headText = execFileSync('git', ['show', `HEAD:${normRel}`], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 800,
+      maxBuffer: MAX_SNAPSHOT_FILE_BYTES,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    return computeFingerprintFromText(normRel, headText);
+  } catch {
+    return null;
+  }
+}
+
+function computeFingerprintFromText(normRel, text) {
+  if (typeof text !== 'string' || text.includes('\u0000')) return null;
+  if (/\.[cm]?[jt]sx?$/i.test(normRel) && Buffer.byteLength(text, 'utf8') <= MAX_NORMALIZED_JS_BYTES) {
+    const normalized = normalizeExecutableJs(text);
+    return `js:${createHash('sha256').update(normalized).digest('hex')}`;
+  }
+  const normalized = text.replace(/\r\n/g, '\n');
+  return `raw:${createHash('sha256').update(normalized).digest('hex')}`;
+}
+
+function computeSelectionSourceFingerprint(cwd, relPath) {
+  const normRel = String(relPath ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+  if (!cwd || !normRel || isTestFilePath(normRel)) return null;
+  if (!SELECTION_SOURCE_EXTS.has(extname(normRel).toLowerCase())) return null;
+  const res = resolveInsideCheckout(cwd, normRel);
+  if (!res.ok) return null;
+  try {
+    const st = lstatSync(res.absPath, { throwIfNoEntry: false });
+    if (!st || !st.isFile()) return null;
+    if (st.size > MAX_SNAPSHOT_FILE_BYTES) {
+      return `stat:${st.size}:${Math.trunc(st.mtimeMs)}`;
+    }
+    const text = readFileSync(res.absPath, 'utf8');
+    if (text.includes('\u0000')) return `stat:${st.size}:${Math.trunc(st.mtimeMs)}`;
+    return computeFingerprintFromText(normRel, text);
+  } catch {
+    return null;
+  }
+}
+
+function stripHeredocBodies(command) {
+  const lines = String(command ?? '').split(/\r?\n/);
+  if (lines.length <= 1) return String(command ?? '');
+  const out = [];
+  let delim = null;
+  let stripTabs = false;
+  for (const line of lines) {
+    if (delim !== null) {
+      const check = stripTabs ? line.replace(/^\t+/, '').trim() : line.trim();
+      if (check === delim) {
+        delim = null;
+        stripTabs = false;
+      }
+      continue;
+    }
+    const m = /<<(-?)\s*(?:(['"])([A-Za-z_][A-Za-z0-9_]*)\2|([A-Za-z_][A-Za-z0-9_]*))/.exec(line);
+    if (m) {
+      stripTabs = m[1] === '-';
+      delim = m[3] || m[4];
+      const before = line.slice(0, m.index).trim();
+      if (before) out.push(before);
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+function splitTopLevelShellClauses(command) {
+  const s = stripHeredocBodies(command);
+  const clauses = [];
+  let start = 0;
+  let quote = null;
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    if (quote) {
+      if (ch === '\\' && quote !== "'" && i + 1 < s.length) {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '\n' || ch === ';') {
+      const piece = s.slice(start, i).trim();
+      if (piece) clauses.push(piece);
+      start = i + 1;
+      continue;
+    }
+    if (ch === '&' && s[i + 1] === '&') {
+      const piece = s.slice(start, i).trim();
+      if (piece) clauses.push(piece);
+      i += 1;
+      start = i + 1;
+    }
+  }
+  const tail = s.slice(start).trim();
+  if (tail) clauses.push(tail);
+  return clauses;
+}
+
+function tokenizeSimpleShellClause(clause) {
+  const tokens = [];
+  let cur = '';
+  let quote = null;
+  let hasToken = false;
+  for (let i = 0; i < clause.length; i += 1) {
+    const ch = clause[i];
+    if (quote) {
+      if (ch === '\\' && quote === '"' && i + 1 < clause.length) {
+        const nxt = clause[i + 1];
+        if (nxt === '"' || nxt === '\\' || nxt === '$' || nxt === '`') {
+          cur += nxt;
+          i += 1;
+          continue;
+        }
+      }
+      if (ch === quote) {
+        quote = null;
+        continue;
+      }
+      cur += ch;
+      hasToken = true;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      hasToken = true;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < clause.length) {
+      cur += clause[i + 1];
+      hasToken = true;
+      i += 1;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (hasToken) {
+        tokens.push(cur);
+        cur = '';
+        hasToken = false;
+      }
+      continue;
+    }
+    cur += ch;
+    hasToken = true;
+  }
+  if (quote) return null;
+  if (hasToken) tokens.push(cur);
+  return tokens;
+}
+
+const NODE_RUNTIME_VALUE_FLAGS = new Set([
+  '-r', '--require', '--import', '--loader', '--experimental-loader', '--env-file', '-C', '--conditions',
+]);
+
+function selectionTestInvocation(tokens) {
+  let i = 0;
+  while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i += 1;
+  while (i < tokens.length) {
+    const base = posix.basename(tokens[i] ?? '');
+    if (base === 'env') {
+      i += 1;
+      while (i < tokens.length) {
+        if (tokens[i] === '-i' || tokens[i] === '--ignore-environment') i += 1;
+        else if ((tokens[i] === '-u' || tokens[i] === '--unset') && i + 1 < tokens.length) i += 2;
+        else if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i += 1;
+        else break;
+      }
+      continue;
+    }
+    if (base === 'timeout' || base === 'gtimeout') {
+      i += 1;
+      while (i < tokens.length && tokens[i].startsWith('-')) {
+        if ((tokens[i] === '-k' || tokens[i] === '-s') && i + 1 < tokens.length) i += 2;
+        else i += 1;
+      }
+      if (i < tokens.length && /^\d+(?:\.\d+)?[smhd]?$/i.test(tokens[i])) i += 1;
+      continue;
+    }
+    break;
+  }
+  if (i >= tokens.length) return null;
+
+  const firstBase = posix.basename(tokens[i]);
+  if (firstBase === 'node') {
+    const rest = tokens.slice(i + 1);
+    if (rest.includes('--test')) {
+      return { runner: 'node', args: rest, displayTokens: tokens.slice(i) };
+    }
+    let j = i + 1;
+    while (j < tokens.length) {
+      const tok = tokens[j];
+      if (tok === '-e' || tok === '--eval' || tok === '-p' || tok === '--print' || tok === '--check' || tok === '-c') {
+        return null;
+      }
+      if (NODE_RUNTIME_VALUE_FLAGS.has(tok)) {
+        j += 2;
+        continue;
+      }
+      if (tok.startsWith('-')) {
+        j += 1;
+        continue;
+      }
+      break;
+    }
+    if (j < tokens.length) {
+      const scriptBase = posix.basename(tokens[j]);
+      const runnerMatch = /^(jest|vitest|mocha)(?:\.[cm]?js)?$/i.exec(scriptBase);
+      if (runnerMatch) {
+        return {
+          runner: runnerMatch[1].toLowerCase(),
+          args: tokens.slice(j + 1),
+          displayTokens: tokens.slice(i),
+        };
+      }
+    }
+    return null;
+  }
+
+  const inv = testInvocation(tokens, i);
+  if (!inv) return null;
+  return {
+    runner: inv.tool,
+    args: inv.args,
+    displayTokens: tokens.slice(i),
+  };
+}
+
+function normalizeSuiteTarget(raw, directory = '') {
+  const cleaned = String(raw ?? '')
+    .trim()
+    .replace(/^<rootDir>\//i, '')
+    .replaceAll('\\', '/')
+    .replace(/^\.\//, '')
+    .replace(/\/+$/, '');
+  if (!cleaned) return null;
+  if (!directory) return cleaned;
+  return posix.join(directory, cleaned).replace(/^\.\//, '');
+}
+
+function unwrapOuterGroup(expr) {
+  let s = String(expr ?? '').trim();
+  while (s.length >= 2) {
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+      s = s.slice(1, -1).trim();
+      continue;
+    }
+    if (s.startsWith('^')) s = s.slice(1);
+    if (s.endsWith('$') && !s.endsWith('\\$')) s = s.slice(0, -1);
+    if (s.startsWith('(') && s.endsWith(')')) {
+      let depth = 0;
+      let wrapsAll = true;
+      for (let i = 0; i < s.length; i += 1) {
+        if (s[i] === '\\') {
+          i += 1;
+          continue;
+        }
+        if (s[i] === '(') depth += 1;
+        else if (s[i] === ')') {
+          depth -= 1;
+          if (depth === 0 && i < s.length - 1) {
+            wrapsAll = false;
+            break;
+          }
+        }
+      }
+      if (wrapsAll && depth === 0) {
+        s = s.slice(1, -1);
+        if (s.startsWith('?:')) s = s.slice(2);
+        s = s.trim();
+        continue;
+      }
+    }
+    break;
+  }
+  return s;
+}
+
+function splitSelectorTerms(filterExpr, runner) {
+  if (!filterExpr || !String(filterExpr).trim()) {
+    return { terms: [], isExclusionOnly: false };
+  }
+  const inner = unwrapOuterGroup(filterExpr);
+  if (!inner) return { terms: [], isExclusionOnly: false };
+
+  if (runner === 'pytest' || runner === 'unittest') {
+    if (/^not\s+[A-Za-z0-9_]+(?:\s+and\s+not\s+[A-Za-z0-9_]+)*$/i.test(inner)) {
+      return { terms: [], isExclusionOnly: true };
+    }
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < inner.length; i += 1) {
+      if (inner[i] === '(') depth += 1;
+      else if (inner[i] === ')') depth = Math.max(0, depth - 1);
+      else if (depth === 0 && /^\s+or\s+/i.test(inner.slice(i))) {
+        const m = /^\s+or\s+/i.exec(inner.slice(i))[0];
+        const piece = unwrapOuterGroup(inner.slice(start, i)).toLowerCase();
+        if (piece) parts.push(piece);
+        i += m.length - 1;
+        start = i + 1;
+      }
+    }
+    const last = unwrapOuterGroup(inner.slice(start)).toLowerCase();
+    if (last) parts.push(last);
+    return { terms: [...new Set(parts)], isExclusionOnly: false };
+  }
+
+  const parts = [];
+  let depth = 0;
+  let bracket = 0;
+  let start = 0;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (ch === '\\') {
+      i += 1;
+      continue;
+    }
+    if (bracket > 0) {
+      if (ch === ']') bracket = 0;
+      continue;
+    }
+    if (ch === '[') {
+      bracket = 1;
+      continue;
+    }
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (ch === '|' && depth === 0) {
+      const piece = unwrapOuterGroup(inner.slice(start, i)).toLowerCase();
+      if (piece) parts.push(piece);
+      start = i + 1;
+    }
+  }
+  const last = unwrapOuterGroup(inner.slice(start)).toLowerCase();
+  if (last) parts.push(last);
+  return { terms: [...new Set(parts)], isExclusionOnly: false };
+}
+
+const JEST_VALUE_OPTIONS = new Set([
+  '-c', '--config', '--maxWorkers', '-w', '--reporter', '--reporters', '--selectProjects',
+  '--shard', '--testSequencer', '--testEnvironment', '--env', '--testTimeout', '--roots',
+]);
+const MOCHA_VALUE_OPTIONS = new Set([
+  '-R', '--reporter', '-O', '--reporter-option', '--reporter-options', '-t', '--timeout',
+  '-s', '--slow', '-r', '--require', '--config', '--package', '--extension', '--file', '--ignore',
+]);
+
+function extractRunnerTargetsAndFilters(runner, args, directory = '') {
+  const suiteTargets = [];
+  const filterExprs = [];
+  let hasFilter = false;
+
+  const readOptVal = (arg, idx, names) => {
+    for (const name of names) {
+      if (arg === name && idx + 1 < args.length) return { val: args[idx + 1], consumed: 1 };
+      if (arg.startsWith(`${name}=`)) return { val: arg.slice(name.length + 1), consumed: 0 };
+    }
+    return null;
+  };
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--') continue;
+
+    if (runner === 'jest' || runner === 'vitest' || runner === 'node' || runner === 'mocha') {
+      const matchTarget = readOptVal(arg, i, ['--testMatch', '--testPathPattern', '--testPathPatterns']);
+      if (matchTarget) {
+        i += matchTarget.consumed;
+        const norm = normalizeSuiteTarget(matchTarget.val, directory);
+        if (norm) suiteTargets.push(norm);
+        continue;
+      }
+      const nameFilter = readOptVal(
+        arg,
+        i,
+        runner === 'mocha'
+          ? ['-g', '--grep', '-f', '--fgrep']
+          : ['--testNamePattern', '-t', '--test-name-pattern', '--grep'],
+      );
+      if (nameFilter) {
+        i += nameFilter.consumed;
+        hasFilter = true;
+        if (nameFilter.val) filterExprs.push(nameFilter.val);
+        continue;
+      }
+      const ignoreOpt = readOptVal(arg, i, ['--testPathIgnorePatterns', '--test-skip-pattern']);
+      if (ignoreOpt) {
+        i += ignoreOpt.consumed;
+        continue;
+      }
+      if (
+        (runner === 'jest' && JEST_VALUE_OPTIONS.has(arg)) ||
+        (runner === 'vitest' && VITEST_VALUE_OPTIONS.has(arg)) ||
+        (runner === 'node' && NODE_VALUE_OPTIONS.has(arg)) ||
+        (runner === 'mocha' && MOCHA_VALUE_OPTIONS.has(arg))
+      ) {
+        i += 1;
+        continue;
+      }
+      if (arg.startsWith('-') || (runner === 'vitest' && i === 0 && arg === 'run')) continue;
+      const norm = normalizeSuiteTarget(arg, directory);
+      if (norm) suiteTargets.push(norm);
+      continue;
+    }
+
+    if (runner === 'pytest' || runner === 'unittest') {
+      const kFilter = readOptVal(arg, i, ['-k']);
+      if (kFilter) {
+        i += kFilter.consumed;
+        hasFilter = true;
+        if (kFilter.val) filterExprs.push(kFilter.val);
+        continue;
+      }
+      const mFilter = readOptVal(arg, i, ['-m']);
+      if (mFilter) {
+        i += mFilter.consumed;
+        hasFilter = true;
+        if (mFilter.val) filterExprs.push(`marker:${mFilter.val}`);
+        continue;
+      }
+      const ignoreOpt = readOptVal(arg, i, ['--ignore', '--ignore-glob', '--deselect']);
+      if (ignoreOpt) {
+        i += ignoreOpt.consumed;
+        continue;
+      }
+      if (runner === 'pytest' && PYTEST_VALUE_OPTIONS.has(arg)) {
+        i += 1;
+        continue;
+      }
+      if (arg.startsWith('-')) continue;
+      if (runner === 'pytest' && arg.includes('::')) {
+        const [filePart, ...nodeParts] = arg.split('::');
+        const norm = normalizeSuiteTarget(filePart, directory);
+        if (norm) suiteTargets.push(norm);
+        hasFilter = true;
+        if (nodeParts.length > 0) filterExprs.push(nodeParts.join('::'));
+      } else {
+        const norm = normalizeSuiteTarget(arg, directory);
+        if (norm) suiteTargets.push(norm);
+      }
+      continue;
+    }
+
+    if (runner === 'go') {
+      const runFilter = readOptVal(arg, i, ['-run', '--run']);
+      if (runFilter) {
+        i += runFilter.consumed;
+        hasFilter = true;
+        if (runFilter.val) filterExprs.push(runFilter.val);
+        continue;
+      }
+      if ((arg === '-timeout' || arg === '-count' || arg === '-p' || arg === '-tags') && i + 1 < args.length) {
+        i += 1;
+        continue;
+      }
+      if (arg.startsWith('-')) continue;
+      const norm = normalizeSuiteTarget(arg, directory);
+      if (norm) suiteTargets.push(norm);
+      continue;
+    }
+
+    if (runner === 'cargo') {
+      const pkgOrTest = readOptVal(arg, i, ['--test', '-p', '--package']);
+      if (pkgOrTest) {
+        i += pkgOrTest.consumed;
+        const norm = normalizeSuiteTarget(pkgOrTest.val, '');
+        if (norm) suiteTargets.push(norm);
+        continue;
+      }
+      if (arg.startsWith('-')) continue;
+      hasFilter = true;
+      filterExprs.push(arg);
+      continue;
+    }
+
+    if (runner === 'mix') {
+      const onlyOpt = readOptVal(arg, i, ['--only', '--include']);
+      if (onlyOpt) {
+        i += onlyOpt.consumed;
+        hasFilter = true;
+        if (onlyOpt.val) filterExprs.push(onlyOpt.val);
+        continue;
+      }
+      if (arg.startsWith('-')) continue;
+      const lineMatch = /^(.+?):(\d+)$/.exec(arg);
+      if (lineMatch) {
+        const norm = normalizeSuiteTarget(lineMatch[1], directory);
+        if (norm) suiteTargets.push(norm);
+        hasFilter = true;
+        filterExprs.push(`:${lineMatch[2]}`);
+      } else {
+        const norm = normalizeSuiteTarget(arg, directory);
+        if (norm) suiteTargets.push(norm);
+      }
+    }
+  }
+
+  const filterExpr = filterExprs.length > 0 ? filterExprs.join('|') : null;
+  const { terms, isExclusionOnly } = splitSelectorTerms(filterExpr, runner);
+  return {
+    suiteTargets: suiteTargets.length > 0 ? [...new Set(suiteTargets)] : ['*'],
+    hasFilter,
+    isExclusionOnlyFilter: isExclusionOnly,
+    filterExpr,
+    selectorTerms: terms,
+  };
+}
+
+function parsePassedCountsFromOutput(outputText) {
+  const clean = String(outputText ?? '').replace(/\x1b\[[0-9;]*m/g, '');
+  const lines = clean.split(/\r?\n/);
+  const counts = [];
+  const hasUnittestOk = lines.some((l) => /^OK(?: \([^)]*\))?$/.test(l.trim()));
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.length > 512) continue;
+    // Jest prints "Tests:" and Vitest prints "Tests" without a colon.
+    let m = /^Tests:?\s+(?:[^|\n]*?,\s*)?(\d+)\s+passed\b/i.exec(line);
+    if (m) {
+      counts.push(Number(m[1]));
+      continue;
+    }
+    m = /^=+\s*(?:[^=\n]*?\b)?(\d+)\s+passed\b/i.exec(line) || /^(\d+)\s+passed(?:,\s*\d+\s+\w+)*\s+in\s+[\d.]+s\b/i.exec(line);
+    if (m) {
+      counts.push(Number(m[1]));
+      continue;
+    }
+    m = /^[#ℹ]\s*pass\s+(\d+)\s*$/i.exec(line);
+    if (m) {
+      counts.push(Number(m[1]));
+      continue;
+    }
+    m = /^(\d+)\s+passing\s*\(/i.exec(line);
+    if (m) {
+      counts.push(Number(m[1]));
+      continue;
+    }
+    m = /^test result:\s+ok\.\s+(\d+)\s+passed;\s+0\s+failed\b/i.exec(line);
+    if (m) {
+      counts.push(Number(m[1]));
+      continue;
+    }
+    m = /^(\d+)\s+tests?,\s+0\s+failures\b/i.exec(line);
+    if (m) {
+      counts.push(Number(m[1]));
+      continue;
+    }
+    if (hasUnittestOk) {
+      m = /^Ran\s+(\d+)\s+tests?\s+in\s+[\d.]+s$/i.exec(line);
+      if (m) counts.push(Number(m[1]));
+    }
+  }
+  return counts;
+}
+
+function formatDisplayCommand(tokens) {
+  const rendered = tokens
+    .map((t) => (/[\s|()'"<>]/.test(t) ? `"${t.replaceAll('"', '\\"')}"` : t))
+    .join(' ');
+  return rendered.length <= 280 ? rendered : `${rendered.slice(0, 277)}...`;
+}
+
+/**
+ * Parse passing targeted test runner selections from a shell command and its captured output.
+ * Piped `| tail -N` commands are accepted ONLY when `summaryVerifiedPass` or `readTestSummary`
+ * confirms an explicit passing runner summary in `outputText`.
+ */
+export function parsePassingTestSelections(
+  command,
+  outputText = '',
+  cwd = null,
+  { summaryVerifiedPass = null } = {},
+) {
+  const rawCmd = String(command ?? '').trim();
+  if (!rawCmd) return [];
+  const cleanOut = String(outputText ?? '').replace(/\x1b\[[0-9;]*m/g, '');
+  const outLines = cleanOut.split(/\r?\n/);
+  const explicitSummary = readTestSummary(outLines);
+  if (explicitSummary === false) return [];
+  const verifiedSummary = summaryVerifiedPass === true || explicitSummary === true;
+
+  const clauses = splitTopLevelShellClauses(rawCmd);
+  let directory = '';
+  const parsedInvocations = [];
+
+  for (const rawClause of clauses) {
+    let clause = rawClause.trim();
+    if (!clause) continue;
+
+    if (clause.includes('|')) {
+      // Quoted selector alternatives belong to the runner, not the shell.
+      const parts = splitShellCommand(clause)?.commands;
+      if (!parts?.length) continue;
+      if (parts.length > 1) {
+        if (parts.length !== 2 || parts[0].operator !== '|' || !verifiedSummary ||
+            !/^tail(?:\s+-(?:n\s*)?\d+)?$/.test(parts[1].text)) continue;
+        clause = parts[0].text;
+      }
+    }
+    clause = clause.replace(/(?:\s+(?:2>&1|>[/A-Za-z0-9_.-]+))+\s*$/, '').trim();
+    if (!clause) continue;
+
+    const tokens = tokenizeSimpleShellClause(clause);
+    if (!tokens || tokens.length === 0) continue;
+
+    if (tokens[0] === 'cd' && tokens.length === 2) {
+      const dirArg = tokens[1].replaceAll('\\', '/');
+      if (cwd && posix.isAbsolute(dirArg) && dirArg === cwd) directory = '';
+      else if (!dirArg.startsWith('/') && !dirArg.startsWith('~') && !dirArg.split('/').includes('..')) {
+        const next = posix.join(directory, dirArg);
+        directory = next === '.' || next === './' ? '' : next;
+      }
+      continue;
+    }
+
+    const inv = selectionTestInvocation(tokens);
+    if (!inv) continue;
+    const extracted = extractRunnerTargetsAndFilters(inv.runner, inv.args, directory);
+    parsedInvocations.push({
+      runner: inv.runner,
+      displayCommand: formatDisplayCommand(inv.displayTokens),
+      ...extracted,
+    });
+  }
+
+  if (parsedInvocations.length === 0) return [];
+  const counts = parsePassedCountsFromOutput(cleanOut);
+  return parsedInvocations.map((sel, idx) => {
+    let passedCount = null;
+    if (counts.length === parsedInvocations.length) passedCount = counts[idx];
+    else if (parsedInvocations.length === 1 && counts.length > 0) passedCount = counts.at(-1);
+    else if (idx === parsedInvocations.length - 1 && counts.length > 0) passedCount = counts.at(-1);
+    return {
+      ...sel,
+      passedCount,
+    };
+  });
+}
+
+function isTermCovered(oldTerm, newTerms) {
+  return newTerms.some((newT) => oldTerm === newT || oldTerm.includes(newT));
+}
+
+function coversPriorSelection(prior, candidate) {
+  if (!candidate.hasFilter || candidate.isExclusionOnlyFilter) return true;
+  if (prior.hasFilter && !prior.isExclusionOnlyFilter && prior.selectorTerms.length > 0) {
+    const allTermsCovered = prior.selectorTerms.every((oldT) => isTermCovered(oldT, candidate.selectorTerms));
+    const countCompatible =
+      prior.passedCount == null ||
+      candidate.passedCount == null ||
+      prior.passedCount < 30 ||
+      candidate.passedCount >= prior.passedCount * 0.6;
+    if (allTermsCovered && countCompatible) return true;
+  }
+  if (
+    candidate.suiteTargets.length === 1 &&
+    prior.passedCount != null &&
+    prior.passedCount >= 30 &&
+    candidate.passedCount != null &&
+    candidate.passedCount >= prior.passedCount * 0.8
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isBroadRetainableSelection(sel) {
+  return (sel.passedCount !== null && sel.passedCount >= 30) || sel.selectorTerms.length >= 4;
+}
+
+function builderExplainsUncoveredSelection(entry, _summary = '', notes = '') {
+  const noteText = typeof notes === 'string' ? notes.trim() : '';
+  if (!noteText) return false;
+  const mentionsTestScope =
+    /\b(?:tests?|suites?|cases?|selection|selector|testNamePattern|rerun|re-run|uncovered)\b/i.test(
+      noteText,
+    );
+  if (!mentionsTestScope) return false;
+  const hasRationale =
+    /\b(?:unaffected|does not affect|do not affect|cannot affect|unrelated|not applicable|excluded because|skipped because|not rerun)\b/i.test(
+      noteText,
+    );
+  if (!hasRationale) return false;
+  const lower = noteText.toLowerCase();
+  const dropped = entry.latestNarrowRun?.droppedTerms ?? entry.selectorTerms ?? [];
+  if (dropped.some((term) => term.length >= 3 && lower.includes(term))) return true;
+  const targetBase = posix.basename(entry.target || '').toLowerCase();
+  if (targetBase && targetBase !== '*' && lower.includes(targetBase)) return true;
+  return /\b(?:broader selection|uncovered cases|dropped selector)\b/i.test(noteText);
+}
+
+function isMaterialSelectionDrop(entry, narrowRun) {
+  if (!narrowRun) return false;
+  if ((narrowRun.droppedTerms?.length ?? 0) >= 3) return true;
+  if (
+    entry.passedCount != null &&
+    entry.passedCount >= 30 &&
+    narrowRun.passedCount != null &&
+    narrowRun.passedCount < entry.passedCount * 0.4
+  ) {
+    return true;
+  }
+  return entry.passedCount == null && (narrowRun.droppedTerms?.length ?? 0) >= 2;
+}
+
+/**
+ * Track broader passing test selections across edits to shared production files so a repair
+ * that narrows its selector on shared code retains the earlier broader selection until an
+ * equivalent run covers it or the builder explicitly explains the uncovered cases.
+ */
+export function createPassingSelectionRetentionTracker() {
+  const retainedByKey = new Map();
+  const heldSignatures = new Set();
+
+  function refreshInvalidatingEdits(cwd) {
+    if (!cwd) return;
+    for (const entry of retainedByKey.values()) {
+      for (const [rel, prevFp] of entry.sourceFingerprints.entries()) {
+        const curFp = computeSelectionSourceFingerprint(cwd, rel);
+        if (curFp && curFp !== prevFp) {
+          entry.invalidatingEdits.add(rel);
+        } else if (curFp && curFp === prevFp) {
+          entry.invalidatingEdits.delete(rel);
+        }
+      }
+      if (entry.invalidatingEdits.size === 0) {
+        entry.latestNarrowRun = null;
+        entry.maxPassedCountSinceInvalidation = 0;
+      }
+    }
+  }
+
+  function snapshotEditedSources(cwd, editedSources) {
+    const map = new Map();
+    for (const raw of editedSources ?? []) {
+      const rel = String(raw ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+      const fp = computeSelectionSourceFingerprint(cwd, rel);
+      if (fp) map.set(rel, fp);
+    }
+    return map;
+  }
+
+  function collectPendingCandidates(cwd, summary = '', notes = '') {
+    refreshInvalidatingEdits(cwd);
+    const out = [];
+    for (const entry of retainedByKey.values()) {
+      if (entry.invalidatingEdits.size === 0) continue;
+      const narrowedOnSameTarget = isMaterialSelectionDrop(entry, entry.latestNarrowRun);
+      const unverifiedLargeSelection =
+        (entry.passedCount ?? 0) >= 100 && entry.maxPassedCountSinceInvalidation < 50;
+      if (!narrowedOnSameTarget && !unverifiedLargeSelection) continue;
+
+      const edits = [...entry.invalidatingEdits].sort();
+      // A multi-file run has one entry per target but needs only one reminder.
+      const holdSignature = JSON.stringify([
+        entry.runner,
+        entry.suiteTargets,
+        entry.filterExpr ?? '',
+        edits,
+      ]);
+      if (heldSignatures.has(holdSignature)) continue;
+      if (builderExplainsUncoveredSelection(entry, summary, notes)) {
+        heldSignatures.add(holdSignature);
+        continue;
+      }
+      out.push({ entry, edits, holdSignature });
+    }
+    out.sort((a, b) => (b.entry.passedCount ?? 0) - (a.entry.passedCount ?? 0));
+    return out;
+  }
+
+  return {
+    reset() {
+      retainedByKey.clear();
+      heldSignatures.clear();
+    },
+
+    observeSourcesEdited({ cwd, pathVal = null, prevContent = null, editedPaths = [] } = {}) {
+      if (retainedByKey.size > 0) {
+        const candidates = new Set(editedPaths ?? []);
+        if (pathVal) candidates.add(pathVal);
+        for (const raw of candidates) {
+          const normRel = String(raw ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+          if (!normRel || isTestFilePath(normRel) || !SELECTION_SOURCE_EXTS.has(extname(normRel).toLowerCase())) {
+            continue;
+          }
+          const needsBaseline = [...retainedByKey.values()].some((e) => !e.sourceFingerprints.has(normRel));
+          if (!needsBaseline) continue;
+          const prevFp =
+            (raw === pathVal && typeof prevContent === 'string'
+              ? computeFingerprintFromText(normRel, prevContent)
+              : null) ?? readGitHeadFingerprint(cwd, normRel);
+          if (prevFp) {
+            for (const entry of retainedByKey.values()) {
+              if (!entry.sourceFingerprints.has(normRel)) {
+                entry.sourceFingerprints.set(normRel, prevFp);
+              }
+            }
+          }
+        }
+      }
+      refreshInvalidatingEdits(cwd);
+    },
+
+    observePassingCommand({
+      cwd,
+      command,
+      outputText = '',
+      editedSources = [],
+      summaryVerifiedPass = null,
+      turn = 0,
+    }) {
+      if (!cwd) return;
+      refreshInvalidatingEdits(cwd);
+      const selections = parsePassingTestSelections(command, outputText, cwd, { summaryVerifiedPass });
+      if (selections.length === 0) return;
+
+      const sourceSnaps = snapshotEditedSources(cwd, editedSources);
+
+      for (const sel of selections) {
+        if (sel.passedCount != null) {
+          for (const entry of retainedByKey.values()) {
+            if (entry.invalidatingEdits.size > 0) {
+              entry.maxPassedCountSinceInvalidation = Math.max(
+                entry.maxPassedCountSinceInvalidation,
+                sel.passedCount,
+              );
+            }
+          }
+        }
+
+        if (sel.suiteTargets.length === 1 && sel.suiteTargets[0] === '*' && (!sel.hasFilter || sel.isExclusionOnlyFilter)) {
+          for (const entry of retainedByKey.values()) {
+            if (entry.runner !== sel.runner) continue;
+            for (const [rel, fp] of sourceSnaps.entries()) entry.sourceFingerprints.set(rel, fp);
+            entry.invalidatingEdits.clear();
+            entry.latestNarrowRun = null;
+            entry.maxPassedCountSinceInvalidation = 0;
+          }
+          // Full runs cover existing selections without requiring a full rerun.
+          continue;
+        }
+
+        for (const target of sel.suiteTargets) {
+          const key = `${sel.runner}::${target}`;
+          const existing = retainedByKey.get(key);
+
+          if (existing) {
+            if (coversPriorSelection(existing, sel)) {
+              const mergedFingerprints = new Map(existing.sourceFingerprints);
+              for (const [rel, fp] of sourceSnaps.entries()) mergedFingerprints.set(rel, fp);
+              const keepBroaderMeta =
+                isBroadRetainableSelection(sel) &&
+                ((sel.passedCount ?? 0) >= (existing.passedCount ?? 0) || !sel.hasFilter);
+              retainedByKey.set(key, {
+                ...(keepBroaderMeta
+                  ? {
+                      runner: sel.runner,
+                      target,
+                      suiteTargets: sel.suiteTargets,
+                      displayCommand: sel.displayCommand,
+                      hasFilter: sel.hasFilter,
+                      isExclusionOnlyFilter: sel.isExclusionOnlyFilter,
+                      filterExpr: sel.filterExpr,
+                      selectorTerms: sel.selectorTerms,
+                      passedCount: sel.passedCount ?? existing.passedCount,
+                      recordedTurn: turn,
+                    }
+                  : existing),
+                sourceFingerprints: mergedFingerprints,
+                invalidatingEdits: new Set(),
+                latestNarrowRun: null,
+                maxPassedCountSinceInvalidation: 0,
+              });
+              continue;
+            }
+
+            if (existing.invalidatingEdits.size > 0) {
+              const droppedTerms = existing.selectorTerms.filter(
+                (oldT) => !isTermCovered(oldT, sel.selectorTerms),
+              );
+              existing.latestNarrowRun = {
+                displayCommand: sel.displayCommand,
+                filterExpr: sel.filterExpr,
+                selectorTerms: sel.selectorTerms,
+                passedCount: sel.passedCount,
+                droppedTerms,
+                turn,
+              };
+            }
+            continue;
+          }
+
+          if (sourceSnaps.size > 0 && isBroadRetainableSelection(sel)) {
+            retainedByKey.set(key, {
+              runner: sel.runner,
+              target,
+              suiteTargets: sel.suiteTargets,
+              displayCommand: sel.displayCommand,
+              hasFilter: sel.hasFilter,
+              isExclusionOnlyFilter: sel.isExclusionOnlyFilter,
+              filterExpr: sel.filterExpr,
+              selectorTerms: sel.selectorTerms,
+              passedCount: sel.passedCount,
+              recordedTurn: turn,
+              sourceFingerprints: new Map(sourceSnaps),
+              invalidatingEdits: new Set(),
+              latestNarrowRun: null,
+              maxPassedCountSinceInvalidation: 0,
+            });
+          }
+        }
+      }
+    },
+
+    hasPendingHoldCandidate({ cwd, summary = '', notes = '' } = {}) {
+      return collectPendingCandidates(cwd, summary, notes).length > 0;
+    },
+
+    evaluateFinishHold({ cwd, summary = '', notes = '' } = {}) {
+      const candidates = collectPendingCandidates(cwd, summary, notes);
+      if (candidates.length === 0) return null;
+      const top = candidates[0];
+      const { entry, edits, holdSignature } = top;
+      const priorCountPart = entry.passedCount != null ? ` (${entry.passedCount} passed)` : '';
+      const lines = [
+        '[Rothermel post-edit verification]',
+        `Previously passing broader test selection went stale after edits to shared production file(s): ${edits.slice(0, 5).join(', ')}.`,
+        `  - Dropped passing selection${priorCountPart}: \`${entry.displayCommand}\``,
+      ];
+      if (entry.latestNarrowRun) {
+        const narrowCountPart =
+          entry.latestNarrowRun.passedCount != null ? ` (${entry.latestNarrowRun.passedCount} passed)` : '';
+        const droppedPart =
+          entry.latestNarrowRun.droppedTerms.length > 0
+            ? ` — dropped selector coverage: ${entry.latestNarrowRun.droppedTerms.slice(0, 8).join(', ')}`
+            : '';
+        const narrowLabel = entry.latestNarrowRun.filterExpr
+          ? `filter "${entry.latestNarrowRun.filterExpr}"`
+          : `\`${entry.latestNarrowRun.displayCommand}\``;
+        lines.push(`  - Subsequent narrower run${narrowCountPart}: ${narrowLabel}${droppedPart}`);
+      }
+      lines.push(
+        'Re-run your broader targeted selection on the updated code (respecting repository targeted-test instructions rather than running an unfiltered full suite), or explain in `notes` why the uncovered cases are unaffected by those edits.',
+      );
+      return {
+        reason: lines.join('\n'),
+        holdSignature,
+        invalidatingEdits: edits,
+        droppedSelection: entry.displayCommand,
+        droppedTerms: entry.latestNarrowRun?.droppedTerms ?? entry.selectorTerms,
+      };
+    },
+
+    markHoldDelivered(holdSignature) {
+      if (holdSignature) heldSignatures.add(holdSignature);
+    },
+
+    getState() {
+      return {
+        retainedCount: retainedByKey.size,
+        heldCount: heldSignatures.size,
+        entries: [...retainedByKey.values()].map((e) => ({
+          runner: e.runner,
+          target: e.target,
+          filterExpr: e.filterExpr,
+          passedCount: e.passedCount,
+          invalidatingEdits: [...e.invalidatingEdits],
+          hasNarrowRun: Boolean(e.latestNarrowRun),
+        })),
+      };
+    },
+  };
 }

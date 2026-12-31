@@ -48,6 +48,42 @@ const NO_REVIEW = Object.freeze({
   enteredRepair: false, reviewCostUsd: 0, repairCostUsd: 0,
 });
 
+const NOT_RECORDED_ACCEPTANCE = Object.freeze({
+  accepted: null, reviewResolution: null, openFindings: null, hold: null, skipReason: null,
+});
+
+/**
+ * Read final build acceptance and review-disposition status from `ab-build.jsonl`
+ * independently from process exit (`exitReason`) and task grading (`graderPassed`).
+ */
+export function readBuildAcceptance({ rows }) {
+  if (!Array.isArray(rows) || !rows.some(row => row.type === 'activated')) {
+    return { ...NOT_RECORDED_ACCEPTANCE };
+  }
+  const reviews = [...new Map(rows.filter(row => row.type === 'review')
+    .map(row => [row.reviewer_session_id, row])).values()];
+  const done = reviews.filter(row => ['pass', 'needs-fix'].includes(row.verdict));
+  const finishes = rows.filter(row => row.type === 'finish');
+  const lastFinish = finishes.at(-1) ?? null;
+  const accepted = lastFinish ? Boolean(lastFinish.accepted) : false;
+  const openFindings = Array.isArray(lastFinish?.open_findings) ? [...lastFinish.open_findings] : [];
+  const hold = lastFinish?.hold ?? null;
+  const skipReason = lastFinish?.skip_reason ?? null;
+  let reviewResolution = null;
+  if (done.length > 0) {
+    reviewResolution = accepted
+      ? (/\blimit\b/i.test(skipReason ?? '') ? 'limited' : 'accepted')
+      : 'unresolved';
+  }
+  return {
+    accepted,
+    reviewResolution,
+    openFindings,
+    hold,
+    skipReason,
+  };
+}
+
 /**
  * Read what a build's review did from its study log, rule records and Pi events.
  * A field is null when the run did not record it.
@@ -145,20 +181,48 @@ export function summarizeReviewActivity(runs) {
   if (!runs.some(run => run.engine === 'v2')) return null;
   const byArm = {};
   for (const arm of new Set(runs.map(run => run.arm))) {
-    const reviews = runs.filter(run => run.arm === arm).map(selfReviewOf);
+    const armRuns = runs.filter(run => run.arm === arm);
+    const reviews = armRuns.map(selfReviewOf);
     const unknown = {};
     const total = (name, valueOf) => {
-      const known = reviews.map(valueOf).filter(value => value !== null);
+      const known = reviews.map((review, idx) => valueOf(review, armRuns[idx])).filter(value => value !== null);
       unknown[name] = reviews.length - known.length;
       return known.length ? Number(known.reduce((sum, value) => sum + Number(value), 0).toFixed(6)) : null;
     };
     const outcome = name => review =>
       review.eligible === false && !review.outcome ? false : review.outcome === null ? null : review.outcome === name;
+    const resolutionOf = (review, run) => {
+      if (review.eligible === false && !review.outcome) return 'none';
+      if (review.outcome === null) return null;
+      if (review.outcome !== 'reviewed') return 'none';
+      return ['accepted', 'limited', 'unresolved'].includes(run?.reviewResolution) ? run.reviewResolution : null;
+    };
+    const resolution = name => (review, run) => {
+      const res = resolutionOf(review, run);
+      return res === null ? null : res === name;
+    };
     const reasons = name => countReasons(reviews.filter(review => review.outcome === name).map(review => review.reason));
+    const accepted = total('accepted', resolution('accepted'));
+    const limited = total('limited', resolution('limited'));
+    const unresolved = total('unresolved', resolution('unresolved'));
+    const knownReviewedResolutions =
+      accepted === null && limited === null && unresolved === null
+        ? 0
+        : Number(((accepted ?? 0) + (limited ?? 0) + (unresolved ?? 0)).toFixed(6));
+    const share = count =>
+      knownReviewedResolutions > 0 && count !== null
+        ? Number((count / knownReviewedResolutions).toFixed(6))
+        : null;
     byArm[arm] = {
       assigned: reviews.length,
       eligible: total('eligible', review => review.eligible),
       reviewed: total('reviewed', outcome('reviewed')),
+      accepted,
+      limited,
+      unresolved,
+      accepted_share: share(accepted),
+      limited_share: share(limited),
+      unresolved_share: share(unresolved),
       failed: total('failed', outcome('failed')),
       skipped: total('skipped', outcome('skipped')),
       received_findings: total('received_findings', review => review.findingsReturned),
@@ -198,7 +262,9 @@ export function reviewContrast(armA, armB, activity) {
 }
 
 const COLUMNS = [
-  ['Eligible', 'eligible'], ['Reviewed', 'reviewed'], ['Review failed', 'failed'], ['Skipped', 'skipped'],
+  ['Eligible', 'eligible'], ['Reviewed', 'reviewed'],
+  ['Accepted', 'accepted'], ['At limit', 'limited'], ['Unresolved', 'unresolved'],
+  ['Review failed', 'failed'], ['Skipped', 'skipped'],
   ['Received findings', 'received_findings'], ['Entered repair', 'entered_repair'],
   ['Review cost', 'review_cost_usd'], ['Repair cost', 'repair_cost_usd'],
 ];
@@ -223,9 +289,19 @@ export function reviewActivityRows(activity) {
 }
 
 export function reviewReasonLines(activity) {
-  return Object.entries(activity).flatMap(([arm, counts]) => [
-    ['not eligible', counts.ineligible_reasons], ['review failed', counts.failed_reasons], ['skipped', counts.skipped_reasons],
-  ].filter(([, reasons]) => Object.keys(reasons).length).map(([label, reasons]) => `${arm}, ${label}: ${listReasons(reasons)}`));
+  return Object.entries(activity).flatMap(([arm, counts]) => {
+    const lines = [
+      ['not eligible', counts.ineligible_reasons], ['review failed', counts.failed_reasons], ['skipped', counts.skipped_reasons],
+    ].filter(([, reasons]) => Object.keys(reasons).length).map(([label, reasons]) => `${arm}, ${label}: ${listReasons(reasons)}`);
+    const denom = (counts.accepted ?? 0) + (counts.limited ?? 0) + (counts.unresolved ?? 0);
+    if (denom > 0) {
+      const fmt = (n, s) => `${n}/${denom} (${((s ?? 0) * 100).toFixed(1)}%)`;
+      lines.push(
+        `${arm}, reviewed sessions: accepted ${fmt(counts.accepted ?? 0, counts.accepted_share)}; limited ${fmt(counts.limited ?? 0, counts.limited_share)}; unresolved ${fmt(counts.unresolved ?? 0, counts.unresolved_share)}`,
+      );
+    }
+    return lines;
+  });
 }
 
 const VERDICT_COLUMNS = [

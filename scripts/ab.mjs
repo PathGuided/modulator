@@ -83,6 +83,7 @@ import {
   textBlocks,
 } from '../src/run-metrics.mjs';
 import {
+  readBuildAcceptance,
   readSelfReview,
   reviewActivityRows,
   reviewContrast,
@@ -1996,8 +1997,11 @@ export function preflightV2Runs({ opts, tasks, candidatePack = null }) {
 }
 
 function stageObservations(runDir, stage) {
-  const path = join(runDir, 'v2-state', 'ab-' + stage + '.jsonl');
-  return requireRegularPath(path) ? [...parseJsonl(readFileSync(path, 'utf8'))] : [];
+  for (const stateSubdir of ['v2-state', 'state']) {
+    const path = join(runDir, stateSubdir, 'ab-' + stage + '.jsonl');
+    if (requireRegularPath(path)) return [...parseJsonl(readFileSync(path, 'utf8'))];
+  }
+  return [];
 }
 
 /**
@@ -2917,6 +2921,20 @@ export function collectResults(outDir) {
             result.checks = report.checks;
           }
         }
+        if (
+          result.engine === 'v2' &&
+          (result.role ?? 'build') === 'build' &&
+          result.buildAccepted === undefined
+        ) {
+          const buildRows = stageObservations(runDir, 'build');
+          if (buildRows.length > 0) {
+            const acc = readBuildAcceptance({ rows: buildRows });
+            result.buildAccepted = acc.accepted;
+            result.reviewResolution = acc.reviewResolution;
+            result.openFindings = acc.openFindings;
+            if (acc.hold) result.buildFinishHold = acc.hold;
+          }
+        }
         results.push(result);
       }
     }
@@ -3191,6 +3209,10 @@ export function buildSummaryData(outDir) {
         artifactRecordCount: split.artifactRecordCount,
         wouldHaveFired: r.wouldHaveFired ?? {},
         buildCompleted: Boolean(r.buildCompleted),
+        ...(r.buildAccepted !== undefined ? { buildAccepted: r.buildAccepted } : {}),
+        ...(r.reviewResolution !== undefined ? { reviewResolution: r.reviewResolution } : {}),
+        ...(r.openFindings !== undefined ? { openFindings: r.openFindings } : {}),
+        ...(r.buildFinishHold ? { buildFinishHold: r.buildFinishHold } : {}),
         reviewVerdict: r.reviewVerdict ?? null,
         reviewFindingsCount: Number(r.reviewFindingsCount ?? 0),
         ...(r.phases ? { phases: normalizePhases(r.phases) } : {}),
@@ -3319,6 +3341,7 @@ async function runStages({
   let lastRun = { code: null, signal: null };
   let reviewPayload;
   let selfReview = null;
+  let buildAcceptance = null;
   let cutoffStage = null;
   let cutoffReason = null;
   let exitReason = 'completed';
@@ -3414,6 +3437,7 @@ async function runStages({
         selfReview = readSelfReview({
           rows, records: readRunV2Records(dir), jsonl: log, cutOff: exitReason !== 'completed',
         });
+        buildAcceptance = readBuildAcceptance({ rows });
       }
       if (exitReason === 'completed' && rows.some(row => row.type === 'review'
           && !['pass', 'needs-fix'].includes(row.verdict))) exitReason = 'review_failed';
@@ -3492,7 +3516,7 @@ async function runStages({
   }
   const timedOut = exitReason === 'timeout';
   return {
-    metrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+    metrics, phases, selfReview, buildAcceptance, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
     effectiveModel, runnerEnv, emptyStageLog: logs.some(log => !log),
     infra: detectInfraError(metrics, { ...lastRun, timedOut }),
   };
@@ -3688,7 +3712,7 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
 
     process.stdout.write(`[${sequenceIndex}/${scheduleLength}] ${task.name} [${task.role}] · ${arm} · run ${n}: `);
     const {
-      metrics: rawMetrics, phases, selfReview, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
+      metrics: rawMetrics, phases, selfReview, buildAcceptance, lastRun, stderr, timedOut, exitReason, cutoffStage, cutoffReason,
       effectiveModel, infra, emptyStageLog, runnerEnv,
     } = await runStages({
       opts,
@@ -3784,6 +3808,12 @@ async function runEntry({ opts, entry, work, dir, tasksDir, scheduleLength, veri
         silentRules: stagedRuleOverrides.silentRules,
         noReview: effectiveNoReview,
         selfReview: selfReviewResult(ruleInventory.review, selfReview),
+        ...(task.role === 'build' ? {
+          buildAccepted: buildAcceptance?.accepted ?? null,
+          reviewResolution: buildAcceptance?.reviewResolution ?? null,
+          openFindings: buildAcceptance?.openFindings ?? null,
+          ...(buildAcceptance?.hold ? { buildFinishHold: buildAcceptance.hold } : {}),
+        } : {}),
         ...(stagedUpfront ? {
           upfrontGuidanceStaged: true,
           upfrontMatchesRules: stagedUpfront.matchesRules,

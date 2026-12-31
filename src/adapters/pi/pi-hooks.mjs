@@ -79,6 +79,7 @@ import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
 import {
   classifyModuleVerificationScope,
   classifyVerifiedTestsFromCommand,
+  createPassingSelectionRetentionTracker,
   detectUnavailableTestServices,
   explainRothermelVerifyGate,
   extractSearchTestHitPaths,
@@ -612,6 +613,7 @@ export function createPiHookController({
   const rothermelSearchHitTests = new Set();
   let rothermelRefusals = 0;
   let rothermelRepairScopeRefusals = 0;
+  const passingSelectionRetention = createPassingSelectionRetentionTracker();
   // A later passing command can establish a new content snapshot without
   // covering every previously green module. Keep those obligations separate.
   function recordRothermelEdit(rel, sourceChanged) {
@@ -1149,6 +1151,7 @@ export function createPiHookController({
     rothermelSearchHitTests.clear();
     rothermelRefusals = 0;
     rothermelRepairScopeRefusals = 0;
+    passingSelectionRetention.reset();
     lateSpecRecall.reset();
     contradictoryEvidence.reset();
     probeRatchet.reset();
@@ -2656,6 +2659,12 @@ export function createPiHookController({
       if (directEdit) {
         rothermelAllEditedSources.add(pathVal);
         recordRothermelEdit(pathVal, sourceChangedSinceCheck(sessionCwd, pathVal, rothermelLastCheckedContent.get(pathVal)));
+        passingSelectionRetention.observeSourcesEdited({
+          cwd: sessionCwd,
+          pathVal,
+          prevContent: tracked?.prevEditContent ?? null,
+          editedPaths: [...rothermelAllEditedSources],
+        });
       } else if (SHELL_TOOLS.has(toolName) && (checked.command ?? rawCommand)) {
         for (const bp of extractBashWrittenProductionPaths(sessionCwd, checked.command ?? rawCommand ?? '')) {
           rothermelAllEditedSources.add(bp);
@@ -2669,11 +2678,35 @@ export function createPiHookController({
             recordRothermelEdit(rel, true);
           }
         }
+        passingSelectionRetention.observeSourcesEdited({
+          cwd: sessionCwd,
+          editedPaths: [...rothermelAllEditedSources],
+        });
       }
       if ((SHELL_TOOLS.has(toolName) || toolName === 'read') && rawText) {
         const svc = detectUnavailableTestServices(tail ?? shellCommand ?? pathVal ?? '', rawText, sessionCwd);
         for (const drv of svc.drivers) rothermelUnavailableDrivers.add(drv);
         for (const st of svc.suites) rothermelUnavailableSuites.add(st);
+      }
+      if (
+        SHELL_TOOLS.has(toolName) &&
+        shellPassed &&
+        !withholdPass &&
+        !observedTestFailure &&
+        !reportsZeroTests(rawText) &&
+        !reportsNoJvmTests(rawLines)
+      ) {
+        const summaryVerifiedPass = Boolean(
+          observations.test_runs?.some((tr) => tr.passed === true) || readTestSummary(rawLines) === true,
+        );
+        passingSelectionRetention.observePassingCommand({
+          cwd: sessionCwd,
+          command: checked.command ?? rawCommand ?? '',
+          outputText: rawText,
+          editedSources: [...rothermelAllEditedSources],
+          summaryVerifiedPass,
+          turn,
+        });
       }
       const verifiedCommand = shellPassed && !withholdPass && !observedTestFailure && (tail ?? shellCommand);
       if (verifiedCommand && !reportsZeroTests(rawText) && !reportsNoJvmTests(rawLines)) {
@@ -2870,11 +2903,23 @@ export function createPiHookController({
     // attempt only, while still evaluating the ordinary finish gates first.
     let rothermelReason;
     let rothermelIsRepairScopeHold = false;
+    let selectionRetentionHold = null;
+    const hasPendingSelectionRetention =
+      guardOn('rothermel-verify') &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      passingSelectionRetention.hasPendingHoldCandidate({
+        cwd: sessionCwd,
+        summary: event.summary,
+        notes: event.notes,
+      });
     const canCheckRothermel =
       rothermelRefusals < 1 ||
       (reviewRound > 0 &&
         rothermelRepairScopeRefusals < 1 &&
-        rothermelPendingModules.size > 0);
+        rothermelPendingModules.size > 0) ||
+      hasPendingSelectionRetention;
     if (
       guardOn('rothermel-verify') &&
       role === 'build' &&
@@ -2897,7 +2942,21 @@ export function createPiHookController({
         searchHitPaths: rothermelSearchHitTests,
       });
       rothermelIsRepairScopeHold = reviewRound > 0 && gateEval.invalidatedPriorModules.length > 0;
-      if (rothermelRefusals < 1 || rothermelIsRepairScopeHold) rothermelReason = gateEval.reason;
+      const baseRothermelReason =
+        rothermelRefusals < 1 || rothermelIsRepairScopeHold ? gateEval.reason : null;
+      selectionRetentionHold = passingSelectionRetention.evaluateFinishHold({
+        cwd: sessionCwd,
+        summary: event.summary,
+        notes: event.notes,
+      });
+      if (baseRothermelReason && selectionRetentionHold?.reason) {
+        rothermelReason = [
+          baseRothermelReason,
+          selectionRetentionHold.reason.replace(/^\[Rothermel post-edit verification\]\n/, ''),
+        ].join('\n');
+      } else {
+        rothermelReason = baseRothermelReason ?? selectionRetentionHold?.reason ?? null;
+      }
     }
     let lateSpecRecallReason;
     const closeoutSpecRecallRuleId = guardOn('late-spec-recall')
@@ -3359,6 +3418,9 @@ export function createPiHookController({
 
     if (rothermelReason) {
       if (rothermelIsRepairScopeHold) rothermelRepairScopeRefusals += 1;
+      if (selectionRetentionHold?.holdSignature) {
+        passingSelectionRetention.markHoldDelivered(selectionRetentionHold.holdSignature);
+      }
       rothermelRefusals += 1;
       for (const rel of rothermelAllEditedSources) {
         const snap = readBoundedCheckoutText(sessionCwd, rel);
@@ -4103,7 +4165,8 @@ export function createPiHookController({
   function unanswered(result, reviewedDiff) {
     return {
       result, reviewedDiff, lastDiff: reviewedDiff,
-      open: findingsToAnswer(result), rejected: [], fixed: [], refused: false, stopped: false,
+      open: findingsToAnswer(result), rejected: [], fixed: [],
+      emptyDispositionPrompted: false, refused: false, stopped: false,
     };
   }
 
@@ -4120,7 +4183,31 @@ export function createPiHookController({
    * once, then stops without accepting: a builder that cannot answer must not
    * loop, and must not finish either.
    */
-  function answerOpenReview(review, { rejected_findings: rejections = [], fixed_findings: fixes = [], requirements = '' }, git, notify) {
+  function summaryClaimsFindingResolution(event, explicitEmptyArrays) {
+    const text = [event?.summary, event?.notes]
+      .filter((v) => typeof v === 'string' && v.trim())
+      .join('\n');
+    if (!text) return false;
+    const mentionsFindingResolution =
+      /\b(?:fix(?:ed|es|ing)?|resolv(?:ed|es|ing)?|address(?:ed|es|ing)?|reject(?:ed|s|ing)?|dismiss(?:ed|es|ing)?)\b[\s\S]{0,140}\b(?:findings?|F\d+)\b|\b(?:findings?|F\d+)\b[\s\S]{0,100}\b(?:fix(?:ed|es)?|resolv(?:ed|es)?|address(?:ed|es)?|reject(?:ed|s)?|dismiss(?:ed|es)?|advisory|not applicable|already)\b/i.test(
+        text,
+      );
+    if (mentionsFindingResolution) return true;
+    return (
+      explicitEmptyArrays &&
+      /\b(?:fix(?:ed|es)?|resolv(?:ed|es)?|address(?:ed|es)?|reject(?:ed|s)?|dismiss(?:ed|es)?)\b/i.test(text)
+    );
+  }
+
+  function answerOpenReview(review, event = {}, git, notify) {
+    const rawRejections = event.rejected_findings;
+    const rawFixes = event.fixed_findings;
+    const rejections = Array.isArray(rawRejections) ? rawRejections : [];
+    const fixes = Array.isArray(rawFixes) ? rawFixes : [];
+    const requirements = event.requirements ?? '';
+    const explicitEmptyArrays =
+      (Array.isArray(rawFixes) && rawFixes.length === 0) ||
+      (Array.isArray(rawRejections) && rawRejections.length === 0);
     const diffSha256 = currentChange(git);
     const changed = diffSha256 !== undefined && diffSha256 !== review.lastDiff;
     const isRejected = number => review.rejected.some(r => r.number === number);
@@ -4185,6 +4272,29 @@ export function createPiHookController({
     review.open = open;
     if (changed) review.lastDiff = diffSha256;
     const list = open.map(number => describeFinding(review.result, number)).join('\n');
+    if (
+      fixes.length === 0 &&
+      rejections.length === 0 &&
+      !review.emptyDispositionPrompted &&
+      !review.refused &&
+      summaryClaimsFindingResolution(event, explicitEmptyArrays)
+    ) {
+      review.emptyDispositionPrompted = true;
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'findings_format',
+        openFindings: [...open],
+        reason: [
+          `Structured dispositions required for open finding ID(s) [${open.join(', ')}] — your summary claims findings were resolved in prose, but fixed_findings and rejected_findings were both empty. Prose in summary never closes findings.`,
+          `Resubmit modulator_complete_build with explicit structured arguments covering [${open.join(', ')}]:`,
+          `- fixed_findings: [<number>, ...] for each finding your changes fixed`,
+          `- rejected_findings: [{ "finding": <number>, "requirement": "<exact words from the spec or the user>" }] or [{ "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }] for each finding you reject`,
+          'Open review findings requiring structured disposition:',
+          list,
+        ].join('\n'),
+      };
+    }
     const missingDispositionsAfterEdit = repaired && fixes.length === 0 && rejections.length === 0;
     if (!review.refused) {
       review.refused = true;
@@ -4829,6 +4939,7 @@ export function createPiHookController({
         evaluatorParity: evaluatorParity.getState(),
         recursionCutoff: recursionCutoff.getState(),
         expectedOutputFormat: expectedOutputFormat.getState(),
+        passingSelectionRetention: passingSelectionRetention.getState(),
         lastObservedRevision,
         buildLifecycle: {
           f0: f0LifecycleSnapshot,
