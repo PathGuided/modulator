@@ -1,0 +1,90 @@
+{
+  "planHash": "3ff731ce0ea0e1cbd812102aff4fc75393a5499e8e35ef57aed3a4864fb7bab1",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.029011,
+      "elapsedMs": 112313
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "partial-load-baseline-and-same-instance-write-set-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.041495,
+      "elapsedMs": 152241
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPFPPP",
+      "usd": 0.030869,
+      "elapsedMs": 310196
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "partial-load-baseline-and-same-instance-write-set-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.028264,
+      "elapsedMs": 300146
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (disc=0/6, $0.02901, 59t) vs audit=8/8 (disc=6/6, gains=6, losses=0, staticFP=0, $0.04149, 54t).",
+      "next": "Graduate `[partial-load-write-set-audit]` as a pre-F0 1-bullet first-green advisory / reviewer block (0 finish holds, 0% control FP)."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=7/8 (disc=3/6, $0.03087, 119t) vs audit=8/8 (disc=6/6, gains=1, losses=0, staticFP=0, $0.02826, 119t).",
+      "next": "Hold before graduation on this profile; review remaining failures."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "2/8",
+        "targetsFixed": "0/6",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 59,
+        "usd": 0.029011
+      },
+      "partial-load-baseline-and-same-instance-write-set-audit": {
+        "pass": "8/8",
+        "targetsFixed": "6/6",
+        "discriminatingTestsAuthored": "6/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 54,
+        "usd": 0.041495
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "7/8",
+        "targetsFixed": "5/6",
+        "discriminatingTestsAuthored": "3/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 119,
+        "usd": 0.030869
+      },
+      "partial-load-baseline-and-same-instance-write-set-audit": {
+        "pass": "8/8",
+        "targetsFixed": "6/6",
+        "discriminatingTestsAuthored": "6/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 119,
+        "usd": 0.028264
+      }
+    }
+  },
+  "finding": "Study 23 Partial-Load Baseline & Same-Instance Write-Set Audit (32 episodes, $0.12964): stock=9/16 vs partialLoadWriteSetAudit=16/16.",
+  "next": "Graduate `[partial-load-write-set-audit]` for profiles clearing the advance gate with 0% control FP."
+}
