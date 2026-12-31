@@ -8,11 +8,14 @@ import test from 'node:test';
 
 import {
   analyzeConvergentPathAgreement,
+  createConvergentPathTracker,
   createPiAdapter,
   createPiHookController,
   findingTouchesLookupTraversalOrBranch,
   formatConvergentPathAuditBlock,
   formatReviewFindingsForBuilder,
+  isDiamondEdgePropagationTested,
+  isMultiPassSharedSinkTested,
 } from '../src/adapters/pi/index.mjs';
 import { isGuardEnabled } from '../src/config/builtin-guards.mjs';
 import { createEngine } from '../src/core/index.mjs';
@@ -199,6 +202,34 @@ test('Priority 2 (Conan 005 T219->T221 replay): sprinter Ember repair prompt del
     'sprinter Ember must not receive marathoner pre-edit reproduction mandate',
   );
 
+  const marathonerPrompt = formatReviewFindingsForBuilder(
+    { verdict: 'needs-fix', findings: nextReviewFindings },
+    { cwd, preserveWorkingControl: true, reproduceBeforeEdit: true },
+  );
+  assert.match(marathonerPrompt, /BEFORE editing production source files/);
+  assert.match(marathonerPrompt, /retain every distinct fact/);
+
+  // A newly introduced hazard during repair still belongs in the reviewer audit.
+  assert.ok(controller.getBuildLifecycleSummary().f0);
+  const content = [
+    'def propagate(node, down_options):',
+    '    for edge in node.dependencies:',
+    '        if edge in seen: continue',
+    '        for k, v in down_options.items():',
+    '            edge[translate(k)] = v',
+  ].join('\n');
+  const repair = { toolName: 'write', toolCallId: 'repair', input: { path: 'graph/options.py', content } };
+  await controller.onToolCall(repair);
+  writeFileSync(join(cwd, repair.input.path), content);
+  await controller.onToolResult({ ...repair, isError: false, content: [{ type: 'text', text: 'wrote' }] });
+  const green = { toolName: 'bash', toolCallId: 'green', input: { command: 'pytest' } };
+  await controller.onToolCall(green);
+  await controller.onToolResult({
+    ...green, isError: false, exitCode: 0, content: [{ type: 'text', text: '1 passed in 0.1s' }],
+  });
+  assert.equal(controller.evaluateConvergentPaths().triggered, true);
+  assert.equal(controller.getBuildLifecycleSummary().guardTelemetry.convergentPaths.firstGreenNotesDelivered, 0);
+
   // Minor static/export finding produces 0 positive-control boilerplate noise
   const staticPrompt = formatReviewFindingsForBuilder(
     {
@@ -310,6 +341,15 @@ test('Priority 1A (OXC 005 F0 replay): sprinter Ember receives pre-F0 multi-pass
   await controller.onToolCall(wCall);
   write('src/policy.rs', f0PolicyRs);
   await controller.onToolResult({ ...wCall, isError: false, content: [{ type: 'text', text: 'wrote' }] });
+
+  for (const [i, command] of ['cargo test --no-run', 'go test -c', 'mix test --help'].entries()) {
+    const call = { toolName: 'bash', toolCallId: 'skip' + i, input: { command } };
+    await controller.onToolCall(call);
+    const result = await controller.onToolResult({
+      ...call, isError: false, exitCode: 0, content: [{ type: 'text', text: 'ok' }],
+    });
+    assert.doesNotMatch((result?.content ?? []).map(b => b.text).join(''), /convergent-path-agreement/, command);
+  }
 
   // First green `cargo test` BEFORE F0 must deliver `[convergent-path-agreement]` to sprinter Ember!
   const cargo1 = { toolName: 'bash', toolCallId: 'c1', input: { command: 'cargo test --lib policy' } };
@@ -432,4 +472,30 @@ test('Priority 1B (Conan 005 F0 replay) & Chi/Django/symlink zero-FP controls: d
     ].join('\n'),
   );
   assert.equal(analyzeConvergentPathAgreement({ cwd }).triggered, false);
+});
+
+test('three alias cases cannot replace the bare access control or the used member case', () => {
+  const covered = cases => isMultiPassSharedSinkTested([{
+    path: 'policy.test.ts',
+    text: 'test("aliases", () => assert.deepEqual(' + JSON.stringify(cases) + '.map(count), expected))',
+  }]);
+  const aliases = ['const a = obj;', 'const b = obj.prop;'];
+  assert.equal(covered([...aliases, 'const c = obj.prop; c();']), false);
+  assert.equal(covered(['obj.prop', ...aliases, 'const c = obj; c();']), false);
+  assert.equal(covered(['obj.prop', ...aliases, 'const c = obj.prop; c();']), true);
+});
+
+test('a single order or two different pairs cannot establish diamond order agreement', () => {
+  const covered = body => isDiamondEdgePropagationTested([{
+    path: 'tests/test_graph.py', text: 'def test_graph():\n    ' + body,
+  }]);
+  assert.equal(covered('direct_first = run_graph(["target", "mid"], options={})'), false);
+  assert.equal(covered('for pair in (["mid", "target"], ["mid", "alias"]): run_graph(pair, options={})'), false);
+  assert.equal(covered('for pair in (["mid", "target"], ["target", "mid"]): run_graph(pair, options={})'), true);
+});
+
+test('two convergence hazards use only one slot in the shared first-green note', () => {
+  const tracker = createConvergentPathTracker();
+  const analysis = { triggered: true, bullets: ['alias', 'diamond'] };
+  assert.deepEqual(tracker.peekFirstGreenBullets(analysis), ['alias']);
 });

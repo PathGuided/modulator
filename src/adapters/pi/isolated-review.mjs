@@ -907,7 +907,8 @@ export function formatReviewFindingsForBuilder(
       lines.push(
         'For any confirmed behavioral finding, run a failing test or probe reproducing the reported scenario BEFORE editing production source files — and when narrowing or restricting an existing branch, retain a passing positive control on the original caller\'s observable output alongside the new negative case (for purely static, export, or type-declaration fixes, apply and verify directly).',
       );
-    } else if (
+    }
+    if (
       preserveWorkingControl &&
       normalizedFindings.some((f) => findingTouchesLookupTraversalOrBranch(f, cwd))
     ) {

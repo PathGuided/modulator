@@ -247,9 +247,9 @@ function detectFileConvergentHazards(relPath, prodAddedText) {
 }
 
 /**
- * Check whether at least one test block compares unused direct alias (`const a = X;`),
+ * Check whether one test block contains bare access, an unused direct alias (`const a = X;`),
  * unused member-expression alias (`const b = X.prop;` with `b` unused and non-global-container `X`),
- * and used alias (`const c = X...; ... c ...`) under a positive count/vector assertion.
+ * and a used member alias (`const c = X...; ... c ...`).
  */
 export function isMultiPassSharedSinkTested(testSources) {
   for (const { path, text } of testSources) {
@@ -257,30 +257,34 @@ export function isMultiPassSharedSinkTested(testSources) {
     const candidates = blocks.length > 0 ? blocks : [{ name: 'inline', body: String(text ?? '') }];
     for (const block of candidates) {
       const body = String(block.body ?? '');
+      const bareRoots = new Set();
+      const aliasRoots = new Set();
       let hasUnusedDirectAlias = false;
       let hasUnusedMemberAlias = false;
-      let hasUsedAlias = false;
-      for (const qm of body.matchAll(/"""([\s\S]{6,360}?)"""|'''([\s\S]{6,360}?)'''|"([^"\n]{6,220})"|'([^'\n]{6,220})'|`([\s\S]{6,360}?)`/g)) {
+      let hasUsedMemberAlias = false;
+      for (const qm of body.matchAll(/"""([\s\S]{1,360}?)"""|'''([\s\S]{1,360}?)'''|"([^"\n]{1,220})"|'([^'\n]{1,220})'|`([\s\S]{1,360}?)`/g)) {
         const snip = (qm[1] ?? qm[2] ?? qm[3] ?? qm[4] ?? qm[5] ?? '').trim();
+        const bare = /^([A-Za-z_$][\w$]*)(?:\s*\.\s*[\w$]+)*(?:\s*\([^)]*\))?\s*;?$/.exec(snip);
+        if (bare) bareRoots.add(bare[1]);
         for (const dm of snip.matchAll(
           /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)(?:\s*\.\s*([A-Za-z_$][\w$]*))?\s*(?:;|$)/gm,
         )) {
           const [fullDecl, lhs, rhs, prop] = dm;
           if (GLOBAL_CONTAINERS.has(rhs)) continue;
+          aliasRoots.add(rhs);
           const afterDecl = snip.slice((dm.index ?? 0) + fullDecl.length);
           const usedRe = new RegExp(`\\b${lhs.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
           const isUsedAfter = usedRe.test(afterDecl);
           if (prop) {
-            if (isUsedAfter) hasUsedAlias = true;
+            if (isUsedAfter) hasUsedMemberAlias = true;
             else hasUnusedMemberAlias = true;
-          } else if (isUsedAfter) {
-            hasUsedAlias = true;
-          } else {
+          } else if (!isUsedAfter) {
             hasUnusedDirectAlias = true;
           }
         }
       }
-      if (hasUnusedDirectAlias && hasUnusedMemberAlias && hasUsedAlias) {
+      if (hasUnusedDirectAlias && hasUnusedMemberAlias && hasUsedMemberAlias &&
+          [...aliasRoots].some(root => bareRoots.has(root))) {
         return true;
       }
     }
@@ -323,12 +327,8 @@ export function isDiamondEdgePropagationTested(testSources) {
       const body = String(block.body ?? '');
       const mentionsPropagatedConfig = /\b(?:options|default_options|config|propagat\w*)\b/i.test(body);
       if (!mentionsPropagatedConfig) continue;
-      const hasOrderReversal =
-        /\b(?:indirect[_-]?first|direct[_-]?first|reverse[_-]?order|both[_-]?orders|reversed\s*\()\b/i.test(body) ||
-        (/for\s+\w+\s+in\s+\(\s*\[[^\]]+\]\s*,\s*\[[^\]]+\]\s*\)/.test(body)) ||
-        (/for\s*\(\s*const\s+\w+\s+of\s+\[\s*\[[^\]]+\]\s*,\s*\[[^\]]+\]\s*\]\s*\)/.test(body)) ||
-        hasSwappedOrderedPair(body);
-      if (hasOrderReversal) return true;
+      const namedOrders = /\bindirect[_-]?first\b/i.test(body) && /\bdirect[_-]?first\b/i.test(body);
+      if (namedOrders || hasSwappedOrderedPair(body)) return true;
     }
   }
   return false;
@@ -434,7 +434,7 @@ export function createConvergentPathTracker() {
   function peekFirstGreenBullets(analysis) {
     lastDecision = analysis ?? null;
     if (firstGreenNotesDelivered >= 1 || !analysis?.triggered) return [];
-    return Array.isArray(analysis.bullets) ? analysis.bullets.slice(0, 2) : [];
+    return Array.isArray(analysis.bullets) ? analysis.bullets.slice(0, 1) : [];
   }
 
   function markFirstGreenNoteDelivered() {

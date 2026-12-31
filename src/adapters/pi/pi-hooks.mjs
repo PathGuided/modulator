@@ -254,24 +254,22 @@ function isJvmTestCommand(command, output) {
     !args.some(arg => /^(?:-x|--exclude-task|--dry-run|-m|--help|-h|-D(?:skipTests|maven\.test\.skip)(?:=true)?)$/.test(arg));
 }
 
-function isNativeSuiteTestCommand(command) {
+// The general coverage classifier accepts compile-only checks. For first-green
+// guidance, a recognized native command must actually run tests.
+function isAuditTestCommand(command, cwd, output) {
   const segment = parseShellCommand(command)?.segments.at(-1);
-  if (!segment || segment.masked || segment.expands || segment.dynamicPath) return false;
-  const start = segment.tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
-  if (start < 0) return false;
-  const [tool, sub, ...rest] = segment.tokens.slice(start);
-  if (tool === 'cargo') {
-    if (sub === 'test') return !rest.includes('--no-run') && !rest.includes('--help');
-    if (sub === 'nextest') return rest[0] === 'run' && !rest.includes('--no-run');
-    return false;
+  if (segment && !segment.masked && !segment.expands && !segment.dynamicPath) {
+    const start = segment.tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
+    const [tool, sub, ...args] = segment.tokens.slice(start);
+    if (tool === 'cargo' && (sub === 'test' || (sub === 'nextest' && args[0] === 'run'))) {
+      return !args.some(arg => /^(?:--no-run|--list|--help|-h)$/.test(arg));
+    }
+    if (tool === 'go' && sub === 'test') {
+      return !args.some(arg => /^--?(?:c|n|h|help|list(?:=.*)?)$/.test(arg));
+    }
+    if (tool === 'mix' && sub === 'test') return !args.includes('--help');
   }
-  if (tool === 'go' && sub === 'test') {
-    return !rest.includes('-c') && !rest.includes('--help');
-  }
-  if (tool === 'mix' && sub === 'test') {
-    return !rest.includes('--help');
-  }
-  return false;
+  return classifyVerifiedTestsFromCommand(command, cwd).isTestRun || isJvmTestCommand(command, output);
 }
 
 function normalizeUsage(usage) {
@@ -1826,12 +1824,7 @@ export function createPiHookController({
 
     let greenTestRun = false;
     const auditCommand = tail ?? shellCommand;
-    const isDetectedTestRun = Boolean(
-      auditCommand &&
-      (classifyVerifiedTestsFromCommand(auditCommand, sessionCwd).isTestRun ||
-        isJvmTestCommand(auditCommand, rawText) ||
-        isNativeSuiteTestCommand(auditCommand)),
-    );
+    const isDetectedTestRun = Boolean(auditCommand && isAuditTestCommand(auditCommand, sessionCwd, rawText));
     const observedTestFailure = Boolean(
       observations.test_runs?.some((run) => run.passed === false) ||
       (isDetectedTestRun && readTestSummary(rawText.split(/\r?\n/)) === false),
@@ -2276,7 +2269,7 @@ export function createPiHookController({
       if (greenTestRun && allSessionEditedPaths.size > 0) {
         const baseRef = buildStart?.head || 'HEAD';
         const firstGreenCandidates = [];
-        if (guardOn('convergent-path-agreement')) {
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('convergent-path-agreement')) {
           const bullets = convergentPaths.peekFirstGreenBullets(
             analyzeConvergentPathAgreement({
               cwd: sessionCwd,
