@@ -68,6 +68,16 @@ Choose one of two options:
   ```
   Then install Node 24 + Git inside `limactl shell modulator-win2025`.
 
+- **Storing the Windows VM on an external drive (even FAT32/exFAT):**
+  Create an APFS sparsebundle on the external drive (64 MiB bands stay well under FAT32's 4 GiB file limit and support Unix sockets):
+  ```sh
+  hdiutil create -size 120g -type SPARSEBUNDLE -fs APFS -volname modulator-lima-windows \
+    -imagekey sparse-band-size=131072 /Volumes/EXTERNAL/modulator-lima-windows.sparsebundle
+  hdiutil attach /Volumes/EXTERNAL/modulator-lima-windows.sparsebundle
+  LIMA_HOME=/Volumes/modulator-lima-windows/lima limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml
+  ```
+  `scripts/test-matrix.mjs` automatically checks `/Volumes/modulator-lima-windows/lima` (or pass `--win-lima-home <dir>` / `MODULATOR_WIN_LIMA_HOME`).
+
 Once the VM is provisioned, run all three platforms with one command:
 
 ```sh

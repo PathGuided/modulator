@@ -26,6 +26,7 @@ function parseArgs(argv) {
     rebuild: false,
     podmanVm: 'modulator-podman',
     winVm: null,
+    winLimaHome: process.env.MODULATOR_WIN_LIMA_HOME || null,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -36,17 +37,19 @@ function parseArgs(argv) {
     else if (arg === '--targets') opts.targets = (argv[++i] ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     else if (arg === '--podman-vm') opts.podmanVm = argv[++i];
     else if (arg === '--win-vm') opts.winVm = argv[++i];
+    else if (arg === '--win-lima-home') opts.winLimaHome = argv[++i];
     else if (arg === '-h' || arg === '--help') {
       process.stdout.write(
         'Usage: node scripts/test-matrix.mjs [options]\n\n' +
         'Options:\n' +
-        '  --targets <list>   Comma-separated subset of: macos, linux, windows\n' +
-        '  --all              Run macos, linux, and windows\n' +
-        '  --full             Run the full npm test suite inside each target\n' +
-        '  --skip-unit        Run only plugin build, dormant-chat/build smoke, CLI, and demo\n' +
-        '  --rebuild          Force rebuilding the Linux/Windows container image\n' +
-        '  --podman-vm <name> Lima VM name hosting rootless Podman (default: modulator-podman)\n' +
-        '  --win-vm <name>    Lima Windows VM name (default: auto-detect modulator-win11 or modulator-win2025)\n',
+        '  --targets <list>       Comma-separated subset of: macos, linux, windows\n' +
+        '  --all                  Run macos, linux, and windows\n' +
+        '  --full                 Run the full npm test suite inside each target\n' +
+        '  --skip-unit            Run only plugin build, dormant-chat/build smoke, CLI, and demo\n' +
+        '  --rebuild              Force rebuilding the Linux/Windows container image\n' +
+        '  --podman-vm <name>     Lima VM name hosting rootless Podman (default: modulator-podman)\n' +
+        '  --win-vm <name>        Lima Windows VM name (default: auto-detect modulator-win11 or modulator-win2025)\n' +
+        '  --win-lima-home <dir>  Optional LIMA_HOME for Windows VMs (e.g. external sparsebundle volume)\n',
       );
       process.exit(0);
     } else {
@@ -72,9 +75,10 @@ function runInherited(cmd, args, { cwd = ROOT, env = process.env } = {}) {
   if (res.status !== 0) throw new Error(`${cmd} ${args.join(' ')} exited with code ${res.status}`);
 }
 
-function listLimaVms() {
+function listLimaVms(limaHome = null) {
   if (!cmdExists('limactl')) return [];
-  const res = spawnSync('limactl', ['list', '--json'], { encoding: 'utf8' });
+  const env = limaHome ? { ...process.env, LIMA_HOME: limaHome } : process.env;
+  const res = spawnSync('limactl', ['list', '--json'], { encoding: 'utf8', env });
   if (res.status !== 0 || !res.stdout.trim()) return [];
   return res.stdout.trim().split(/\r?\n/).map((line) => {
     try { return JSON.parse(line); } catch { return null; }
@@ -168,9 +172,24 @@ function runWindows(opts) {
   }
 
   // On macOS / Linux: run inside a Lima Windows VM (zero Docker Desktop, real Windows kernel).
-  const vms = listLimaVms();
+  const limaHomes = [
+    ...(opts.winLimaHome ? [opts.winLimaHome] : []),
+    null,
+    '/Volumes/modulator-lima-windows/lima',
+  ];
   const candidates = opts.winVm ? [opts.winVm] : ['modulator-win11', 'modulator-win2025'];
-  const vm = candidates.map((name) => vms.find((v) => v.name === name)).find(Boolean);
+  let vm = null;
+  let winLimaHome = null;
+  for (const home of limaHomes) {
+    if (home && !existsSync(home)) continue;
+    const vms = listLimaVms(home);
+    const found = candidates.map((name) => vms.find((v) => v.name === name)).find(Boolean);
+    if (found) {
+      vm = found;
+      winLimaHome = home;
+      break;
+    }
+  }
   if (!vm) {
     throw new Error(
       'No Lima Windows VM found (checked: ' + candidates.join(', ') + ').\n' +
@@ -180,19 +199,21 @@ function runWindows(opts) {
       '    limactl start --name=modulator-win11 containers/lima-windows-11.yaml\n' +
       '  Option B (Auto-download Windows Server 2025 x86_64): \n' +
       '    limactl start --name=modulator-win2025 containers/lima-windows-2025.yaml\n' +
+      'Tip: set MODULATOR_WIN_LIMA_HOME or --win-lima-home to store the VM on an external APFS volume.\n' +
       'See docs/cross-os-testing.md for full setup and Windows Containerfile (mcr.microsoft.com/windows/servercore:ltsc2025) usage.',
     );
   }
+  const winEnv = winLimaHome ? { ...process.env, LIMA_HOME: winLimaHome } : process.env;
   if (vm.status !== 'Running') {
     process.stdout.write(`Starting Lima Windows VM "${vm.name}"...\n`);
-    runInherited('limactl', ['start', vm.name]);
+    runInherited('limactl', ['start', vm.name], { env: winEnv });
   }
   const scratch = mkdtempSync(join(tmpdir(), 'modulator-win-tar-'));
   try {
     const tarPath = createSourceTarball(scratch);
     const remoteTar = 'C:/Users/Public/modulator-src.tar';
     const remoteWork = 'C:/Users/Public/modulator-work';
-    runInherited('limactl', ['copy', tarPath, `${vm.name}:${remoteTar}`]);
+    runInherited('limactl', ['copy', tarPath, `${vm.name}:${remoteTar}`], { env: winEnv });
     const psArgs = pluginTestArgs(opts).join(' ');
     const psScript = [
       `$ErrorActionPreference = 'Stop'`,
@@ -202,7 +223,7 @@ function runWindows(opts) {
       `Set-Location '${remoteWork}'`,
       `node ${psArgs}`,
     ].join('; ');
-    runInherited('limactl', ['shell', vm.name, 'powershell', '-NoProfile', '-Command', psScript]);
+    runInherited('limactl', ['shell', vm.name, 'powershell', '-NoProfile', '-Command', psScript], { env: winEnv });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
