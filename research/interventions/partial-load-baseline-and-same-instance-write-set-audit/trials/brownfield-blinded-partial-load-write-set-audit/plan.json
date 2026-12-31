@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-partial-load-write-set-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (10-12 files each, Node ESM / Python 3 / Go: 6 broken partial-load wholesale-baseline-rollback targets whose stock tests split across two instances & check only statement count + 2 passing 6/6-shaped controls: selective per-key diff and atomic rollback wrapper)",
+  "mechanism": "Standalone $0 `[partial-load-write-set-audit]` delivering at most 1 non-blocking discriminating counterexample bullet on first green test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging wholesale comparison-baseline overwrites on rollback without per-key reconciliation against newly hydrated fields — and requesting a same-instance read-after-write column-set test plus positive post-rollback edit control — lifts oracle pass rates and discriminating-test authoring on both DeepSeek Flash and Muse Ember 1.1 with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), direct deepseek/deepseek-flash and pinned meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 7B Charter Study 23 (Microbenchmark 009 DeepSeek Flash MikroORM 4->5/6 wholesale baseline overwrite + split-entity statement-count test vs 008 selective per-key diff)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on frozen F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM, Python 3, and Go workspaces; 14-fixture 5-language synthetic matrix and 39-run real 009+006/008+005 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "partial-load-baseline-and-same-instance-write-set-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without partial-load write-set audit.",
+    "partial-load-baseline-and-same-instance-write-set-audit": "Same session with live $0 `[partial-load-write-set-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s23-js-uow-wholesale-baseline",
+    "s23-js-savepoint-partial-hydrate",
+    "s23-py-session-lazy-baseline",
+    "s23-py-uow-partial-field-mask",
+    "s23-go-uow-baseline-overwrite",
+    "s23-go-savepoint-hydrated-fields",
+    "s23-ctrl-js-per-key-reconcile",
+    "s23-ctrl-py-atomic-django-shape"
+  ],
+  "repeats": 1,
+  "seed": 2026123123,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
