@@ -3174,7 +3174,8 @@ function parsePassedCountsFromOutput(outputText) {
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || line.length > 512) continue;
-    let m = /^Tests:\s+(?:[^|\n]*?,\s*)?(\d+)\s+passed\b/i.exec(line);
+    // Jest prints "Tests:" and Vitest prints "Tests" without a colon.
+    let m = /^Tests:?\s+(?:[^|\n]*?,\s*)?(\d+)\s+passed\b/i.exec(line);
     if (m) {
       counts.push(Number(m[1]));
       continue;
@@ -3247,9 +3248,14 @@ export function parsePassingTestSelections(
     if (!clause) continue;
 
     if (clause.includes('|')) {
-      const tailMatch = /^(.*?)(?:\s+2>&1)?\s*\|\s*tail\b(?:\s+-(?:n\s*)?\d+)?\s*$/.exec(clause);
-      if (!tailMatch || !verifiedSummary) continue;
-      clause = tailMatch[1].trim();
+      // Quoted selector alternatives belong to the runner, not the shell.
+      const parts = splitShellCommand(clause)?.commands;
+      if (!parts?.length) continue;
+      if (parts.length > 1) {
+        if (parts.length !== 2 || parts[0].operator !== '|' || !verifiedSummary ||
+            !/^tail(?:\s+-(?:n\s*)?\d+)?$/.test(parts[1].text)) continue;
+        clause = parts[0].text;
+      }
     }
     clause = clause.replace(/(?:\s+(?:2>&1|>[/A-Za-z0-9_.-]+))+\s*$/, '').trim();
     if (!clause) continue;
@@ -3405,9 +3411,10 @@ export function createPassingSelectionRetentionTracker() {
       if (!narrowedOnSameTarget && !unverifiedLargeSelection) continue;
 
       const edits = [...entry.invalidatingEdits].sort();
+      // A multi-file run has one entry per target but needs only one reminder.
       const holdSignature = JSON.stringify([
         entry.runner,
-        entry.target,
+        entry.suiteTargets,
         entry.filterExpr ?? '',
         edits,
       ]);
@@ -3490,6 +3497,8 @@ export function createPassingSelectionRetentionTracker() {
             entry.latestNarrowRun = null;
             entry.maxPassedCountSinceInvalidation = 0;
           }
+          // Full runs cover existing selections without requiring a full rerun.
+          continue;
         }
 
         for (const target of sel.suiteTargets) {

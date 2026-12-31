@@ -751,7 +751,51 @@ test('Item 3 (broader passing test selection retention): retains broad targeted 
     summaryVerifiedPass: true,
     turn: 10,
   });
+  assert.equal(tracker.getState().retainedCount, 1);
   fmtRepo.write('src/shared.js', '// formatted comment\nexport function calc(x) {\n  return x + 1;\n}\n');
   tracker.observeSourcesEdited({ cwd: fmtRepo.cwd });
   assert.equal(tracker.evaluateFinishHold({ cwd: fmtRepo.cwd }), null);
+});
+
+// node --test --test-name-pattern='direct Go selectors' test/post-010-ember-fixes.test.mjs
+test('direct Go selectors retain quoted alternatives without trusting an unverified pipeline', () => {
+  const command = "go test ./pkg -run 'A|B|C|D'";
+  const [selection] = parsePassingTestSelections(command, 'ok  example/pkg  0.12s');
+  assert.deepEqual(selection.selectorTerms, ['a', 'b', 'c', 'd']);
+  assert.deepEqual(parsePassingTestSelections(command + ' | tail -5', 'partial output'), []);
+});
+
+// node --test --test-name-pattern='Vitest pass counts' test/post-010-ember-fixes.test.mjs
+test('Vitest pass counts expose narrowing on the same file after an edit', t => {
+  const { cwd, write } = makeRepo(t, { 'src/shared.js': 'export const n = 1;' });
+  const tracker = createPassingSelectionRetentionTracker();
+  const pass = (filter, count) => tracker.observePassingCommand({
+    cwd, editedSources: ['src/shared.js'],
+    command: `vitest run auth.test.js -t ${filter}`,
+    outputText: ` Test Files  1 passed (1)\n      Tests  ${count} passed (${count})`,
+  });
+  pass('auth', 42);
+  write('src/shared.js', 'export const n = 2;');
+  pass('auth-login', 5);
+  assert.deepEqual(tracker.evaluateFinishHold({ cwd })?.invalidatingEdits, ['src/shared.js']);
+});
+
+// node --test --test-name-pattern='multi-file selection' test/post-010-ember-fixes.test.mjs
+test('a multi-file selection holds once and a full run clears it without adding a suite obligation', t => {
+  const { cwd, write } = makeRepo(t, { 'src/shared.py': 'n = 1' });
+  const tracker = createPassingSelectionRetentionTracker();
+  const pass = command => tracker.observePassingCommand({
+    cwd, editedSources: ['src/shared.py'], command, outputText: '120 passed in 1.00s',
+  });
+  pass('pytest tests/test_a.py tests/test_b.py');
+  write('src/shared.py', 'n = 2');
+  const hold = tracker.evaluateFinishHold({ cwd });
+  assert.ok(hold);
+  tracker.markHoldDelivered(hold.holdSignature);
+  assert.equal(tracker.evaluateFinishHold({ cwd }), null);
+  pass('pytest');
+  const { entries } = tracker.getState();
+  assert.deepEqual(entries.map(e => [e.target, e.invalidatingEdits]), [
+    ['tests/test_a.py', []], ['tests/test_b.py', []],
+  ]);
 });
