@@ -2,10 +2,24 @@
 // All filesystem I/O, Git inspection, and clock reads live strictly in the adapter
 // (never inside the deterministic engine or pure detectors).
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
+import {
+  accessSync,
+  closeSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  readSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
@@ -52,6 +66,8 @@ const MAX_SCHEMA_OUTPUT_EXCERPT_CHARS = 65536;
 const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
 const MAX_OBSERVATION_BYTES = 16 * 1024 * 1024;
+const MAX_STREAMED_OBSERVATION_BYTES = 256 * 1024 * 1024;
+const STREAM_CHUNK_BYTES = 64 * 1024;
 const MAX_INPUT_FILES = 4000;
 // Limits that a project does not leave by retrying. Keyed by the end of the digest problem.
 const INPUT_LIMITS = {
@@ -525,6 +541,283 @@ function pathsShownInDiff(patch, output) {
   }));
 }
 
+export function formatObservationBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.floor(bytes || 0))} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+function inspectSampleBuffer(buf, len) {
+  let hasNul = false;
+  let crlfCount = 0;
+  let bareLfCount = 0;
+  const end = Math.min(len, buf.length, 8192);
+  for (let i = 0; i < end; i += 1) {
+    const b = buf[i];
+    if (b === 0x00) hasNul = true;
+    else if (b === 0x0a) {
+      if (i > 0 && buf[i - 1] === 0x0d) crlfCount += 1;
+      else bareLfCount += 1;
+    }
+  }
+  const eolStyle =
+    crlfCount > 0 && bareLfCount === 0
+      ? 'crlf'
+      : bareLfCount > 0 && crlfCount === 0
+        ? 'lf'
+        : crlfCount > 0 && bareLfCount > 0
+          ? 'mixed'
+          : 'none';
+  return { isBinary: hasNul, eolStyle };
+}
+
+function streamGitDiffToHash(root, hash, timeoutMs) {
+  const tempDir = mkdtempSync(join(tmpdir(), 'pi-modulator-diff-'));
+  const patchPath = join(tempDir, 'diff.patch');
+  const env = { ...gitEnv(root), GIT_OPTIONAL_LOCKS: '0' };
+  try {
+    const wfd = openSync(patchPath, 'w');
+    let res;
+    try {
+      res = spawnSync(
+        'git',
+        [
+          '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary',
+          '--src-prefix=a/', '--dst-prefix=b/', 'HEAD', '--',
+        ],
+        {
+          cwd: root,
+          env,
+          timeout: Math.max(timeoutMs, 15_000),
+          stdio: ['ignore', wfd, 'pipe'],
+        },
+      );
+    } finally {
+      closeSync(wfd);
+    }
+    if (res.error) throw res.error;
+    if (res.signal || res.status !== 0) {
+      throw new Error(`git diff failed (${res.signal ?? res.status})`);
+    }
+
+    const rfd = openSync(patchPath, 'r');
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const buf = Buffer.allocUnsafe(STREAM_CHUNK_BYTES);
+    let totalBytes = 0;
+    let newlineCount = 0;
+    try {
+      while (true) {
+        const n = readSync(rfd, buf, 0, STREAM_CHUNK_BYTES, null);
+        if (n <= 0) break;
+        const slice = buf.subarray(0, n);
+        decoder.decode(slice, { stream: true });
+        hash.update(slice);
+        totalBytes += n;
+        for (let i = 0; i < n; i += 1) {
+          if (slice[i] === 0x0a) newlineCount += 1;
+        }
+      }
+      decoder.decode();
+    } finally {
+      closeSync(rfd);
+    }
+    return { diffBytes: totalBytes, diffLines: totalBytes > 0 ? newlineCount : 0 };
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+function streamFileToHash(filePath, size, { mainHash = null, relPath = '', mode = 0 } = {}) {
+  const fileHash = createHash('sha256');
+  if (mainHash) {
+    mainHash.update(JSON.stringify([relPath, mode, size]));
+  }
+  const fd = openSync(filePath, 'r');
+  const buf = Buffer.allocUnsafe(STREAM_CHUNK_BYTES);
+  let totalRead = 0;
+  let newlineCount = 0;
+  let sampleInfo = { isBinary: false, eolStyle: 'none' };
+  let sampled = false;
+  try {
+    while (true) {
+      const n = readSync(fd, buf, 0, STREAM_CHUNK_BYTES, null);
+      if (n <= 0) break;
+      const slice = buf.subarray(0, n);
+      if (!sampled) {
+        sampleInfo = inspectSampleBuffer(slice, n);
+        sampled = true;
+      }
+      fileHash.update(slice);
+      if (mainHash) {
+        mainHash.update(slice);
+        for (let i = 0; i < n; i += 1) {
+          if (slice[i] === 0x0a) newlineCount += 1;
+        }
+      }
+      totalRead += n;
+    }
+  } finally {
+    closeSync(fd);
+  }
+  const lineCount = totalRead === 0 ? 0 : newlineCount + 1;
+  return {
+    sha256Hex: fileHash.digest('hex'),
+    lineCount,
+    ...sampleInfo,
+  };
+}
+
+function parseNumstatZero(raw) {
+  const entries = [];
+  const fields = String(raw || '').split('\0');
+  let i = 0;
+  while (i < fields.length) {
+    const rec = fields[i];
+    if (!rec) {
+      i += 1;
+      continue;
+    }
+    const parts = rec.split('\t');
+    if (parts.length < 3) {
+      i += 1;
+      continue;
+    }
+    const [addedStr, deletedStr, inlinePath] = parts;
+    let filePath = inlinePath;
+    if (!inlinePath && i + 2 < fields.length) {
+      filePath = fields[i + 2];
+      i += 3;
+    } else {
+      i += 1;
+    }
+    if (!filePath) continue;
+    const isBinary = addedStr === '-' || deletedStr === '-';
+    entries.push({
+      path: filePath,
+      isBinary,
+      added: isBinary ? 0 : Number.parseInt(addedStr, 10) || 0,
+      deleted: isBinary ? 0 : Number.parseInt(deletedStr, 10) || 0,
+    });
+  }
+  return entries;
+}
+
+function diagnoseOversizedChanges(root, { changedFiles, untrackedFiles, fileMeta, diffBytes, totalFileBytes, timeoutMs }) {
+  const findings = [];
+  const seen = new Set();
+
+  if (diffBytes > DEFAULT_GIT_MAX_BUFFER && changedFiles.length > 0) {
+    try {
+      const numstatRaw = runGit(root, ['diff', '--numstat', '-z', 'HEAD', '--'], timeoutMs);
+      const stats = parseNumstatZero(numstatRaw).sort((a, b) => (b.added + b.deleted) - (a.added + a.deleted));
+      for (const item of stats.slice(0, 4)) {
+        const meta = fileMeta.get(item.path);
+        if (item.isBinary || meta?.isBinary) {
+          if ((meta?.size ?? 0) >= 1024 * 1024 || stats.length === 1) {
+            seen.add(item.path);
+            findings.push({
+              path: item.path,
+              kind: 'tracked_binary_artifact',
+              bytes: meta?.size ?? diffBytes,
+              limitBytes: DEFAULT_GIT_MAX_BUFFER,
+              isBinary: true,
+            });
+          }
+          continue;
+        }
+        const rawLines = item.added + item.deleted;
+        if (rawLines >= 2000) {
+          let eolLines = rawLines;
+          try {
+            const eolRaw = runGit(
+              root,
+              ['diff', '--ignore-space-at-eol', '--numstat', '-z', 'HEAD', '--', item.path],
+              timeoutMs,
+            );
+            const parsedEol = parseNumstatZero(eolRaw)[0];
+            eolLines = parsedEol ? parsedEol.added + parsedEol.deleted : 0;
+          } catch {
+            // keep rawLines fallback
+          }
+          if (eolLines * 5 < rawLines && rawLines - eolLines >= 1000) {
+            const eolTransition =
+              meta?.eolStyle === 'lf'
+                ? 'CRLF -> LF'
+                : meta?.eolStyle === 'crlf'
+                  ? 'LF -> CRLF'
+                  : 'CRLF/LF';
+            seen.add(item.path);
+            findings.push({
+              path: item.path,
+              kind: 'line_ending_churn',
+              bytes: diffBytes,
+              fileBytes: meta?.size ?? 0,
+              limitBytes: DEFAULT_GIT_MAX_BUFFER,
+              rawChangedLines: rawLines,
+              contentChangedLines: eolLines,
+              eolTransition,
+            });
+            continue;
+          }
+        }
+        if (rawLines >= 10_000 || (meta?.size ?? 0) >= DEFAULT_GIT_MAX_BUFFER || stats.length === 1) {
+          seen.add(item.path);
+          findings.push({
+            path: item.path,
+            kind: 'large_tracked_diff',
+            bytes: diffBytes,
+            fileBytes: meta?.size ?? 0,
+            limitBytes: DEFAULT_GIT_MAX_BUFFER,
+            rawChangedLines: rawLines,
+          });
+        }
+      }
+    } catch {
+      // ignore numstat fallback failure
+    }
+  }
+
+  for (const rel of untrackedFiles) {
+    if (seen.has(rel)) continue;
+    const meta = fileMeta.get(rel);
+    if (!meta) continue;
+    if (
+      meta.size >= DEFAULT_GIT_MAX_BUFFER ||
+      (totalFileBytes > MAX_OBSERVATION_BYTES && meta.size >= 1024 * 1024)
+    ) {
+      seen.add(rel);
+      findings.push({
+        path: rel,
+        kind: meta.isBinary ? 'untracked_binary_artifact' : 'untracked_large_file',
+        bytes: meta.size,
+        limitBytes: totalFileBytes > MAX_OBSERVATION_BYTES ? MAX_OBSERVATION_BYTES : DEFAULT_GIT_MAX_BUFFER,
+        isBinary: Boolean(meta.isBinary),
+      });
+    }
+  }
+
+  for (const rel of changedFiles) {
+    if (seen.has(rel)) continue;
+    const meta = fileMeta.get(rel);
+    if (!meta) continue;
+    if (totalFileBytes > MAX_OBSERVATION_BYTES && meta.size >= DEFAULT_GIT_MAX_BUFFER) {
+      seen.add(rel);
+      findings.push({
+        path: rel,
+        kind: meta.isBinary ? 'tracked_binary_artifact' : 'large_tracked_diff',
+        bytes: meta.size,
+        limitBytes: MAX_OBSERVATION_BYTES,
+        isBinary: Boolean(meta.isBinary),
+      });
+    }
+  }
+
+  const priority = (k) =>
+    k === 'line_ending_churn' ? 0 : k === 'untracked_binary_artifact' || k === 'tracked_binary_artifact' ? 1 : 2;
+  findings.sort((a, b) => priority(a.kind) - priority(b.kind) || (b.bytes ?? 0) - (a.bytes ?? 0));
+  return findings.slice(0, 5);
+}
+
 /**
  * Capture a non-mutating Git working-tree observation conforming to
  * `event.schema.json#/$defs/gitObservation`.
@@ -613,17 +906,44 @@ export function captureGitObservation(cwd, options = {}) {
 
   // Never issue a revision digest for a partial diff. Include raw bytes,
   // paths and modes so binary and untracked changes invalidate old evidence.
+  // When tracked diffs exceed the 4 MiB in-memory buffer or file sizes exceed
+  // 16 MiB (up to 256 MiB), stream bytes directly into SHA-256 while diagnosing
+  // unintended CRLF/LF churn or oversized build artifacts.
   const problems = [];
+  const fileMeta = new Map();
+  let diffBytes = 0;
+  let totalFileBytes = 0;
+  let incompleteDetail = null;
   try {
     if (!git.head_sha && changedFiles.length) throw new Error('Unborn HEAD');
-    const patch = git.head_sha ? runGit(root, [
-      '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary',
-      '--src-prefix=a/', '--dst-prefix=b/', 'HEAD', '--',
-    ], timeoutMs) : '';
-    if (patch.includes('\uFFFD')) throw new Error('Non-UTF8 diff');
-    const hash = createHash('sha256').update(git.head_sha ?? '').update('\0').update(patch);
-    let lines = patch ? patch.split('\n').length - 1 : 0;
-    let remaining = MAX_OBSERVATION_BYTES;
+    const hash = createHash('sha256').update(git.head_sha ?? '').update('\0');
+    let patch = '';
+    let lines = 0;
+    if (git.head_sha) {
+      try {
+        patch = runGit(root, [
+          '-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--binary',
+          '--src-prefix=a/', '--dst-prefix=b/', 'HEAD', '--',
+        ], timeoutMs);
+        if (patch.includes('\uFFFD')) throw new Error('Non-UTF8 diff');
+        diffBytes = Buffer.byteLength(patch, 'utf8');
+        hash.update(patch);
+        lines = patch ? patch.split('\n').length - 1 : 0;
+      } catch (diffErr) {
+        if (
+          diffErr?.code !== 'ENOBUFS' &&
+          diffErr?.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+        ) {
+          throw diffErr;
+        }
+        patch = null;
+        const streamed = streamGitDiffToHash(root, hash, timeoutMs);
+        diffBytes = streamed.diffBytes;
+        lines = streamed.diffLines;
+      }
+    }
+
+    let remainingInMemory = MAX_OBSERVATION_BYTES;
     const untracked = new Set(untrackedFiles);
     const contents = new Map();
     let added;
@@ -639,26 +959,70 @@ export function captureGitObservation(cwd, options = {}) {
         if (untracked.has(path)) hash.update(JSON.stringify([path, 'link', readlinkSync(file)]));
         continue;
       }
-      if (!stat?.isFile() || isPathOutsideCheckout(file, root) || stat.size > remaining) {
+      if (!stat?.isFile() || isPathOutsideCheckout(file, root)) {
+        incompleteDetail = `${path} is not a regular checkout file`;
         throw new Error('Incomplete file observation');
       }
-      remaining -= stat.size;
-      const data = readFileSync(file);
-      const body = data.toString('utf8');
-      contents.set(path, `${stat.mode}:${createHash('sha256').update(data).digest('hex')}`);
-      if (untracked.has(path)) {
-        hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
-        lines += body ? body.split(/\r?\n/).length : 0;
+      totalFileBytes += stat.size;
+      if (totalFileBytes > MAX_STREAMED_OBSERVATION_BYTES) {
+        const sample = Buffer.allocUnsafe(Math.min(8192, Math.max(1, stat.size)));
+        let sampleMeta = { isBinary: false, eolStyle: 'none' };
+        try {
+          const sfd = openSync(file, 'r');
+          try {
+            const sn = readSync(sfd, sample, 0, sample.length, 0);
+            sampleMeta = inspectSampleBuffer(sample, sn);
+          } finally {
+            closeSync(sfd);
+          }
+        } catch {
+          // ignore sample error
+        }
+        fileMeta.set(path, { size: stat.size, ...sampleMeta });
+        incompleteDetail = `${path} (${formatObservationBytes(stat.size)}) exceeds the ${formatObservationBytes(MAX_STREAMED_OBSERVATION_BYTES)} observation ceiling`;
+        throw new Error('Oversized file observation ceiling');
       }
-      const adds = (re) => re.test(body) &&
-        (untracked.has(path) || re.test((added ??= addedLinesByPath(patch)).get(path) ?? ''));
-      if (adds(RE_CONFLICT_MARKER)) {
-        problems.push(('Merge conflict marker found in ' + path).slice(0, 1000));
+
+      if (stat.size <= remainingInMemory) {
+        remainingInMemory -= stat.size;
+        const data = readFileSync(file);
+        const sampleMeta = inspectSampleBuffer(data, data.length);
+        fileMeta.set(path, { size: stat.size, ...sampleMeta });
+        const body = data.toString('utf8');
+        contents.set(path, `${stat.mode}:${createHash('sha256').update(data).digest('hex')}`);
+        if (untracked.has(path)) {
+          hash.update(JSON.stringify([path, stat.mode, data.length])).update(data);
+          lines += body ? body.split(/\r?\n/).length : 0;
+        }
+        const adds = (re) => re.test(body) &&
+          (untracked.has(path) || (patch !== null && re.test((added ??= addedLinesByPath(patch)).get(path) ?? '')));
+        if (adds(RE_CONFLICT_MARKER)) {
+          problems.push(('Merge conflict marker found in ' + path).slice(0, 1000));
+        }
+        if (stat.ctimeMs >= sessionStartMs) {
+          if (RE_JS_FILE.test(path) && isTestFilePath(path) && adds(RE_FOCUSED_TEST)) {
+            problems.push(('Focused test that keeps the other tests from running in ' + path).slice(0, 1000));
+          }
+        }
+      } else {
+        remainingInMemory = 0;
+        const streamedFile = streamFileToHash(file, stat.size, {
+          mainHash: untracked.has(path) ? hash : null,
+          relPath: path,
+          mode: stat.mode,
+        });
+        fileMeta.set(path, {
+          size: stat.size,
+          isBinary: streamedFile.isBinary,
+          eolStyle: streamedFile.eolStyle,
+        });
+        contents.set(path, `${stat.mode}:${streamedFile.sha256Hex}`);
+        if (untracked.has(path)) {
+          lines += streamedFile.lineCount;
+        }
       }
+
       if (stat.ctimeMs < sessionStartMs) continue;
-      if (RE_JS_FILE.test(path) && isTestFilePath(path) && adds(RE_FOCUSED_TEST)) {
-        problems.push(('Focused test that keeps the other tests from running in ' + path).slice(0, 1000));
-      }
       if (untracked.has(path) && RE_LEFTOVER_COPY.test(path) && existsSync(file.replace(RE_LEFTOVER_COPY, ''))) {
         problems.push(('Leftover copy or rejected patch ' + path).slice(0, 1000));
       }
@@ -679,7 +1043,7 @@ export function captureGitObservation(cwd, options = {}) {
     if (diffReads && diffOutput !== null) {
       // Git never prints untracked files, so reading the diff covers the new files
       // present at that moment. Repeating a diff the host cut short shows no more of it.
-      const shown = pathsShownInDiff(patch, diffOutput);
+      const shown = patch !== null ? pathsShownInDiff(patch, diffOutput) : () => false;
       for (const [path, content] of contents) {
         if (diffTruncated || untracked.has(path) || shown(path)) diffReads.set(path, content);
       }
@@ -688,9 +1052,42 @@ export function captureGitObservation(cwd, options = {}) {
       git.diff_read_sha256 = git.diff_sha256;
     }
     git.problems = problems;
-    return { git, missing: null };
+
+    const hasLargeUntracked = untrackedFiles.some((p) => (fileMeta.get(p)?.size ?? 0) >= DEFAULT_GIT_MAX_BUFFER);
+    const oversizedChanges =
+      diffBytes > DEFAULT_GIT_MAX_BUFFER || totalFileBytes > MAX_OBSERVATION_BYTES || hasLargeUntracked
+        ? diagnoseOversizedChanges(root, {
+            changedFiles,
+            untrackedFiles,
+            fileMeta,
+            diffBytes,
+            totalFileBytes,
+            timeoutMs,
+          })
+        : [];
+    return {
+      git,
+      missing: null,
+      ...(oversizedChanges.length > 0 ? { oversizedChanges } : {}),
+    };
   } catch {
-    return { git, missing: 'git_diff_incomplete' };
+    const oversizedChanges =
+      diffBytes > DEFAULT_GIT_MAX_BUFFER || totalFileBytes > MAX_OBSERVATION_BYTES || fileMeta.size > 0
+        ? diagnoseOversizedChanges(root, {
+            changedFiles,
+            untrackedFiles,
+            fileMeta,
+            diffBytes,
+            totalFileBytes,
+            timeoutMs,
+          })
+        : [];
+    return {
+      git,
+      missing: 'git_diff_incomplete',
+      ...(oversizedChanges.length > 0 ? { oversizedChanges } : {}),
+      ...(incompleteDetail ? { incompleteDetail } : {}),
+    };
   }
 }
 
@@ -3677,6 +4074,9 @@ export function captureObservationsForEvent({
       if (gitObs.problems?.length) {
         facts.problems = gitObs.problems.join('; ').slice(0, 4000);
       }
+    }
+    if (gitRes.incompleteDetail) {
+      facts.git_diff_incomplete_detail = String(gitRes.incompleteDetail).slice(0, 1000);
     }
     if (gitRes.missing && (gitRes.git || eventType !== 'start')) {
       missing.push(gitRes.missing);

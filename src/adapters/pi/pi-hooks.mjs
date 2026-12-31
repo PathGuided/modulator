@@ -26,6 +26,7 @@ import {
   captureStackObservations,
   checkoutRoot,
   findRetiredScratchTestChecks,
+  formatObservationBytes,
   hasTestFileTargets,
   isGitDiffCommand,
   isPathOutsideCheckout,
@@ -703,6 +704,7 @@ export function createPiHookController({
   const reviewRoundTelemetry = [];
   const citedReviewPaths = new Set();
   const acceptedRepairInvariants = [];
+  const oversizedChangeHoldKeys = new Set();
   let latestFinishBaselineRecs = [];
 
   function recordAcceptedRepairInvariants(items) {
@@ -1003,12 +1005,15 @@ export function createPiHookController({
   }
 
   /** Explain why a build finished without a due review when automatic reviews were enabled. */
-  function describeSkippedReview(decision) {
+  function describeSkippedReview(decision, observations = null) {
     if (role !== 'build') return null;
     const skipped = decision.records?.find(isSuppressedReview);
     if (!skipped) {
-      return decision.review_undetermined && !reviewScope?.problem
-        ? 'Git could not provide a complete diff of the changes' : null;
+      if (!decision.review_undetermined || reviewScope?.problem) return null;
+      const detail = observations?.facts?.git_diff_incomplete_detail;
+      return detail
+        ? `Git could not provide a complete diff of the changes (${detail})`
+        : 'Git could not provide a complete diff of the changes';
     }
     const reason = skipped.decision.suppression_reason;
     if (PARENT_LIMIT_REASONS[reason]) return PARENT_LIMIT_REASONS[reason];
@@ -1043,7 +1048,7 @@ export function createPiHookController({
     }
     result.incompleteVerification = [
       unresolved.message,
-      ...(reviewSkipReason ? ['The current changes did not get a self-review.'] : []),
+      ...(reviewSkipReason ? [`The current changes did not get a self-review: ${reviewSkipReason}.`] : []),
     ].join('\n');
     if (reviewSkipReason) reviewSkipsTold.add(lastObservedRevision);
     if (unresolved.key !== unresolvedTold) warnUser(result.incompleteVerification, ctx);
@@ -1256,6 +1261,7 @@ export function createPiHookController({
     reviewRoundTelemetry.length = 0;
     citedReviewPaths.clear();
     acceptedRepairInvariants.length = 0;
+    oversizedChangeHoldKeys.clear();
     latestFinishBaselineRecs = [];
     observedPassingCommands.clear();
     observedPassingCommandsSinceLastEdit.clear();
@@ -3223,10 +3229,59 @@ export function createPiHookController({
     if (Array.isArray(event.matrix_rows) && event.matrix_rows.length > 0) {
       lastKnownMatrixRows = event.matrix_rows;
     }
-    const preFinishGit =
+    const preFinishGitObs =
       role === 'build' && currentMode === 'active' && finishKind !== 'review_verdict' && sessionCwd
-        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
+        ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() })
         : null;
+    const preFinishGit = preFinishGitObs?.git ?? null;
+
+    let oversizedChangeHoldReason = null;
+    let oversizedHoldKey = null;
+    if (
+      !rothermelReason &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      adapter.getAllowReviewCalls() &&
+      (preFinishGitObs?.oversizedChanges?.length > 0 ||
+        (preFinishGitObs?.missing === 'git_diff_incomplete' &&
+          preFinishGitObs?.incompleteDetail?.includes('exceeds the')))
+    ) {
+      const items = preFinishGitObs.oversizedChanges ?? [];
+      oversizedHoldKey = [
+        evidenceRevision(preFinishGit) ?? preFinishGit?.head_sha ?? 'dirty',
+        ...items.map((x) => `${x.path}:${x.kind}:${x.bytes}`),
+        preFinishGitObs.incompleteDetail ?? '',
+      ].join('|');
+      if (!oversizedChangeHoldKeys.has(oversizedHoldKey)) {
+        const lines = items.map((item) => {
+          if (item.kind === 'line_ending_churn') {
+            return `- \`${item.path}\`: diff size ${formatObservationBytes(item.bytes)} exceeds the ${formatObservationBytes(item.limitBytes)} review diff limit (${item.rawChangedLines} changed lines raw vs ${item.contentChangedLines} content lines ignoring EOL; detected ${item.eolTransition} line-ending conversion). Restore \`HEAD\`'s original line endings on \`${item.path}\` while preserving your intended edits so \`git diff HEAD -- ${item.path}\` shows only actual code changes.`;
+          }
+          if (
+            item.kind === 'untracked_binary_artifact' ||
+            item.kind === 'tracked_binary_artifact' ||
+            item.kind === 'untracked_large_file'
+          ) {
+            const kindLabel = item.isBinary
+              ? item.kind.startsWith('untracked')
+                ? 'untracked binary artifact'
+                : 'binary file'
+              : 'untracked large file';
+            return `- \`${item.path}\`: ${kindLabel} of ${formatObservationBytes(item.bytes)} exceeds the ${formatObservationBytes(item.limitBytes)} review/observation limit. Remove or clean unintended generated build outputs/binaries (for example \`rm ${item.path}\`) before finishing.`;
+          }
+          return `- \`${item.path}\`: tracked diff of ${formatObservationBytes(item.bytes)} (${item.rawChangedLines ?? '?'} changed lines) exceeds the ${formatObservationBytes(item.limitBytes)} review diff limit. Check for unintended bulk formatting or generated output.`;
+        });
+        if (lines.length === 0 && preFinishGitObs.incompleteDetail) {
+          lines.push(`- ${preFinishGitObs.incompleteDetail}.`);
+        }
+        oversizedChangeHoldReason = [
+          '[oversized-diff-check] Hold before review: working-tree changes exceed standard review/observation bounds:',
+          ...lines,
+          'Correct unintended line-ending churn or remove generated artifacts, re-run affected checks if source files changed, and attempt completion again so independent self-review can run on the resulting revision (if the large change is explicitly required by the specification, retry completion unchanged).',
+        ].join('\n');
+      }
+    }
 
     const siblingRevision = evidenceRevision(preFinishGit);
     if (Array.isArray(event.ruled_out_siblings) && event.ruled_out_siblings.length > 0) {
@@ -3467,6 +3522,7 @@ export function createPiHookController({
     ].filter(Boolean);
     const hasPreReviewHold = Boolean(
       rothermelReason ||
+      oversizedChangeHoldReason ||
       verificationIntegrityReason ||
       lateSpecRecallReason ||
       contradictoryEvidenceReason ||
@@ -3712,6 +3768,19 @@ export function createPiHookController({
         hold: 'verification_integrity',
         reason: verificationIntegrityReason,
         ruleIds: ['verification-integrity'],
+        decision,
+        outcomes,
+      };
+    }
+
+    if (oversizedChangeHoldReason) {
+      if (oversizedHoldKey) oversizedChangeHoldKeys.add(oversizedHoldKey);
+      return {
+        accepted: false,
+        refused: true,
+        hold: 'oversized_change',
+        reason: oversizedChangeHoldReason,
+        ruleIds: ['diff-hygiene'],
         decision,
         outcomes,
       };
@@ -4123,7 +4192,7 @@ export function createPiHookController({
       : optedOut ? REVIEW_OPT_OUT_REASON : undefined);
     const reviewSkipReason = witnessReplacesReview ? describeSkippedWitnesses(decision, observations.git)
       : sameFailedReview ? `the last review attempt did not complete (${lastReviewFailure})`
-      : reviewsDisabled ? null : describeSkippedReview(decision);
+      : reviewsDisabled ? null : describeSkippedReview(decision, observations);
     return {
       accepted: true,
       refused: false,
