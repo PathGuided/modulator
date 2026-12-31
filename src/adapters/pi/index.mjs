@@ -137,14 +137,18 @@ export {
 } from './repair-repro-gate.mjs';
 
 export {
+  classifyModuleVerificationScope,
   classifyVerifiedTestsFromCommand,
   detectUnavailableTestDrivers,
+  detectUnavailableTestServices,
   discoverVerifiedLocalJsAliases,
   evaluateRothermelVerifyGate,
   explainAffectedJsTestSelection,
   explainAffectedPythonTestSelection,
+  explainRothermelVerifyGate,
   extractDiffBodySignaturesFromSource,
   extractSearchTestHitPaths,
+  jsTestDriverTag,
   sourceChangedSinceCheck,
   testSubsystemBucket,
 } from './rothermel-verify.mjs';
@@ -229,3 +233,10 @@ export {
   formatExpectedOutputFormatHold,
   isCandidateExpectedOutputFile,
 } from './expected-output-format.mjs';
+
+export {
+  analyzeSiblingContinuationScope,
+  createSiblingContinuationTracker,
+  formatSiblingContinuationAuditBlock,
+  parseUnifiedPatchWithHunks,
+} from './sibling-continuation-audit.mjs';

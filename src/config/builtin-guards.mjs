@@ -240,6 +240,9 @@ export const BUILTIN_GUARDS = Object.freeze([
   guard('expected-output-format-validity',
     'Parse newly generated expected, golden, and snapshot outputs when their declared format is unambiguous and require fixing the producer',
     ['pi', 'harness']),
+  guard('sibling-continuation-audit',
+    'Inspect full enclosing functions when depth tracking or deferred exit is added beside an outer continuation handoff and verify sequential-sibling vs nested-breach test coverage',
+    ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

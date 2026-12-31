@@ -371,7 +371,7 @@ function unittestDiscoveryScope(args, project, testPaths, prefix, cwd) {
 
 // Keep each directory paired with its own exclusions. A later unfiltered
 // invocation can cover a test that an earlier invocation skipped.
-function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, cwd = null) {
+function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, cwd = null, filteredTargets = null) {
   if (prefix === null) return true;
   const pytest = tool === 'pytest';
   if (!pytest && (args[0] === 'discover' || args.every(arg => UNITTEST_RUN_OPTION.test(arg)))) {
@@ -420,7 +420,8 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
     scoped = true;
     const file = normalizeTestFileArg(arg, prefix);
     if (file?.endsWith('.py')) {
-      targets.push(file);
+      if (filteredTargets && pytest && arg.includes('::')) filteredTargets.add(file);
+      else targets.push(file);
     } else if (pytest) {
       const directory = pytestPath(arg, prefix);
       if (directory) targets.push({ directory, ignored });
@@ -430,8 +431,9 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
     }
   }
   // A marker, keyword or other selection can skip every test in a target.
-  if (!filtered) {
-    for (const target of targets) testPaths.add(target);
+  for (const target of targets) {
+    if (!filtered) testPaths.add(target);
+    else if (typeof target === 'string') filteredTargets?.add(target);
   }
   return scoped;
 }
@@ -449,35 +451,40 @@ export function testDirectoryAfterChange(prefix, cwd, { tokens, masked, expands,
   return next === '.' || next === './' ? '' : next;
 }
 
-export function classifyVerifiedTestsFromCommand(command, cwd) {
+function classifyTestCommand(command, cwd, filteredTargets = null) {
   const testPaths = new Set();
   const fullSuites = new Set();
   let isTestRun = false;
-  let pythonDir = '';
+  let directory = '';
   const parsed = parseShellCommand(command) ?? loggedNodeTest(command, cwd);
   for (const segment of parsed?.segments ?? []) {
     const { tokens, masked, expands, dynamicPath } = segment;
     const start = tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
     if (start < 0) continue;
     if (['cd', 'pushd', 'popd'].includes(tokens[start])) {
-      pythonDir = testDirectoryAfterChange(pythonDir, cwd, segment, start);
+      directory = testDirectoryAfterChange(directory, cwd, segment, start);
       continue;
     }
     if (masked || expands || dynamicPath) continue;
     const run = testInvocation(tokens, start);
     if (!run) continue;
+    if (directory && cwd && !resolveInsideCheckout(cwd, directory).ok) directory = null;
+    if (directory === null && run.tool !== 'pytest' && run.tool !== 'unittest') continue;
     isTestRun = true;
     const { args, tool } = run;
     const node = tool === 'node';
     const vitest = tool === 'vitest';
     if (tool === 'pytest' || tool === 'unittest') {
-      if (!pythonTestScope(run, testPaths, pythonDir, cwd)) fullSuites.add(tool);
+      if (!pythonTestScope(run, testPaths, directory, cwd, filteredTargets)) fullSuites.add(tool);
       continue;
     }
-    let scoped = false;
+    let scoped = Boolean(directory);
+    let filtered = false;
+    const files = [];
     for (let i = 0; i < args.length; i++) {
       const arg = args[i];
       if (TEST_FILTER.test(arg)) {
+        filtered = true;
         scoped = true;
         if (!arg.includes('=') && arg !== '--test-only') i++;
         continue;
@@ -489,11 +496,15 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
       if (arg.startsWith('-') || (vitest && i === 0 && arg === 'run')) continue;
       // Node also accepts directories and Vitest accepts filename substrings.
       // Both narrow the run even when we can't identify individual files.
-      const file = node ? normalizeTestFileArg(arg) : TEST_PATH.exec(arg)?.[1];
+      const file = node ? normalizeTestFileArg(arg, directory) : TEST_PATH.exec(arg)?.[1];
       if (file || node || vitest || tool === 'jest' || tool === 'mocha' || tool === 'cargo' || tool === 'go' || tool === 'mix') {
         scoped = true;
       }
-      if (file) testPaths.add(posix.normalize(file));
+      if (file) files.push(node ? file : posix.join(directory, file));
+    }
+    for (const file of files) {
+      if (filtered && filteredTargets) filteredTargets.add(file);
+      else testPaths.add(file);
     }
     if (!scoped) fullSuites.add(tool);
   }
@@ -501,6 +512,27 @@ export function classifyVerifiedTestsFromCommand(command, cwd) {
     return { isTestRun, isFullSuite: true, fullSuites: [...fullSuites], testPaths: [...testPaths] };
   }
   return { isTestRun, isFullSuite: false, testPaths: [...testPaths] };
+}
+
+export function classifyVerifiedTestsFromCommand(command, cwd) {
+  return classifyTestCommand(command, cwd);
+}
+
+// Keep the existing target classifier's public shape. Module credit additionally
+// distinguishes node IDs and name filters from whole files and directory runs.
+export function classifyModuleVerificationScope(command, cwd) {
+  const filtered = new Set();
+  const { isTestRun, isFullSuite, fullSuites = [], testPaths } = classifyTestCommand(command, cwd, filtered);
+  const unfilteredTestPaths = testPaths.filter(path => typeof path === 'string');
+  for (const path of unfilteredTestPaths) filtered.delete(path);
+  return {
+    isTestRun,
+    isFullSuite,
+    fullSuites,
+    unfilteredTestPaths,
+    directories: testPaths.filter(path => typeof path !== 'string'),
+    filteredTargetPaths: [...filtered],
+  };
 }
 
 const PY_SKIP_DIRS = new Set([...SKIP_DIRS, '.venv', 'venv', '__pycache__', 'site-packages', '.tox', '.mypy_cache', '.pytest_cache']);
@@ -627,8 +659,9 @@ function extractPythonImports(source, importerRel, dottedToPath) {
   return targets;
 }
 
-function isPyTestCoveredByVerified(testRel, verifiedTestFiles, hasUncheckedPy) {
-  if (hasUncheckedPy) return false;
+export function moduleCoveredByVerification(testRel, verifiedTestFiles) {
+  if (!testRel.endsWith('.py')) return verifiedTestFiles.has('__FULL__') || verifiedTestFiles.has(testRel);
+  if (verifiedTestFiles.has('__PYTHON_FULL__')) return true;
   if (verifiedTestFiles.has(testRel)) return true;
   const matches = path => path === '.' || testRel === path || testRel.startsWith(path + '/');
   for (const entry of verifiedTestFiles) {
@@ -998,6 +1031,9 @@ export function explainAffectedPythonTestSelection({
   allModifiedPy = [],
   verifiedTestFiles = new Set(),
   previouslyPassedTestFiles = new Set(),
+  unfilteredPassedTestFiles = new Set(),
+  narrowedModules = new Set(),
+  unavailableSuites = new Set(),
   searchHitPaths = new Set(),
   maxFastResults = 8,
   maxSlowResults = 5,
@@ -1010,6 +1046,7 @@ export function explainAffectedPythonTestSelection({
     scannedFilesCount: 0,
     truncatedFromScanCount: 0,
     modifiedSymbols: [],
+    invalidatedPriorModules: [],
     candidates: [],
     selected: [],
     evictedByCap: [],
@@ -1204,10 +1241,24 @@ export function explainAffectedPythonTestSelection({
     : allPyCandidates;
   const hasDescriptivePyCandidate = pyPool.some((c) => !isOpaqueIssueTestPath(c.testFile));
 
+  const unfilteredSet =
+    unfilteredPassedTestFiles instanceof Set ? unfilteredPassedTestFiles : new Set(unfilteredPassedTestFiles ?? []);
+  const narrowedSet = narrowedModules instanceof Set ? narrowedModules : new Set(narrowedModules ?? []);
+  const unavailableSuiteSet =
+    unavailableSuites instanceof Set ? unavailableSuites : new Set(unavailableSuites ?? []);
+
   for (const cand of pyPool) {
     cand.isIntegrationPath = cand.isSlow;
+    cand.isUnavailableDriver = unavailableSuiteSet.has(cand.testFile);
+    if (cand.isUnavailableDriver) cand.isSlow = true;
     cand.isOpaqueIssue = isOpaqueIssueTestPath(cand.testFile);
     cand.opaqueBodyScore = 0;
+    cand.previouslyGreenInvalidated = Boolean(
+      !cand.isUnavailableDriver &&
+        !verifiedTestFiles.has(cand.testFile) &&
+        unfilteredSet.has(cand.testFile) &&
+        (narrowedSet.has(cand.testFile) || cand.depth <= 2),
+    );
     if (cand.isOpaqueIssue && pyBodySigs && (isSharedCorePy || !cand.isSlow)) {
       const body = readBounded(cwd, cand.testFile) ?? '';
       cand.opaqueBodyScore = scoreOpaqueIssueBody(body.slice(0, MAX_PY_SCAN_SLICE_CHARS), pyBodySigs);
@@ -1221,6 +1272,8 @@ export function explainAffectedPythonTestSelection({
   const compareCandidates = (a, b) => {
     const slowDiff = Number(a.isSlow) - Number(b.isSlow);
     if (slowDiff !== 0) return slowDiff;
+    const invDiff = Number(Boolean(b.previouslyGreenInvalidated)) - Number(Boolean(a.previouslyGreenInvalidated));
+    if (invDiff !== 0) return invDiff;
     const aZeroOpaque = Number(hasDescriptivePyCandidate && a.isOpaqueIssue && a.opaqueBodyScore < 12 && a.symbolCallerHits === 0);
     const bZeroOpaque = Number(hasDescriptivePyCandidate && b.isOpaqueIssue && b.opaqueBodyScore < 12 && b.symbolCallerHits === 0);
     if (aZeroOpaque !== bZeroOpaque) return aZeroOpaque - bZeroOpaque;
@@ -1235,10 +1288,17 @@ export function explainAffectedPythonTestSelection({
     return a.testFile.localeCompare(b.testFile);
   };
 
-  const uncoveredCandidates = pyPool
-    .filter((c) => !isPyTestCoveredByVerified(c.testFile, verifiedTestFiles, hasUncheckedPy))
-    .filter((c) => !(hasDescriptivePyCandidate && c.isOpaqueIssue && c.opaqueBodyScore < 12 && c.symbolCallerHits === 0))
-    .sort(compareCandidates);
+  let uncoveredCandidates = pyPool
+    .filter((c) => hasUncheckedPy || !moduleCoveredByVerification(c.testFile, verifiedTestFiles))
+    .filter((c) => !(hasDescriptivePyCandidate && c.isOpaqueIssue && c.opaqueBodyScore < 12 && c.symbolCallerHits === 0));
+  if (uncoveredCandidates.some((c) => !c.isUnavailableDriver)) {
+    uncoveredCandidates = uncoveredCandidates.filter((c) => !c.isUnavailableDriver);
+  }
+  uncoveredCandidates.sort(compareCandidates);
+
+  const invalidatedPriorModules = uncoveredCandidates
+    .filter((c) => c.previouslyGreenInvalidated)
+    .map((c) => c.testFile);
 
   const { selected, evicted } = selectSubsystemDiverseCandidates(
     uncoveredCandidates,
@@ -1260,6 +1320,7 @@ export function explainAffectedPythonTestSelection({
     truncatedFromScanCount: Math.max(0, fullOrderedScan.length - scanList.length),
     modifiedSymbols,
     isSharedCore: isSharedCorePy,
+    invalidatedPriorModules,
     candidates: uncoveredCandidates,
     selected: selected.map((c) => c.testFile),
     evictedByCap: evicted.map((c) => c.testFile),
@@ -1316,7 +1377,7 @@ function normalizeDriverName(raw) {
   return null;
 }
 
-export function jsTestDriverTag(testRel) {
+export function jsTestDriverTag(testRel, contentSlice = '') {
   const raw = String(testRel ?? '');
   const lower = raw.toLowerCase();
   if (/(?:^|[./_-])(?:sqlite|better-sqlite|in-?memory)(?:[./_-]|$)/.test(lower)) return 'sqlite';
@@ -1327,28 +1388,50 @@ export function jsTestDriverTag(testRel) {
   const extMatch = /(?:^|[./_-])(mongo(?:db)?|postgresql|postgre|postgres|mysql|mariadb|mssql|oracle|redis)(?:[./_-]|$)/.exec(
     lower,
   );
-  return extMatch?.[1] ? normalizeDriverName(extMatch[1]) : null;
+  if (extMatch?.[1]) return normalizeDriverName(extMatch[1]);
+
+  if (contentSlice) {
+    const src = String(contentSlice);
+    const hasSqlite =
+      /from\s+['"][^'"]*(?:sqlite|better-sqlite|libsql)[^'"]*['"]|\b(?:initORMSqlite|SqliteDriver|BetterSqliteDriver)\b|\bdbName\s*:\s*['"]:memory:['"]|\btype\s*:\s*['"](?:sqlite|better-sqlite)['"]/i.test(
+        src,
+      );
+    const extDrivers = new Set();
+    for (const m of src.matchAll(
+      /from\s+['"](?:@[\w.-]+\/)?(mongodb|mongoose|postgresql|postgres|pg|mysql2?|mariadb|mssql|oracledb|ioredis|redis)(?:\/[^'"]*)?['"]/gi,
+    )) {
+      const d = normalizeDriverName(m[1]);
+      if (d) extDrivers.add(d);
+    }
+    for (const m of src.matchAll(
+      /\binitORM(Mongo|PostgreSql|MySql|MariaDb)\b|\b(Mongo|PostgreSql|MySql|MariaDb|MsSql|Oracle)Driver\b|\btype\s*:\s*['"](mongo(?:db)?|postgresql|postgres|mysql|mariadb|mssql|oracle)['"]/gi,
+    )) {
+      const d = normalizeDriverName(m[1] ?? m[2] ?? m[3]);
+      if (d) extDrivers.add(d);
+    }
+    if (hasSqlite && extDrivers.size === 0) return 'sqlite';
+    if (!hasSqlite && extDrivers.size === 1) return [...extDrivers][0];
+  }
+  return null;
 }
 
-/**
- * Detect external database/service connectivity failures in test runner output
- * (`MongoServerSelectionError`, `ECONNREFUSED`, missing daemon/binary) so affected-test
- * selection can demote unavailable external-service buckets while retaining local/SQLite suites.
- */
-export function detectUnavailableTestDrivers(command = '', outputText = '') {
-  const out = String(outputText ?? '').replace(/^\s*PASS\b.*$/gim, '');
+function stripAnsiCodes(text) {
+  return String(text ?? '').replace(/\u001b\[[0-9;]*m/g, '');
+}
+
+const SERVICE_CONNECT_FAILURE_RE =
+  /\b(?:MongoServerSelectionError|MongoNetworkError|MongoParseError|MongoMemoryServer|MONGOMS_|ECONNREFUSED|EHOSTUNREACH|ConnectionRefusedError|Cannot connect to the Docker daemon)\b|(?:could not connect to server|Can't connect to MySQL server|connect ETIMEDOUT\s+\d+\.\d+\.\d+\.\d+)/i;
+
+export function detectUnavailableTestServices(command = '', outputText = '', cwd = null) {
+  const cleanOut = stripAnsiCodes(outputText);
+  const out = cleanOut.replace(/^\s*(?:✓|✔|PASS\b).*$/gim, '');
   const cmd = String(command ?? '');
+  if (!out || !SERVICE_CONNECT_FAILURE_RE.test(out)) {
+    return { drivers: [], suites: [] };
+  }
+
   const drivers = new Set();
-  if (!out) return [];
-
-  const hasServiceConnectFailure =
-    /\b(?:MongoServerSelectionError|MongoNetworkError|MongoParseError|MongoMemoryServer|MONGOMS_|ECONNREFUSED|EHOSTUNREACH|ConnectionRefusedError|Cannot connect to the Docker daemon)\b/i.test(
-      out,
-    ) ||
-    /(?:could not connect to server|Can't connect to MySQL server|connect ETIMEDOUT\s+\d+\.\d+\.\d+\.\d+)/i.test(out);
-  if (!hasServiceConnectFailure) return [];
-
-  if (/\b(?:MongoServerSelectionError|MongoNetworkError|MongoMemoryServer|MONGOMS_|27017)\b/i.test(out)) {
+  if (/\b(?:MongoServerSelectionError|MongoNetworkError|MongoExceptionConverter|MongoDriver|MongoMemoryServer|MONGOMS_|27017)\b/i.test(out)) {
     drivers.add('mongo');
   }
   if (/(?:5432\b|PostgreSQL|PGHOST|could not connect to server.*postgres)/i.test(out)) {
@@ -1370,7 +1453,27 @@ export function detectUnavailableTestDrivers(command = '', outputText = '') {
     drivers.add('docker');
   }
 
-  // Fall back to failing targets, or a single explicit suite when no runner label is available.
+  // Pair explicit failed suite blocks (`FAIL ... path/to/suite.test.ts` followed by the service error)
+  // so opaque filenames like `GH6994.test.ts` are recorded as unavailable-service suites.
+  const suites = new Set();
+  const suitePathRe = /([\w./-]+\.(?:test|spec)\.[cm]?[jt]sx?|[\w./-]+\/test_[\w.-]+\.py|[\w./-]+_tests?\.py)\b/gi;
+  const failLineMatches = [...out.matchAll(/^\s*(?:×|✕|✖|FAIL(?:ED)?)\b([^\n]*)$/gim)];
+  for (let idx = 0; idx < failLineMatches.length; idx += 1) {
+    const cur = failLineMatches[idx];
+    const nextIdx = idx + 1 < failLineMatches.length ? failLineMatches[idx + 1].index : out.length;
+    const blockText = out.slice(cur.index, Math.min(nextIdx, cur.index + 3200));
+    if (!SERVICE_CONNECT_FAILURE_RE.test(blockText)) continue;
+    for (const sm of cur[1].matchAll(suitePathRe)) {
+      const cand = sm[1].replace(/^\.\//, '');
+      if (cwd) {
+        const res = resolveInsideCheckout(cwd, cand);
+        if (res.ok && res.relPath) suites.add(res.relPath.replaceAll('\\', '/'));
+      } else {
+        suites.add(cand);
+      }
+    }
+  }
+
   if (drivers.size === 0) {
     const suite = /[\w./-]+\.(?:test|spec)\.[cm]?[jt]sx?\b/gi;
     const failed = out.split(/\r?\n/).filter((line) => /\bFAIL(?:ED)?\b/i.test(line)).join('\n').match(suite);
@@ -1382,7 +1485,20 @@ export function detectUnavailableTestDrivers(command = '', outputText = '') {
       }
     }
   }
-  return [...drivers];
+
+  return {
+    drivers: [...drivers],
+    suites: [...suites],
+  };
+}
+
+/**
+ * Detect external database/service connectivity failures in test runner output
+ * (`MongoServerSelectionError`, `ECONNREFUSED`, missing daemon/binary) so affected-test
+ * selection can demote unavailable external-service buckets while retaining local/SQLite suites.
+ */
+export function detectUnavailableTestDrivers(command = '', outputText = '') {
+  return detectUnavailableTestServices(command, outputText).drivers;
 }
 
 function stripJsonCommentsAndTrailingCommas(raw) {
@@ -1737,9 +1853,13 @@ function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTe
   const maxSwaps = Math.min(2, Math.max(1, Math.floor(selected.length / 4)), unseenCandidates.length);
   const nextSelected = [...selected];
   const replaceIndices = [];
-  // Keep the primary suites, shared-core reservations and all unrun tests.
+  // Keep the primary suites, invalidated prior full modules, shared-core reservations and all unrun tests.
   for (let i = nextSelected.length - 1; i >= 2 && replaceIndices.length < maxSwaps; i -= 1) {
-    if (!protectedIndices.has(i) && previouslyPassedTestFiles.has(nextSelected[i].testFile)) {
+    if (
+      !protectedIndices.has(i) &&
+      !nextSelected[i].previouslyGreenInvalidated &&
+      previouslyPassedTestFiles.has(nextSelected[i].testFile)
+    ) {
       replaceIndices.push(i);
     }
   }
@@ -1954,8 +2074,11 @@ export function explainAffectedJsTestSelection({
   allModifiedJs = [],
   verifiedTestFiles = new Set(),
   previouslyPassedTestFiles = new Set(),
+  unfilteredPassedTestFiles = new Set(),
+  narrowedModules = new Set(),
   priorHoldContent = null,
   unavailableDrivers = new Set(),
+  unavailableSuites = new Set(),
   searchHitPaths = new Set(),
   maxFastResults = 8,
   maxSlowResults = 5,
@@ -1970,6 +2093,7 @@ export function explainAffectedJsTestSelection({
     scannedFilesCount: 0,
     modifiedSymbols: [],
     modifiedMethods: [],
+    invalidatedPriorModules: [],
     candidates: [],
     selected: [],
     evictedByCap: [],
@@ -1981,6 +2105,11 @@ export function explainAffectedJsTestSelection({
   const unavailableSet = new Set(
     [...(unavailableDrivers || [])].map(normalizeDriverName).filter(Boolean),
   );
+  const unavailableSuiteSet =
+    unavailableSuites instanceof Set ? unavailableSuites : new Set(unavailableSuites ?? []);
+  const unfilteredSet =
+    unfilteredPassedTestFiles instanceof Set ? unfilteredPassedTestFiles : new Set(unfilteredPassedTestFiles ?? []);
+  const narrowedSet = narrowedModules instanceof Set ? narrowedModules : new Set(narrowedModules ?? []);
 
   const allJs = listRepositoryJsFiles(cwd);
   if (allJs.length === 0) return empty;
@@ -2209,12 +2338,23 @@ export function explainAffectedJsTestSelection({
       }
     }
 
-    const driver = jsTestDriverTag(hit.testFile);
-    const isUnavailableDriver = Boolean(driver && unavailableSet.has(driver));
-    const isExternalDbDriver = Boolean(driver && driver !== 'sqlite' && EXTERNAL_DB_DRIVERS.includes(driver));
+    const driver = jsTestDriverTag(hit.testFile, slice);
+    const isUnavailableDriver = Boolean(
+      unavailableSuiteSet.has(hit.testFile) || (driver && unavailableSet.has(driver)),
+    );
+    const isExternalDbDriver = Boolean(
+      unavailableSuiteSet.has(hit.testFile) ||
+        (driver && driver !== 'sqlite' && EXTERNAL_DB_DRIVERS.includes(driver)),
+    );
     const isIntegrationPath = isSlowIntegrationPath(hit.testFile);
     const isOpaqueIssue = isOpaqueIssueTestPath(hit.testFile);
     const opaqueBodyScore = isOpaqueIssue && jsBodySigs ? scoreOpaqueIssueBody(slice, jsBodySigs) : 0;
+    const previouslyGreenInvalidated = Boolean(
+      !isUnavailableDriver &&
+        !verifiedTestFiles.has(hit.testFile) &&
+        unfilteredSet.has(hit.testFile) &&
+        (narrowedSet.has(hit.testFile) || !hit.viaBroadBarrel || methodHits + symbolHits + domainPathHits > 0),
+    );
 
     scored.push({
       ...hit,
@@ -2224,6 +2364,7 @@ export function explainAffectedJsTestSelection({
       isIntegrationPath,
       isOpaqueIssue,
       opaqueBodyScore,
+      previouslyGreenInvalidated,
       symbolHits,
       methodHits,
       domainPathHits,
@@ -2278,6 +2419,8 @@ export function explainAffectedJsTestSelection({
     .sort((a, b) => {
       const slowDiff = Number(a.isSlow) - Number(b.isSlow);
       if (slowDiff !== 0) return slowDiff;
+      const invDiff = Number(Boolean(b.previouslyGreenInvalidated)) - Number(Boolean(a.previouslyGreenInvalidated));
+      if (invDiff !== 0) return invDiff;
       if (a.score !== b.score) return a.score - b.score;
       if (a.isOpaqueIssue && b.isOpaqueIssue && b.opaqueBodyScore !== a.opaqueBodyScore) {
         return b.opaqueBodyScore - a.opaqueBodyScore;
@@ -2286,6 +2429,10 @@ export function explainAffectedJsTestSelection({
       if (a.depth !== b.depth) return a.depth - b.depth;
       return a.testFile.localeCompare(b.testFile);
     });
+
+  const invalidatedPriorModules = candidates
+    .filter((c) => c.previouslyGreenInvalidated)
+    .map((c) => c.testFile);
 
   const { selected, evicted } = selectSubsystemDiverseCandidates(
     candidates,
@@ -2307,24 +2454,30 @@ export function explainAffectedJsTestSelection({
     modifiedSymbols: classOrFnSymbols,
     modifiedMethods: [...facadeMethods],
     isSharedCore: isSharedCoreJs,
+    invalidatedPriorModules,
     candidates,
     selected: selected.map((c) => c.testFile),
     evictedByCap: evicted.map((c) => c.testFile),
   };
 }
 
-export function evaluateRothermelVerifyGate({
+export function explainRothermelVerifyGate({
   cwd,
   editedSinceCheck,
   lastCheckedContent,
   allEditedSources,
   verifiedTestFiles,
   previouslyPassedTestFiles = new Set(),
+  unfilteredPassedTestFiles = new Set(),
+  narrowedModules = new Set(),
   priorHoldContent = null,
   unavailableDrivers = new Set(),
+  unavailableSuites = new Set(),
   searchHitPaths = new Set(),
 }) {
-  if (!cwd) return null;
+  if (!cwd) {
+    return { reason: null, invalidatedPriorModules: [], selectedJs: [], selectedPy: [], staticIssues: [] };
+  }
 
   const uncheckedSemantic = [...editedSinceCheck]
     .filter(rel => sourceChangedSinceCheck(cwd, rel, lastCheckedContent.get(rel)))
@@ -2335,7 +2488,7 @@ export function evaluateRothermelVerifyGate({
   );
   if (uncheckedSemantic.length === 0 && allModifiedNonTest.every(rel =>
     verifiedTestFiles.has(rel.endsWith('.py') ? '__PYTHON_FULL__' : '__FULL__'))) {
-    return null;
+    return { reason: null, invalidatedPriorModules: [], selectedJs: [], selectedPy: [], staticIssues: [] };
   }
 
   const jsFiles = collectJsFiles(cwd);
@@ -2392,32 +2545,52 @@ export function evaluateRothermelVerifyGate({
     }
   }
 
-  const unrunJsAffected = explainAffectedJsTestSelection({
+  const jsSelection = explainAffectedJsTestSelection({
     cwd,
     uncheckedJs: uncheckedSemantic,
     allModifiedJs: allModifiedNonTest,
     verifiedTestFiles,
     previouslyPassedTestFiles,
+    unfilteredPassedTestFiles,
+    narrowedModules,
     priorHoldContent,
     unavailableDrivers,
+    unavailableSuites,
     searchHitPaths,
     maxFastResults: 8,
     maxSlowResults: 5,
-  }).selected;
+  });
+  const unrunJsAffected = jsSelection.selected;
 
-  const unrunPyAffected = collectPythonAffectedTests({
+  const pySelection = explainAffectedPythonTestSelection({
     cwd,
     uncheckedPy: uncheckedSemantic.filter((rel) => rel.endsWith('.py')),
     allModifiedPy: allModifiedNonTest.filter((rel) => rel.endsWith('.py')),
     verifiedTestFiles,
     previouslyPassedTestFiles,
+    unfilteredPassedTestFiles,
+    narrowedModules,
+    unavailableSuites,
     searchHitPaths,
+    maxFastResults: 8,
+    maxSlowResults: 5,
   });
+  const unrunPyAffected = pySelection.selected;
+
+  const invalidatedPriorModules = [
+    ...new Set([...(jsSelection.invalidatedPriorModules ?? []), ...(pySelection.invalidatedPriorModules ?? [])]),
+  ];
 
   // Stay silent unless static pre-screen caught a real syntax/import error OR a concrete
   // reverse-imported downstream test file remains unrun after semantic edits.
   if (staticIssues.length === 0 && unrunJsAffected.length === 0 && unrunPyAffected.length === 0) {
-    return null;
+    return {
+      reason: null,
+      invalidatedPriorModules: [],
+      selectedJs: [],
+      selectedPy: [],
+      staticIssues: [],
+    };
   }
 
   const lines = ['[Rothermel post-edit verification]'];
@@ -2427,6 +2600,11 @@ export function evaluateRothermelVerifyGate({
   }
   if (uncheckedSemantic.length > 0) {
     lines.push(`Semantically modified source file(s) not checked since last edit: ${uncheckedSemantic.slice(0, 5).join(', ')}`);
+  }
+  if (invalidatedPriorModules.length > 0) {
+    lines.push(
+      `Previously passing full test module(s) were invalidated by later source edits and cannot be replaced by a narrow name filter — rerun the full module(s): ${invalidatedPriorModules.slice(0, 4).join(' ')}`,
+    );
   }
   if (unrunJsAffected.length > 0) {
     const hasTs = unrunJsAffected.some((t) => /\.[cm]?tsx?$/i.test(t) || /\.jsx$/i.test(t));
@@ -2439,5 +2617,15 @@ export function evaluateRothermelVerifyGate({
   if (unrunPyAffected.length > 0) {
     lines.push(`Run affected downstream regression test(s) (using pytest) before finishing: ${unrunPyAffected.join(' ')}`);
   }
-  return lines.join('\n');
+  return {
+    reason: lines.join('\n'),
+    invalidatedPriorModules,
+    selectedJs: unrunJsAffected,
+    selectedPy: unrunPyAffected,
+    staticIssues,
+  };
+}
+
+export function evaluateRothermelVerifyGate(options) {
+  return explainRothermelVerifyGate(options ?? {}).reason;
 }

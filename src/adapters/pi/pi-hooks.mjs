@@ -77,10 +77,12 @@ import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
 import {
+  classifyModuleVerificationScope,
   classifyVerifiedTestsFromCommand,
-  detectUnavailableTestDrivers,
-  evaluateRothermelVerifyGate,
+  detectUnavailableTestServices,
+  explainRothermelVerifyGate,
   extractSearchTestHitPaths,
+  moduleCoveredByVerification,
   sourceChangedSinceCheck,
 } from './rothermel-verify.mjs';
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
@@ -145,6 +147,10 @@ import {
   analyzeExpectedOutputFormat,
   createExpectedOutputFormatTracker,
 } from './expected-output-format.mjs';
+import {
+  analyzeSiblingContinuationScope,
+  createSiblingContinuationTracker,
+} from './sibling-continuation-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -583,16 +589,33 @@ export function createPiHookController({
   const packCoveredBanners = new Set();
   let postCompactionWorkbench = null;
 
-  // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
+  // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate + repair scope-loss protection).
   const rothermelEditedSinceCheck = new Set();
   const rothermelAllEditedSources = new Set();
   const rothermelLastCheckedContent = new Map();
   const rothermelVerifiedTests = new Set();
   const rothermelEverVerifiedTests = new Set();
+  const rothermelPendingModules = new Set();
+  const rothermelNarrowedAfterPassModules = new Set();
+  const rothermelNarrowedWarnedModules = new Set();
   const rothermelPriorHoldContent = new Map();
   const rothermelUnavailableDrivers = new Set();
+  const rothermelUnavailableSuites = new Set();
   const rothermelSearchHitTests = new Set();
   let rothermelRefusals = 0;
+  let rothermelRepairScopeRefusals = 0;
+  // A later passing command can establish a new content snapshot without
+  // covering every previously green module. Keep those obligations separate.
+  function recordRothermelEdit(rel, sourceChanged) {
+    rothermelEditedSinceCheck.add(rel);
+    rothermelVerifiedTests.clear();
+    if (sourceChanged) {
+      for (const file of rothermelEverVerifiedTests) {
+        if (file.endsWith('.py') === rel.endsWith('.py')) rothermelPendingModules.add(file);
+      }
+    }
+  }
+
   const lateSpecRecall = createLateSpecRecallTracker({
     getSpecPath,
     ...(lateSpecRecallThresholds ?? {}),
@@ -616,6 +639,7 @@ export function createPiHookController({
     evaluatorParityDelivered: 0,
     recursionCutoffDelivered: 0,
     expectedOutputFormatDelivered: 0,
+    siblingContinuationDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -626,6 +650,7 @@ export function createPiHookController({
   const evaluatorParity = createEvaluatorParityTracker();
   const recursionCutoff = createRecursionCutoffTracker();
   const expectedOutputFormat = createExpectedOutputFormatTracker();
+  const siblingContinuation = createSiblingContinuationTracker();
   let modeScopeHoldDelivered = false;
   let lastStoppedFinishKey = null;
   let lastKnownMatrixRows = [];
@@ -1103,10 +1128,15 @@ export function createPiHookController({
     rothermelLastCheckedContent.clear();
     rothermelVerifiedTests.clear();
     rothermelEverVerifiedTests.clear();
+    rothermelPendingModules.clear();
+    rothermelNarrowedAfterPassModules.clear();
+    rothermelNarrowedWarnedModules.clear();
     rothermelPriorHoldContent.clear();
     rothermelUnavailableDrivers.clear();
+    rothermelUnavailableSuites.clear();
     rothermelSearchHitTests.clear();
     rothermelRefusals = 0;
+    rothermelRepairScopeRefusals = 0;
     lateSpecRecall.reset();
     contradictoryEvidence.reset();
     probeRatchet.reset();
@@ -1126,6 +1156,7 @@ export function createPiHookController({
     reviewerAuditTelemetry.evaluatorParityDelivered = 0;
     reviewerAuditTelemetry.recursionCutoffDelivered = 0;
     reviewerAuditTelemetry.expectedOutputFormatDelivered = 0;
+    reviewerAuditTelemetry.siblingContinuationDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
@@ -1135,6 +1166,7 @@ export function createPiHookController({
     evaluatorParity.reset();
     recursionCutoff.reset();
     expectedOutputFormat.reset();
+    siblingContinuation.reset();
     modeScopeHoldDelivered = false;
     lastStoppedFinishKey = null;
     lastKnownMatrixRows = [];
@@ -1778,7 +1810,8 @@ export function createPiHookController({
         : { taintedVerification: false };
     // Keep the raw event and failures. A substituted success cannot establish
     // a stack digest, clear a prior failure, or satisfy a command-only obligation.
-    const withholdPass = emptyJvmRun || (shellPassed && guardOn('verification-integrity') && integrityCheck.taintedVerification);
+    const withholdPass = emptyJvmRun || (shellPassed && (integrityCheck.externalOnly ||
+      (guardOn('verification-integrity') && integrityCheck.taintedVerification)));
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
       disabledRules: roleDisabledRules(),
@@ -1896,7 +1929,7 @@ export function createPiHookController({
           guardOn('representation-consumer-sweep') || guardOn('context-variation-falsification') ||
           guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity') ||
           guardOn('evaluator-registration-parity') || guardOn('recursion-cutoff-audit') ||
-          guardOn('expected-output-format-validity')) &&
+          guardOn('expected-output-format-validity') || guardOn('sibling-continuation-audit')) &&
         isDetectedTestRun &&
         !ranZeroTests) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2449,6 +2482,21 @@ export function createPiHookController({
             });
           }
         }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('sibling-continuation-audit')) {
+          const bullets = siblingContinuation.peekFirstGreenBullets(
+            analyzeSiblingContinuationScope({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'sibling-continuation-audit',
+              bullets,
+              commit: () => siblingContinuation.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
         if (reviewRound > 0 && guardOn('recursion-cutoff-audit')) {
           const repairBullets = recursionCutoff.peekRepairInflationBullets(
             analyzeRecursionCutoffAndSymbolicStop({
@@ -2543,40 +2591,65 @@ export function createPiHookController({
 
     if (guardOn('rothermel-verify') && role === 'build' && currentMode === 'active') {
       if (directEdit) {
-        rothermelEditedSinceCheck.add(pathVal);
         rothermelAllEditedSources.add(pathVal);
-        rothermelVerifiedTests.clear();
-      } else if (tail !== null) {
-        // Shell rewrites have no reliable target path. Compare tracked sources with their last checked contents.
+        recordRothermelEdit(pathVal, sourceChangedSinceCheck(sessionCwd, pathVal, rothermelLastCheckedContent.get(pathVal)));
+      } else if (SHELL_TOOLS.has(toolName) && (checked.command ?? rawCommand)) {
+        for (const bp of extractBashWrittenProductionPaths(sessionCwd, checked.command ?? rawCommand ?? '')) {
+          rothermelAllEditedSources.add(bp);
+        }
+      }
+      if (!directEdit && (tail !== null || SHELL_TOOLS.has(toolName))) {
+        // Shell rewrites (including python/node heredocs) have no single pathVal. Compare tracked sources with their last checked contents.
         for (const rel of rothermelAllEditedSources) {
           if (rothermelEditedSinceCheck.has(rel)) continue;
           if (sourceChangedSinceCheck(sessionCwd, rel, rothermelLastCheckedContent.get(rel))) {
-            rothermelEditedSinceCheck.add(rel);
-            rothermelVerifiedTests.clear();
+            recordRothermelEdit(rel, true);
           }
         }
       }
-      if (toolName === 'bash' && (!shellPassed || withholdPass)) {
-        for (const drv of detectUnavailableTestDrivers(tail ?? shellCommand, rawText)) {
-          rothermelUnavailableDrivers.add(drv);
-        }
+      if ((SHELL_TOOLS.has(toolName) || toolName === 'read') && rawText) {
+        const svc = detectUnavailableTestServices(tail ?? shellCommand ?? pathVal ?? '', rawText, sessionCwd);
+        for (const drv of svc.drivers) rothermelUnavailableDrivers.add(drv);
+        for (const st of svc.suites) rothermelUnavailableSuites.add(st);
       }
-      const verifiedCommand = shellPassed && !withholdPass && (tail ?? shellCommand);
-      if (verifiedCommand) {
-        const cls = classifyVerifiedTestsFromCommand(verifiedCommand, sessionCwd);
-        if (cls.isTestRun && !reportsZeroTests(rawText)) {
+      const verifiedCommand = shellPassed && !withholdPass && !observedTestFailure && (tail ?? shellCommand);
+      if (verifiedCommand && !reportsZeroTests(rawText) && !reportsNoJvmTests(rawLines)) {
+        const scope = classifyModuleVerificationScope(verifiedCommand, sessionCwd);
+        if (scope.isFullSuite || scope.unfilteredTestPaths.length || scope.directories.length) {
           for (const rel of rothermelEditedSinceCheck) {
             const snap = readBoundedCheckoutText(sessionCwd, rel);
             if (snap != null) rothermelLastCheckedContent.set(rel, snap);
           }
           rothermelEditedSinceCheck.clear();
-          for (const tool of cls.fullSuites ?? []) {
-            rothermelVerifiedTests.add(tool === 'pytest' || tool === 'unittest' ? '__PYTHON_FULL__' : '__FULL__');
+          for (const tool of scope.fullSuites) {
+            if (tool === 'pytest' || tool === 'unittest') rothermelVerifiedTests.add('__PYTHON_FULL__');
+            else if (!['go', 'cargo', 'mix'].includes(tool)) rothermelVerifiedTests.add('__FULL__');
           }
-          for (const tp of cls.testPaths) {
-            rothermelVerifiedTests.add(tp);
-            rothermelEverVerifiedTests.add(tp);
+          for (const dir of scope.directories) rothermelVerifiedTests.add(dir);
+          for (const file of scope.unfilteredTestPaths) {
+            rothermelVerifiedTests.add(file);
+            rothermelEverVerifiedTests.add(file);
           }
+          for (const file of rothermelPendingModules) {
+            if (moduleCoveredByVerification(file, rothermelVerifiedTests)) {
+              rothermelPendingModules.delete(file);
+              rothermelNarrowedAfterPassModules.delete(file);
+            }
+          }
+        }
+        const newlyNarrowed = [];
+        for (const file of scope.filteredTargetPaths) {
+          if (!rothermelPendingModules.has(file)) continue;
+          rothermelNarrowedAfterPassModules.add(file);
+          if (!rothermelNarrowedWarnedModules.has(file)) {
+            rothermelNarrowedWarnedModules.add(file);
+            newlyNarrowed.push(file);
+          }
+        }
+        if (newlyNarrowed.length > 0) {
+          allNotes.push(
+            `[rothermel-verify] Narrowed test scope warning: ${newlyNarrowed.map((p) => `\`${p}\``).join(', ')} previously passed as a full module, and this command ran only a filtered subset after new source edits. Re-run ${newlyNarrowed.join(' ')} without selector filters before finishing so excluded baseline tests in that module are not regressed.`,
+          );
         }
       }
     }
@@ -2733,24 +2806,35 @@ export function createPiHookController({
     // Review selection consumes the session's allowance. Defer it for this
     // attempt only, while still evaluating the ordinary finish gates first.
     let rothermelReason;
+    let rothermelIsRepairScopeHold = false;
+    const canCheckRothermel =
+      rothermelRefusals < 1 ||
+      (reviewRound > 0 &&
+        rothermelRepairScopeRefusals < 1 &&
+        rothermelPendingModules.size > 0);
     if (
       guardOn('rothermel-verify') &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict' &&
-      rothermelRefusals < 1
+      canCheckRothermel
     ) {
-      rothermelReason = evaluateRothermelVerifyGate({
+      const gateEval = explainRothermelVerifyGate({
         cwd: sessionCwd,
         editedSinceCheck: rothermelEditedSinceCheck,
         lastCheckedContent: rothermelLastCheckedContent,
         allEditedSources: rothermelAllEditedSources,
         verifiedTestFiles: rothermelVerifiedTests,
         previouslyPassedTestFiles: rothermelEverVerifiedTests,
+        unfilteredPassedTestFiles: rothermelPendingModules,
+        narrowedModules: rothermelNarrowedAfterPassModules,
         priorHoldContent: rothermelPriorHoldContent,
         unavailableDrivers: rothermelUnavailableDrivers,
+        unavailableSuites: rothermelUnavailableSuites,
         searchHitPaths: rothermelSearchHitTests,
       });
+      rothermelIsRepairScopeHold = reviewRound > 0 && gateEval.invalidatedPriorModules.length > 0;
+      if (rothermelRefusals < 1 || rothermelIsRepairScopeHold) rothermelReason = gateEval.reason;
     }
     let lateSpecRecallReason;
     const closeoutSpecRecallRuleId = guardOn('late-spec-recall')
@@ -3211,6 +3295,7 @@ export function createPiHookController({
     }
 
     if (rothermelReason) {
+      if (rothermelIsRepairScopeHold) rothermelRepairScopeRefusals += 1;
       rothermelRefusals += 1;
       for (const rel of rothermelAllEditedSources) {
         const snap = readBoundedCheckoutText(sessionCwd, rel);
@@ -4513,6 +4598,25 @@ export function createPiHookController({
           };
         }
         reviewerAuditTelemetry.expectedOutputFormatDelivered += 1;
+      }
+      return res;
+    },
+    evaluateSiblingContinuation() {
+      const res = analyzeSiblingContinuationScope({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.siblingContinuationDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'sibling_continuation_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.siblingContinuationDelivered += 1;
       }
       return res;
     },

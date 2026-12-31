@@ -16,6 +16,7 @@ import {
   formatRecursionCutoffAuditBlock,
   formatRepresentationConsumerAuditBlock,
   formatSetupWeakeningAndMaskingAuditBlock,
+  formatSiblingContinuationAuditBlock,
   formatSiblingSearchAuditBlock,
   formatSnapshotRollbackAuditBlock,
   formatVerificationIntegrityAuditBlock,
@@ -196,6 +197,8 @@ export async function runSession({
         formatRecursionCutoffAuditBlock(controller.evaluateRecursionCutoff?.()),
       isGuardEnabled('expected-output-format-validity', { model, disabledRules: activeDisabledRules }) &&
         formatExpectedOutputFormatAuditBlock(controller.evaluateExpectedOutputFormat?.()),
+      isGuardEnabled('sibling-continuation-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatSiblingContinuationAuditBlock(controller.evaluateSiblingContinuation?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');
