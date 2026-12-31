@@ -1,0 +1,94 @@
+{
+  "planHash": "ca0cab636a2dcb60e628e6048b2f9bc0ad5eb3601848228e8c9ede0173a5735d",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock-unit-first-selector",
+      "marks": "PPPPPPPP",
+      "usd": 0.009779,
+      "elapsedMs": 107913
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "alternate-integration-and-issue-body",
+      "marks": "PPPPPPPP",
+      "usd": 0.00877,
+      "elapsedMs": 84302
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock-unit-first-selector",
+      "marks": "FFFFFFPP",
+      "usd": 0.009654,
+      "elapsedMs": 24248
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "alternate-integration-and-issue-body",
+      "marks": "PPPPPPPP",
+      "usd": 0.01865,
+      "elapsedMs": 50907
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stockUnitFirst=8/8 (surfaced=0/6, $0.00978, 74t) vs altIntAndOpaqueIssue=8/8 (surfaced=6/6, gains=0, losses=0, slowLeaks=0, $0.00877, 69t).",
+      "next": "Require evidence of pass-rate gains without regressions before advancing this profile."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stockUnitFirst=2/8 (surfaced=0/6, $0.00965, 25t) vs altIntAndOpaqueIssue=8/8 (surfaced=6/6, gains=6, losses=0, slowLeaks=0, $0.01865, 43t).",
+      "next": "Compare the combined selector against production subsystem selection with the same eight-file cap."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock-unit-first-selector": {
+        "pass": "8/8",
+        "sharedCoreIntegrationFixed": "3/3",
+        "opaqueIssueRegressionFixed": "3/3",
+        "targetsSurfaced": "0/6",
+        "singleModuleControlsPreserved": "2/2",
+        "slowControlLeaks": 2,
+        "totalTurns": 74,
+        "usd": 0.009779
+      },
+      "alternate-integration-and-issue-body": {
+        "pass": "8/8",
+        "sharedCoreIntegrationFixed": "3/3",
+        "opaqueIssueRegressionFixed": "3/3",
+        "targetsSurfaced": "6/6",
+        "singleModuleControlsPreserved": "2/2",
+        "slowControlLeaks": 0,
+        "totalTurns": 69,
+        "usd": 0.00877
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock-unit-first-selector": {
+        "pass": "2/8",
+        "sharedCoreIntegrationFixed": "0/3",
+        "opaqueIssueRegressionFixed": "0/3",
+        "targetsSurfaced": "0/6",
+        "singleModuleControlsPreserved": "2/2",
+        "slowControlLeaks": 2,
+        "totalTurns": 25,
+        "usd": 0.009654
+      },
+      "alternate-integration-and-issue-body": {
+        "pass": "8/8",
+        "sharedCoreIntegrationFixed": "3/3",
+        "opaqueIssueRegressionFixed": "3/3",
+        "targetsSurfaced": "6/6",
+        "singleModuleControlsPreserved": "2/2",
+        "slowControlLeaks": 0,
+        "totalTurns": 43,
+        "usd": 0.01865
+      }
+    }
+  },
+  "finding": "Study 16 Shared-Core Alternate-Integration & Opaque-Issue Body-Signature Selection (32 episodes, $0.04685): stockUnitFirst=10/16 vs alternateIntegrationAndIssueBody=16/16.",
+  "next": "Evaluate the combined selector against production on advancing profiles. The trial used a simplified unit-first baseline and simulated Python search hits."
+}
