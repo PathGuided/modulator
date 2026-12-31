@@ -256,3 +256,17 @@ export {
   evaluateSameInstanceWriteSetTests,
   formatPartialLoadWriteSetAuditBlock,
 } from './partial-load-write-set-audit.mjs';
+
+export {
+  analyzeBoundaryPurityAndStdoutContract,
+  createBoundaryPurityTracker,
+  extractIndentedLazyImports,
+  extractWorkspaceLazyImports,
+  formatBoundaryPurityAuditBlock,
+} from './boundary-purity-audit.mjs';
+
+export {
+  analyzeExceptionScopeAndCachedDelegate,
+  createExceptionAndCachedDelegateTracker,
+  formatExceptionAndCachedDelegateAuditBlock,
+} from './exception-and-cached-delegate-audit.mjs';

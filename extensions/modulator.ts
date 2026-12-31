@@ -34,12 +34,14 @@ import {
 	checkoutRoot,
 	createPiAdapter,
 	createPiHookController,
+	formatBoundaryPurityAuditBlock,
 	formatContainerInheritanceAuditBlock,
 	formatContextVariationAuditBlock,
 	formatContradictoryEvidenceAuditBlock,
 	formatConvergentPathAuditBlock,
 	formatDiscoveredPathAuditBlock,
 	formatEvaluatorParityAuditBlock,
+	formatExceptionAndCachedDelegateAuditBlock,
 	formatExpectedOutputFormatAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
@@ -458,7 +460,7 @@ const completeBuildParameters = Type.Object({
 	ruled_out_siblings: Type.Optional(
 		Type.Array(Type.String(), {
 			description:
-				"Optional checkout-relative paths from earlier multi-file searches that you inspected and confirmed do not require edits.",
+				"Optional checkout-relative paths from earlier multi-file searches that you inspected around the matched lines (or cited via path:line in notes) and confirmed consume the updated result safely.",
 		}),
 	),
 });
@@ -1293,6 +1295,18 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluatePartialLoadWriteSet?.(),
 					);
 					pushAudit("partial-load-write-set-audit", plAuditBlock);
+				}
+				if (isGuardEnabled("boundary-purity-audit", guardOptions)) {
+					const bpAuditBlock = formatBoundaryPurityAuditBlock(
+						v2Controller?.evaluateBoundaryPurity?.({ specText: activeSpec?.markdown ?? null }),
+					);
+					pushAudit("boundary-purity-audit", bpAuditBlock);
+				}
+				if (isGuardEnabled("exception-and-cached-delegate-audit", guardOptions)) {
+					const ecAuditBlock = formatExceptionAndCachedDelegateAuditBlock(
+						v2Controller?.evaluateExceptionAndCachedDelegate?.(),
+					);
+					pushAudit("exception-and-cached-delegate-audit", ecAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,

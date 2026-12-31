@@ -263,6 +263,12 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness'], {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
+  guard('boundary-purity-audit',
+    'Flag structured-stdout CLI entry points paired with subproject manifest evaluation lacking raw-stdout subprocess tests and runtime lazy imports breaking cold-interpreter module-set purity contracts',
+    ['pi', 'harness']),
+  guard('exception-and-cached-delegate-audit',
+    'Flag explain/plan functions returning early zero/false budget stubs, mapping options omitted from live enforcement, and cached delegates lacking warm-then-nested hierarchical transform tests',
+    ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

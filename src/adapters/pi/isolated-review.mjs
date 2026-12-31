@@ -366,6 +366,58 @@ export function listFindings(reviewResult) {
     : [{ severity: 'blocking', summary: reviewResult.summary || 'No detail given.' }];
 }
 
+const RE_PLACEHOLDER_FINDING_TEXT =
+  /^(?:placeholder|todo|tbd|fixme|fill\s+in|insert\s+\w+|n\/a|none|null|undefined|empty|no\s+detail\s+given\.?|\.{2,}|-+|\?+|finding\s*\d+|issue\s*\d+|defect\s*\d+|problem\s*\d+|blocking(?:\s+(?:finding|issue|defect))?)$/i;
+
+function hasSubstantiveFindingExplanation(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed.length >= 4 && !RE_PLACEHOLDER_FINDING_TEXT.test(trimmed);
+}
+
+/**
+ * True when a blocking finding carries only a placeholder (`"placeholder"`, `"TBD"`) or
+ * auto-numbered `"Finding N"` title without any substantive explanation of what goes wrong.
+ * Retains concise findings whose `evidence`, `detail`, `harm`, or `correction` describes a real defect.
+ */
+export function isVacuousBlockingFinding(finding, index = 0) {
+  if (!finding || finding.severity !== 'blocking') return false;
+  const rawSummary = typeof finding.summary === 'string' ? finding.summary.trim() : '';
+  const isAutoNumbered = !rawSummary || rawSummary === `Finding ${index + 1}`;
+  const isExplicitPlaceholder = !isAutoNumbered && RE_PLACEHOLDER_FINDING_TEXT.test(rawSummary);
+  if (!isAutoNumbered && !isExplicitPlaceholder) return false;
+
+  if (hasSubstantiveFindingExplanation(finding.harm) || hasSubstantiveFindingExplanation(finding.correction)) {
+    return false;
+  }
+  if (
+    hasSubstantiveFindingExplanation(finding.detail) &&
+    finding.detail.trim().toLowerCase() !== rawSummary.toLowerCase()
+  ) {
+    return false;
+  }
+  if (isAutoNumbered && hasSubstantiveFindingExplanation(finding.evidence)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Validate the effective finding list (after normalizing summary-only `needs-fix` verdicts via
+ * `listFindings`): true when the effective verdict is `needs-fix` and every blocking finding is vacuous.
+ */
+export function hasOnlyVacuousEffectiveBlockers(reviewResult) {
+  if (!reviewResult) return false;
+  const rawFindings = Array.isArray(reviewResult.findings) ? reviewResult.findings : [];
+  if (effectiveReviewVerdict(reviewResult.verdict, rawFindings) !== 'needs-fix') return false;
+  const effectiveFindings = listFindings({ ...reviewResult, findings: rawFindings });
+  const blocking = effectiveFindings.filter((f) => f?.severity === 'blocking');
+  return (
+    blocking.length > 0 &&
+    effectiveFindings.every((f, idx) => f?.severity !== 'blocking' || isVacuousBlockingFinding(f, idx))
+  );
+}
+
 // The reviewer's text is not trusted. On one line it cannot pass for another finding
 // or for a message from Modulator.
 function oneLine(text) {
@@ -1289,7 +1341,14 @@ export async function runIsolatedReview({
     }
     // A rejection converted to a pass must cover the same revision as a direct pass.
     const findings = failure ? [] : normalizeFindings(rawResult.findings);
-    const normalized = { verdict: effectiveReviewVerdict(rawResult?.verdict, findings), findings };
+    const normalized = {
+      verdict: effectiveReviewVerdict(rawResult?.verdict, findings),
+      findings,
+      ...(typeof rawResult?.summary === 'string' ? { summary: rawResult.summary } : {}),
+    };
+    if (!failure && normalized.verdict === 'needs-fix' && hasOnlyVacuousEffectiveBlockers(normalized)) {
+      failure = 'Incomplete review verdict: blocking finding lacked a defect description';
+    }
     const grounded = !failure && groundFindings && normalized.verdict === 'needs-fix' && !rawResult.error
       ? filterGroundedReviewResult(normalized, { cwd })
       : { reviewResult: normalized, droppedCount: 0 };

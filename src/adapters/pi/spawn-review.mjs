@@ -6,7 +6,16 @@ import { spawn } from 'node:child_process';
 import { limitTo } from './deadline.mjs';
 import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { startSubsessionWatchdog } from './subsession-watchdog.mjs';
-import { clipFindingText, clipText, effectiveReviewVerdict, findingDetails } from './isolated-review.mjs';
+import {
+  clipFindingText,
+  clipText,
+  effectiveReviewVerdict,
+  findingDetails,
+  hasOnlyVacuousEffectiveBlockers,
+  isVacuousBlockingFinding,
+} from './isolated-review.mjs';
+
+export { hasOnlyVacuousEffectiveBlockers, isVacuousBlockingFinding };
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import {
@@ -281,44 +290,6 @@ function parseFinalMessage(message) {
     } catch { /* Not JSON. */ }
   }
   return null;
-}
-
-const RE_PLACEHOLDER_FINDING_TEXT =
-  /^(?:placeholder|todo|tbd|fixme|fill\s+in|insert\s+\w+|n\/a|none|null|undefined|empty|\.{2,}|-+|\?+|finding\s*\d+|issue\s*\d+|defect\s*\d+|problem\s*\d+|blocking(?:\s+(?:finding|issue|defect))?)$/i;
-
-function hasSubstantiveFindingExplanation(value) {
-  if (typeof value !== 'string') return false;
-  const trimmed = value.trim();
-  return trimmed.length >= 4 && !RE_PLACEHOLDER_FINDING_TEXT.test(trimmed);
-}
-
-/**
- * True when a blocking finding carries only a placeholder (`"placeholder"`, `"TBD"`) or
- * auto-numbered `"Finding N"` title without any substantive explanation of what goes wrong.
- * Retains concise findings whose `evidence` or `harm` describes a real defect.
- */
-export function isVacuousBlockingFinding(finding, index = 0) {
-  if (!finding || finding.severity !== 'blocking') return false;
-  const rawSummary = typeof finding.summary === 'string' ? finding.summary.trim() : '';
-  const isAutoNumbered = !rawSummary || rawSummary === `Finding ${index + 1}`;
-  const isExplicitPlaceholder = !isAutoNumbered && RE_PLACEHOLDER_FINDING_TEXT.test(rawSummary);
-  if (!isAutoNumbered && !isExplicitPlaceholder) return false;
-
-  if (hasSubstantiveFindingExplanation(finding.harm) || hasSubstantiveFindingExplanation(finding.correction)) {
-    return false;
-  }
-  if (
-    hasSubstantiveFindingExplanation(finding.detail) &&
-    finding.detail.trim().toLowerCase() !== rawSummary.toLowerCase()
-  ) {
-    return false;
-  }
-  // When the reviewer omitted a title (`Finding N`) rather than typing `"placeholder"`,
-  // retain concise findings whose `evidence` prose explains the issue.
-  if (isAutoNumbered && hasSubstantiveFindingExplanation(finding.evidence)) {
-    return false;
-  }
-  return true;
 }
 
 export function parseReviewVerdict(message) {
@@ -637,15 +608,10 @@ async function reviewOnce(params) {
   if (signal?.aborted) return usage ? { ...cancelled, usage } : cancelled;
   // A JSON reply may still be awaiting reassessment when the next request fails.
   if (error && !usedTool) verdict = null;
-  // A `needs-fix` review whose blocking findings are ALL vacuous/placeholder (even after the
-  // one-shot `findingDetailRequest` retry) is an incomplete review, not a pass or a valid repair demand.
-  const blockingFindings = Array.isArray(verdict?.findings)
-    ? verdict.findings.filter((f) => f?.severity === 'blocking')
-    : [];
-  const allBlockingVacuous =
-    blockingFindings.length > 0 &&
-    effectiveReviewVerdict(verdict.verdict, verdict.findings) === 'needs-fix' &&
-    verdict.findings.every((f, idx) => f?.severity !== 'blocking' || isVacuousBlockingFinding(f, idx));
+  // A `needs-fix` review whose effective blocking findings are ALL vacuous/placeholder (including
+  // a `0`-finding `needs-fix` with `"placeholder"` or empty summary, even after the one-shot
+  // `findingDetailRequest` retry) is an incomplete review, not a pass or a valid repair demand.
+  const allBlockingVacuous = hasOnlyVacuousEffectiveBlockers(verdict);
   if (allBlockingVacuous) {
     verdict = null;
   }
