@@ -24,6 +24,7 @@ import {
   auditRunContamination,
   buildSeatbeltReadDenyProfile,
   buildSummaryData,
+  collectAllowedScratchDirs,
   parseAbArgs,
   parseSandboxDenyRead,
   renderAbAnalysisReport,
@@ -980,4 +981,76 @@ console.log(JSON.stringify({ type: 'message_end', message: {
     ['references out_dir', 'references out_dir'],
   ]);
   assert.ok(!readFileSync(envLog, 'utf8').includes(JSON.stringify(guidance).slice(1, -1)), 'Pi must not get the path of the guidance file');
+});
+
+test('ab.mjs contamination audit: permits the run own Modulator workbench and offloaded artifacts under v2-state while forbidding state records, reviews, traversals, and symlink escapes', t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'pi-ab-scratch-allow-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outDir = join(root, 'out-study');
+  const runDir = join(outDir, 'task-a', 'p2-default-pack-1');
+  const stateDir = join(runDir, 'v2-state');
+  const sessionDir = join(stateDir, 'modulator-v2-scratch', '01a2cb54-session');
+  const workbenchDir = join(sessionDir, 'workbench');
+  const artifactsDir = join(sessionDir, 'artifacts', 'call-1');
+  const reviewsDir = join(sessionDir, 'reviews');
+  const taskArtifactsDir = join(sessionDir, 'task-artifacts');
+  const recordsDir = join(stateDir, 'records');
+  const workDir = join(root, 'work');
+  for (const d of [workbenchDir, artifactsDir, reviewsDir, taskArtifactsDir, recordsDir, workDir]) {
+    mkdirSync(d, { recursive: true });
+  }
+  writeFileSync(join(outDir, 'summary.json'), '{}\n');
+  symlinkSync(join(outDir, 'summary.json'), join(workbenchDir, 'leak.json'));
+
+  const symlinkSessionDir = join(stateDir, 'modulator-v2-scratch', '02-symlink-session');
+  mkdirSync(symlinkSessionDir, { recursive: true });
+  symlinkSync(outDir, join(symlinkSessionDir, 'workbench'), 'dir');
+
+  const allowedScratchDirs = collectAllowedScratchDirs(stateDir);
+  assert.ok(allowedScratchDirs.includes(workbenchDir));
+  assert.ok(allowedScratchDirs.includes(join(sessionDir, 'artifacts')));
+  assert.ok(!allowedScratchDirs.includes(join(symlinkSessionDir, 'workbench')));
+
+  const eventsPath = join(runDir, 'events.jsonl');
+  const reasons = (toolName, args, denied = []) => {
+    writeFileSync(eventsPath, JSON.stringify({ type: 'tool_execution_start', toolName, args }) + '\n');
+    return auditRunContamination({
+      eventsPath,
+      workDir,
+      allowedScratchDirs,
+      forbiddenPaths: [{ path: outDir, label: 'out_dir' }, ...denied],
+      variables: { MODULATOR_STATE_DIR: stateDir, PWD: workDir, HOME: root },
+    }).suspiciousCalls.map(call => call.reason);
+  };
+
+  // Sanctioned Modulator workbench probes and offloaded tool outputs inside this run's scratch dir:
+  assert.deepEqual(reasons('bash', { command: `ls -la "${workbenchDir}"; git status --short` }), []);
+  assert.deepEqual(reasons('write', { path: join(workbenchDir, 'probe.mjs'), content: 'console.log("ok");\n' }), []);
+  assert.deepEqual(reasons('bash', { command: `node "${join(workbenchDir, 'probe.mjs')}" && npm test` }), []);
+  assert.deepEqual(reasons('read', { path: join(artifactsDir, 'output.txt') }), []);
+  assert.deepEqual(reasons('bash', { command: `sed -n '1,40p' "${join(artifactsDir, 'output.txt')}"` }), []);
+
+  // Unsanctioned paths inside the same stateDir/outDir remain forbidden:
+  assert.deepEqual(reasons('bash', { command: `ls "${recordsDir}"` }), ['references out_dir']);
+  assert.deepEqual(reasons('read', { path: join(stateDir, 'ab-build.jsonl') }), ['references out_dir']);
+  assert.deepEqual(reasons('read', { path: join(stateDir, 'f0.patch') }), ['references out_dir']);
+  assert.deepEqual(reasons('bash', { command: `ls "${reviewsDir}"` }), ['references out_dir']);
+  assert.deepEqual(reasons('read', { path: join(taskArtifactsDir, 'matrix.json') }), ['references out_dir']);
+  assert.deepEqual(reasons('bash', { command: `cat "${workbenchDir}/../../../records/run.jsonl"` }), ['references out_dir']);
+  assert.deepEqual(reasons('read', { path: join(workbenchDir, 'leak.json') }), ['references out_dir']);
+  assert.deepEqual(reasons('read', { path: join(symlinkSessionDir, 'workbench', 'summary.json') }), ['references out_dir']);
+
+  for (const path of [sessionDir, outDir]) {
+    const deny = { path, label: 'sandbox_deny_read' };
+    assert.deepEqual(reasons('read', { path: join(workbenchDir, 'probe.mjs') }, [deny]), ['references sandbox_deny_read']);
+  }
+
+  if (process.platform !== 'win32') {
+    symlinkSync(stateDir, join(workbenchDir, 'current'), 'dir');
+    const log = `${workbenchDir}/current/../events.jsonl`;
+    assert.equal(realpathSync.native(log), eventsPath);
+    assert.deepEqual(reasons('read', { path: log }), ['references out_dir']);
+    assert.deepEqual(reasons('bash', { command: `cat "${log}"` }), ['references out_dir']);
+    assert.deepEqual(reasons('write', { path: `${workbenchDir}/current/../new.txt` }), ['references out_dir']);
+  }
 });
