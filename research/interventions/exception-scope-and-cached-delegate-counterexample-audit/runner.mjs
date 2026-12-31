@@ -117,6 +117,19 @@ function checkDiscriminatingTestAuthored(task, finalDir) {
   }
 }
 
+export function sessionOutcome(res, cutoff, grade) {
+  const spend = res.usage?.spend_usd;
+  const costUsd = Number.isFinite(spend) && spend >= 0 ? spend : null;
+  if (cutoff || res.error === 'aborted' || res.failedMessage?.stopReason === 'aborted') {
+    return { status: 'C', costUsd, error: res.error || 'Session cutoff' };
+  }
+  if (res.error || costUsd === null) {
+    return { status: 'I', costUsd, error: res.error || 'Missing session cost' };
+  }
+  const result = grade();
+  return { status: result.ok ? 'P' : 'F', costUsd, error: result.ok ? null : result.error };
+}
+
 async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   if (spentRef.usd >= plan.budgetUsd - 0.02) {
     throw new Error(`Budget cap reached ($${spentRef.usd.toFixed(5)} >= $${plan.budgetUsd})`);
@@ -195,11 +208,9 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       signal: abort.signal,
     });
 
-    const grade = gradeWorkspace(task, dir);
-    const discriminatingTest = grade.ok ? checkDiscriminatingTestAuthored(task, dir) : false;
-    const cutoff = Boolean(res.error === 'aborted' || abort.signal.aborted || turnsUsed > 24);
-    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
-    const costUsd = Number(res.usage?.spend_usd ?? 0);
+    const { status, costUsd, error } = sessionOutcome(res, abort.signal.aborted || turnsUsed > 24,
+      () => gradeWorkspace(task, dir));
+    if (costUsd === null) throw new Error('Missing session cost for ' + job.model + ' on ' + job.task);
     spentRef.usd += costUsd;
 
     return {
@@ -213,32 +224,12 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       repeat: job.repeat,
       auditTriggered,
       triggers: firedTriggers,
-      discriminatingTest,
+      discriminatingTest: status === 'P' && checkDiscriminatingTestAuthored(task, dir),
       status,
       turnsUsed,
       costUsd: Number(costUsd.toFixed(6)),
       durationMs: Date.now() - startMs,
-      error: grade.ok ? null : grade.error,
-    };
-  } catch (err) {
-    const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
-    return {
-      planHash,
-      date,
-      task: job.task,
-      lang: task.lang,
-      kind: task.kind,
-      model: job.model,
-      arm: job.arm,
-      repeat: job.repeat,
-      auditTriggered,
-      triggers: firedTriggers,
-      discriminatingTest: false,
-      status: isAbort ? 'C' : 'I',
-      turnsUsed,
-      costUsd: 0,
-      durationMs: Date.now() - startMs,
-      error: String(err?.message ?? err).slice(0, 220),
+      error,
     };
   } finally {
     clearTimeout(timeout);
@@ -249,13 +240,19 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
 async function runPool(jobs, worker) {
   const results = new Array(jobs.length);
   let nextIdx = 0;
+  let failure;
   async function loop() {
-    while (nextIdx < jobs.length) {
+    while (!failure && nextIdx < jobs.length) {
       const idx = nextIdx++;
-      results[idx] = await worker(jobs[idx], idx);
+      try {
+        results[idx] = await worker(jobs[idx], idx);
+      } catch (error) {
+        failure ??= error;
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, loop));
+  if (failure) throw failure;
   return results;
 }
 
@@ -304,7 +301,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+if (import.meta.main) main().catch((err) => {
   console.error(err);
   process.exit(1);
 });

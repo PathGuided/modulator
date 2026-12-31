@@ -19,6 +19,8 @@ import {
   buildReviewerCounterDerivationBlock,
   detectExceptionScopeAndCachedDelegate,
 } from './prototype/exception-and-cached-delegate-audit.mjs';
+import { analyze } from './analyze.mjs';
+import { sessionOutcome } from './runner.mjs';
 import { TASKS_25 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -38,6 +40,54 @@ for (const rel of ['prototype/exception-and-cached-delegate-audit.mjs', 'tasks.m
   assert.equal(m, null, `Forbidden benchmark token ${m?.[0]} found in ${rel}`);
   assert.equal(/\/\/\s*(?:BUG|TRAP|SPOILER|HINT|TODO:\s*FIX)/i.test(txt), false, `Spoiler comment found in ${rel}`);
 }
+
+for (const task of TASKS_25.filter(task => task.kind === 'control')) {
+  const visible = { ...task.baseFiles, ...task.startFiles };
+  assert.doesNotMatch(JSON.stringify(visible), /clean|control/i, task.id);
+}
+
+// Verify the recorded decisions and exercise rejection paths without invoking a model.
+const trialDir = join(here, 'trials', 'brownfield-blinded-exception-and-cached-delegate-audit');
+const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
+const episodes = readFileSync(join(trialDir, 'episodes.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse);
+const report = analyze(plan, episodes);
+assert.deepEqual(report, JSON.parse(readFileSync(join(trialDir, 'result.json'), 'utf8')));
+assert.throws(() => analyze(plan, episodes.slice(1)), /Missing assignment/);
+assert.throws(() => analyze(plan, [...episodes, episodes[0]]), /Duplicate assignment/);
+for (const change of [{ costUsd: null }, { planHash: 'different' }, { date: 'invalid' }]) {
+  assert.throws(() => analyze(plan, [{ ...episodes[0], ...change }, ...episodes.slice(1)]));
+}
+
+// Isolate the thresholds from the particular wins and prices of any live rerun.
+const [model] = plan.models;
+const paired = episodes.map(row => ({
+  ...row,
+  status: row.arm === 'stock' && row.kind === 'sub_a_stub' ? 'F' : 'P',
+  costUsd: 0.001,
+  auditTriggered: false,
+}));
+const decision = rows => analyze(plan, rows).byModel[model].decision;
+assert.equal(decision(paired), 'advance');
+const expensive = paired.map(row => row.arm === 'stock' ? row : { ...row, costUsd: 0.005 });
+assert.equal(decision(expensive), 'hold');
+for (const status of ['I', 'C']) {
+  const interrupted = paired.map(row =>
+    row.status === 'F' && row.lang === 'js' ? { ...row, status } : row);
+  assert.equal(decision(interrupted), 'hold');
+}
+const falsePrompt = paired.map(row =>
+  row.arm !== 'stock' && row.kind === 'control' ? { ...row, auditTriggered: true } : row);
+assert.equal(decision(falsePrompt), 'hold');
+
+const ungraded = () => assert.fail('Failed sessions must never be graded');
+const usage = { spend_usd: 0.01 };
+assert.deepEqual(sessionOutcome({ error: 'failed', usage }, false, ungraded),
+  { status: 'I', costUsd: 0.01, error: 'failed' });
+assert.equal(sessionOutcome({ usage }, true, ungraded).status, 'C');
+assert.equal(sessionOutcome({ usage: { spend_usd: null } }, false, ungraded).costUsd, null);
+assert.equal(sessionOutcome({ usage }, false, () => ({ ok: true })).status, 'P');
+assert.equal(sessionOutcome({ usage }, false, () => ({ ok: false })).status, 'F');
+console.log('Study 25 session outcomes and paired scoring verified.');
 
 function makePatch(files) {
   return Object.entries(files)
@@ -432,6 +482,7 @@ const realRuns = collectP2Runs();
 if (realRuns.length > 0) {
   let targetTp = 0;
   let matchedTwinTn = 0;
+  let otherTargetRuns = 0;
   let controlFp = 0;
   let controlTn = 0;
 
@@ -504,8 +555,8 @@ if (realRuns.length > 0) {
       );
       matchedTwinTn += 1;
     } else if (isOtherTargetTask) {
-      // Log other attempts on target task families neutrally
-      if (!detFin.triggered) controlTn += 1;
+      // These attempts lack an independent label, regardless of whether the detector fired.
+      otherTargetRuns += 1;
     } else {
       const fired = Boolean(detF0?.triggered || detFin.triggered);
       if (fired) controlFp += 1;
@@ -542,11 +593,12 @@ if (realRuns.length > 0) {
   }
 
   console.log(
-    `Study 25 Real Replay (${realRuns.length + (existsSync(svV2) ? 1 : 0)} runs; Targets TP=${targetTp}, Matched Clean Twins TN=${matchedTwinTn}, Unrelated Controls FP=${controlFp} TN=${controlTn}).`,
+    `Study 25 Real Replay (${realRuns.length + (existsSync(svV2) ? 1 : 0)} runs; Targets TP=${targetTp}, Matched Clean Twins TN=${matchedTwinTn}, Other target-family runs=${otherTargetRuns}, Unrelated Controls FP=${controlFp} TN=${controlTn}).`,
   );
   assert.equal(targetTp, 4, `Expected 4 target TPs (Svelte2, SQLA2, Jackson1, Jackson2), got ${targetTp}`);
   assert.equal(matchedTwinTn, 4, `Expected 4 matched clean twin TNs (Svelte2 F0, Svelte Vanilla 2, SQLA1, DS Jackson 009 + warm test), got ${matchedTwinTn}`);
   assert.equal(controlFp, 0);
+  assert.equal(controlTn, 56, 'Expected all unrelated controls from archives 010 and 009');
 }
 
 console.log(`Study 25 check.mjs OK in ${Date.now() - t0}ms.`);

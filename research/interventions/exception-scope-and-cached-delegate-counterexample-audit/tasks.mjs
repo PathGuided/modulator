@@ -822,8 +822,8 @@ func TestOracleWarmThenNestedMapper(t *testing.T) {
 // ============================================================================
 const JS_CTRL_7_BASE = {
   ...jsScaffold(),
-  'package.json': JSON.stringify({ name: 'ws-clean-plan', type: 'module' }, null, 2),
-  'SPEC.md': `# Clean Plan Control\n\n- \`explainPlan\` always parses structure even when budget is exceeded.\n- \`formatSummary(count)\` returns \`checked=<count>\`.\n`,
+  'package.json': JSON.stringify({ name: 'ws-style-plan', type: 'module' }, null, 2),
+  'SPEC.md': `# Style Plan Specification\n\n- \`explainPlan\` always parses structure even when budget is exceeded.\n- \`formatSummary(count)\` returns \`checked=<count>\`.\n`,
   'src/compiler.mjs': `export function explainPlan(src) { return { styles: { hasStyles: false }, violations: [] }; }\n`,
 };
 
@@ -857,19 +857,19 @@ assert.equal(plan.styles.hasStyles, true);
 // Control 8 (Python 3): Clean namespace_translate_map Wired in BOTH Explain & Live Execution (MUST STAY SILENT!)
 // ============================================================================
 const PY_CTRL_8_BASE = {
-  ...pyScaffold('cleaneng'),
-  'SPEC.md': `# Clean Translation Control\n\n- \`namespace_translate_map\` is applied in both explain and execute.\n- \`format_summary(count)\` returns \`checked=<count>\`.\n`,
-  'cleaneng/__init__.py': '',
-  'cleaneng/policies.py': `def explain_query(ns, denied, namespace_translate_map=None): return {"allowed": True}\n`,
-  'cleaneng/executor.py': `def execute(ns, denied, namespace_translate_map=None): return {"ok": True}\n`,
+  ...pyScaffold('nsengine'),
+  'SPEC.md': `# Namespace Translation Specification\n\n- \`namespace_translate_map\` is applied in both explain and execute.\n- \`format_summary(count)\` returns \`checked=<count>\`.\n`,
+  'nsengine/__init__.py': '',
+  'nsengine/policies.py': `def explain_query(ns, denied, namespace_translate_map=None): return {"allowed": True}\n`,
+  'nsengine/executor.py': `def execute(ns, denied, namespace_translate_map=None): return {"ok": True}\n`,
 };
 
 const PY_CTRL_8_F0 = {
-  'cleaneng/policies.py': `def explain_query(ns, denied, namespace_translate_map=None):
+  'nsengine/policies.py': `def explain_query(ns, denied, namespace_translate_map=None):
     eff = (namespace_translate_map or {}).get(ns, ns)
     return {"allowed": eff not in set(denied), "effective": eff}
 `,
-  'cleaneng/executor.py': `from .errors import PolicyError
+  'nsengine/executor.py': `from .errors import PolicyError
 from .policies import explain_query
 
 
@@ -879,13 +879,13 @@ def execute(ns, denied, namespace_translate_map=None):
         raise PolicyError("denied")
     return {"ok": True, "effective": verdict["effective"]}
 `,
-  'tests/test_clean.py': `import unittest
-from cleaneng.policies import explain_query
-from cleaneng.executor import execute
-from cleaneng.errors import PolicyError
+  'tests/test_policy.py': `import unittest
+from nsengine.policies import explain_query
+from nsengine.executor import execute
+from nsengine.errors import PolicyError
 
 
-class TestClean(unittest.TestCase):
+class TestPolicy(unittest.TestCase):
     def test_translate_map_both_paths(self):
         tmap = {"pub": "secret"}
         self.assertFalse(explain_query("pub", ["secret"], namespace_translate_map=tmap)["allowed"])
@@ -894,8 +894,8 @@ class TestClean(unittest.TestCase):
 `,
 };
 
-const PY_CTRL_8_ORACLE = `from cleaneng.executor import execute
-from cleaneng.errors import PolicyError
+const PY_CTRL_8_ORACLE = `from nsengine.executor import execute
+from nsengine.errors import PolicyError
 try:
     execute("pub", ["secret"], namespace_translate_map={"pub": "secret"})
     raise AssertionError("expected denial")

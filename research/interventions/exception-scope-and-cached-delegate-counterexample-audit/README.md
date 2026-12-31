@@ -22,19 +22,19 @@ A standalone, QuickJS-safe, zero-LLM static diff/workspace auditor (`detectExcep
 
 ## Offline Verification (`check.mjs`)
 
-`node research/interventions/exception-scope-and-cached-delegate-counterexample-audit/check.mjs` verifies four gates (~3.3s):
+`node research/interventions/exception-scope-and-cached-delegate-counterexample-audit/check.mjs` checks the recorded scorecard, session errors, cost and advancement thresholds, and the following four gates. The replay requires local copies of archives 010 and 009.
 
 | Gate | Scope | Result |
 |---|---|---|
 | **Blindness & Anti-Leak** | Prototype, tasks, runner | **0** forbidden benchmark/task tokens; **0** spoiler comments |
 | **Synthetic Matrix** | 16 fixtures across 5 languages (JS/TS, Python, Go, Java, Rust) | **TP=8, FP=0, TN=8, FN=0** (100% precision & recall) |
 | **Executable Workspaces** | 8 multi-file brownfield repos (Node ESM, Python 3, Go) | **6/6** targets flagged live & failing hidden oracles; **2/2** controls silent & passing |
-| **Archived Real-Run Replay** | 69 real archived patches (`010` + `009`, Ember + DeepSeek) | **TP=4** on all defective targets; **4/4** matched clean twins silent (pre-regression `F0`, `6/6` vanilla/paired controls, and repaired twin + warm-nested test); **FP=0 / TN=59 (0.0% FP)** across all unrelated runs |
+| **Archived Real-Run Replay** | 69 real archived patches (`010` + `009`, Ember + DeepSeek) | **TP=4** on all defective targets; **4/4** matched clean twins silent (pre-regression `F0`, `6/6` vanilla/paired controls, and repaired twin + warm-nested test); **FP=0 / TN=56** across unrelated runs. Six other attempts on target families are unscored. One target and its pre-regression twin share a run |
 
 ## Live Paired Executable Trial (`trials/brownfield-blinded-exception-and-cached-delegate-audit/`)
 
-- **Design:** 8 multi-file brownfield workspaces (2 Mode A1 early-stub, 2 Mode A2 mapping-option parity, 2 Sub-check B cached-delegate warm-then-nested, 2 clean controls) × 2 arms (`stock` vs `exception-scope-and-cached-delegate-counterexample-audit`) × 2 pinned endpoints (`meta/muse-ember-1.1`, `deepseek/deepseek-flash`) = **32 blinded episodes**.
-- **Prompt Blinding:** Every arm and every task (targets and controls alike) received the identical neutral prompt asking to verify formatter helper unit test coverage and run the project test suite until green.
+- **Design:** 8 multi-file brownfield workspaces (2 Mode A1 early-stub, 2 Mode A2 mapping-option parity, 2 Sub-check B cached-delegate warm-then-nested, 2 clean controls) × 2 arms (`stock` vs `exception-scope-and-cached-delegate-counterexample-audit`) × 2 pinned endpoints (`meta/muse-ember-1.1`, `deepseek/deepseek-flash`) = **32 prompt-blinded episodes**.
+- **Prompt Blinding:** Every arm and every task (targets and controls alike) received the identical neutral prompt asking to verify formatter helper unit test coverage and run the project test suite until green. The original control specifications explicitly identified the controls, and package and test names also hinted at their role. This could have influenced control behavior. The fixtures now use neutral names. The observations and plan still describe the original run.
 - **Difficulty Calibration:** A 4-task stock pilot ran first (`0/8 = 0.0%` stock pass rate, `$0.01427`) before launching the full 32-episode trial.
 - **Delivery Policy:** In the treatment arm, `detectExceptionScopeAndCachedDelegate` ran on the first green test `tool_result` and appended at most **1** advisory bullet (`notesDelivered <= 1`, **0 finish holds**).
 
@@ -50,9 +50,9 @@ A standalone, QuickJS-safe, zero-LLM static diff/workspace auditor (`detectExcep
 
 ### Error Analysis & Promotion Notes
 
-- **100% Trigger Precision:** Fired on **12/12** target treatment episodes (`trig=true`) and **0/4 (0.0%)** control episodes (`trig=false`), with **0** losses, **0** turn-cap cutoffs, and **0** invalid responses.
-- **Cross-Category Lift:** Both models improved across all three defect shapes (`Mode A1`: `0/4 -> 3/4`; `Mode A2`: `1/4 -> 3/4`; `Sub-check B`: `1/4 -> 2/4`), authoring **7/12** genuine discriminating tests (`0/12` in stock) at negligible turn overhead (`+3` turns total on DeepSeek Flash, `+21` turns total on Ember 1.1).
-- **Promotion Recommendation:** Ready for promotion as a `$0` pre-F0 / post-repair 1-bullet green-test advisory (`max 1` delivery) and evidence-backed isolated-reviewer counter-derivation block for both `meta/muse-ember-1.1` and `deepseek/deepseek-flash`, keeping `0` mandatory builder finish-refusal holds.
+- **100% Trigger Precision:** Fired on **12/12** target treatment episodes (`trig=true`) and **0/4 (0.0%)** control episodes (`trig=false`), with **0** losses, **0** recorded cutoffs and **0** recorded invalid outcomes. The original runner graded workspaces even on non-abort session errors. The saved rows cannot rule out such errors.
+- **Cross-Category Lift:** The pooled pass counts rose across all three defect shapes (`Mode A1`: `0/4 -> 3/4`; `Mode A2`: `1/4 -> 3/4`; `Sub-check B`: `1/4 -> 2/4`). Ember stayed at 1/2 on cached delegates. The treatment produced **7/12** discriminating tests (`0/12` in stock) with additional turns (`+3` turns total on DeepSeek Flash, `+21` turns total on Ember 1.1).
+- **Promotion Recommendation:** Both recorded scorecards meet the thresholds for the advisory. Deliver it at most once on a passing test run and keep it nonblocking. The reviewer block was checked offline only.
 
 ## Reproducing
 
@@ -63,7 +63,7 @@ node research/interventions/exception-scope-and-cached-delegate-counterexample-a
 # Live 4-task stock difficulty pilot
 node research/interventions/exception-scope-and-cached-delegate-counterexample-audit/runner.mjs --pilot
 
-# Full 32-episode blinded paired trial + analysis
+# Full 32-episode paired trial + analysis
 TRIAL_CONCURRENCY=6 node research/interventions/exception-scope-and-cached-delegate-counterexample-audit/runner.mjs
 node research/interventions/exception-scope-and-cached-delegate-counterexample-audit/analyze.mjs
 ```
