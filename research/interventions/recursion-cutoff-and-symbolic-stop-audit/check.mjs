@@ -64,6 +64,11 @@ for (const fx of SYNTHETIC_FIXTURES_18) {
   if (fx.expectedTrigger) {
     assert.ok(res.triggers.includes(fx.expectedTrigger), `Fixture ${fx.id} expected ${fx.expectedTrigger}, got ${res.triggers.join(',')}`);
   }
+  if (fx.id === 'syn-py-cutoff-inflation') {
+    const { inflations } = res.findings.find((f) => f.trigger === fx.expectedTrigger);
+    assert.ok(inflations.some((g) => g.guardKey === 'stack' && g.beforeVal === 50 && g.afterVal === 2500),
+      'The len(stack) increase must be detected independently of MAX_RECURSION_STEPS');
+  }
   synRows.push(`${fx.id} (${fx.lang}): exp=${fx.expected} got=${res.triggered} [${res.triggers.join(',') || 'clean'}]`);
 }
 
@@ -79,31 +84,25 @@ function materializeF0(task) {
   return dir;
 }
 
-async function runOracleAsync(task, dir) {
-  if (task.lang === 'python') {
-    const p = join(dir, '__oracle_18.py');
-    writeFileSync(p, task.oraclePy, 'utf8');
-    try {
-      await execFileAsync('python3', ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: dir, timeout: 15_000 });
-      await execFileAsync('python3', ['__oracle_18.py'], { cwd: dir, timeout: 15_000 });
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: String(err.stderr || err.stdout || err.message).slice(0, 200) };
-    } finally {
-      rmSync(p, { force: true });
-    }
+async function verifyWorkspace(task, dir) {
+  const python = task.lang === 'python';
+  const executable = python ? 'python3' : process.execPath;
+  const options = { cwd: dir, timeout: python ? 15_000 : 10_000 };
+  const tests = python ? ['-m', 'unittest', 'discover', '-s', 'tests'] : ['--test'];
+  await execFileAsync(executable, tests, options);
+
+  const oracle = python ? '__oracle_18.py' : '__oracle_18.mjs';
+  writeFileSync(join(dir, oracle), python ? task.oraclePy : task.oracleCheck, 'utf8');
+  const runOracle = () => execFileAsync(executable, [oracle], options);
+  if (!task.expectedTriggered) {
+    await runOracle();
+    return;
   }
-  const p = join(dir, '__oracle_18.mjs');
-  writeFileSync(p, task.oracleCheck, 'utf8');
-  try {
-    await execFileAsync(process.execPath, ['--test'], { cwd: dir, timeout: 10_000 });
-    await execFileAsync(process.execPath, ['__oracle_18.mjs'], { cwd: dir, timeout: 10_000 });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err.stderr || err.stdout || err.message).slice(0, 200) };
-  } finally {
-    rmSync(p, { force: true });
-  }
+  await assert.rejects(
+    runOracle,
+    (err) => err.code === 1 && /AssertionError(?: \[ERR_ASSERTION\])?: shallow .* must emit 0 diagnostics/.test(err.stderr),
+    `${task.id} must fail specifically on the shallow diagnostic assertion`,
+  );
 }
 
 await Promise.all(
@@ -113,8 +112,15 @@ await Promise.all(
       const { stdout: diff } = await execFileAsync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
       const det = detectRecursionCutoffAndSymbolicStop({ patchText: diff });
       assert.equal(det.triggered, task.expectedTriggered, `Task ${task.id} expected triggered=${task.expectedTriggered}, got=${det.triggered}`);
-      const oracle = await runOracleAsync(task, dir);
-      assert.equal(oracle.ok, !task.expectedTriggered, `Task ${task.id} F0 oracle expected ok=${!task.expectedTriggered}, got ok=${oracle.ok}`);
+      if (task.expectedTriggered) {
+        const path = task.lang === 'python' ? 'tests/test_stop.py' : 'test/stop.test.mjs';
+        const control = (task.oraclePy ?? task.oracleCheck).split('\n').map((line) => '+' + line).join('\n');
+        const covered = detectRecursionCutoffAndSymbolicStop({
+          patchText: `${diff}\ndiff --git a/${path} b/${path}\n${control}\n`,
+        });
+        assert.equal(covered.triggered, false, `${task.id} should credit the oracle's shallow control`);
+      }
+      await verifyWorkspace(task, dir);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

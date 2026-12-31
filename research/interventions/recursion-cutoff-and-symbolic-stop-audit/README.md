@@ -2,6 +2,8 @@
 
 ## Promotion Recommendation
 
+The trial delivered at most one advisory per session. Three sessions received both warnings together. A one-bullet limit remains untested. After the trial, the prototype gained support for bare `len(stack)` guards and the Node and Python shallow assertions used by the oracles. The recorded episodes and scores describe the original detector.
+
 - **Recommendation:** **Promote to `src/` for `both` profiles** as a zero-hold pre-F0 1-bullet first-green advisory (`reviewRound === 0`, `<= 1` bullet) and/or `$0` isolated-reviewer audit block (`<= 2` deliveries/build).
 - **Per-model verdicts (32 live executable Node ESM + Python 3 episodes, `$0.10423` total spend, 0 finish holds):**
   - **`meta/muse-ember-1.1` (`sprinter`):** **`advance`** — **`4/8 -> 6/8` (`+2` net gains, `0` losses, `cutoffInflationTasksFixed: 0/3 -> 2/3`, `inflatedCutoffWithoutFix: 2 -> 0`, `0` parser-guard regressions, `0` static FP, `-23%` cost per pass `$0.00400 -> $0.00307`)**.

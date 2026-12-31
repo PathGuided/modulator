@@ -103,7 +103,7 @@ export function extractNumericCutoffGuards(prodFiles) {
   const patterns = [
     // Comparisons: `ctx.steps > 2000`, `stack.length >= 80`, `depth > 100`, `len(stack) > 80`
     /\b((?:[a-zA-Z_][a-zA-Z0-9_]*\.)?(?:steps|stepCount|stack\.length|stack|depth|recursionDepth|iterCount|iterations|hops))\s*(?:>=|>|<=|<)\s*(\d[\d_]*)\b/g,
-    /\blen\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*(?:stack|path|chain|visiting)[a-zA-Z0-9_]*)\s*\)\s*(?:>=|>)\s*(\d[\d_]*)\b/gi,
+    /\blen\s*\(\s*((?:[a-zA-Z_][a-zA-Z0-9_]*)?(?:stack|path|chain|visiting)[a-zA-Z0-9_]*)\s*\)\s*(?:>=|>)\s*(\d[\d_]*)\b/gi,
     // Named constant declarations: `MAX_DEPTH = 80`, `maxSteps = 2000`, `const MAX_RECURSION_STEPS: usize = 2000`
     /\b((?:MAX|DEFAULT)_[A-Z0-9_]*(?:DEPTH|STEPS?|STACK|RECURSION|ITER(?:ATIONS?)?|LIMIT)|max(?:Depth|Steps|Stack|Recursion|Iterations)|stepLimit|stackLimit|recursionLimit)\b\s*(?::[^=\n]{1,24})?=\s*(\d[\d_]*)\b/g,
   ];
@@ -133,9 +133,14 @@ const SHALLOW_RECURSIVE_TEST_RE =
 const ZERO_DIAGNOSTIC_ASSERT_RE =
   /(?:toHaveLength\s*\(\s*0\s*\)|\.length\s*(?:===|==)\s*0\b|\blen\s*\([^)]*(?:diag|err|viol|issue|warn)[^)]*\)\s*==\s*0\b|assertEqual\s*\([^)]*(?:diag|err|viol|len\()[^)]*,\s*(?:0|\[\s*\])\s*\)|assert_eq!\s*\([^)]*,\s*(?:0|vec!\[\])\s*\)|==\s*\[\s*\]|\.is_empty\s*\(\s*\)|diagnostics\s*==\s*\[\s*\])/i;
 
+// The executable workspaces bind the diagnostic list to `shallow`.
+const SHALLOW_ZERO_ASSERT_RE =
+  /\bassert\.equal\s*\(\s*shallow\.length\s*,\s*0\s*[,)]|\bassert\s+len\s*\(\s*shallow\s*\)\s*==\s*0\b/;
+
 function hasShallowTerminatingZeroDiagTest(testFiles) {
   for (const tf of testFiles) {
     const clean = stripCommentsAndStrings(tf.added);
+    if (SHALLOW_ZERO_ASSERT_RE.test(clean)) return true;
     const norm = clean.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ');
     if (SHALLOW_RECURSIVE_TEST_RE.test(norm) && ZERO_DIAGNOSTIC_ASSERT_RE.test(clean)) {
       return true;
