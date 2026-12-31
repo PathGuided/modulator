@@ -141,6 +141,8 @@ export {
   evaluateRothermelVerifyGate,
   explainAffectedJsTestSelection,
   explainAffectedPythonTestSelection,
+  extractDiffBodySignaturesFromSource,
+  extractSearchTestHitPaths,
   sourceChangedSinceCheck,
   testSubsystemBucket,
 } from './rothermel-verify.mjs';
@@ -202,3 +204,18 @@ export {
   evaluateSnapshotRollbackTestCoverage,
   formatSnapshotRollbackAuditBlock,
 } from './snapshot-rollback-fidelity.mjs';
+
+export {
+  analyzeEvaluatorRegistrationParity,
+  createEvaluatorParityTracker,
+  formatEvaluatorParityAuditBlock,
+  parseUnifiedPatch,
+  stripCommentsAndStrings,
+} from './evaluator-registration-parity.mjs';
+
+export {
+  analyzeRecursionCutoffAndSymbolicStop,
+  createRecursionCutoffTracker,
+  extractNumericCutoffGuards,
+  formatRecursionCutoffAuditBlock,
+} from './recursion-cutoff-audit.mjs';
