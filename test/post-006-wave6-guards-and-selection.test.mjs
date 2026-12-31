@@ -515,6 +515,8 @@ test('rothermel-verify (Study 16) reserves shared-core integration & search-surf
     files['test/integration/alt_sources/test_env_requires.py'] =
       'from pkg.graph.builder import GraphBuilder\ndef test_int_env():\n    assert GraphBuilder()\n';
 
+    files['test/integration/z_sources/test_channel.py'] =
+      'from pkg.graph.builder import GraphBuilder\ndef test_channel():\n    assert GraphBuilder()\n';
     const { cwd, scratchDir, stateDir, write } = makeRepo(t, files);
     write(
       'pkg/graph/builder.py',
@@ -532,7 +534,9 @@ test('rothermel-verify (Study 16) reserves shared-core integration & search-surf
     assert.equal(noSearchSel.selected.length, 8);
     assert.equal(noSearchSel.selected.some((p) => p.startsWith('test/integration/')), true);
 
-    // With end-to-end `grep` tool output surfacing `test/integration/alt_sources/test_env_requires.py`,
+    assert.equal(noSearchSel.selected.includes('test/integration/z_sources/test_channel.py'), false);
+
+    // With end-to-end `grep` tool output surfacing `test/integration/z_sources/test_channel.py`,
     // `evaluateRothermelVerifyGate` prioritizes that search-surfaced integration suite within the 8-file cap!
     const { controller } = buildController(cwd, scratchDir, stateDir);
     await controller.onSessionStart(
@@ -553,12 +557,12 @@ test('rothermel-verify (Study 16) reserves shared-core integration & search-surf
     await controller.onToolResult({
       ...grepCall,
       isError: false,
-      content: [{ type: 'text', text: 'test/integration/alt_sources/test_env_requires.py:2:def test_int_env():\n' }],
+      content: [{ type: 'text', text: 'test/integration/z_sources/test_channel.py:2:def test_channel():\n' }],
     });
 
     const hold = await controller.onFinishAttempt({ summary: 'Attempt before running affected tests' });
     assert.equal(hold.accepted, false);
-    assert.match(hold.reason ?? '', /test\/integration\/alt_sources\/test_env_requires\.py/);
+    assert.match(hold.reason ?? '', /test\/integration\/z_sources\/test_channel\.py/);
   }
 
   // 2. Opaque issue-numbered JS regression rescue (`GH4102` matching composite-PK body signature rescued; unrelated `GH9001` skipped)
@@ -622,4 +626,79 @@ test('rothermel-verify (Study 16) reserves shared-core integration & search-surf
     assert.deepEqual(smallSel.selected, ['tests/help_basic.test.mjs', 'tests/issues/GH123.test.mjs']);
     assert.equal(smallSel.selected.some((p) => p.includes('/integration/')), false);
   }
+});
+
+// node --test --test-name-pattern='verified unit coverage' test/post-006-wave6-guards-and-selection.test.mjs
+test('verified unit coverage keeps small edits out of slow suites while integration-only edits still get checked', (t) => {
+  const jsUnit = 'tests/help.test.mjs';
+  const pyUnit = 'tests/test_help.py';
+  const jsSlow = 'tests/integration/help.test.mjs';
+  const pySlow = 'tests/integration/test_help.py';
+  const slowFiles = {
+    'src/help.mjs': 'export function formatHelp() {}',
+    'pkg/help.py': 'def format_help(): pass',
+    [jsSlow]: "import { formatHelp } from '../../src/help.mjs'; formatHelp();",
+    [pySlow]: 'from pkg.help import format_help\ndef test_help(): format_help()',
+  };
+  const slowOnly = makeRepo(t, slowFiles);
+  const { cwd } = makeRepo(t, {
+    ...slowFiles,
+    [jsUnit]: "import { formatHelp } from '../src/help.mjs'; formatHelp();",
+    [pyUnit]: 'from pkg.help import format_help\ndef test_help(): format_help()',
+  });
+  const js = { cwd, allModifiedJs: ['src/help.mjs'] };
+  const py = { cwd, allModifiedPy: ['pkg/help.py'] };
+  assert.deepEqual(explainAffectedJsTestSelection({ ...js, cwd: slowOnly.cwd }).selected, [jsSlow]);
+  assert.deepEqual(explainAffectedPythonTestSelection({ ...py, cwd: slowOnly.cwd }).selected, [pySlow]);
+  assert.deepEqual(explainAffectedJsTestSelection(js).selected, [jsUnit]);
+  assert.deepEqual(explainAffectedPythonTestSelection(py).selected, [pyUnit]);
+  const verifiedTestFiles = new Set([jsUnit, pyUnit]);
+  assert.deepEqual(explainAffectedJsTestSelection({ ...js, verifiedTestFiles }).selected, []);
+  assert.deepEqual(explainAffectedPythonTestSelection({ ...py, verifiedTestFiles }).selected, []);
+});
+
+// node --test --test-name-pattern='shared-core reservations' test/post-006-wave6-guards-and-selection.test.mjs
+test('shared-core reservations survive broad listings, alternate hits and rotation after a source edit', (t) => {
+  const slow = 'tests/integration/test_env.py';
+  const source = 'pkg/graph.py';
+  const body = 'from pkg.graph import GraphBuilder\ndef test_graph(): assert GraphBuilder()';
+  for (const buckets of [7, 12]) {
+    const units = Array.from({ length: 12 }, (_, i) => `tests/sub${i % buckets}/test_unit_${i}.py`);
+    const { cwd, write } = makeRepo(t, {
+      [source]: 'class GraphBuilder: pass',
+      [slow]: body,
+      ...Object.fromEntries(units.map((path) => [path, body])),
+    });
+    write(source, 'class GraphBuilder: value = 2');
+    const select = (opts) => explainAffectedPythonTestSelection({ cwd, uncheckedPy: [source], ...opts }).selected;
+    const initial = select({});
+    const alternate = units.find((path) => !initial.includes(path));
+    const searchHitPaths = new Set([alternate]);
+    const promoted = select({ searchHitPaths });
+    assert.ok(promoted.includes(alternate));
+    const repeated = select({ searchHitPaths, previouslyPassedTestFiles: new Set(promoted) });
+    assert.ok(repeated.includes(alternate));
+    for (const batch of [initial, select({ searchHitPaths: new Set(units) }), promoted, repeated]) {
+      assert.equal(new Set(batch).size, 8);
+      assert.equal(batch.length, 8);
+      assert.deepEqual(batch.slice(0, 2), initial.slice(0, 2));
+      assert.ok(batch.includes(slow), batch.join(', '));
+    }
+  }
+});
+
+// node --test --test-name-pattern='unprefixed secondary' test/post-006-wave6-guards-and-selection.test.mjs
+test('parity detects unprefixed secondary aliases and empty-string checks on a quoted registration key', (t) => {
+  const { cwd } = makeRepo(t, {
+    'src/modes.js': 'd.setAttribute("mode", "lazy");\nd.setAttribute("mode", "eager");',
+  });
+  const analyze = (added) => analyzeEvaluatorRegistrationParity({
+    cwd, prodFiles: [{ path: 'src/use.js', added }], testFiles: [],
+  }).mechanisms;
+  assert.deepEqual(analyze('node.secondary_aliases.add(name); if (node.primary_alias != name) return;'),
+    ['secondary_alias_exclusivity_gap']);
+  assert.deepEqual(analyze('node.secondary_aliases.add(name); if (node.primary_alias != name && !node.secondary_aliases.has(name)) return;'), []);
+  assert.deepEqual(analyze('if (d.getAttribute("mode") !== "") return;'), ['attribute_presence_vs_mode_values']);
+  assert.deepEqual(analyze('const v = d.getAttribute("mode"); if (v !== "") return;'), ['attribute_presence_vs_mode_values']);
+  assert.deepEqual(analyze('if (d.getAttribute("mode") !== "" && d.getAttribute("mode") === "lazy") return;'), []);
 });

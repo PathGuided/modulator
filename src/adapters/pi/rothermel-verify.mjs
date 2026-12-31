@@ -857,6 +857,7 @@ function selectSubsystemDiverseCandidates(
     isSharedCore = false,
     seeds = [],
     searchHitPaths = null,
+    previouslyPassedTestFiles,
   } = {},
 ) {
   if (sortedEntries.length === 0) return { selected: [], evicted: [] };
@@ -908,19 +909,19 @@ function selectSubsystemDiverseCandidates(
   }
 
   let evicted = sortedEntries.filter((e) => !selectedSet.has(e.testFile));
+  const protectedIndices = new Set([0, 1]);
 
   // Shared-core high-fan-in reservation (`>= 12` affected candidates across `>= 3` buckets):
   //   1. Ensure 1 integration slot (prioritizing session search hits) when >= 8 unit buckets would starve it.
   //   2. Ensure 1 alternate-feature / search-surfaced subsystem slot without displacing top-2 primary suites.
   if (isSharedCore && selected.length >= 3 && evicted.length > 0) {
     const searchSet = searchHitPaths instanceof Set ? searchHitPaths : new Set(searchHitPaths ?? []);
-    const protectedIndices = new Set([0, 1]);
     const swapIntoTailSlot = (incoming, preferReplacingSlow = false) => {
       if (!incoming || selectedSet.has(incoming.testFile)) return false;
       let targetIdx = -1;
       if (preferReplacingSlow) {
         for (let i = selected.length - 1; i >= 2; i -= 1) {
-          if (!protectedIndices.has(i) && selected[i].isSlow && !searchSet.has(selected[i].testFile)) {
+          if (!protectedIndices.has(i) && selected[i].isSlow) {
             targetIdx = i;
             break;
           }
@@ -928,7 +929,7 @@ function selectSubsystemDiverseCandidates(
       }
       if (targetIdx === -1) {
         for (let i = selected.length - 1; i >= 2; i -= 1) {
-          if (protectedIndices.has(i) || searchSet.has(selected[i].testFile)) continue;
+          if (protectedIndices.has(i)) continue;
           if (incoming.isSlow && !selected[i].isSlow && slowChosen >= maxSlowInMixedBatch) continue;
           targetIdx = i;
           break;
@@ -948,24 +949,29 @@ function selectSubsystemDiverseCandidates(
 
     const isHealthyIntegration = (c) =>
       !c.isUnavailableDriver && Boolean(c.isIntegrationPath ?? isSlowIntegrationPath(c.testFile));
-    const hasSearchIntegrationSelected = selected.some((c) => isHealthyIntegration(c) && searchSet.has(c.testFile));
-    const hasAnyIntegrationSelected = selected.some((c) => isHealthyIntegration(c));
+    // Reserve one integration and one alternate, including suites already
+    // chosen by the bucket pass. A listing must not lock every search hit.
+    const isSearchHit = (c) => searchSet.has(c.testFile);
+    const searchedIntegration = selected.findIndex((c) => isHealthyIntegration(c) && isSearchHit(c));
+    const integration = searchedIntegration >= 0 ? searchedIntegration : selected.findIndex(isHealthyIntegration);
+    const searchedAlternate = selected.findIndex((c, i) => i !== integration && isSearchHit(c));
+    if (searchedAlternate >= 0) protectedIndices.add(searchedAlternate);
 
-    if (!hasAnyIntegrationSelected || (!hasSearchIntegrationSelected && [...searchSet].some((p) => evicted.some((e) => e.testFile === p && isHealthyIntegration(e))))) {
-      const intPool = evicted
-        .filter((c) => isHealthyIntegration(c))
-        .sort((a, b) => Number(searchSet.has(b.testFile)) - Number(searchSet.has(a.testFile)));
-      if (intPool.length > 0) {
-        swapIntoTailSlot(intPool[0], hasAnyIntegrationSelected && slowChosen >= maxSlowInMixedBatch);
-      }
+    const preferred = searchedIntegration < 0 && evicted.find((c) => isHealthyIntegration(c) && isSearchHit(c));
+    if (preferred) {
+      swapIntoTailSlot(preferred, slowChosen >= maxSlowInMixedBatch);
+    } else if (integration < 0) {
+      swapIntoTailSlot(evicted.find(isHealthyIntegration));
     }
+    const reservedIntegration = selected.findIndex((c) => isHealthyIntegration(c) && isSearchHit(c));
+    if (reservedIntegration >= 0) protectedIndices.add(reservedIntegration);
+    else if (integration >= 0) protectedIndices.add(integration);
 
     const seedStems = new Set(seeds.flatMap((s) => stemTokensForPath(s)));
     const isAltBucket = (bucket) => {
       const parts = String(bucket || '').split(/[^a-z0-9]+/).filter(Boolean);
       return parts.length > 0 && !parts.some((p) => seedStems.has(p));
     };
-    const hasSearchSelected = selected.some((c) => searchSet.has(c.testFile));
     const selectedBuckets = new Set(selected.map((c) => c.bucket || '.'));
 
     const altPool = evicted
@@ -978,12 +984,12 @@ function selectSubsystemDiverseCandidates(
         return Number(a.isSlow) - Number(b.isSlow);
       });
 
-    if (altPool.length > 0 && (!hasSearchSelected || !selectedBuckets.has(altPool[0].bucket || '.'))) {
+    if (altPool.length > 0 && (searchedAlternate < 0 || !selectedBuckets.has(altPool[0].bucket || '.'))) {
       swapIntoTailSlot(altPool[0], altPool[0].isSlow && slowChosen >= maxSlowInMixedBatch);
     }
   }
 
-  return { selected, evicted };
+  return rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTestFiles, protectedIndices);
 }
 
 export function explainAffectedPythonTestSelection({
@@ -1191,9 +1197,14 @@ export function explainAffectedPythonTestSelection({
   const pyBodySigs = allPyCandidates.some((c) => isOpaqueIssueTestPath(c.testFile))
     ? extractDiffBodySignaturesForSeeds(cwd, seeds, (rel) => readBounded(cwd, rel))
     : null;
-  const hasDescriptivePyCandidate = allPyCandidates.some((c) => !isOpaqueIssueTestPath(c.testFile));
+  // Decide which suites are eligible before crediting passed tests. A passing
+  // unit suite still provides fast coverage on the next finish attempt.
+  const pyPool = !isSharedCorePy && allPyCandidates.some((c) => !c.isSlow)
+    ? allPyCandidates.filter((c) => !c.isSlow)
+    : allPyCandidates;
+  const hasDescriptivePyCandidate = pyPool.some((c) => !isOpaqueIssueTestPath(c.testFile));
 
-  for (const cand of allPyCandidates) {
+  for (const cand of pyPool) {
     cand.isIntegrationPath = cand.isSlow;
     cand.isOpaqueIssue = isOpaqueIssueTestPath(cand.testFile);
     cand.opaqueBodyScore = 0;
@@ -1224,12 +1235,12 @@ export function explainAffectedPythonTestSelection({
     return a.testFile.localeCompare(b.testFile);
   };
 
-  const uncoveredCandidates = allPyCandidates
+  const uncoveredCandidates = pyPool
     .filter((c) => !isPyTestCoveredByVerified(c.testFile, verifiedTestFiles, hasUncheckedPy))
     .filter((c) => !(hasDescriptivePyCandidate && c.isOpaqueIssue && c.opaqueBodyScore < 12 && c.symbolCallerHits === 0))
     .sort(compareCandidates);
 
-  const { selected: initialSelected, evicted: initialEvicted } = selectSubsystemDiverseCandidates(
+  const { selected, evicted } = selectSubsystemDiverseCandidates(
     uncoveredCandidates,
     {
       maxFast: maxFastResults,
@@ -1237,12 +1248,8 @@ export function explainAffectedPythonTestSelection({
       isSharedCore: isSharedCorePy,
       seeds,
       searchHitPaths,
+      previouslyPassedTestFiles,
     },
-  );
-  const { selected, evicted } = rotateRepeatedSelectionForNovelty(
-    initialSelected,
-    initialEvicted,
-    previouslyPassedTestFiles,
   );
 
   return {
@@ -1702,7 +1709,7 @@ function collectAssumptionTokensFromLines(lines, excludedSymbols = new Set(), { 
   return [...out].slice(0, 40);
 }
 
-function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTestFiles) {
+function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTestFiles, protectedIndices) {
   if (
     !previouslyPassedTestFiles ||
     previouslyPassedTestFiles.size === 0 ||
@@ -1730,9 +1737,9 @@ function rotateRepeatedSelectionForNovelty(selected, evicted, previouslyPassedTe
   const maxSwaps = Math.min(2, Math.max(1, Math.floor(selected.length / 4)), unseenCandidates.length);
   const nextSelected = [...selected];
   const replaceIndices = [];
-  // Never displace top-2 broad/core suites (`index < 2`) or any not-yet-passed test.
+  // Keep the primary suites, shared-core reservations and all unrun tests.
   for (let i = nextSelected.length - 1; i >= 2 && replaceIndices.length < maxSwaps; i -= 1) {
-    if (previouslyPassedTestFiles.has(nextSelected[i].testFile)) {
+    if (!protectedIndices.has(i) && previouslyPassedTestFiles.has(nextSelected[i].testFile)) {
       replaceIndices.push(i);
     }
   }
@@ -2238,6 +2245,9 @@ export function explainAffectedJsTestSelection({
 
   const distinctJsBuckets = new Set(filtered.map((c) => c.bucket || '.'));
   const isSharedCoreJs = filtered.length >= 12 && distinctJsBuckets.size >= 3;
+  // As in Python, choose the small-edit pool before removing verified tests.
+  const fastJs = filtered.filter((c) => !c.isUnavailableDriver && !c.isIntegrationPath);
+  if (!isSharedCoreJs && fastJs.length) filtered = fastJs;
   const hasNonOpaqueOrMatchedOpaque = filtered.some(
     (c) => (!c.isOpaqueIssue && (isSharedCoreJs || !c.isIntegrationPath)) || (c.isOpaqueIssue && c.opaqueBodyScore >= 12 && (isSharedCoreJs || !c.isIntegrationPath)),
   );
@@ -2277,7 +2287,7 @@ export function explainAffectedJsTestSelection({
       return a.testFile.localeCompare(b.testFile);
     });
 
-  const { selected: initialSelected, evicted: initialEvicted } = selectSubsystemDiverseCandidates(
+  const { selected, evicted } = selectSubsystemDiverseCandidates(
     candidates,
     {
       maxFast: maxFastResults,
@@ -2285,12 +2295,8 @@ export function explainAffectedJsTestSelection({
       isSharedCore: isSharedCoreJs,
       seeds,
       searchHitPaths,
+      previouslyPassedTestFiles,
     },
-  );
-  const { selected, evicted } = rotateRepeatedSelectionForNovelty(
-    initialSelected,
-    initialEvicted,
-    previouslyPassedTestFiles,
   );
 
   return {

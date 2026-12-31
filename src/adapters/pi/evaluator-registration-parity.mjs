@@ -504,12 +504,15 @@ function checkMechanismA({ cwd, prodFiles, editedPaths, repoFiles }) {
 // Mechanism B: Coarse Attribute Presence vs Multi-Valued Registration Modes
 // ============================================================================
 
+// Empty strings and None indicate presence checks.
+const MODE_VALUE_START = /(?:"[^"]|'[^']|`[^`]|(?!None\b)[A-Z])/.source;
+
 function hasAdjacentKeyModeComparison(src, index, len, normKey) {
   const shortKey = normKey.includes('.') ? normKey.split('.').pop() : normKey;
   const escaped = shortKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const windowText = src.slice(Math.max(0, index - 80), Math.min(src.length, index + len + 240));
   const modeCompareRe = new RegExp(
-    `\\.equals\\s*\\([^)\\n]*\\b${escaped}\\b|\\b${escaped}\\b[^;\\n]{0,80}(?:==|===|!=|!==|\\.equals\\s*\\()\\s*["'\`A-Z]`,
+    `\\.equals\\s*\\([^)\\n]*\\b${escaped}\\b|\\b${escaped}\\b[^;\\n]{0,80}(?:==|===|!=|!==|\\.equals\\s*\\()\\s*${MODE_VALUE_START}`,
   );
   return modeCompareRe.test(windowText);
 }
@@ -534,7 +537,7 @@ function extractCoarsePresenceAttributeKeys(prodFiles) {
       const rawKey = m[2].trim();
       const after = src.slice(m.index + m[0].length, m.index + m[0].length + 220);
       const nullCheckRe = new RegExp(`\\b${varName}\\s*(?:!=|==|!==|===)\\s*(?:null|nil|undefined|None|""|'')|\\bif\\s*\\(?\\s*!?${varName}\\s*\\)?\\s*[:{]|\\b${varName}\\s+is\\s+(?:not\\s+)?None\\b`);
-      const valueCompareRe = new RegExp(`\\b${varName}\\s*(?:==|===|!=|!==|\\.equals\\s*\\()\\s*["'\`A-Z]|["'\`A-Z][A-Za-z0-9_"'\`]*\\s*\\.equals\\s*\\(\\s*${varName}\\b`);
+      const valueCompareRe = new RegExp(`\\b${varName}\\s*(?:==|===|!=|!==|\\.equals\\s*\\()\\s*${MODE_VALUE_START}|["'\`A-Z][A-Za-z0-9_"'\`]*\\s*\\.equals\\s*\\(\\s*${varName}\\b`);
       if (nullCheckRe.test(after) && !valueCompareRe.test(after)) {
         const norm = rawKey.replace(/^["'`]|["'`]$/g, '');
         if (norm.length >= 3) keys.set(norm, { file: pf.path, rawKey });
@@ -565,7 +568,7 @@ function scanRepoForMultiValuedAttribute(cwd, keyToken, editedPaths, repoFiles) 
     if (!content || !keyRefRe.test(content)) continue;
 
     const assignModeRe = new RegExp(
-      `(?:setAttribute|setAttr|set_attribute|set_attr|put|insert)\\s*\\([^,\\n]*\\b${escapedShort}\\b\\s*,\\s*([A-Za-z0-9_."'\`:-]+)` +
+      `(?:setAttribute|setAttr|set_attribute|set_attr|put|insert)\\s*\\([^,\\n]*\\b${escapedShort}\\b["'\`]?\\s*,\\s*([A-Za-z0-9_."'\`:-]+)` +
       `|(?:attrs|attributes|meta|metadata)\\s*\\[\\s*["'\`]?${escapedShort}["'\`]?\\s*\\]\\s*(?:=|==|===|!=)\\s*([A-Za-z0-9_."'\`:-]+)` +
       `|([A-Z][A-Z0-9_]{2,}|["'\`][a-zA-Z0-9_-]{2,}["'\`])\\s*\\.equals\\s*\\([^\\n]*\\b${escapedShort}\\b` +
       `|(?:getAttribute|getAttr|get_attribute|get_attr)\\s*\\([^\\n]*\\b${escapedShort}\\b[^)]*\\)\\s*(?:==|===)\\s*([A-Za-z0-9_."'\`:-]+)`,
@@ -680,12 +683,12 @@ function checkMechanismC({ prodFiles, testFiles }) {
 
     // Sub-pattern C2: secondary-alias set attached (`_local_aliases`, `secondary_aliases`, `extra_aliases`)
     // while another lookup branch checks only a primary alias field (`known_as`, `primary_alias`, `local_name`).
-    const secondaryAliasRe = /\b([a-zA-Z_][a-zA-Z0-9_]*(?:local_aliases|secondary_aliases|extra_aliases|alias_set))\b/;
+    const secondaryAliasRe = /\b((?:[a-zA-Z_][a-zA-Z0-9_]*)?(?:local_aliases|secondary_aliases|extra_aliases|alias_set))\b/;
     const sm = secondaryAliasRe.exec(clean);
     if (sm) {
       const secField = sm[1];
-      const lines = clean.split('\n');
-      const primaryOnlyGuard = lines.some(
+      const statements = clean.split(/[;\n]/);
+      const primaryOnlyGuard = statements.some(
         (l) => /\b(?:known_as|primary_alias|local_name)\b/.test(l) && /\b(?:if|not|is None|== None|!=|continue|return)\b/.test(l) && !l.includes(secField),
       );
       const combinedTests = testFiles.map((tf) => stripCommentsAndStrings(tf.added, tf.path)).join('\n');
