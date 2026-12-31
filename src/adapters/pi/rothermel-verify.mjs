@@ -430,6 +430,10 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
       if (resolved) targets.push(resolved);
     }
   }
+  if (filteredTargets && pytest && !filtered && targets.length === 0 && (prefix || ignored.length > 0)) {
+    const directory = pytestPath('.', prefix);
+    if (directory) targets.push({ directory, ignored });
+  }
   // A marker, keyword or other selection can skip every test in a target.
   for (const target of targets) {
     if (!filtered) testPaths.add(target);

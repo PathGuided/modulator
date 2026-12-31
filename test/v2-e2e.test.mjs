@@ -2890,10 +2890,10 @@ test('an independent repair review counts only the custom instruction left after
 });
 
 // node --test --test-name-pattern='Pi reserves extra|Pi respects an explicit two|Pi stops after four' test/v2-e2e.test.mjs
-for (const [name, { limit, route = '/v1/private/metrics', thirdFinding, fourthFinding }] of [
+for (const [name, { limit, route = '/v1/private/metrics', restored = false, thirdFinding, fourthFinding }] of [
   ['Pi reserves extra reviews for repairs of second and third review findings', {}],
   ['Pi reserves extra reviews when a repair restores a rejected revision', {
-    route: '/metrics', thirdFinding: 'Route should be private',
+    route: '/metrics', restored: true,
   }],
   ['Pi respects an explicit two-review limit even after a repair', { limit: 2 }],
   ['Pi stops after four reviews even if another repair follows', {
@@ -2921,12 +2921,17 @@ for (const [name, { limit, route = '/v1/private/metrics', thirdFinding, fourthFi
         addRoute, complete(),
         editRoute('/metrics', '/private/metrics'), complete(),
         editRoute('/private/metrics', route), complete(),
-        ...(thirdFinding ? [editRoute(route, '/v2/private/metrics'), complete()] : []),
+        ...(restored || thirdFinding ? [editRoute(route, '/v2/private/metrics'), complete()] : []),
         ...(fourthFinding ? [editRoute('/v2/private/metrics', '/v2/private/auth/metrics'), complete()] : []),
       ],
     });
     const finishes = run.toolResults.filter(r => r.toolName === 'modulator_complete_build');
     assert.deepEqual(finishes.slice(0, 2).map(r => r.details.reviewResult?.verdict), ['needs-fix', 'needs-fix']);
+    if (restored) {
+      assert.equal(finishes[2].details.refused, true);
+      assert.equal(finishes[2].details.reviewResult, null);
+      assert.match(finishes[2].firstText, /Route should be private/);
+    }
     if (thirdFinding) {
       assert.equal(finishes[2].details.refused, true);
       assert.equal(finishes[2].details.reviewResult?.verdict, 'needs-fix');

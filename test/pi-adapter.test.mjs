@@ -5403,7 +5403,7 @@ test('a multiline filename cannot start another labeled steer reminder', { skip:
   const engine = createEngine({ packs, registry, capabilities: adapter.getCapabilities(), mode: 'active', disabledRules: ['fresh-self-review'] });
   const notes = [];
   const controller = createPiHookController({
-    adapter, engine, cwd: repoDir, role: 'chat', onUserSteer: text => notes.push(text),
+    adapter, engine, cwd: repoDir, role: 'build', onUserSteer: text => notes.push(text),
   });
   await controller.onToolResult({
     toolName: 'read', toolCallId: 'missing', input: { path: 'missing.txt' },
@@ -5428,7 +5428,7 @@ for (const retry of [false, true]) {
     });
     const steers = [];
     const controller = createPiHookController({
-      adapter, engine, cwd, role: 'chat', onUserSteer: text => steers.push(text),
+      adapter, engine, cwd, role: 'build', onUserSteer: text => steers.push(text),
     });
     const rt = createScriptedPiRuntime({ cwd });
     controller.attachToPi(rt.pi);

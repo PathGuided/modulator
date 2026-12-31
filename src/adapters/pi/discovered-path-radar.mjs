@@ -393,6 +393,11 @@ export function createDiscoveredPathRadar() {
       }
       for (const pkg of scope.explicitPackages) {
         verifiedPackagesUnfiltered.add(pkg);
+        if (scope.explicitTestFiles.length === 0) {
+          for (const tf of inv.testFiles) {
+            if (tf.startsWith(`${pkg}/`)) verifiedTestFilesUnfiltered.add(tf);
+          }
+        }
       }
     } else {
       // Command had a restrictive `-run` / `-k` / `--test-name-pattern` selector!

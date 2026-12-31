@@ -126,7 +126,10 @@ process.exitCode = search.exit ?? 0;
     },
     /** The launches of one kind, or all with `null`, in the order in which they ran. */
     launches: (kind = 'witness') => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : []).filter((entry) => !kind || entry.kind === kind),
-    state: () => JSON.parse(readFileSync(join(stateDir, 'claude-code-sessions', sessionFileName('session-1')), 'utf8')),
+    state: () => {
+      const file = join(stateDir, 'claude-code-sessions', sessionFileName('session-1'));
+      return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+    },
     /** Files of the witness check that are left. */
     left: () => filesIn(join(stateDir, 'scratch')),
   };
@@ -475,7 +478,7 @@ PATH="\${PATH#*:}" exec git "$@"
       await session.edit(BUGGY);
       assert.deepEqual(await session.stop(), {}, JSON.stringify(env));
       assert.equal(session.launches().length, 0);
-      if (env.MODULATOR_ROLE === 'chat') assert.deepEqual(session.state().prompts, [], 'no prompt is saved');
+      if (env.MODULATOR_ROLE === 'chat') assert.equal(session.state(), null, 'dormant chat saves no session state');
     }
   });
 

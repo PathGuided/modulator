@@ -327,7 +327,7 @@ test('rejecting a finding does not excuse a later change that no review covered'
 test('a finish gate that is still open is blocked, not finished', async t => {
   const { complete } = scripted([
     bash(`printf '<<<<<<< HEAD\\nexport const add = 1;\\n=======\\n>>>>>>> x\\n' > add.mjs`), bash('git diff HEAD'),
-    text('Done.'), text('Still done.'), text(PASS),
+    text('Done.'), text('Still done.'), text('Still done.'), text(PASS),
   ]);
   const result = await build(setup(t), complete);
   assert.equal(result.outcome, 'blocked');
