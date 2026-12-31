@@ -6,8 +6,7 @@
 //  4) Real 009 + 006/008 + 005 archive replay (39 runs):
 //     - Fires on MikroORM 009 (f0.patch AND candidate.patch, even with split-entity read test present!)
 //     - Stays CLEAN on MikroORM 008 (selective per-key restoration passed!)
-//     - 0.0% false positives across ALL unrelated runs (Commander 009 [6/6], Django 009 [6/6],
-//       Jackson 009 [6/6], OPA 009 [6/6], OXC 009 [6/6], Chi 009 [6/6], Meson 006 [6/6], etc.).
+//     - No false positives across the unrelated runs.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -17,6 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { detectPartialLoadWriteSetAudit } from './prototype/partial-load-write-set-audit.mjs';
+import { auditWorkspace } from './workspace-audit.mjs';
 import { TASKS_23 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -310,6 +310,22 @@ console.log(`Study 23 Synthetic Matrix (${SYNTHETIC_FIXTURES.length} fixtures, 5
 assert.equal(fp, 0);
 assert.equal(fn, 0);
 
+// Keep the title and production trigger constant. Each variant removes one
+// piece of executable evidence from the otherwise complete control.
+const covered = SYNTHETIC_FIXTURES.find(f => f.id === 'ctrl-ts-covered-same-instance-payload-and-positive-edit').patch;
+for (const [reason, patchText] of [
+  ['no initial flush', covered.replace('await uow.flush();', '')],
+  ['different entity', covered.replace('lazyLoad(x', 'lazyLoad(y')],
+  ['no deliberate edit', covered.replace("x.summary = 'edited';", '')],
+  ['other field edited', covered.replace('x.summary =', 'x.title =')],
+  ['count only', covered.replace(/expect\(w([12])\[0\].columns\).*;/g, 'expect(w$1.length).toBe(1);')],
+  ['no exclusion', covered.replace("expect(w1[0].columns).not.toContain('summary');", '')],
+  ['no positive assertion', covered.replace("expect(w2[0].columns).toContain('summary');", '')],
+  ['stale payload', covered.replace('w2[0]', 'w1[0]')],
+]) {
+  assert.equal(detectPartialLoadWriteSetAudit({ patchText }).triggered, true, reason);
+}
+
 // ============================================================================
 // 3) 8 Executable Brownfield Workspaces Verification
 // ============================================================================
@@ -337,13 +353,28 @@ for (const task of TASKS_23) {
       execFileSync('python3', ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
     }
 
-    const patch = execFileSync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
-    const det = detectPartialLoadWriteSetAudit({ patchText: patch, cwd: dir });
+    const det = auditWorkspace(dir);
     assert.equal(
       det.triggered,
       task.expectStaticTrigger,
       `Workspace ${task.id}: expected triggered=${task.expectStaticTrigger}, got ${det.triggered}`,
     );
+
+    // Exercise the same untracked-file path as the live hook, using the
+    // actual same-record checks for each language without staging the tests.
+    if (task.kind === 'target') {
+      const path = task.oracleFile ?? (task.lang === 'js' ? 'coverage.test.mjs' : 'tests/test_coverage.py');
+      const testFile = join(dir, path);
+      writeFileSync(testFile, task.oracleCode, { flag: 'wx' });
+      try {
+        const covered = auditWorkspace(dir);
+        assert.equal(covered.testCoverage.satisfied, true, task.id);
+        assert.equal(covered.triggered, false, task.id);
+        assert.equal(execFileSync('git', ['ls-files', '--', path], { cwd: dir, encoding: 'utf8' }), '');
+      } finally {
+        rmSync(testFile);
+      }
+    }
 
     let oracleOk = false;
     if (task.lang === 'go') {

@@ -11,24 +11,29 @@ Standalone `$0` diff + test-falsification audit motivated by **Microbenchmark 00
 
 Pure `$0` static/structural check (QuickJS-safe, Rust-lifetime-safe, zero LLM calls, zero mandatory finish holds, zero benchmark/task identifiers, max `1` delivery on first green):
 1. **High-specificity production precondition:** Fires when modified rollback/savepoint/journal code touches **both** a dirty-checking comparison baseline (`originalEntityData` / `originalData` / `committedData` / `baselineSnapshot` / `initialState`) **and** partial-load/hydration tracking (`loadedProperties` / `loadedFields` / `hydratedFields` / `fieldMask` / `populated`), **and** overwrites the comparison baseline wholesale without per-key reconciliation against newly loaded unmodified fields.
-2. **Executable test falsification check (`same_instance_read_after_write_payload_check`):** Clears only when rollback tests verify:
+2. **Structural test falsification check (`same_instance_read_after_write_payload_check`):** Clears only when rollback tests verify:
    - same-instance `mutate f1 -> flush -> lazy-load f2 on SAME x -> rollback -> flush`,
    - actual emitted write payload / column-set inspection (not merely `length === 1`) confirming `f2` is excluded, AND
    - a paired positive control editing `x.f2` after rollback and verifying `f2` IS emitted on the next flush.
 
+The live hook inspects changed production files and both tracked and untracked test changes. The matcher recognizes direct field assignments, explicit loads by object or by the same manager and record ID, and single-line assertions on named flush results. It covers the TypeScript example and the Node, Python and Go oracle forms below. Indirect helpers, aliases and other assertion styles can leave the advisory active. Only the workspace tests and hidden oracles execute code.
+
 ## Offline Gate (`node research/interventions/partial-load-baseline-and-same-instance-write-set-audit/check.mjs`)
 
-- **Zero forbidden benchmark tokens & zero spoiler comments** asserted in `check.mjs`.
+- The gate checks the prototype and tasks for a fixed list of benchmark tokens and the initial changes for bug markers.
 - **14 synthetic fixtures across 5 languages (TS/JS, Python, Go, Java, Rust):** `TP=7 FP=0 TN=7 FN=0` (`100.0%` precision & recall), including `MikroORM 008`-shaped per-key diff restoration staying silent and split-entity `length === 1` tests staying flagged.
-- **8 executable multi-file brownfield workspaces (10–12 files each, Node/Python/Go):** `6/6` broken targets flagged live via `cwd` and fail the hidden oracle while F0 split-entity tests pass; `2/2` controls (selective per-key diff; simple atomic rollback) stay `100%` silent and pass the oracle.
+- **8 executable multi-file brownfield workspaces (11–12 files per target and four per control, Node/Python/Go):** `6/6` broken targets flagged live via `cwd` and fail the hidden oracle while F0 split-entity tests pass; `2/2` controls (selective per-key diff; simple atomic rollback) stay `100%` silent and pass the oracle.
+- The gate also checks that changing the loaded entity, omitting either payload assertion or skipping the deliberate edit keeps the advisory active. Adding each target’s oracle as an untracked test clears it.
 - **39 real archived runs (`009 + 006/008 + 005`):**
   - **Target `MikroORM 009`:** Fires `same_instance_read_after_write_payload_check` on **both** `F0` and `Final` (even with the split-entity read test present!). Also flags failing `MikroORM 005`.
   - **Passing design validation (`MikroORM 008`):** Stays **`clean`** on both `F0` and `Final` (selective per-key baseline restoration).
-  - **Zero false positives (`0/37 = 0.0%` FP):** Completely silent across `Commander 009 [6/6]`, `Django 009 [6/6]`, `Jackson 009 [6/6]`, `OPA 009 [6/6]`, `OXC 009 [6/6]`, `Chi 009 [6/6]`, `Meson 006 [6/6]`, `Caddy`, `Kubernetes`, `PostgreSQL`, `Conan`, `Spring`, `mypy`, `TypeScript`, and all `005` non-target runs.
+  - **Zero false positives** across the 36 unrelated runs and the passing comparison above (0/37).
 
-## Live Blinded Paired Trial (`trials/brownfield-blinded-partial-load-write-set-audit/result.json`)
+## Recorded paired trial (`trials/brownfield-blinded-partial-load-write-set-audit/result.json`)
 
-32 executable episodes (`8` brownfield workspaces × `2` arms × `2` models, max `1` non-blocking first-green delivery, `0` finish holds, total spend **`$0.12964`**, `0` cutoffs, `0` invalid; stock calibration pilot `0/8 = 0.0%` on 4 targets):
+The trial recorded 32 episodes across eight workspaces, two arms and two models. It cost $0.12964, with at most one advisory per episode, no finish holds, no cutoffs and no invalid episodes.
+
+The original hook read only `git diff HEAD`. The split-entity tests were untracked, so the recorded gains measure the advisory on the production changes. They do not establish how often the revised matcher suppresses a prompt when a sufficient test already exists. The two controls also identified themselves in `SPEC.md`. Their results give limited evidence about false prompts on unseen workspaces. The original plan, episodes and scorecard are preserved.
 
 | Model | Stock | Treatment | Targets Fixed | Discriminating Tests Authored (Fail F0, Pass Repaired) | Controls Preserved | Control FP | Turns | Spend | Cost / Pass | Verdict |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -37,4 +42,4 @@ Pure `$0` static/structural check (QuickJS-safe, Rust-lifetime-safe, zero LLM ca
 
 ## Recommendation
 
-**Advance & promote (`marathoner`-first, verified safe with `-8%` spend & `0` regressions on `both` profiles)** as a standalone `$0` pre-F0 1-bullet first-green advisory / isolated-reviewer audit block (`0` mandatory finish holds, `0/37` real-run FP).
+DeepSeek Flash met the advance criteria. It passed six more tasks with no regressions. Spend rose 43% while cost per pass fell 64%. Ember spent 8% less but gained only one pass, below the two-task threshold. Keep Ember on hold. Validate the revised test matcher on new cases before wider use.

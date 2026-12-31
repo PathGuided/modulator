@@ -1,4 +1,4 @@
-// Study 23: 8 Multi-File Brownfield Executable Workspaces (10-12 files each: Node ESM, Python 3, Go)
+// Study 23: 8 Multi-File Brownfield Executable Workspaces (11–12 files per target, 4 per control)
 // - 6 broken F0 partial-load wholesale-baseline-rollback targets (2 Node ESM, 2 Python 3, 2 Go)
 //   where stock tests split across two instances & check only statement count (so F0 passes!)
 // - 2 passing 6/6-shaped controls (selective per-key diff restoration; simple atomic rollback wrapper)

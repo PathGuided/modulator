@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { splitIntoTestBlocks } from '../../../../src/test-blocks.mjs';
 
-const TEST_PATH_RE =
+export const TEST_PATH_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs|test-data)\/|(?:_test|\.test|\.spec|Tests?|Spec)\.(?:go|py|m?js|cjs|tsx?|java|rs)$|\.test$/i;
 
 export function parseUnifiedPatch(patchText) {
@@ -184,79 +184,103 @@ function hasWholesaleBaselineWithoutPerKeyReconcile(cleanCode) {
 // Executable Test Falsification Check (`same_instance_read_after_write_payload_check`)
 // ============================================================================
 
-function evaluateSameInstanceWriteSetTests(testFiles) {
-  let hasSameInstancePartialLoadAfterWrite = false;
-  let hasColumnOrPayloadInspection = false;
-  let hasPostRollbackPositiveEditControl = false;
+// Recognize the study's direct object and identity-map load forms. Keep quoted
+// field names, but never infer operations from prose in a title or message.
+function operations(body, isRust) {
+  return stripCommentsAndStrings(body, { stripStrings: false, isRust })
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60/g, literal => {
+      const value = literal.slice(1, -1);
+      return /^\w+$/.test(value) ? '"' + value + '"' : '""';
+    })
+    .replace(/\s*:=\s*/g, '=')
+    .split(/[;\n]/)
+    .map(line => line.replace(/\s/g, ''));
+}
 
+// Match assertions on the actual flush result. A singleton key-set comparison
+// proves exclusion in the first phase and inclusion after the deliberate edit.
+function checksPayload(lines, result, field, edited, positive) {
+  const expected = `"${positive ? field : edited}"`;
+  const source = `${result}[0]`;
+  for (const [index, line] of lines.entries()) {
+    for (const key of ['columns', 'fields', 'cols', 'payload', 'Columns']) {
+      const payload = `${source}.${key}`;
+      const matcher = positive ? 'toContain' : 'not.toContain';
+      if (line === `expect(${payload}).${matcher}("${field}")`) return true;
+      if (line.startsWith(`assert.deepEqual(Object.keys(${payload}).sort(),[${expected}]`)) return true;
+      if (line.startsWith('assert') && line.includes(`set(${source}["${key}"].keys())=={${expected}}`)) return true;
+      if (line.startsWith('if') && line.includes(`len(${payload})!=1||${payload}[${expected}]!=`)
+          && /^t\.(?:Fatal|Error)/.test(lines[index + 1])) return true;
+    }
+  }
+  return false;
+}
+
+function evaluateSameInstanceWriteSetTests(testFiles) {
+  const coverage = {
+    hasSameInstancePartialLoadAfterWrite: false,
+    hasColumnOrPayloadInspection: false,
+    hasPostRollbackPositiveEditControl: false,
+    satisfied: false,
+  };
   for (const tf of testFiles) {
     const blocks = splitIntoTestBlocks(tf.added, tf.path);
-    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
+    for (const { body } of blocks.length ? blocks : [{ body: tf.added }]) {
+      const lines = operations(body, tf.path.endsWith('.rs'));
+      const identities = new Map();
+      let edit, session, load, rolledBack, first, second, editedAgain;
+      for (const [i, line] of lines.entries()) {
+        const read = /^(?:(?:const|let|var)?(\w+)=)?(?:await)?(\w+)\.(?:lazyLoad|loadPartial|load_?fields|hydrate)\((\w+),(?:\[|\[\]string\{)?"(\w+)"[}\]]?\)$/i.exec(line);
+        const write = /^(\w+(?:\.\w+)*)(?:\.(\w+)|\["(\w+)"\])=(?!=)/.exec(line);
+        const flush = /^(?:(?:const|let|var)?(\w+)=)?(?:await)?(\w+)\.flush\(\)$/i.exec(line);
+        const rollback = /^(?:await)?(\w+)\.(?:rollback(?:Savepoint)?|abort)\(\)$/i.exec(line);
 
-    for (const blk of list) {
-      const isRust = /\.rs$/i.test(tf.path);
-      const cleanName = String(blk.name || '');
-      const cleanCode = stripCommentsAndStrings(blk.body, { stripStrings: true, isRust });
-      const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, isRust });
-      const combined = `${cleanName}\n${cleanCode}`
-        .replace(/([a-z])([A-Z])/g, '$1 $2')
-        .replace(/_/g, ' ');
-
-      const hasAssertion =
-        /\b(?:assert|require|expect|t\.Error|t\.Fatal|t\.Fail|self\.assert|!=|==|===|!==)\b/.test(cleanCode);
-      if (!hasAssertion) continue;
-
-      const hasTxRollbackAndFlush =
-        /\b(?:rollback|abort)\b/i.test(combined) && /\b(?:flush|commit|sync)\b/i.test(combined);
-      if (!hasTxRollbackAndFlush) continue;
-
-      // 1) Same-instance partial/lazy load after write inside transaction (NOT splitting across entity A and entity B!)
-      const hasLazyOrPartialLoad =
-        /\b(?:lazy|partial|populate|hydrate|load\s*field|loaded\s*properties|loaded\s*fields|field\s*mask|unloaded)\b/i.test(
-          combined,
-        );
-      // Detect same-instance flow: rollback + flush + lazy/partial load mentioning same instance OR single variable mutated & loaded
-      const splitsTwoEntitiesOnly =
-        /\bloadedA\b[\s\S]{0,400}\breadOnly\b/.test(cleanCode) && !hasLazyOrPartialLoad;
-
-      // 2) Emitted write payload / column set / dirty field keys inspection (NOT merely `length === 1`!)
-      const inspectsWritePayloadOrColumns =
-        /(?:not\.toContain|not\.toMatch|!\s*[A-Za-z0-9_.]+\.(?:includes|contains|has)\s*\(|assertNotIn|not\s+in\b|strings\.Contains|columns|write\s*set|dirty\s*keys|dirty\s*fields|changed\s*fields|payload|set\s*fields|update\s*fields)/i.test(
-          noComments,
-        ) &&
-        /(?:update|sql|queries|writes|payload|columns|dirty|changed|fields|patch|set)/i.test(noComments);
-
-      // 3) Paired positive control: deliberate post-rollback edit on the lazy-loaded field DOES emit it
-      const hasPositiveFollowupEdit =
-        /\b(?:after\s*rollback|post\s*rollback|subsequent\s*edit|deliberate\s*edit|second\s*flush|later\s*mutation|then\s*edit|edit\s*loaded|mutate\s*loaded)\b/i.test(
-          `${cleanName}\n${noComments}`.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' '),
-        ) ||
-        // Or structural pattern: >= 2 flushes AFTER rollback in the same test block
-        (() => {
-          const rbIdx = cleanCode.search(/\brollback\s*\(/i);
-          if (rbIdx < 0) return false;
-          const afterRb = cleanCode.slice(rbIdx);
-          const flushesAfter = (afterRb.match(/\b(?:flush|commit)\s*\(/gi) || []).length;
-          return flushesAfter >= 2;
-        })();
-
-      if (hasLazyOrPartialLoad && !splitsTwoEntitiesOnly && inspectsWritePayloadOrColumns) {
-        hasSameInstancePartialLoadAfterWrite = true;
-        hasColumnOrPayloadInspection = true;
-        if (hasPositiveFollowupEdit) hasPostRollbackPositiveEditControl = true;
+        if (read) {
+          const [, target, manager, id, field] = read;
+          if (target && !edit) identities.set(target, { manager, id, field });
+          if (!edit || session !== manager || rolledBack || field === edit.field) continue;
+          const original = identities.get(edit.object);
+          const sameRecord = original?.manager === manager && original.id === id && original.field === edit.field;
+          if (id === edit.object || sameRecord) {
+            load = field;
+            coverage.hasSameInstancePartialLoadAfterWrite = true;
+          }
+        } else if (write) {
+          const [, path, property, key] = write;
+          const field = property ?? key;
+          if (!load) {
+            edit = { path, object: path.split('.')[0], field };
+            session = undefined;
+          } else if (path === edit.path && field === load) {
+            if (!first || !checksPayload(lines.slice(first.start, i), first.result, load, edit.field, false)) break;
+            coverage.hasColumnOrPayloadInspection = true;
+            editedAgain = true;
+          }
+        } else if (rollback && load && rollback[1] === session) {
+          rolledBack = true;
+        } else if (flush && edit) {
+          const [, result, manager] = flush;
+          if (!load) session = manager;
+          else if (rolledBack && manager === session && result) {
+            if (!first) first = { result, start: i + 1 };
+            else if (editedAgain) {
+              second = { result, start: i + 1 };
+              break;
+            }
+          }
+        }
+      }
+      if (first && !editedAgain && checksPayload(lines.slice(first.start), first.result, load, edit.field, false)) {
+        coverage.hasColumnOrPayloadInspection = true;
+      }
+      if (second && checksPayload(lines.slice(second.start), second.result, load, edit.field, true)) {
+        coverage.hasPostRollbackPositiveEditControl = true;
+        coverage.satisfied = true;
+        return coverage;
       }
     }
   }
-
-  return {
-    hasSameInstancePartialLoadAfterWrite,
-    hasColumnOrPayloadInspection,
-    hasPostRollbackPositiveEditControl,
-    satisfied:
-      hasSameInstancePartialLoadAfterWrite &&
-      hasColumnOrPayloadInspection &&
-      hasPostRollbackPositiveEditControl,
-  };
+  return coverage;
 }
 
 /**

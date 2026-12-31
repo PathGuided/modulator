@@ -11,7 +11,7 @@ import { digest } from '../../trials/registry.mjs';
 import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
-import { detectPartialLoadWriteSetAudit } from './prototype/partial-load-write-set-audit.mjs';
+import { auditWorkspace } from './workspace-audit.mjs';
 import { TASKS_23 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -145,8 +145,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
         const exitCode = event.exitCode ?? event.details?.exitCode ?? (isError ? 1 : 0);
         if (isError || exitCode !== 0) return undefined;
 
-        const livePatch = execFileSync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
-        const det = detectPartialLoadWriteSetAudit({ patchText: livePatch, cwd: dir });
+        const det = auditWorkspace(dir);
         if (!det.triggered) return undefined;
 
         notesDelivered += 1;
