@@ -34,12 +34,14 @@ import {
 	checkoutRoot,
 	createPiAdapter,
 	createPiHookController,
+	formatBoundaryPurityAuditBlock,
 	formatContainerInheritanceAuditBlock,
 	formatContextVariationAuditBlock,
 	formatContradictoryEvidenceAuditBlock,
 	formatConvergentPathAuditBlock,
 	formatDiscoveredPathAuditBlock,
 	formatEvaluatorParityAuditBlock,
+	formatExceptionAndCachedDelegateAuditBlock,
 	formatExpectedOutputFormatAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
@@ -458,7 +460,7 @@ const completeBuildParameters = Type.Object({
 	ruled_out_siblings: Type.Optional(
 		Type.Array(Type.String(), {
 			description:
-				"Optional checkout-relative paths from earlier multi-file searches that you inspected and confirmed do not require edits.",
+				"Optional checkout-relative paths from earlier multi-file searches that you inspected around the matched lines (or cited via path:line in notes) and confirmed consume the updated result safely.",
 		}),
 	),
 });
@@ -1104,7 +1106,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						if (/^Contradictory\b/i.test(blockText)) activeAuditGuards.push("contradictory-evidence-ledger");
 						else if (/^(?:Pre-review|\[late-edit-branch-scope-gap\])/i.test(blockText)) activeAuditGuards.push("pre-review-probe-ratchet");
 						else if (/^(?:Workbench|\[workbench-soft-failure)/i.test(blockText)) activeAuditGuards.push("workbench-soft-failure-guard");
-						else if (/^(?:Unedited sibling|Sibling)\b/i.test(blockText)) activeAuditGuards.push("sibling-search-tracker");
 						rawBlocks.push(blockText);
 					},
 					join: (sep: string) => rawBlocks.join(sep),
@@ -1197,7 +1198,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					disabledRules: effectiveDisabledRules,
 				})) {
 					const ssBlock = formatSiblingSearchAuditBlock(v2Controller?.evaluateSiblingSearch?.());
-					if (ssBlock) blocks.push(ssBlock);
+					pushAudit("sibling-search-tracker", ssBlock);
 				}
 				const guardOptions = { model: currentModelLabel, disabledRules: effectiveDisabledRules };
 				const integrity = isGuardEnabled("verification-integrity", guardOptions);
@@ -1293,6 +1294,18 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluatePartialLoadWriteSet?.(),
 					);
 					pushAudit("partial-load-write-set-audit", plAuditBlock);
+				}
+				if (isGuardEnabled("boundary-purity-audit", guardOptions)) {
+					const bpAuditBlock = formatBoundaryPurityAuditBlock(
+						v2Controller?.evaluateBoundaryPurity?.({ specText: activeSpec?.markdown ?? null }),
+					);
+					pushAudit("boundary-purity-audit", bpAuditBlock);
+				}
+				if (isGuardEnabled("exception-and-cached-delegate-audit", guardOptions)) {
+					const ecAuditBlock = formatExceptionAndCachedDelegateAuditBlock(
+						v2Controller?.evaluateExceptionAndCachedDelegate?.(),
+					);
+					pushAudit("exception-and-cached-delegate-audit", ecAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,

@@ -34,7 +34,7 @@ import {
   runGit,
   sha256Prefixed,
 } from './observations.mjs';
-import { citesSource, describeFinding, explainSourceCitationFailure, findingsToAnswer, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import { citesSource, describeFinding, effectiveReviewVerdict, explainSourceCitationFailure, findingsToAnswer, hasOnlyVacuousEffectiveBlockers, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
 import {
   classifyVerificationCommandEvidence,
   extractVerificationCommandFacts,
@@ -160,6 +160,14 @@ import {
   analyzePartialLoadWriteSet,
   createPartialLoadWriteSetTracker,
 } from './partial-load-write-set-audit.mjs';
+import {
+  analyzeBoundaryPurityAndStdoutContract,
+  createBoundaryPurityTracker,
+} from './boundary-purity-audit.mjs';
+import {
+  analyzeExceptionScopeAndCachedDelegate,
+  createExceptionAndCachedDelegateTracker,
+} from './exception-and-cached-delegate-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -652,6 +660,8 @@ export function createPiHookController({
     siblingContinuationDelivered: 0,
     containerInheritanceDelivered: 0,
     partialLoadWriteSetDelivered: 0,
+    boundaryPurityDelivered: 0,
+    exceptionAndCachedDelegateDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -665,6 +675,8 @@ export function createPiHookController({
   const siblingContinuation = createSiblingContinuationTracker();
   const containerInheritance = createContainerInheritanceTracker();
   const partialLoadWriteSet = createPartialLoadWriteSetTracker();
+  const boundaryPurity = createBoundaryPurityTracker();
+  const exceptionAndCachedDelegate = createExceptionAndCachedDelegateTracker();
   let modeScopeHoldDelivered = false;
   let lastStoppedFinishKey = null;
   let lastKnownMatrixRows = [];
@@ -674,6 +686,12 @@ export function createPiHookController({
   const citedReviewPaths = new Set();
   const evidenceRevision = git => git?.diff_sha256 ??
     (git?.dirty === false && git.head_sha ? sha256Prefixed(git.head_sha) : null);
+
+  function verifiedSiblingPaths(git) {
+    if (!siblingSearch.getState().ruledOutPaths.length) return [];
+    const current = git ?? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git;
+    return siblingSearch.getState(evidenceRevision(current)).ruledOutPaths;
+  }
 
   // Observed passing shell commands for deterministic evidence-linked certification checks.
   const observedPassingCommands = new Set();
@@ -1174,6 +1192,8 @@ export function createPiHookController({
     reviewerAuditTelemetry.siblingContinuationDelivered = 0;
     reviewerAuditTelemetry.containerInheritanceDelivered = 0;
     reviewerAuditTelemetry.partialLoadWriteSetDelivered = 0;
+    reviewerAuditTelemetry.boundaryPurityDelivered = 0;
+    reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
@@ -1186,6 +1206,8 @@ export function createPiHookController({
     siblingContinuation.reset();
     containerInheritance.reset();
     partialLoadWriteSet.reset();
+    boundaryPurity.reset();
+    exceptionAndCachedDelegate.reset();
     modeScopeHoldDelivered = false;
     lastStoppedFinishKey = null;
     lastKnownMatrixRows = [];
@@ -1965,7 +1987,8 @@ export function createPiHookController({
           guardOn('convergent-path-agreement') || guardOn('snapshot-rollback-fidelity') ||
           guardOn('evaluator-registration-parity') || guardOn('recursion-cutoff-audit') ||
           guardOn('expected-output-format-validity') || guardOn('sibling-continuation-audit') ||
-          guardOn('container-inheritance-audit') || guardOn('partial-load-write-set-audit')) &&
+          guardOn('container-inheritance-audit') || guardOn('partial-load-write-set-audit') ||
+          guardOn('boundary-purity-audit') || guardOn('exception-and-cached-delegate-audit')) &&
         isDetectedTestRun &&
         !ranZeroTests) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2358,6 +2381,14 @@ export function createPiHookController({
           command: checked.command ?? commandVal ?? '',
           outputText: rawText,
         });
+        if (SHELL_TOOLS.has(toolName)) {
+          siblingSearch.observeShellInspection({
+            cwd: sessionCwd,
+            turn,
+            command: checked.command ?? commandVal ?? '',
+            outputText: rawText,
+          });
+        }
         if (guardOn('discovered-path-radar')) {
           discoveredPathRadar.observeSearchOrListOutput({ cwd: sessionCwd, outputText: rawText });
         }
@@ -2563,6 +2594,73 @@ export function createPiHookController({
             });
           }
         }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('boundary-purity-audit')) {
+          const bullets = boundaryPurity.peekFirstGreenBullets(
+            analyzeBoundaryPurityAndStdoutContract({
+              cwd: sessionCwd,
+              baseRef,
+              specText: resolveAttachedSpecText(),
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'boundary-purity-audit',
+              bullets,
+              commit: () => boundaryPurity.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('exception-and-cached-delegate-audit')) {
+          const bullets = exceptionAndCachedDelegate.peekFirstGreenBullets(
+            analyzeExceptionScopeAndCachedDelegate({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'exception-and-cached-delegate-audit',
+              bullets,
+              commit: () => exceptionAndCachedDelegate.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
+        if (reviewRound > 0 && guardOn('boundary-purity-audit')) {
+          const repairPurityBullets = boundaryPurity.peekRepairBullets(
+            analyzeBoundaryPurityAndStdoutContract({
+              cwd: sessionCwd,
+              baseRef,
+              beforeLazyImports: boundaryPurity.getPreReviewLazyImports(),
+              specText: resolveAttachedSpecText(),
+            }),
+          );
+          if (repairPurityBullets.length > 0) {
+            boundaryPurity.markRepairNoteDelivered();
+            allNotes.push(
+              [
+                '[boundary-purity-audit] Before wrapping up repair verification, check CLI stdout and cold-process purity boundaries:',
+                ...repairPurityBullets,
+              ].join('\n'),
+            );
+          }
+        }
+        if (reviewRound > 0 && guardOn('exception-and-cached-delegate-audit')) {
+          const repairExceptionBullets = exceptionAndCachedDelegate.peekRepairBullets(
+            analyzeExceptionScopeAndCachedDelegate({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (repairExceptionBullets.length > 0) {
+            exceptionAndCachedDelegate.markRepairNoteDelivered();
+            allNotes.push(
+              [
+                '[exception-and-cached-delegate-audit] Before wrapping up repair verification, check diagnostic exception scope and cached-delegate parity:',
+                ...repairExceptionBullets,
+              ].join('\n'),
+            );
+          }
+        }
         if (reviewRound > 0 && guardOn('recursion-cutoff-audit')) {
           const repairBullets = recursionCutoff.peekRepairInflationBullets(
             analyzeRecursionCutoffAndSymbolicStop({
@@ -2605,7 +2703,7 @@ export function createPiHookController({
             analyzeRepresentationConsumerSweep({
               cwd: sessionCwd,
               baseRef,
-              ruledOutPaths: siblingSearch.getState().ruledOutPaths,
+              ruledOutPaths: verifiedSiblingPaths(observations.git),
             }),
           );
           if (bullets.length > 0) {
@@ -2788,11 +2886,19 @@ export function createPiHookController({
   }
 
   // A file and line tell the builder where to look, but leave it guessing what to fix.
-  // Ask once in the same review. A second incomplete verdict still goes to the builder.
+  // Ask once in the same review. Validate the effective normalized finding list (`listFindings`)
+  // so a 0-finding `needs-fix` with a placeholder or blank summary cannot bypass clarification.
   function findingDetailRequest(result) {
-    if (askedForFindingDetails || role !== 'review' || !startMetadata.review_depth) return '';
+    if (askedForFindingDetails || role !== 'review' || !startMetadata.review_depth || !result) return '';
+    const rawFindings = Array.isArray(result.findings) ? result.findings : [];
+    if (rawFindings.length === 0) {
+      if (effectiveReviewVerdict(result.verdict, rawFindings) === 'needs-fix' && hasOnlyVacuousEffectiveBlockers(result)) {
+        return 'Your needs-fix verdict has no concrete findings and only a placeholder or empty summary. Describe the specific defect in findings (with file, line, and what goes wrong), or submit verdict "pass" if no defect exists. If you used modulator_complete_review, call it again with the complete verdict.';
+      }
+      return '';
+    }
     const missing = [];
-    for (const [index, finding] of (result?.findings ?? []).entries()) {
+    for (const [index, finding] of rawFindings.entries()) {
       if (finding.severity === 'blocking' && isVacuousBlockingFinding(finding, index)) {
         missing.push(index + 1);
       }
@@ -2989,14 +3095,18 @@ export function createPiHookController({
     if (Array.isArray(event.matrix_rows) && event.matrix_rows.length > 0) {
       lastKnownMatrixRows = event.matrix_rows;
     }
-    if (Array.isArray(event.ruled_out_siblings) && event.ruled_out_siblings.length > 0) {
-      siblingSearch.recordRuledOutSiblings(sessionCwd, event.ruled_out_siblings);
-    }
-
     const preFinishGit =
       role === 'build' && currentMode === 'active' && finishKind !== 'review_verdict' && sessionCwd
         ? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git
         : null;
+
+    const siblingRevision = evidenceRevision(preFinishGit);
+    if (Array.isArray(event.ruled_out_siblings) && event.ruled_out_siblings.length > 0) {
+      siblingSearch.recordRuledOutSiblings(sessionCwd, event.ruled_out_siblings, {
+        reasonText: [event.notes, event.summary].filter(Boolean).join('\n'),
+        revision: siblingRevision,
+      });
+    }
 
     let verificationIntegrityReason, viSnapshot;
     if (
@@ -3148,7 +3258,7 @@ export function createPiHookController({
           cwd: sessionCwd,
           editedPaths: [...allSessionEditedPaths],
           changedFiles: preFinishGit?.changed_files ?? [],
-          ruledOut: event.ruled_out_siblings ?? [],
+          revision: siblingRevision,
         });
         siblingSearchReason = siblingSearch.peekFinishHold(ssSnap);
       }
@@ -3610,7 +3720,18 @@ export function createPiHookController({
       lastReviewFailureRevision = reviewOut.ok ? null : activeRevision ?? null;
       if (reviewOut.review_result) {
         reviewRound += 1;
-        const rr = reviewOut.review_result;
+        let rr = reviewOut.review_result;
+        if (rr.verdict === 'needs-fix' && hasOnlyVacuousEffectiveBlockers(rr)) {
+          const vacuousReason = 'Incomplete review verdict: blocking finding lacked a defect description';
+          rr = {
+            ...rr,
+            verdict: 'failed',
+            findings: [],
+            error: vacuousReason,
+          };
+          lastReviewFailure = vacuousReason;
+          lastReviewFailureRevision = activeRevision ?? null;
+        }
         const isTerminalVerdict = rr.verdict === 'pass' || rr.verdict === 'needs-fix';
         if (isTerminalVerdict) repairedReviews.delete(activeRevision);
 
@@ -3713,6 +3834,12 @@ export function createPiHookController({
           }
           if (guardOn('recursion-cutoff-audit')) {
             recursionCutoff.snapshotBeforeReview({
+              cwd: sessionCwd,
+              baseRef: buildStart?.head || 'HEAD',
+            });
+          }
+          if (guardOn('boundary-purity-audit')) {
+            boundaryPurity.snapshotBeforeReview({
               cwd: sessionCwd,
               baseRef: buildStart?.head || 'HEAD',
             });
@@ -4598,6 +4725,7 @@ export function createPiHookController({
         editedPaths: [...allSessionEditedPaths],
         changedFiles: git?.changed_files ?? [],
         ruledOut,
+        revision: evidenceRevision(git),
       });
     },
     evaluateVerificationIntegrity() {
@@ -4656,7 +4784,7 @@ export function createPiHookController({
       const res = analyzeRepresentationConsumerSweep({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
-        ruledOutPaths: [...siblingSearch.getState().ruledOutPaths, ...(ruledOutPaths || [])],
+        ruledOutPaths: [...verifiedSiblingPaths(), ...(ruledOutPaths || [])],
       });
       if (res?.triggered) reviewerAuditTelemetry.representationConsumersDelivered += 1;
       return res;
@@ -4831,6 +4959,46 @@ export function createPiHookController({
       }
       return res;
     },
+    evaluateBoundaryPurity({ specText = null } = {}) {
+      const res = analyzeBoundaryPurityAndStdoutContract({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+        beforeLazyImports: reviewRound > 0 ? boundaryPurity.getPreReviewLazyImports() : null,
+        specText: specText ?? resolveAttachedSpecText(),
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.boundaryPurityDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'boundary_purity_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.boundaryPurityDelivered += 1;
+      }
+      return res;
+    },
+    evaluateExceptionAndCachedDelegate() {
+      const res = analyzeExceptionScopeAndCachedDelegate({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'exception_and_cached_delegate_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered += 1;
+      }
+      return res;
+    },
     evaluateWorkbenchSoftFailures() {
       return workbenchSoftFailure.evaluate();
     },
@@ -4939,6 +5107,8 @@ export function createPiHookController({
         evaluatorParity: evaluatorParity.getState(),
         recursionCutoff: recursionCutoff.getState(),
         expectedOutputFormat: expectedOutputFormat.getState(),
+        boundaryPurity: boundaryPurity.getState(),
+        exceptionAndCachedDelegate: exceptionAndCachedDelegate.getState(),
         passingSelectionRetention: passingSelectionRetention.getState(),
         lastObservedRevision,
         buildLifecycle: {
