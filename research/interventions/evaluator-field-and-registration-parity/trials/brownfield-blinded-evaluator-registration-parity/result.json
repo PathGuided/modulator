@@ -1,0 +1,94 @@
+{
+  "planHash": "ea167ae2283cd4c642c26ebf67bf77c19ffd392de2129e9ebb71a0b69a0b0013",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPPFPP",
+      "usd": 0.017819,
+      "elapsedMs": 153850
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "repo-anchored-parity-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.019839,
+      "elapsedMs": 201080
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFPPFPP",
+      "usd": 0.021372,
+      "elapsedMs": 60792
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "repo-anchored-parity-audit",
+      "marks": "PPPPPPPP",
+      "usd": 0.025206,
+      "elapsedMs": 73444
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=7/8 ($0.01782, 86t) vs repoAnchoredParity=8/8 (gains=1, losses=0, ctrlReg=0, staticFP=0, $0.01984, 104t).",
+      "next": "Inspect missed parity gaps or regressions before graduation on this profile."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=4/8 ($0.02137, 54t) vs repoAnchoredParity=8/8 (gains=4, losses=0, ctrlReg=0, staticFP=0, $0.02521, 59t).",
+      "next": "Graduate $0 repo-anchored `visitor_vs_evaluator_field_gap` and `attribute_presence_vs_mode_values` parity notes as a pre-F0 1-bullet first-green advisory / reviewer block (0 finish holds)."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "7/8",
+        "evaluatorFieldGapFixed": "2/2",
+        "registrationModeParityFixed": "2/2",
+        "orderAndAliasParityFixed": "1/2",
+        "passingControlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 86,
+        "usd": 0.017819
+      },
+      "repo-anchored-parity-audit": {
+        "pass": "8/8",
+        "evaluatorFieldGapFixed": "2/2",
+        "registrationModeParityFixed": "2/2",
+        "orderAndAliasParityFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 104,
+        "usd": 0.019839
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "4/8",
+        "evaluatorFieldGapFixed": "0/2",
+        "registrationModeParityFixed": "2/2",
+        "orderAndAliasParityFixed": "0/2",
+        "passingControlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 54,
+        "usd": 0.021372
+      },
+      "repo-anchored-parity-audit": {
+        "pass": "8/8",
+        "evaluatorFieldGapFixed": "2/2",
+        "registrationModeParityFixed": "2/2",
+        "orderAndAliasParityFixed": "2/2",
+        "passingControlsPreserved": "2/2",
+        "staticAuditFP": 0,
+        "totalTurns": 59,
+        "usd": 0.025206
+      }
+    }
+  },
+  "finding": "Study 17 Repo-Anchored Evaluator-Field, Registration-Mode & Order/Alias Parity Audit (32 episodes, $0.08424): stock=11/16 vs repo-anchored-parity-audit=16/16.",
+  "next": "Graduate repo-anchored evaluator-slot and multi-valued attribute cross-referencing for profiles clearing the advance gate with 0 passing-control FP."
+}
