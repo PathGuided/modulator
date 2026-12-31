@@ -385,6 +385,7 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
   }
   let scoped = Boolean(prefix);
   let filtered = false;
+  let hasPositionalTarget = false;
   const targets = [];
   const ignored = [];
   for (let i = 0; i < args.length; i++) {
@@ -418,6 +419,7 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
       }
     }
     scoped = true;
+    hasPositionalTarget = true;
     const file = normalizeTestFileArg(arg, prefix);
     if (file?.endsWith('.py')) {
       if (filteredTargets && pytest && arg.includes('::')) filteredTargets.add(file);
@@ -430,7 +432,8 @@ function pythonTestScope({ tool, args, project, launcher }, testPaths, prefix, c
       if (resolved) targets.push(resolved);
     }
   }
-  if (filteredTargets && pytest && !filtered && targets.length === 0 && (prefix || ignored.length > 0)) {
+  // A node ID selects a case even though it adds no whole-file target.
+  if (filteredTargets && pytest && !filtered && !hasPositionalTarget && (prefix || ignored.length > 0)) {
     const directory = pytestPath('.', prefix);
     if (directory) targets.push({ directory, ignored });
   }

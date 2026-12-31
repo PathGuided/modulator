@@ -116,6 +116,34 @@ function createScriptedReviewerRouter(reviews) {
   };
 }
 
+// node --test --test-name-pattern='scoped pytest selections' test/pre-benchmark-seams-and-lifecycle.test.mjs
+test('scoped pytest selections leave excluded modules and siblings unverified', (t) => {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'pi-pytest-scope-')));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  initGitRepo(cwd, {
+    'a/app.py': '',
+    'a/test_app.py': 'def test_one(): pass\n',
+    'b/app.py': '',
+    'b/test_app.py': 'def test_one(): pass\n',
+    'b/test_other.py': 'def test_other(): pass\n',
+  });
+  const selected = classifyModuleVerificationScope('cd b && pytest test_app.py::test_one', cwd);
+  assert.deepEqual(selected.filteredTargetPaths, ['b/test_app.py']);
+  assert.deepEqual(selected.directories, []);
+
+  for (const [command, expected] of [
+    ['pytest --ignore=b', ['b/app.py']],
+    ['cd b && pytest --ignore=test_app.py', ['a/app.py', 'b/app.py']],
+    ['uv run --directory b pytest', ['a/app.py']],
+    ['pytest b/test_app.py', ['a/app.py']],
+  ]) {
+    const radar = createDiscoveredPathRadar();
+    radar.observeTestCommand({ cwd, command, passed: true });
+    const result = radar.evaluate({ cwd, editedPaths: ['a/app.py', 'b/app.py'] });
+    assert.deepEqual(result.unverifiedTargets.flatMap(target => target.files).sort(), expected, command);
+  }
+});
+
 test('rothermel-verify, discovered-path-radar & repair-repro-gate regressions: scoped directory/ignore pytest without positional args and piped Go package failures', (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'pi-prebench-unit-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));

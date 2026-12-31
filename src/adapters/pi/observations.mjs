@@ -2293,7 +2293,7 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
     return { kind: 'other', raw: rawText };
   }
 
-  if (headBase === 'go' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
+  if (headBase === 'go' && rest[1] === 'test') return { kind: 'test_run', raw: rawText, isGo: true };
   if (headBase === 'cargo' && rest[1] === 'test') return { kind: 'test_run', raw: rawText };
   if (headBase === 'mix' && (rest[1] === 'compile' || rest[1] === 'test')) {
     const skip = rest[1] === 'test' ? RE_MIX_NO_RESULT : RE_ELIXIR_NON_CHECK_CMD;
@@ -2853,6 +2853,10 @@ export function extractTestRunObservation({
   const mix = knownMixFailure || (conclusive && !analysis?.isTypecheck &&
     analysis?.testRunSegments.length > 0 && analysis.testRunSegments.every(run => run.isMix));
   const lines = mix ? [] : text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+  // Go prints its final FAIL after package results. A bare FAIL before a
+  // final ok can be test stdout. Keep package failures and --- FAIL: lines.
+  const endsWithGoPass = succeeded && analysis?.summaryCheck?.isGo &&
+    /^ok\s+\S+\s+(?:[\d.]+s|\(cached\))$/.test(lines.findLast(line => line.trim())?.trim());
   const failedCases = [];
   const passedCases = [];
   let openFailures = []; // indentation of failures whose enclosing group is not printed yet
@@ -2860,6 +2864,7 @@ export function extractTestRunObservation({
   for (const [index, line] of lines.entries()) {
     const trimmedLine = line.trim();
     if (!trimmedLine || trimmedLine.length > 512 || RE_NODE_TODO_FAILURE.test(trimmedLine)) continue;
+    if (endsWithGoPass && trimmedLine === 'FAIL') continue;
     const lintTotals = RE_LINT_TOTALS.exec(trimmedLine);
     if (trimmedLine.startsWith('ESLint found too many warnings')) {
       lintErrors = true;

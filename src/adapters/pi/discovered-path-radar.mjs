@@ -18,6 +18,7 @@ import { extname, join, posix, relative, sep } from 'node:path';
 import { invokesTestRunner } from './verification-integrity.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
+import { classifyModuleVerificationScope, moduleCoveredByVerification } from './rothermel-verify.mjs';
 import { isProductionCheckoutSourcePath, productionModuleStem } from './repair-repro-gate.mjs';
 
 const MAX_WORKSPACE_FILES = 600;
@@ -151,7 +152,6 @@ export function resolveNpmScriptTestCommand(command, cwd = null) {
  */
 export function parseTestCommandScope(command, allPackages = [], testFiles = [], cwd = null) {
   const rawCmd = String(command ?? '').trim();
-  if (!invokesTestRunner(rawCmd, cwd)) return null;
   const cmd = resolveNpmScriptTestCommand(rawCmd, cwd);
   if (!cmd) return null;
 
@@ -165,6 +165,25 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
   if (cargoPositional && !cargoPositional[1].startsWith('-')) {
     filterPatterns.push(cargoPositional[1]);
   }
+
+  // A path in --ignore or a sibling with the same basename is not a target.
+  // Use the same resolved paths and per-directory exclusions as the finish gate.
+  if (!filterPatterns.length && /\bpytest\b/.test(cmd)) {
+    const scope = classifyModuleVerificationScope(cmd, cwd);
+    if (scope.isTestRun && !scope.isFullSuite) {
+      const verified = new Set([...scope.unfilteredTestPaths, ...scope.directories]);
+      return {
+        cmd: rawCmd,
+        isFullUnfiltered: false,
+        hasFilter: false,
+        filterPatterns,
+        explicitTestFiles: testFiles.filter(tf => moduleCoveredByVerification(tf, verified)),
+        explicitPackages: [],
+      };
+    }
+  }
+
+  if (!invokesTestRunner(rawCmd, cwd)) return null;
 
   // A Go package target runs its own tests, unlike a single test file
   // whose path happens to contain the same package name.
@@ -302,10 +321,14 @@ export function createDiscoveredPathRadar() {
         testsByPkg.get(tfPkg).add(tf);
       }
       const body = readCachedText(cwd, tf) ?? '';
+      // A Python package name must be a whole identifier. For example,
+      // "pass" in b/test_app.py does not reference sibling package "a".
+      const names = tf.endsWith('.py') ? new Set(body.match(/\w+/g)) : null;
+      const referencesPackage = pkg => (names && /^\w+$/.test(pkg)) ? names.has(pkg) : body.includes(pkg);
       for (const pkg of allPackages) {
         const shortPkg = pkg.split('/').pop().toLowerCase();
         if (
-          (pkg !== '.' && body.includes(pkg)) ||
+          (pkg !== '.' && referencesPackage(pkg)) ||
           (shortPkg.length >= 3 && (body.includes(`/${shortPkg}/`) || body.includes(`/${shortPkg}.`) || tStem === shortPkg))
         ) {
           testsByPkg.get(pkg).add(tf);
@@ -319,7 +342,7 @@ export function createDiscoveredPathRadar() {
           body.includes(sf) ||
           tfPkg === sPkg ||
           sPkg === '.' ||
-          body.includes(sPkg) ||
+          referencesPackage(sPkg) ||
           (sShortPkg.length >= 3 && (body.includes(`/${sShortPkg}/`) || body.includes(`.${sShortPkg}.`) || tStem === sShortPkg)) ||
           (sStem && stemCounts.get(sStem) === 1 && tStem === sStem);
         if (
@@ -369,7 +392,9 @@ export function createDiscoveredPathRadar() {
   }
 
   function observeTestCommand({ cwd, command = '', passed = false } = {}) {
-    if (!cwd || !command || !passed || !invokesTestRunner(command, cwd)) return;
+    if (!cwd || !command || !passed) return;
+    // The module classifier also understands pytest launchers with --directory.
+    if (!/\bpytest\b/.test(command) && !invokesTestRunner(command, cwd)) return;
     const inv = ensureInventory(cwd);
     const scope = parseTestCommandScope(command, inv.allPackages, inv.testFiles, cwd);
     if (!scope) return;
@@ -393,11 +418,6 @@ export function createDiscoveredPathRadar() {
       }
       for (const pkg of scope.explicitPackages) {
         verifiedPackagesUnfiltered.add(pkg);
-        if (scope.explicitTestFiles.length === 0) {
-          for (const tf of inv.testFiles) {
-            if (tf.startsWith(`${pkg}/`)) verifiedTestFilesUnfiltered.add(tf);
-          }
-        }
       }
     } else {
       // Command had a restrictive `-run` / `-k` / `--test-name-pattern` selector!
