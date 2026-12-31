@@ -400,7 +400,7 @@ test('v2 package exports and bin entrypoint resolve cleanly', async () => {
   assert.equal(pkg.bin['pi-modulator'], './src/cli/modulator.mjs');
   assert.equal(pkg.exports['.'], './extensions/modulator.ts');
   assert.deepEqual(pkg.pi.extensions, ['./extensions/modulator.ts']);
-  assert.deepEqual(pkg.pi.skills, ['./skills']);
+  assert.deepEqual(pkg.pi.skills, ['./pi-skills']);
 
   const requiredSubpaths = [
     './contracts',

@@ -103,7 +103,7 @@ import {
 } from './visualize-ab.mjs';
 
 export const EXTENSION_PATH = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
-export const SKILLS_PATH = fileURLToPath(new URL('../skills', import.meta.url));
+export const SKILLS_PATH = fileURLToPath(new URL('../pi-skills', import.meta.url));
 export const V1_ARMS = Object.freeze(['vanilla', 'shadow', 'profiled']);
 export const TIMING_ARMS = Object.freeze([
   't0-none',
