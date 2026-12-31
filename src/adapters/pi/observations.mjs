@@ -1120,8 +1120,8 @@ export function computeTsInputDigest(cwd, options = {}) {
     : undefined;
   const listed =
     listedRaw && options.command
-      ? withoutPreCheckRemovedFiles(listedRaw, options.command, cwd, (segment) => {
-          const single = analyzeVerificationCommand(segment.raw, { cwd });
+      ? withoutPreCheckRemovedFiles(listedRaw, options.command, cwd, (segment, folder) => {
+          const single = analyzeVerificationCommand(segment.raw, { cwd: join(listedRaw.root, folder) });
           return Boolean(single?.isTypecheck || single?.provenTypecheckSegments?.length);
         })
       : listedRaw;
@@ -1585,15 +1585,12 @@ function findFileCheck({ accepts, directory, projectFiles, projects, projectOwne
       // The command itself can write the file, as Cargo does with `Cargo.lock`.
       (!finished || !projectFiles || projectFiles.some(name => existsSync(join(root, folder, name))));
   });
-  return {
-    found,
-    onlyChecks:
-      commands.filter(({ tokens }) => tokens[0] !== 'cd').length === found.length ||
-      (found.length > 0 &&
-        commands
-          .filter(({ tokens }) => tokens[0] !== 'cd')
-          .every((seg) => found.includes(seg) || parseSafeCheckoutRmTargets(seg, root, seg.folder ?? '.') !== null)),
-  };
+  const steps = commands.filter(({ tokens }) => tokens[0] !== 'cd');
+  const onlyChecks = steps.length === found.length;
+  // A successful literal rm contributes no output to a selected pytest run.
+  const withCleanup = !onlyChecks && found.length > 0 && steps.every(seg =>
+    found.includes(seg) || (seg.folder != null && parseSafeCheckoutRmTargets(seg, root, seg.folder) !== null));
+  return { found, onlyChecks, withCleanup };
 }
 
 // Output of a command that could not start its tool.
@@ -1652,7 +1649,7 @@ function testScope(tokens) {
 
 /** What a finished command shows about a file check: `passed`, `failed` or `cannotRun`, and which tests ran. */
 function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, testRuns }) {
-  const { found, onlyChecks } = findFileCheck(check, command, cwd, { finished: true });
+  const { found, onlyChecks, withCleanup } = findFileCheck(check, command, cwd, { finished: true });
   if (!found.length || (!Number.isSafeInteger(exitCode) && !isError)) return {};
   const succeeded = !isError && exitCode === 0;
   const analysis = analyzeVerificationCommand(command, { cwd });
@@ -1661,14 +1658,19 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
   // A chain shares its output. Only an isolated check can claim pytest's pass count.
   const cleanOutput = outputText?.replace(/\x1b\[[0-9;]*m/g, '') ?? '';
-  const testsPassed = check.tool === 'pytest' && onlyChecks && found.length === 1 &&
+  const testsPassed = check.tool === 'pytest' && (onlyChecks || (withCleanup && succeeded)) && found.length === 1 &&
     (RE_PYTEST_PASSED.test(cleanOutput) ||
       isPytestQuietDotsPass(cleanOutput, Boolean(succeeded && !found[0]?.masked)));
   const passing = found.filter(({ raw, masked, selection }) =>
     (!selection || testsPassed) && ((succeeded && !masked) || (suite && raw === suite.raw)));
   if (check.tool === 'flutter' && passing.length && !flutterProof(passing[0].tokens, outputText)) return {};
   if (passing.length) return { passing };
-  if (!onlyChecks) return {};
+  // A nonzero chain status alone cannot say that cleanup reached the checker.
+  if (!onlyChecks) {
+    if (!withCleanup || !cleanOutput.trim()) return {};
+    if (/^rm:\s/m.test(cleanOutput) && !run?.failed_cases?.length &&
+        readTestSummary(cleanOutput.split(/\r?\n/)) !== false) return {};
+  }
   const [{ raw, tokens, masked, timeLimited }] = found;
   if (found.some(({ selection }) => selection)) {
     if (RE_TOOL_MISSING.test(outputText)) return {};
@@ -3868,6 +3870,18 @@ function noteUnverifiedInputs(prefix, context, eventType, finishStatus, facts) {
   }
 }
 
+// An rm diagnostic on its own does not establish that a checker ran or failed.
+// Keep the input snapshot, but do not revoke an earlier pass on unchanged files.
+function reportsCleanupFailure(command, cwd, outputText) {
+  if (!/\brm\b/.test(command)) return false;
+  const lines = outputText?.trim().split(/\r?\n/);
+  if (!lines?.every(line => /^(?:\S*\/)?rm:\s/.test(line))) return false;
+  return parseShellCommand(command, cwd)?.segments.some(segment => {
+    const tool = segment.tokens.find(token => !RE_ENV_ASSIGN.test(token));
+    return !segment.masked && !segment.filters.length && posix.basename(tool ?? '') === 'rm';
+  });
+}
+
 // Pi and dsh share input snapshots and verification evidence. Host-specific
 // error handling, Git observations and output capture stay in each adapter.
 export function captureStackObservations({
@@ -3878,6 +3892,8 @@ export function captureStackObservations({
   fileChecks = [], fileStartDigests = null, shellCommand = command,
   facts, missing, testRuns,
 }) {
+  const cleanupFailed = tool === 'bash' && (isError || exitCode > 0) && !outputTruncated &&
+    reportsCleanupFailure(shellCommand, cwd, outputText);
   const headPackageLock = isGuardEnabled('head-package-gate-lock', { disabledRules });
   const observeInputs = cwd && (eventType === 'start' ||
     (eventType === 'tool_result' && ['edit', 'write', 'bash'].includes(tool)) ||
@@ -3943,7 +3959,7 @@ export function captureStackObservations({
   }
 
   if (eventType === 'tool_result' && cwd) {
-    if (tool === 'bash' && command) {
+    if (tool === 'bash' && command && !cleanupFailed) {
       const repoRoot = canonicalPath(checkoutRoot(cwd));
       const gitRevSha = gitObs?.diff_sha256 ?? (!gitObs?.dirty && gitObs?.head_sha ? sha256Prefixed(gitObs.head_sha) : null);
       const tsDigest = tsDigestInfo?.digest ?? null;
@@ -4131,7 +4147,7 @@ export function captureStackObservations({
   for (const check of fileChecks) {
     const { prefix } = check;
     const digest = facts[`${prefix}_input_digest`];
-    if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
+    if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cleanupFailed && !cancelled && !timedOut) {
       const { passing, failed, attempted, cannotRun, folder: unavailableDir } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
       // A check that started before an edit says nothing about the files after it.

@@ -575,3 +575,37 @@ test('Post-011 Fix 3 (cross-round acceptedRepairInvariants ledger): preserves Ro
     'Round 3 repair prompt must surface Round 1 accepted invariant on src/compiler/index.js across intervening Round 2!',
   );
 });
+
+// node --test --test-name-pattern='delegated budget' test/post-011-deepseek-fixes.test.mjs
+const policyStub = 'return { runes: false, nodeCount: 0, imports: [] };';
+const budgetGuard = 'if (source.length > opts.maxBytes)';
+const guardedStub = `${budgetGuard} ${policyStub}`;
+const delegate = 'return runPolicy(source, opts, true);';
+for (const [name, entry, branch, expected] of [
+  ['follows a helper with a literal fallback before parseAst', delegate, guardedStub, true],
+  ['follows an arrow helper through a wrapper', 'return wrapper(source, opts);', guardedStub, true],
+  ['ignores a call after parsing', `const tree = _parse(source); ${delegate}`, guardedStub, false],
+  ['ignores a recovery call', `try { return read(source); } catch (err) { ${delegate} }`, guardedStub, false],
+  ['ignores an execution-only return', delegate, `${budgetGuard} { if (!explain) { ${policyStub} } }`, false],
+  ['still sees a reachable return', delegate, `${budgetGuard} { if (explain) { ${policyStub} } }`, true],
+]) {
+  test(`delegated budget audit ${name}`, () => {
+    const declaration = entry.includes('wrapper')
+      ? 'const runPolicy = (source, opts, explain) => {'
+      : 'function runPolicy(source, opts, explain) {';
+    const result = analyzeExceptionScopeAndCachedDelegate({
+      prodFiles: [
+        { path: 'src/index.js', added: `function explainCompile(source, opts) { ${entry} }` },
+        { path: 'src/policy.js', added: [
+          `function wrapper(source, opts) { ${delegate} }`,
+          declaration,
+          `  ${branch}`,
+          '  return parseAst(source);',
+          '}',
+        ].join('\n') },
+      ],
+      testFiles: [],
+    });
+    assert.equal(result.triggered, expected);
+  });
+}

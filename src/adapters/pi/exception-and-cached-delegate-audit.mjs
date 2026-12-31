@@ -15,7 +15,7 @@
 //      transformation composition without a single warm-inner-then-2-level-nested test on the same
 //      shared mapper compared against a fresh cold mapper.
 //
-// Operates strictly as a pre-F0 / post-repair 1-bullet green-test advisory (`<= 1` delivery/build)
+// Operates strictly as a pre-F0 / post-repair 1-bullet green-test advisory (at most twice after a clear and reversal)
 // and/or evidence-gated `$0` isolated-reviewer counter-derivation audit block (`<= 2` deliveries/build,
 // `0` mandatory finish holds).
 
@@ -227,12 +227,12 @@ function extractModuleFunctions(code, isPy) {
       /^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)(?:<[^>]+>)?\s*\(/.exec(ln);
     if (!m) continue;
     const name = m[1];
-    const openParenIdx = ln.indexOf('(', m[0].length - 1);
+    const openParenIdx = m[0].lastIndexOf('(');
     let paramBuf = '';
     let pDepth = 0;
     let sigEndLine = i;
-    let closedParen = false;
-    for (let j = i; j < Math.min(lines.length, i + 20) && !closedParen; j += 1) {
+    let sigEndColumn = -1;
+    for (let j = i; j < Math.min(lines.length, i + 20) && sigEndColumn < 0; j += 1) {
       const seg = j === i ? ln.slice(openParenIdx) : lines[j];
       for (let k = 0; k < seg.length; k += 1) {
         const ch = seg[k];
@@ -243,7 +243,7 @@ function extractModuleFunctions(code, isPy) {
           pDepth -= 1;
           if (pDepth === 0) {
             sigEndLine = j;
-            closedParen = true;
+            sigEndColumn = (j === i ? openParenIdx : 0) + k + 1;
             break;
           }
           paramBuf += ch;
@@ -251,9 +251,9 @@ function extractModuleFunctions(code, isPy) {
           paramBuf += ch;
         }
       }
-      if (!closedParen) paramBuf += ' ';
+      if (sigEndColumn < 0) paramBuf += ' ';
     }
-    if (!closedParen) continue;
+    if (sigEndColumn < 0) continue;
 
     if (!isPy) {
       const sigTail = lines.slice(sigEndLine, Math.min(lines.length, sigEndLine + 3)).join(' ');
@@ -262,9 +262,10 @@ function extractModuleFunctions(code, isPy) {
 
     const params = parseParamNames(paramBuf);
     const baseIndent = (ln.match(/^[ \t]*/) || [''])[0].length;
-    const collected = [ln];
+    // Start after the parameter list so the declaration is never treated as a call.
+    const collected = [lines[sigEndLine].slice(sigEndColumn)];
     if (isPy) {
-      for (let j = i + 1; j < Math.min(lines.length, i + 220); j += 1) {
+      for (let j = sigEndLine + 1; j < Math.min(lines.length, i + 220); j += 1) {
         const cur = lines[j];
         if (cur.trim() && (cur.match(/^[ \t]*/) || [''])[0].length <= baseIndent && !/^[ \t]*[#@)]/.test(cur)) {
           break;
@@ -274,12 +275,9 @@ function extractModuleFunctions(code, isPy) {
     } else {
       let depth = 0;
       let started = false;
-      for (let j = i; j < Math.min(lines.length, i + 300); j += 1) {
-        const cur = lines[j];
-        if (j > i) collected.push(cur);
-        if (j < sigEndLine) continue;
-        const scanPart = j === sigEndLine ? cur.slice(cur.lastIndexOf(')') + 1) : cur;
-        for (const ch of scanPart) {
+      for (let j = sigEndLine; j < Math.min(lines.length, i + 300); j += 1) {
+        if (j > sigEndLine) collected.push(lines[j]);
+        for (const ch of collected.at(-1)) {
           if (ch === '{') {
             depth += 1;
             started = true;
@@ -322,7 +320,8 @@ function hasInlineStubObject(slice) {
 
 function isStubFactoryFunction(fn) {
   if (!fn || fn.isExplainEntry) return false;
-  if (/\b(?:_parse|parse_stylesheet|analyze\w*|compile_inner|compile_module_inner)\s*\(/.test(fn.body)) {
+  if (STRUCTURAL_PARSE_CALL_RE.test(fn.body) || BUDGET_GUARD_RE.test(fn.body) ||
+      /\b(?:analyze\w*|compile_inner|compile_module_inner)\s*\(/.test(fn.body)) {
     return false;
   }
   return hasInlineStubObject(fn.body);
@@ -359,12 +358,12 @@ function isUnreachableUnderBoundBools(prefixBeforeReturn, boundBoolParams) {
     const esc = param.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (val === true) {
       const negIfRe = new RegExp(
-        `\\bif\\s*(?:\\(\\s*(?:!\\s*${esc}|${esc}\\s*===?\\s*false)\\s*\\)|not\\s+${esc}\\s*:)[^{;]*$`,
+        `\\bif\\s*(?:\\(\\s*(?:!\\s*${esc}|${esc}\\s*===?\\s*false)\\s*\\)|not\\s+${esc}\\s*:)(?:\\s*\\{[^{}]*|[^{};]*)$`,
       );
       if (negIfRe.test(tail)) return true;
     } else if (val === false) {
       const posIfRe = new RegExp(
-        `\\bif\\s*(?:\\(\\s*(?:${esc}|${esc}\\s*===?\\s*true)\\s*\\)|${esc}\\s*:)[^{;]*$`,
+        `\\bif\\s*(?:\\(\\s*(?:${esc}|${esc}\\s*===?\\s*true)\\s*\\)|${esc}\\s*:)(?:\\s*\\{[^{}]*|[^{};]*)$`,
       );
       if (posIfRe.test(tail)) return true;
     }
@@ -408,7 +407,8 @@ function returnExprProducesStub(retSlice, fnMap, stubFactories) {
     if (callee === 'return') continue;
     const helper = fnMap.get(callee);
     if (!helper || helper.isExplainEntry) continue;
-    if (hasInlineStubObject(helper.body)) return true;
+    // Guarded delegates need the caller's boolean arguments and parse boundary.
+    if (BUDGET_GUARD_RE.test(helper.body) || STRUCTURAL_PARSE_CALL_RE.test(helper.body)) continue;
     for (const factoryName of stubFactories) {
       const esc = factoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (new RegExp(`\\b${esc}\\s*\\(`).test(helper.body)) return true;
@@ -476,7 +476,7 @@ function explainEntryHasEarlyBudgetStub(
       if (isInsideCatchBlock(fn.body, absRetOffset)) continue;
       const prefix = windowText.slice(0, retOffset);
       if (STRUCTURAL_PARSE_CALL_RE.test(prefix)) break;
-      if (isUnreachableUnderBoundBools(prefix, boundBoolParams)) continue;
+      if (isUnreachableUnderBoundBools(fn.body.slice(0, absRetOffset), boundBoolParams)) continue;
       const retSlice = extractReturnStatementSlice(windowText, retOffset);
       if (returnExprProducesStub(retSlice, fnMap, stubFactories)) {
         return true;
@@ -489,7 +489,9 @@ function explainEntryHasEarlyBudgetStub(
   for (const cm of fn.body.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\(([^();]{0,240})\)/g)) {
     const calleeName = cm[1];
     if (!fnMap.has(calleeName) || visited.has(calleeName)) continue;
-    if (stubFactories.has(calleeName)) continue;
+    const beforeCall = fn.body.slice(0, cm.index);
+    if (STRUCTURAL_PARSE_CALL_RE.test(beforeCall)) break;
+    if (isInsideCatchBlock(fn.body, cm.index) || isUnreachableUnderBoundBools(beforeCall, boundBoolParams)) continue;
     const target = fnMap.get(calleeName);
     const rawArgs = splitTopLevelCallArgs(cm[2] ?? '');
     const childBools = new Map();
