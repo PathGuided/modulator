@@ -1,20 +1,25 @@
 // Analyzer for Study 21 (`non-first-choice-and-output-tree-falsification`)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
+import { loadTrial } from './study.mjs';
+import { score } from '../../trials/paired.mjs';
+import { digest, summarize } from '../../trials/registry.mjs';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const trialDir = join(here, 'trials', 'brownfield-blinded-choice-and-output-falsification');
-const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
-checkPlan(plan);
+const { plan, trialDir } = loadTrial();
 const episodes = readFileSync(join(trialDir, 'episodes.jsonl'), 'utf8')
   .trim()
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => JSON.parse(l));
 
-const scores = [];
+const planHash = digest(plan);
+const date = episodes[0]?.date;
+if (episodes.some(row => row.planHash !== planHash || row.date !== date)) throw new Error('Mixed trial records');
+const { scores } = score(plan, {
+  planHash, date,
+  outcomes: episodes.map(row => ({ ...row, mark: row.status, usd: row.costUsd, elapsedMs: row.durationMs })),
+});
+for (const row of scores) row.usd = Number(row.usd.toFixed(6));
 const byModel = {};
 const breakdown = {};
 
@@ -27,11 +32,8 @@ for (const model of plan.models) {
       if (!m) throw new Error(`Missing Study 21 episode: ${model} | ${arm} | ${tid}`);
       return m;
     });
-    const marks = rows.map((r) => r.status).join('');
     const usd = Number(rows.reduce((s, r) => s + r.costUsd, 0).toFixed(6));
-    const elapsedMs = rows.reduce((s, r) => s + r.durationMs, 0);
     const totalTurns = rows.reduce((s, r) => s + (r.turnsUsed || 0), 0);
-    scores.push({ model, arm, marks, usd, elapsedMs });
 
     const pass = rows.filter((r) => r.status === 'P').length;
     const mechARows = rows.filter((r) => r.kind === 'mech_a');
@@ -71,7 +73,7 @@ for (const model of plan.models) {
   let validGains = 0;
   let losses = 0;
   for (let i = 0; i < plan.tasks.length; i += 1) {
-    if (base.rows[i].status !== 'P' && prim.rows[i].status === 'P') validGains += 1;
+    if (base.rows[i].status === 'F' && prim.rows[i].status === 'P') validGains += 1;
     if (base.rows[i].status === 'P' && prim.rows[i].status !== 'P') losses += 1;
   }
   const baseCpp = base.pass > 0 ? base.usd / base.pass : Infinity;
@@ -97,8 +99,8 @@ for (const model of plan.models) {
 const totalUsd = Number(episodes.reduce((s, r) => s + r.costUsd, 0).toFixed(5));
 const sumArm = (a) => scores.filter((s) => s.arm === a).reduce((n, s) => n + [...s.marks].filter((c) => c === 'P').length, 0);
 const result = {
-  planHash: digest(plan),
-  date: new Date().toISOString().slice(0, 10),
+  planHash,
+  date,
   scores,
   byModel,
   breakdown,
@@ -107,5 +109,8 @@ const result = {
 };
 
 summarize(plan, result);
-writeFileSync(join(trialDir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`, 'utf8');
+const output = join(trialDir, 'result.json');
+const json = `${JSON.stringify(result, null, 2)}\n`;
+if (!existsSync(output)) writeFileSync(output, json, { flag: 'wx' });
+else if (readFileSync(output, 'utf8') !== json) throw new Error('Recorded result differs from the episodes');
 console.log(JSON.stringify(result, null, 2));

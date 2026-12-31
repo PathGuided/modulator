@@ -9,10 +9,10 @@ Standalone `$0` test-discriminability audit motivated by **Microbenchmark 009 (`
 
 ## Mechanism (`prototype/choice-and-output-falsification.mjs`)
 
-Pure `$0` static/structural check (QuickJS-safe, zero LLM calls, zero mandatory builder finish holds, zero benchmark/task identifiers, per-function isolated):
+The static audit uses code and test patterns as evidence of coverage. It makes no model calls and never blocks completion. The live runner reads the production diff and the current test files, including untracked tests. Patch replays can only inspect the supplied diff.
 1. **`first_candidate_bias_and_mixed_override_choice` (Mechanism A):**
    - *Production precondition:* Modified function selects among an ordered candidate collection (`candidates`, `alternatives`, `providers`, `matches`, `versions`, `remaining`) with a positional `[0]` / `.first()` fallback while branching on `override` / `force` / `prefer` alongside consumer/requirement lookups.
-   - *Test falsification check:* Clears only when executable tests include **both** (i) a paired `override`-only control (does not attract candidate `1`), and (ii) a mixed-provenance non-first winner case (candidate listed **second**, intermediate real consumer requires it + outer consumer overrides its version -> selects candidate `1` at the overridden version).
+   - *Test falsification check:* Looks for evidence of **both** (i) a paired `override`-only control (does not attract candidate `1`), and (ii) a mixed-provenance non-first winner case (candidate listed **second**, intermediate real consumer requires it + outer consumer overrides its version -> selects candidate `1` at the overridden version).
 2. **`negative_leak_only_vs_equivalent_output_tree` (Mechanism B):**
    - *Production precondition:* Multi-file (`>= 2` production files) local-alias / rename mapping diff touching dependency/model/package interfaces.
    - *Test falsification check:* Flags test suites that only check negative alias-string absence (`not in` / `!includes`) or lack a positive output-tree / file-set equality comparison between an aliased setup and an equivalent canonical unaliased control.
@@ -28,6 +28,8 @@ Pure `$0` static/structural check (QuickJS-safe, zero LLM calls, zero mandatory 
 
 ## Live Blinded Paired Trial (`trials/brownfield-blinded-choice-and-output-falsification/result.json`)
 
+**Scope of the evidence.** The original runner passed only `git diff HEAD` to the audit. All six targets started with untracked tests, so the audit missed those tests and any new unstaged files. It could repeat a warning after a participant supplied coverage. The grader evaluated the workspace separately. The recorded scores and decisions describe that original treatment. They do not establish the effect of suppressing repeat warnings in the revised runner.
+
 32 executable episodes (`8` brownfield workspaces × `2` arms × `2` models, `<= 2` non-blocking deliveries on passing test runs: 1-bullet counterexample pre-F0 + `$0` reviewer block if still unresolved, `0` finish holds, total spend **`$0.13979`**, `0` cutoffs, `0` invalid; stock calibration pilot `2/8 = 25.0%`):
 
 | Model | Stock | Treatment | Mech A (Ctrl → Trt) | Mech B (Ctrl → Trt) | Discriminating Tests Authored (Fail F0, Pass Repaired) | Controls Preserved | Control FP | Turns | Spend | Cost / Pass | Verdict |
@@ -41,4 +43,10 @@ Pure `$0` static/structural check (QuickJS-safe, zero LLM calls, zero mandatory 
 
 ## Recommendation
 
-**Promote for `marathoner` (`deepseek/deepseek-flash`)** as a pre-F0 1-bullet discriminating counterexample + `$0` reviewer audit block (`0` finish holds, `0/35` real-run FP). **Hold on `sprinter` (`meta/muse-ember-1.1`)** pending evaluation of capping Ember to `n <= 1` delivery to eliminate the single paired variance loss.
+DeepSeek cleared the original decision threshold. Verify the revised audit in a separate trial before promoting it for `marathoner`. Ember had one paired loss. Keep `sprinter` on hold and evaluate a single delivery separately.
+
+### Reproduction
+
+Run `node analyze.mjs` from this study directory to check the saved scorecard offline. The original plan, episodes and scorecard are frozen. The plan lists 38 archive replays. The offline check found 39 in the available archive.
+
+A replication requires a new `trials/<id>/plan.json` documenting the revised treatment and citing the original trial. Keep the same tasks, arms, models and single repeat for this runner. Select that plan with `--trial=<id>` in both the runner and analyzer. The runner refuses to overwrite existing episodes. A failed session earns no pass. Unknown charges stop new assignments and leave the observations incomplete and unscored.

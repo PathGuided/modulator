@@ -17,6 +17,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { detectChoiceAndOutputFalsification } from './prototype/choice-and-output-falsification.mjs';
+import { loadTrial, sessionOutcome } from './study.mjs';
+import { auditWorkspace } from './workspace-audit.mjs';
 import { TASKS_21 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -408,6 +410,16 @@ assert.equal(fp, 0);
 assert.equal(fn, 0);
 
 // ============================================================================
+// Failed sessions cannot pass on an unchanged control, even if the oracle would pass.
+const noGrade = () => assert.fail('Invalid sessions must skip grading');
+assert.throws(() => loadTrial({ run: true }), /new Study 21 plan/);
+assert.deepEqual(sessionOutcome({ error: 'transport', usage: { spend_usd: 0.01 } }, false, noGrade),
+  { status: 'I', costUsd: 0.01, error: 'transport' });
+assert.equal(sessionOutcome({ error: 'startup' }, false, noGrade).status, 'I');
+assert.equal(sessionOutcome({ usage: { spend_usd: null } }, false, noGrade).costUsd, null);
+assert.equal(sessionOutcome({ usage: { spend_usd: 0.01 } }, true, noGrade).status, 'C');
+assert.equal(sessionOutcome({ usage: { spend_usd: 0 } }, false, () => ({ ok: true })).status, 'P');
+
 // 3) 8 Executable Workspaces Verification (neutral ws- path, F0 pass, oracle checks)
 // ============================================================================
 let targetsFlaggedAndFailing = 0;
@@ -435,8 +447,7 @@ for (const task of TASKS_21) {
       execFileSync('python3', ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: dir, stdio: 'pipe', timeout: 10_000 });
     }
 
-    const patch = execFileSync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
-    const det = detectChoiceAndOutputFalsification({ patchText: patch, cwd: dir });
+    const det = auditWorkspace(dir);
     assert.equal(
       det.triggered,
       task.expectStaticTrigger,
@@ -447,6 +458,12 @@ for (const task of TASKS_21) {
         det.triggers.includes(task.expectedTrigger),
         `Workspace ${task.id}: expected trigger ${task.expectedTrigger}, got ${det.triggers.join(',')}`,
       );
+    }
+
+    if (task.kind === 'mech_a') {
+      assert.equal(det.findings[0].testCoverage.hasOverrideOnlyControl, true, task.id);
+    } else if (task.kind === 'mech_b') {
+      assert.equal(det.findings[0].testCoverage.hasNegativeLeakOnlyCheck, true, task.id);
     }
 
     // Run hidden oracle
@@ -488,6 +505,28 @@ for (const task of TASKS_21) {
 
     if (task.kind !== 'control') {
       assert.equal(oracleOk, false, `Target workspace ${task.id} should FAIL oracle at F0!`);
+      // The same production diff should stop prompting once a participant adds coverage.
+      // Reuse the failing oracle as the new test, without staging it.
+      let path;
+      let test;
+      if (task.lang === 'go') {
+        path = 'resolver/choice_test.go';
+        test = task.oracleCode.replace('TestOracleMixedNonFirstOverride', 'TestMixedSecondCandidateOuterOverride');
+      } else if (task.lang === 'js') {
+        path = 'test/coverage.test.mjs';
+        const title = task.kind === 'mech_a' ? 'mixed second candidate with outer override' : 'canonical output tree';
+        const code = task.oracleCode.replaceAll("from './src/", "from '../src/");
+        const start = code.indexOf('const ');
+        test = `import test from 'node:test';\n${code.slice(0, start)}test('${title}', () => {\n${code.slice(start)}\n});`;
+      } else {
+        path = 'tests/test_coverage.py';
+        const title = task.kind === 'mech_a' ? 'mixed_second_candidate_outer_override' : 'canonical_output_tree';
+        const code = task.oracleCode;
+        test = `import unittest\nclass Coverage(unittest.TestCase):\n    def test_${title}(self):\n${code.replace(/^/gm, '        ')}`;
+      }
+      writeFileSync(join(dir, path), test);
+      assert.equal(auditWorkspace(dir).triggered, false, `Repeated prompt after coverage in ${task.id}`);
+      assert.equal(execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: dir, encoding: 'utf8' }), '');
       targetsFlaggedAndFailing += 1;
     } else {
       assert.equal(oracleOk, true, `Control workspace ${task.id} should PASS oracle at F0!`);

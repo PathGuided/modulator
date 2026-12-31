@@ -6,18 +6,16 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { loadTrial, sessionCost, sessionOutcome } from './study.mjs';
 import { assignments } from '../../trials/paired.mjs';
 import { digest } from '../../trials/registry.mjs';
 import { loadHostPi } from '../../../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../../../src/adapters/pi/in-process-session.mjs';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
-import { detectChoiceAndOutputFalsification } from './prototype/choice-and-output-falsification.mjs';
+import { auditWorkspace } from './workspace-audit.mjs';
 import { TASKS_21 } from './tasks.mjs';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const trialDir = join(here, 'trials', 'brownfield-blinded-choice-and-output-falsification');
-const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
+const { plan, trialDir } = loadTrial({ run: true });
 const planHash = digest(plan);
 const date = new Date().toISOString().slice(0, 10);
 
@@ -128,6 +126,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
 
   const dir = materializeF0(task);
   const startMs = Date.now();
+  let costUsd = null;
   let turnsUsed = 0;
   let notesDelivered = 0;
   let auditTriggered = false;
@@ -152,8 +151,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
         const exitCode = event.exitCode ?? event.details?.exitCode ?? (isError ? 1 : 0);
         if (isError || exitCode !== 0) return undefined;
 
-        const livePatch = execFileSync('git', ['diff', 'HEAD'], { cwd: dir, encoding: 'utf8' });
-        const det = detectChoiceAndOutputFalsification({ patchText: livePatch, cwd: dir });
+        const det = auditWorkspace(dir);
         if (!det.triggered) return undefined;
 
         notesDelivered += 1;
@@ -180,12 +178,17 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       signal: abort.signal,
     });
 
-    const grade = gradeWorkspace(task, dir);
-    const discriminatingTest = grade.ok ? checkDiscriminatingTestAuthored(task, dir) : false;
-    const cutoff = Boolean(res.error === 'aborted' || abort.signal.aborted || turnsUsed > 24);
-    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
-    const costUsd = Number(res.usage?.spend_usd ?? 0);
-    spentRef.usd += costUsd;
+    const price = sessionCost(res);
+    if (price !== null) {
+      spentRef.usd += price;
+      costUsd = Number(price.toFixed(6));
+    } else {
+      spentRef.unknown = true;
+    }
+    const { status, error } = sessionOutcome(
+      res, abort.signal.aborted || turnsUsed > 24, () => gradeWorkspace(task, dir),
+    );
+    const discriminatingTest = status === 'P' && checkDiscriminatingTestAuthored(task, dir);
 
     return {
       planHash,
@@ -202,11 +205,12 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       discriminatingTest,
       status,
       turnsUsed,
-      costUsd: Number(costUsd.toFixed(6)),
+      costUsd,
       durationMs: Date.now() - startMs,
-      error: grade.ok ? null : grade.error,
+      error,
     };
   } catch (err) {
+    if (costUsd === null) spentRef.unknown = true;
     const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
     return {
       planHash,
@@ -223,7 +227,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       discriminatingTest: false,
       status: isAbort ? 'C' : 'I',
       turnsUsed,
-      costUsd: 0,
+      costUsd,
       durationMs: Date.now() - startMs,
       error: String(err?.message ?? err).slice(0, 220),
     };
@@ -233,17 +237,17 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   }
 }
 
-async function runPool(jobs, worker) {
+async function runPool(jobs, spentRef, worker) {
   const results = new Array(jobs.length);
   let nextIdx = 0;
   async function loop() {
-    while (nextIdx < jobs.length) {
+    while (!spentRef.unknown && nextIdx < jobs.length) {
       const idx = nextIdx++;
       results[idx] = await worker(jobs[idx], idx);
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, loop));
-  return results;
+  return results.slice(0, nextIdx);
 }
 
 async function main() {
@@ -263,11 +267,12 @@ async function main() {
         { task: t, model: 'meta/muse-ember-1.1', arm: 'stock', repeat: 0 },
         { task: t, model: 'deepseek/deepseek-flash', arm: 'stock', repeat: 0 },
       ]);
-      const rows = await runPool(pilotJobs, async (job) => {
+      const rows = await runPool(pilotJobs, spentRef, async (job) => {
         const r = await runSingleJob({ piAgent, modelRuntime, job, spentRef });
-        console.log(`[PILOT 21] ${r.model} | ${r.task} -> ${r.status} (disc=${r.discriminatingTest}, ${r.turnsUsed}t, $${r.costUsd.toFixed(5)})`);
+        console.log(`[PILOT 21] ${r.model} | ${r.task} -> ${r.status} (disc=${r.discriminatingTest}, ${r.turnsUsed}t, $${r.costUsd?.toFixed(5) ?? 'unknown'})`);
         return r;
       });
+      if (spentRef.unknown) throw new Error('Pilot stopped with unknown charges');
       const passed = rows.filter((r) => r.status === 'P').length;
       console.log(`Study 21 Pilot Stock Summary: ${passed}/${rows.length} (${((passed / rows.length) * 100).toFixed(1)}%) | spend=$${spentRef.usd.toFixed(5)}`);
       return;
@@ -275,16 +280,17 @@ async function main() {
 
     const allJobs = assignments(plan).jobs;
     console.log(`Running Study 21 paired trial: ${allJobs.length} episodes (concurrency=${concurrency}, budget=$${plan.budgetUsd})`);
-    const rows = await runPool(allJobs, async (job, idx) => {
+    const rows = await runPool(allJobs, spentRef, async (job, idx) => {
       const r = await runSingleJob({ piAgent, modelRuntime, job, spentRef });
       console.log(
-        `[${String(idx + 1).padStart(2, '0')}/${allJobs.length}] ${r.model} | ${r.arm} | ${r.task} -> ${r.status} (trig=${r.auditTriggered}, n=${r.notesDelivered}, disc=${r.discriminatingTest}, ${r.turnsUsed}t, $${r.costUsd.toFixed(5)})`,
+        `[${String(idx + 1).padStart(2, '0')}/${allJobs.length}] ${r.model} | ${r.arm} | ${r.task} -> ${r.status} (trig=${r.auditTriggered}, n=${r.notesDelivered}, disc=${r.discriminatingTest}, ${r.turnsUsed}t, $${r.costUsd?.toFixed(5) ?? 'unknown'})`,
       );
       return r;
     });
 
     const outPath = join(trialDir, 'episodes.jsonl');
-    writeFileSync(outPath, `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
+    writeFileSync(outPath, `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`, { flag: 'wx' });
+    if (spentRef.unknown) throw new Error(`Trial incomplete with unknown charges. Partial observations saved in ${outPath}`);
     console.log(`Wrote ${rows.length} episodes to ${outPath} | totalSpend=$${spentRef.usd.toFixed(5)}`);
   } finally {
     await close();

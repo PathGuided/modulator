@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { splitIntoTestBlocks } from '../../../../src/test-blocks.mjs';
 
-const TEST_PATH_RE =
+export const TEST_PATH_RE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs)\/|(?:_test|\.test|\.spec|Tests?|Spec)\.(?:go|py|m?js|cjs|tsx?|java|rs)$/i;
 
 /**
@@ -275,6 +275,8 @@ const OVERRIDE_OR_FORCE_BRANCH_RE =
 const CONSUMER_OR_REQ_LOOKUP_RE =
   /\b(?:require|requires|prev_require|prev_node|downstream|consumer|dep|deps|dependency|dependencies|requester|caller|edge|edges|graph|node)\b/i;
 
+const ASSERTION_RE = /\b(?:assert|require|expect|t\.(?:Errorf?|Fatalf?|Fail(?:Now)?)|self\.assert\w*|!=|==|===|!==)\b/;
+
 function evaluateMechanismATests(testFiles) {
   let hasOverrideOnlyControl = false;
   let hasMixedIntermediateNonFirst = false;
@@ -291,14 +293,12 @@ function evaluateMechanismATests(testFiles) {
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/_/g, ' ');
 
-      const hasAssertion =
-        /\b(?:assert|require|expect|t\.Error|t\.Fatal|t\.Fail|self\.assert|!=|==|===|!==)\b/.test(cleanCode);
-      if (!hasAssertion) continue;
+      if (!ASSERTION_RE.test(cleanCode)) continue;
 
       const mentionsOverride =
         /\boverride\s*[:=]\s*(?:True|true)|\boverride[_ ]?only\b|\bwith_override\b|\boverrides?\b/i.test(combined);
       const mentionsChoiceOrAlt =
-        /\b(?:alternative|alternatives|candidate|candidates|choose|choice|provider|providers|fallback|second)\b/i.test(
+        /\b(?:alternative|alternatives|candidate|candidates|choose|choice|provider|providers|primary|fallback|second)\b/i.test(
           combined,
         );
       if (!mentionsOverride || !mentionsChoiceOrAlt) continue;
@@ -322,7 +322,7 @@ function evaluateMechanismATests(testFiles) {
         /\b(?:outer|root|app|top|consumer)\b/i.test(combined);
 
       const hasNonFirstWinnerSignal =
-        /\b(?:non[_ ]?first|second|index\s*1|cand(?:idate)?\s*2|alt(?:ernative)?\s*2|fallback_first|desired_second)\b/i.test(
+        /\b(?:non[-_ ]?first|second|index\s*1|cand(?:idate)?\s*2|alt(?:ernative)?\s*2|fallback_first|desired_second)\b/i.test(
           combined,
         );
 
@@ -343,7 +343,7 @@ function evaluateMechanismATests(testFiles) {
           // Check assertion lines expect secondName (not firstName) with an overridden version
           const assertLines = noComments
             .split(/\r?\n/)
-            .filter((l) => /\b(?:assert|expect|t\.Fatal|t\.Error|self\.assert)\b/.test(l))
+            .filter((l) => ASSERTION_RE.test(l))
             .join('\n');
           if (assertLines.includes(secondName) && !new RegExp(`["']${firstName}[/@][^"']*["']\\s+in\\b`).test(assertLines)) {
             assertedSecondOverFirst = true;
@@ -425,6 +425,10 @@ const POSITIVE_OUTPUT_TREE_DIFF_RE =
 const NEGATIVE_LEAK_ONLY_RE =
   /(?:\bnot\s+in\b|!\s*[A-Za-z0-9_.]+\.includes\s*\(|assertNotIn|KeyError|local[-_ ]?missing|not\s+found|unexpected\s+not\s+in)/i;
 
+// The two generator calls can be many lines apart. Match the comparison itself.
+const COMPARE_OUTPUTS_RE =
+  /\b(?:actual(?:_tree)?\s*==\s*expected(?:_tree)?|(?:assertEqual|deepStrictEqual|deepEqual)\s*\(\s*actual(?:_tree)?\s*,\s*expected(?:_tree)?\s*\))/;
+
 function evaluateMechanismBTests(testFiles) {
   let hasEquivalentOutputTreeDiff = false;
   let hasNegativeLeakOnlyCheck = false;
@@ -445,11 +449,11 @@ function evaluateMechanismBTests(testFiles) {
       if (!GENERATOR_OR_OUTSIDE_TEST_RE.test(combined)) continue;
       sawAnyGeneratorOrOutsideTest = true;
 
-      const hasAssertion =
-        /\b(?:assert|require|expect|t\.Error|t\.Fatal|t\.Fail|self\.assert|!=|==|===|!==)\b/.test(cleanCode);
-      if (!hasAssertion) continue;
+      if (!ASSERTION_RE.test(cleanCode)) continue;
 
-      if (POSITIVE_OUTPUT_TREE_DIFF_RE.test(noComments)) {
+      const comparedOutputs = /\b(?:canonical|unaliased|baseline)\b/i.test(combined) &&
+        /\b(?:alias|aliased|local)\b/i.test(combined) && COMPARE_OUTPUTS_RE.test(cleanCode);
+      if (comparedOutputs || POSITIVE_OUTPUT_TREE_DIFF_RE.test(noComments)) {
         hasEquivalentOutputTreeDiff = true;
       } else if (NEGATIVE_LEAK_ONLY_RE.test(noComments)) {
         hasNegativeLeakOnlyCheck = true;
