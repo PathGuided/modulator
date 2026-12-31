@@ -709,6 +709,26 @@ test('a check that passed and then failed only once holds the finish, but not a 
   }
 });
 
+// node --test --test-name-pattern='green-checkpoint chain' test/test-runs.test.mjs
+test('green-checkpoint chain recovery distinguishes persistent shell changes from local assignments', () => {
+  const check = 'go test ./b';
+  for (const [prefix, held] of [
+    ['CI=1 go test ./a', false],
+    ['GOFLAGS=-run=TestOther', true],
+    ['declare -x GOFLAGS=-run=TestOther', true],
+    ['command cd sub', true],
+    ['builtin exit 0', true],
+    ['source .venv/bin/activate && go test ./a', true],
+    ['printf -v GOFLAGS %s -run=TestOther && go test ./a', true],
+  ]) {
+    const checks = new Map();
+    recordTestRun(checks, { command: check, passed: true });
+    recordTestRun(checks, { command: check, passed: false });
+    recordTestRun(checks, { command: `${prefix} && ${check}`, passed: true });
+    assert.equal(checks.get(testCheckKey(check)).failing, held, prefix);
+  }
+});
+
 // node --test --test-name-pattern='green-checkpoint retry' test/test-runs.test.mjs
 test('a green-checkpoint retry accepts restored code or suite coverage only for a single failure', () => {
   const registry = createDefaultRegistry();

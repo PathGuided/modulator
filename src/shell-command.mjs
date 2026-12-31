@@ -57,6 +57,10 @@ export function normalizeToolNames(text) {
  * redirections to files.
  */
 export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
+  return parseCommand(rawCommand, { cwd, forwardedArgs });
+}
+
+function parseCommand(rawCommand, { cwd, forwardedArgs, keepShellChanges }) {
   if (typeof rawCommand !== 'string') return null;
   const trimmed = rawCommand.trim();
   if (!trimmed || trimmed.length > 4096 || /[\r\n]/.test(trimmed)) return null;
@@ -91,10 +95,11 @@ export function parseShellCommand(rawCommand, cwd, forwardedArgs) {
     const filters = piped.map(part => tokenizeShellSegment(part));
 
     const head = tokens.find((t) => !RE_ENV_ASSIGN.test(t));
-    // Activating a Python virtual environment only changes PATH.
+    // Activation changes PATH. Chain matching needs to see where that happens.
     if (['source', '.'].includes(tokens[0]) && tokens.length === 2 && !piped.length && !syntax.expands &&
-      /(?:^|\/)(?:bin|Scripts)\/activate$/.test(tokens[1])) continue;
-    if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
+      /(?:^|\/)(?:bin|Scripts)\/activate$/.test(tokens[1])) {
+      if (!keepShellChanges) continue;
+    } else if (['exit', 'exec', 'return', 'source', '.', 'eval', 'alias', 'trap'].includes(head)) return null;
     // Compare absolute launcher paths with the directory of this segment.
     if (cwd && head === 'cd' && tokens.length === 2) cwd = resolve(cwd, tokens[1]);
     if (head === 'set') {
@@ -895,21 +900,28 @@ export function chainIncludesCheck(chain, command) {
   const list = splitShellCommand(String(chain));
   if (!list || list.nested || list.commands.length < 2) return false;
   if (list.commands.slice(0, -1).some(({ operator }) => operator !== '&&') || list.commands.at(-1).operator) return false;
-  const steps = testCheckSteps(chain);
-  const wanted = testCheckSteps(command)?.map((tokens) => JSON.stringify(tokens));
+  const steps = testCheckSteps(chain, { keepShellChanges: true });
+  const wanted = testCheckSteps(command, { keepShellChanges: true })?.map((tokens) => JSON.stringify(tokens));
   if (!steps || !wanted?.length) return false;
   let found = 0;
   for (const tokens of steps) {
     if (JSON.stringify(tokens) === wanted[found]) found += 1;
-    else if (found < wanted.length && RE_CHANGES_SHELL.test(tokens[0])) return false;
+    else if (changesShell(tokens)) return false;
+    if (found === wanted.length) return true;
   }
-  return found === wanted.length;
+  return false;
 }
 
-const RE_CHANGES_SHELL = /^(?:cd|pushd|popd|export|unset|source|\.|eval|alias|[A-Za-z_]\w*\+?=.*)$/s;
+function changesShell(tokens) {
+  // Assignments persist on their own, but CI=1 go test only sets CI for that process.
+  const tool = tokens.find(token => !/^[A-Za-z_]\w*\+?=/.test(token));
+  // A wrapped builtin can also change directories or exit before the next step.
+  return !tool || ['cd', 'pushd', 'popd', 'export', 'unset', 'declare', 'typeset', 'readonly',
+    'source', '.', 'printf', 'command', 'builtin', '!'].includes(tool);
+}
 
-function testCheckSteps(command) {
-  return parseShellCommand(command)?.segments
+function testCheckSteps(command, { keepShellChanges = false } = {}) {
+  return parseCommand(command, { keepShellChanges })?.segments
     .map(({ tokens, filters, raw }) => {
       // Input piped to Mix belongs to the Mix run. Ignore output-only filters.
       for (const words of filters.toReversed()) {
@@ -919,7 +931,8 @@ function testCheckSteps(command) {
       }
       return isOutputMarker(tokens, raw) ? null : tokens;
     })
-    .filter(tokens => tokens && !['set', 'echo', 'printf'].includes(tokens[0]))
+    .filter(tokens => tokens && (!['set', 'echo', 'printf'].includes(tokens[0]) ||
+      (keepShellChanges && tokens[0] === 'printf' && tokens[1]?.startsWith('-v'))))
     .map(tokens => {
       // A failed PowerShell script and its batch rerun share history.
       // Keep this equivalence out of the parser that grants pass evidence.
