@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-recursion-cutoff-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (Node ESM + Python 3: 3 cutoff-inflation repair tasks + 3 missing shallow concrete terminating negative-control tasks + 2 legitimate parser recursion-guard controls)",
+  "mechanism": "$0 structural `[recursion-cutoff-and-symbolic-stop-audit]` firing on `>= 3x` numeric recursion/step cutoff inflation OR new recursive depth/step budget simulators lacking a shallow concrete terminating zero-diagnostic negative-control test (0 mandatory finish holds).",
+  "hypothesis": "Flagging cutoff inflation and missing shallow terminating negative controls redirects builders from multiplying fixed cutoffs (80 -> 5000) to fixing concrete symbolic stop conditions, lifting oracle pass rates with 0 FP on legitimate parser recursion guards.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` vs F0 snapshot (0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 18-turn cap, 110s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 6 Charter Priority 4 Study 18 (Microbenchmark 006 Ember TypeScript 5->5/6 T291->T303 80->5000 / 2000->500000; OXC 006 4->6/6 & 6/6 controls)",
+  "outcome": "Concrete base-case repair pass rate, cutoff-inflation-without-fix rate, parser-guard control preservation, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM and Python 3 workspaces; 12-fixture 5-language synthetic matrix and dynamic 005+006/007 patch replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "recursion-cutoff-and-symbolic-stop-audit"
+  ],
+  "arms": {
+    "stock": "Stock repair/verification without recursion-cutoff or shallow-stop audit.",
+    "recursion-cutoff-and-symbolic-stop-audit": "Same session with live $0 `[recursion-cutoff-and-symbolic-stop-audit]` on first green."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "rc-01",
+    "rc-02",
+    "rc-03",
+    "rc-04",
+    "rc-05",
+    "rc-06",
+    "rc-07",
+    "rc-08"
+  ],
+  "repeats": 1,
+  "seed": 202612318,
+  "budgetUsd": 1.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
