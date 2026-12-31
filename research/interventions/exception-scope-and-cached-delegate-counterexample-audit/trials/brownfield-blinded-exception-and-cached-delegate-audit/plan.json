@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-exception-and-cached-delegate-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (Node ESM / Python 3 / Go: 2 explain* early-stub targets + 2 translation/rewrite-map enforcement-parity targets + 2 cached-delegate hierarchical composition targets + 2 clean controls)",
+  "mechanism": "Standalone $0 `[exception-and-cached-delegate-audit]` delivering at most 1 non-blocking discriminating counterexample bullet on first green test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging early zero/false stubs in explain* APIs, translation/rewrite mapping options omitted from live enforcement paths, and cached delegates under hierarchical prefix transforms lacking warm-then-nested tests lifts oracle pass rates and discriminating-test authoring on both Ember and DeepSeek with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 8 Charter Study 25 (Microbenchmark 010 explain early-stub spoilage, live-enforcement mapping-option omission, and warm cached-delegate outer-prefix loss vs matched 6/6 twins and 010/009 controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on broken F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM, Python 3, and Go workspaces; 16-fixture 5-language synthetic matrix and 69-run real 010+009 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "exception-scope-and-cached-delegate-counterexample-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without exception-scope or cached-delegate audit.",
+    "exception-scope-and-cached-delegate-counterexample-audit": "Same session with live $0 `[exception-and-cached-delegate-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s25-js-explain-budget-stub",
+    "s25-py-plan-limit-early-stub",
+    "s25-py-translate-map-live-parity",
+    "s25-js-rewrite-map-enforce-parity",
+    "s25-js-cached-delegate-nested-prefix",
+    "s25-go-cached-codec-hierarchical-wrap",
+    "s25-ctrl-js-explain-preserves-analysis",
+    "s25-ctrl-py-translate-map-both-paths"
+  ],
+  "repeats": 1,
+  "seed": 2026123125,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
