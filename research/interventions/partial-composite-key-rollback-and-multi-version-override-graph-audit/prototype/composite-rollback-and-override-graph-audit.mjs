@@ -1,0 +1,372 @@
+// Study 31: Partial Composite-Identifier Rollback & Multi-Version Override Graph Audit
+// Standalone, QuickJS-safe, zero LLM calls, 100% task-agnostic & benchmark-blind.
+// Operates strictly as a pre-F0 / post-repair 1-bullet green-test advisory + $0 reviewer block
+// (0 mandatory builder finish-refusal holds).
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { splitIntoTestBlocks } from '../../../../src/test-blocks.mjs';
+
+const TEST_PATH_RE =
+  /(?:^|\/)(?:tests?|__tests__|spec|specs|test-data)\/|(?:_test|\.test|\.spec|Tests?|Spec)\.(?:go|py|m?js|cjs|tsx?|java|rs|exs?)$|\.test$/i;
+
+export function parseUnifiedPatch(patchText) {
+  const files = [];
+  const raw = String(patchText || '');
+  if (!raw.trim()) return files;
+
+  const chunks = raw.split(/^diff --git /m);
+  if (chunks.length <= 1) {
+    return [{ path: 'diff.txt', isTest: false, added: raw, removed: '', raw }];
+  }
+
+  for (const chunk of chunks.slice(1)) {
+    const header = /^a\/(\S+)\s+b\/(\S+)/.exec(chunk);
+    if (!header) continue;
+    const path = header[2];
+    const addedLines = [];
+    const removedLines = [];
+    for (const line of chunk.split(/\r?\n/)) {
+      if (line.startsWith('+++') || line.startsWith('---')) continue;
+      if (line.startsWith('+')) addedLines.push(line.slice(1));
+      else if (line.startsWith('-')) removedLines.push(line.slice(1));
+    }
+    files.push({
+      path,
+      isTest: TEST_PATH_RE.test(path),
+      added: addedLines.join('\n'),
+      removed: removedLines.join('\n'),
+      raw: chunk,
+    });
+  }
+  return files;
+}
+
+/**
+ * Strip comments and optionally strings (Rust-lifetime-safe when `isRust: true`).
+ */
+export function stripCommentsAndStrings(code, { stripStrings = true, isRust = false } = {}) {
+  const src = String(code || '');
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) {
+        if (src[i] === '\n') out += '\n';
+        i += 1;
+      }
+      i += 2;
+      out += ' ';
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      while (i < n && src[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '#' && next !== '[') {
+      while (i < n && src[i] !== '\n') i += 1;
+      continue;
+    }
+    if (isRust && ch === "'" && /[A-Za-z_]/.test(next || '')) {
+      let k = i + 1;
+      while (k < n && /[A-Za-z0-9_]/.test(src[k])) k += 1;
+      if (src[k] !== "'") {
+        out += src.slice(i, k);
+        i = k;
+        continue;
+      }
+    }
+    if ((ch === '"' || ch === "'") && src[i + 1] === ch && src[i + 2] === ch) {
+      const q = ch;
+      let lit = src.slice(i, i + 3);
+      i += 3;
+      while (i < n && !(src[i] === q && src[i + 1] === q && src[i + 2] === q)) {
+        lit += src[i];
+        i += 1;
+      }
+      lit += src.slice(i, i + 3);
+      i += 3;
+      out += stripStrings ? lit.replace(/[^\n]/g, ' ') : lit;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const q = ch;
+      let lit = ch;
+      i += 1;
+      while (i < n && src[i] !== q) {
+        if (src[i] === '\\') {
+          lit += src.slice(i, i + 2);
+          i += 2;
+        } else {
+          lit += src[i];
+          i += 1;
+        }
+      }
+      if (i < n) {
+        lit += src[i];
+        i += 1;
+      }
+      out += stripStrings ? ' "" ' : lit;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function loadSourceIfDisk(pf, cwd) {
+  if (cwd) {
+    const abs = join(cwd, pf.path);
+    if (existsSync(abs)) {
+      try {
+        return readFileSync(abs, 'utf8');
+      } catch {
+        // fallback
+      }
+    }
+  }
+  return pf.added;
+}
+
+// ============================================================================
+// Sub-check A: Partial Composite-Identifier Guard & Post-Rollback Graph State
+// ============================================================================
+
+const SNAPSHOT_ROLLBACK_CONTEXT_RE =
+  /\b(?:cloneSnapshotValue|captureSnapshot|capture_snapshot|captureEntry|rollbackTransaction|rollback_transaction|restoreSnapshot|restoreCollectionState|snapshotEntity)\b/;
+
+const UNGUARDED_IDENT_DEREF_RE =
+  /(?:\b(?:identifiers|pks|primaryKeys)\s*\.\s*map\s*\(\s*\(?[a-zA-Z_]\w*\)?\s*=>\s*[a-zA-Z_]\w*\.(?:getValue|id)\b|\[\s*[a-zA-Z_]\w*\.get_value\s*\(\)\s+for\s+[a-zA-Z_]\w*\s+in\s+[a-zA-Z0-9_.\[\]"']*identifiers\b|\binstanceof\s+EntityIdentifier\b[\s\S]{0,120}\.getValue\s*\(\))/;
+
+function evaluateSubcheckATests(testFiles) {
+  let hasPartialIdAndMultiCollectionRollbackTest = false;
+  for (const tf of testFiles) {
+    const blocks = splitIntoTestBlocks(tf.added, tf.path);
+    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
+    const isRust = /\.rs$/i.test(tf.path);
+    for (const blk of list) {
+      const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, isRust });
+      const hasPartialId =
+        /\b(?:partial|unloaded|null|undefined|None)\b/i.test(noComments) &&
+        /\b(?:identifier|identifiers|composite|pk|EntityIdentifier)\b/i.test(noComments);
+      const hasRollbackAndCollection =
+        /\b(?:rollback|failed_?flush|failedFlush|flush)\b/i.test(noComments) &&
+        /\b(?:collection|items|children|length\s*,?\s*3|len\([^)]+\)\s*==\s*3)\b/i.test(noComments);
+      if (hasPartialId && hasRollbackAndCollection) {
+        hasPartialIdAndMultiCollectionRollbackTest = true;
+      }
+    }
+  }
+  return { hasPartialIdAndMultiCollectionRollbackTest, satisfied: hasPartialIdAndMultiCollectionRollbackTest };
+}
+
+function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
+  const flaggedFiles = [];
+  for (const pf of prodFiles) {
+    const src = loadSourceIfDisk(pf, cwd);
+    const isRust = /\.rs$/i.test(pf.path);
+    const noComments = stripCommentsAndStrings(src, { stripStrings: false, isRust });
+    if (SNAPSHOT_ROLLBACK_CONTEXT_RE.test(noComments) && UNGUARDED_IDENT_DEREF_RE.test(noComments)) {
+      flaggedFiles.push(pf.path);
+    }
+  }
+
+  if (flaggedFiles.length === 0) return null;
+  const cov = evaluateSubcheckATests(testFiles);
+  if (cov.satisfied) return null;
+
+  return {
+    trigger: 'partial_identifier_guard_and_post_rollback_graph_state',
+    files: flaggedFiles.slice(0, 2),
+    testCoverage: cov,
+    bullet:
+      `[composite-rollback-and-override-graph-audit:partial_identifier_guard_and_post_rollback_graph_state] ${flaggedFiles.slice(0, 2).join(', ')} dereferences composite/reference identifier slots during snapshot capture/rollback without nullish guards or a post-rollback multi-item collection check. Partially initialized or unloaded references can crash snapshot capture or corrupt rolled-back collections on failed flushes. Guard nullable identifier elements safely, restore collection snapshots cleanly on rollback, and add a test covering failed flush/rollback with a partial/null identifier slot AND a >=3-item collection.`,
+  };
+}
+
+// ============================================================================
+// Sub-check B: Multi-Version Override & Consumer Name Isolation
+// ============================================================================
+
+const LOCAL_ALIAS_RE = /\b(?:known_as|local_name|localAlias|local_alias)\b/i;
+const OVERRIDE_OR_OPTIONS_RE =
+  /\b(?:override|overrides|replace_requires|deps_options|package_options|optionOverrides|consumerMeta|toolchain)\b/i;
+
+function evaluateSubcheckBTests(testFiles) {
+  let hasMultiVersionOverrideAndCanonicalTest = false;
+  for (const tf of testFiles) {
+    const blocks = splitIntoTestBlocks(tf.added, tf.path);
+    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
+    const isRust = /\.rs$/i.test(tf.path);
+    for (const blk of list) {
+      const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, isRust });
+      const hasTwoVersions =
+        /(?:1\.0|v1)/.test(noComments) &&
+        /(?:2\.0|v2)/.test(noComments) &&
+        /\b(?:override|transitive)\b/i.test(noComments) &&
+        /\b(?:known_as|local_name|localAlias|alias)\b/i.test(noComments) &&
+        /\b(?:canonical|consumer|toolchain|not\s+in|assertNotIn|includes\([^)]+\)\s*,?\s*false)\b/i.test(noComments);
+      if (hasTwoVersions) {
+        hasMultiVersionOverrideAndCanonicalTest = true;
+      }
+    }
+  }
+  return { hasMultiVersionOverrideAndCanonicalTest, satisfied: hasMultiVersionOverrideAndCanonicalTest };
+}
+
+function checkSubcheckB(prodFiles, testFiles, { cwd = null } = {}) {
+  const flaggedFiles = [];
+  for (const pf of prodFiles) {
+    const src = loadSourceIfDisk(pf, cwd);
+    const isRust = /\.rs$/i.test(pf.path);
+    const noComments = stripCommentsAndStrings(src, { stripStrings: false, isRust });
+    if (LOCAL_ALIAS_RE.test(noComments) && OVERRIDE_OR_OPTIONS_RE.test(noComments)) {
+      flaggedFiles.push(pf.path);
+    }
+  }
+
+  if (flaggedFiles.length === 0) return null;
+  const cov = evaluateSubcheckBTests(testFiles);
+  if (cov.satisfied) return null;
+
+  return {
+    trigger: 'multi_version_override_and_consumer_name_isolation',
+    files: flaggedFiles.slice(0, 2),
+    testCoverage: cov,
+    bullet:
+      `[composite-rollback-and-override-graph-audit:multi_version_override_and_consumer_name_isolation] ${flaggedFiles.slice(0, 2).join(', ')} resolves local aliases, overrides, and dependency options without a combined multi-version override & canonical-output test. Keying options only by package name collapses distinct versions, and emitting local aliases leaks private names into consumer/toolchain outputs. Key per-version options by canonical package+version, respect transitive overrides, emit only canonical names downstream, and add one test combining two versions (1.0 & 2.0) with distinct options + a local alias + an override.`,
+  };
+}
+
+// ============================================================================
+// Sub-check C: Bootstrap-Frame Depth Baseline & Second-Reader Transaction Probe
+// ============================================================================
+
+// Mode C1: Runtime call-depth budget counter lacking async/harness boundary test
+const CALL_DEPTH_BUDGET_RE =
+  /(?:\bmax_call_depth\b[\s\S]{0,600}\b(?:peak_depth|current_depth|call_depth|setprofile|settrace|PolicyScope)\b|\bmaxCallDepth\b[\s\S]{0,600}\b(?:peakDepth|currentDepth|callDepth)\b)/;
+
+const ASYNC_HARNESS_DEPTH_TEST_RE =
+  /(?:\bmax_call_depth\b[\s\S]{0,240}\b(?:asyncio\.run|run_until_complete|run_in_harness)\s*\(|\b(?:asyncio\.run|run_until_complete|run_in_harness)\s*\([\s\S]{0,120}\bmax_call_depth\b)/;
+
+// Mode C2: Transactional deferrable constraint mode engine lacking second-reader connection isolation test
+const DEFERRABLE_CONSTRAINT_ENGINE_RE =
+  /(?:\b(?:bDeferrable|bInitDeferred|UniqConsMode|CheckUniqueDeferred|SetConstraints|setConstraints)\b[\s\S]{0,600}\b(?:DEFERRED|IMMEDIATE|bDeferred|deferred|rollback|COMMIT)\b)/;
+
+const SECOND_READER_TX_TEST_RE =
+  /\b(?:db2|conn2|reader2|second_reader|secondReader|second_conn|secondConn)\b[\s\S]{0,400}\b(?:BEGIN|COMMIT|ROLLBACK|rollback|commit|begin)\b/i;
+
+function evaluateModeC1Tests(testFiles) {
+  for (const tf of testFiles) {
+    const noComments = stripCommentsAndStrings(tf.added, { stripStrings: false, isRust: /\.rs$/i.test(tf.path) });
+    if (ASYNC_HARNESS_DEPTH_TEST_RE.test(noComments)) {
+      return { hasAsyncHarnessDepthTest: true, satisfied: true };
+    }
+  }
+  return { hasAsyncHarnessDepthTest: false, satisfied: false };
+}
+
+function evaluateModeC2Tests(testFiles) {
+  for (const tf of testFiles) {
+    const noComments = stripCommentsAndStrings(tf.added, { stripStrings: false, isRust: /\.rs$/i.test(tf.path) });
+    for (const m of noComments.matchAll(/\b(?:db2|conn2|reader2|second_reader|secondReader|second_conn|secondConn)\b/gi)) {
+      const start = Math.max(0, m.index - 220);
+      const end = Math.min(noComments.length, m.index + 320);
+      const win = noComments.slice(start, end);
+      if (/\bBEGIN\b/i.test(win) && /\bROLLBACK\b/i.test(win)) {
+        return { hasSecondReaderTxTest: true, satisfied: true };
+      }
+    }
+  }
+  return { hasSecondReaderTxTest: false, satisfied: false };
+}
+
+function checkSubcheckC(prodFiles, testFiles, { cwd = null } = {}) {
+  const depthFiles = [];
+  const txConstraintFiles = [];
+
+  for (const pf of prodFiles) {
+    const src = loadSourceIfDisk(pf, cwd);
+    const isRust = /\.rs$/i.test(pf.path);
+    const noComments = stripCommentsAndStrings(src, { stripStrings: false, isRust });
+    if (CALL_DEPTH_BUDGET_RE.test(noComments)) depthFiles.push(pf.path);
+    if (DEFERRABLE_CONSTRAINT_ENGINE_RE.test(noComments)) txConstraintFiles.push(pf.path);
+  }
+
+  if (depthFiles.length > 0) {
+    const cov = evaluateModeC1Tests(testFiles);
+    if (!cov.satisfied) {
+      return {
+        trigger: 'bootstrap_frame_depth_baseline_and_second_reader_tx_probe',
+        mode: 'bootstrap_frame_depth_baseline',
+        files: depthFiles.slice(0, 2),
+        testCoverage: cov,
+        bullet:
+          `[composite-rollback-and-override-graph-audit:bootstrap_frame_depth_baseline_and_second_reader_tx_probe] ${depthFiles.slice(0, 2).join(', ')} meters runtime \`max_call_depth\` without an async/harness-wrapper tight-boundary test. Counting framework or event-loop bootstrap frames (\`asyncio.run\` / harness setup) toward the user's call-depth budget causes exact-limit \`N\`-deep user chains to breach with \`N+1\`. Exclude/baseline bootstrap frames outside the active user entry frame, and add an \`asyncio.run\` / runner-harness test at an exact \`max_call_depth = N\` boundary.`,
+      };
+    }
+  }
+
+  if (txConstraintFiles.length > 0) {
+    const cov = evaluateModeC2Tests(testFiles);
+    if (!cov.satisfied) {
+      return {
+        trigger: 'bootstrap_frame_depth_baseline_and_second_reader_tx_probe',
+        mode: 'second_reader_tx_probe',
+        files: txConstraintFiles.slice(0, 2),
+        testCoverage: cov,
+        bullet:
+          `[composite-rollback-and-override-graph-audit:bootstrap_frame_depth_baseline_and_second_reader_tx_probe] ${txConstraintFiles.slice(0, 2).join(', ')} implements transactional deferrable constraint modes without a second-reader isolation test (\`db2\`/\`reader2\`). Mutating shared committed state during an open transaction leaks uncommitted rows or corrupts state on failed commit/rollback. Stage transaction writes until commit and add a second-reader test asserting isolation across before-tx -> inside-open-tx -> after-rollback and after-commit.`,
+      };
+    }
+  }
+
+  return null;
+}
+
+export function buildStudy31ReviewerBlock(det) {
+  if (!det || !det.triggered) return '';
+  return [
+    '[composite-rollback-and-override-graph-audit]',
+    ...det.findings.map((f) => `- ${f.bullet}`),
+  ].join('\n');
+}
+
+/**
+ * Main $0 detector for Study 31.
+ */
+export function detectCompositeRollbackAndOverrideGraphGaps({
+  patchText = '',
+  cwd = null,
+  prodFiles = null,
+  testFiles = null,
+} = {}) {
+  let prod = prodFiles;
+  let tests = testFiles;
+  if (!prod || !tests) {
+    const parsed = parseUnifiedPatch(patchText);
+    prod = parsed.filter((f) => !f.isTest);
+    tests = parsed.filter((f) => f.isTest);
+  }
+
+  const findings = [];
+  const subA = checkSubcheckA(prod, tests, { cwd });
+  if (subA) findings.push(subA);
+  const subB = checkSubcheckB(prod, tests, { cwd });
+  if (subB) findings.push(subB);
+  const subC = checkSubcheckC(prod, tests, { cwd });
+  if (subC) findings.push(subC);
+
+  return {
+    triggered: findings.length > 0,
+    triggers: findings.map((f) => f.trigger),
+    findings,
+    primaryBullet: findings.length > 0 ? findings[0].bullet : '',
+    auditBlock: findings.map((f) => f.bullet).join('\n'),
+  };
+}

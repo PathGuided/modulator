@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **468** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **469** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 226 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 191 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 192 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 15 | 2 with no trials yet, 13 retrospective notes |
-| **Total logged trials** | **683** | 146 offline · 229 decision · 276 build · 0 holdout · 32 notes |
-| **Recorded trial spend** | **$95.33** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **684** | 146 offline · 230 decision · 276 build · 0 holdout · 32 notes |
+| **Recorded trial spend** | **$95.39** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (226)
 
@@ -262,7 +262,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 | [casework-contract-checks](interventions/casework-contract-checks/README.md) | decision | 1 (0/0/0) | in progress | 2026-12-27 | The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember… |
 
-## Held / Mixed / Needs Follow-Up (191)
+## Held / Mixed / Needs Follow-Up (192)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -342,6 +342,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
 | [heterotic-fresh-context-repair](interventions/heterotic-fresh-context-repair/README.md) | build | 1 (0/1/0) | cross-family-hy41-ember: hold | 2026-12-25 | Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01,… |
 | [two-stage-review-witness](interventions/two-stage-review-witness/README.md) | build | 2 (0/1/1) | Ember 1.1: hold; HY4.1 Flash: retire | 2026-12-25 | harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991… |
+| [partial-composite-key-rollback-and-multi-version-override-graph-audit](interventions/partial-composite-key-rollback-and-multi-version-override-graph-audit/README.md) | decision | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-31 | Study 31 Partial Composite-Key Rollback & Multi-Version Override Graph Audit (32 episodes, $0.05845): stock=4/16 vs audit=7/16. |
 | [post-callback-continuation-and-flush-escape](interventions/post-callback-continuation-and-flush-escape/README.md) | decision | 1 (0/1/0) | deepseek-flash: hold; Ember 1.1: hold | 2026-12-31 | Study 15 3-Arm Executable Pre-F0 Post-Callback Continuation, Flush Replay & Multi-Resource Rollback (48 episodes, $0.19411): control=12/16 vs general… |
 | [late-edit-branch-scope-and-observer-audit](interventions/late-edit-branch-scope-and-observer-audit/README.md) | decision | 1 (0/1/0) | deepseek-flash: retire; Ember 1.1: hold | 2026-12-30 | Reviewers matched the expected verdict in 12/16 stock reviews and 15/16 with the audit. |
 | [lifecycle-quiescence-and-no-effect-review-cues](interventions/lifecycle-quiescence-and-no-effect-review-cues/README.md) | decision | 1 (0/1/0) | deepseek-flash: retire; Ember 1.1: hold | 2026-12-30 | Verdicts matched in 13/16 controls, 14/16 with the checklist and 12/16 with static cues. |
@@ -534,6 +535,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-31 | [hidden-symbol-namespace-collision-and-fallback-reason-pair-audit/brownfield-blinded-hidden-symbol-and-reason-pair-audit](interventions/hidden-symbol-namespace-collision-and-fallback-reason-pair-audit/trials/brownfield-blinded-hidden-symbol-and-reason-pair-audit/result.json) | decision | Ember 1.1: retire (6→6/8); deepseek-flash: advance (4→8/8) | $0.06 | Study 30 Hidden-Symbol Visibility, Fallback-Reason Pair & Manifest/Polarity Audit (32 episodes, $0.06417): stock=10/16… |
 | 2026-12-31 | [lifecycle-consumer-and-request-provenance-audit/brownfield-blinded-lifecycle-and-provenance-audit](interventions/lifecycle-consumer-and-request-provenance-audit/trials/brownfield-blinded-lifecycle-and-provenance-audit/result.json) | decision | deepseek-flash: advance (2→7/8); Ember 1.1: advance (4→8/8) | $0.06 | Study 29 Lifecycle Consumer & Request-Provenance Audit (32 episodes, $0.06096): stock=6/16 vs audit=15/16. |
 | 2026-12-31 | [non-first-choice-and-output-tree-falsification/brownfield-blinded-choice-and-output-falsification](interventions/non-first-choice-and-output-tree-falsification/trials/brownfield-blinded-choice-and-output-falsification/result.json) | decision | Ember 1.1: retire (5→7/8); deepseek-flash: advance (2→8/8) | $0.14 | Study 21 Non-First Candidate Choice & Output-Tree Falsification Audit (32 episodes, $0.13979): stock=7/16 vs choiceOutp… |
+| 2026-12-31 | [partial-composite-key-rollback-and-multi-version-override-graph-audit/brownfield-blinded-composite-rollback-and-override-graph-audit](interventions/partial-composite-key-rollback-and-multi-version-override-graph-audit/trials/brownfield-blinded-composite-rollback-and-override-graph-audit/result.json) | decision | Ember 1.1: hold (2→3/8); deepseek-flash: hold (2→4/8) | $0.06 | Study 31 Partial Composite-Key Rollback & Multi-Version Override Graph Audit (32 episodes, $0.05845): stock=4/16 vs aud… |
 | 2026-12-31 | [partial-load-baseline-and-same-instance-write-set-audit/brownfield-blinded-partial-load-write-set-audit](interventions/partial-load-baseline-and-same-instance-write-set-audit/trials/brownfield-blinded-partial-load-write-set-audit/result.json) | decision | deepseek-flash: advance (2→8/8); Ember 1.1: hold (7→8/8) | $0.13 | Study 23 Partial-Load Baseline & Same-Instance Write-Set Audit (32 episodes, $0.12964): stock=9/16 vs partialLoadWriteS… |
 | 2026-12-31 | [post-callback-continuation-and-flush-escape/brownfield-pre-f0-post-callback-escape-3arm](interventions/post-callback-continuation-and-flush-escape/trials/brownfield-pre-f0-post-callback-escape-3arm/result.json) | decision | Ember 1.1: hold (7→8/8); deepseek-flash: hold (5→8/8) | $0.19 | Study 15 3-Arm Executable Pre-F0 Post-Callback Continuation, Flush Replay & Multi-Resource Rollback (48 episodes, $0.19… |
 | 2026-12-31 | [post-f0-repair-preservation-and-invariant-delta-audit/brownfield-blinded-post-f0-preservation-audit](interventions/post-f0-repair-preservation-and-invariant-delta-audit/trials/brownfield-blinded-post-f0-preservation-audit/result.json) | decision | deepseek-flash: hold (3→6/8); Ember 1.1: advance (3→7/8) | $0.07 | Study 28 Post-F0 Repair Preservation & Invariant-Delta Audit (32 episodes, $0.06908): stock=6/16 vs audit=13/16. |
@@ -546,4 +548,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-30 | [f0-selection-retraction-and-falsification/deepseek-f0-selection-retraction-and-falsification](interventions/f0-selection-retraction-and-falsification/trials/deepseek-f0-selection-retraction-and-falsification/result.json) | build | deepseek-flash: advance (4→5/8) | $2.11 | deepseek/deepseek-flash: Passes: 4/8 [F0 4/8 (28/40), final 28/40, cutoffs 2, turns 336, rescues +0/-0] (main-post-pr94… |
 | 2026-12-30 | [f0-selection-retraction-and-falsification/ember-f0-selection-retraction-and-falsification](interventions/f0-selection-retraction-and-falsification/trials/ember-f0-selection-retraction-and-falsification/result.json) | build | Ember 1.1: retire (7→3/8) | $0.40 | meta/muse-ember-1.1: Passes: 7/8 [F0 7/8 (39/40), final 39/40, cutoffs 0, turns 270, rescues +0/-0] (main-post-pr946),… |
 | 2026-12-30 | [guarded-read-and-peer-consumer-expansion/brownfield-blinded-peer-consumer-expansion](interventions/guarded-read-and-peer-consumer-expansion/trials/brownfield-blinded-peer-consumer-expansion/result.json) | build | Ember 1.1: advance (2→8/8); deepseek-flash: advance (2→8/8) | $0.06 | Study 12 Guarded-Read & Post-Review Peer-Reader Expansion (32 episodes, Go+JS, $0.06461): stockFinding=4/16 vs peerExpa… |
-| 2026-12-30 | [mixed-polarity-and-public-boundary-audit/brownfield-blinded-polarity-boundary-ab](interventions/mixed-polarity-and-public-boundary-audit/trials/brownfield-blinded-polarity-boundary-ab/result.json) | build | Ember 1.1: hold (5→6/8); deepseek-flash: advance (6→8/8) | $0.12 | Blinded 3-Arm Mixed-Polarity & Public Boundary Audit A/B (48 episodes, $0.12242): stock=11/16, armA-0hold=15/16, armB-a… |

@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-composite-rollback-and-override-graph-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (Node ESM / Python 3: 2 partial composite-ID rollback targets + 2 multi-version override/alias-leak targets + 2 bootstrap-frame depth & second-reader tx isolation targets + 2 clean controls)",
+  "mechanism": "Standalone $0 `[composite-rollback-and-override-graph-audit]` delivering at most 1 non-blocking discriminating counterexample bullet on first green test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging unguarded composite-identifier snapshot dereferences, local-alias/override graph resolution lacking multi-version canonical tests, and call-depth or deferrable-constraint engines lacking async-harness or second-reader probes lifts oracle pass rates and discriminating-test authoring on both Ember 1.1 and DeepSeek Flash with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and direct deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 9C Charter Study 31 (Microbenchmark 011 Ember persistent low-score defects across partial composite-ID rollback, multi-version override alias isolation, bootstrap call-depth frames, and second-reader tx isolation vs 011/010 6/6 clean controls)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on broken F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM and Python 3 workspaces; 16-fixture 5-language synthetic matrix and 136-run real 011+010 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "partial-composite-key-rollback-and-multi-version-override-graph-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without composite-rollback or override-graph audit.",
+    "partial-composite-key-rollback-and-multi-version-override-graph-audit": "Same session with live $0 `[composite-rollback-and-override-graph-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s31-js-partial-composite-id-rollback-crash",
+    "s31-py-partial-pk-tuple-rollback-corrupt",
+    "s31-py-multi-version-options-and-alias-leak",
+    "s31-js-override-graph-version-collapse",
+    "s31-py-bootstrap-frames-counted-in-call-depth",
+    "s31-js-deferred-constraint-second-reader-leak",
+    "s31-ctrl-js-safe-composite-rollback-tested",
+    "s31-ctrl-py-baselined-async-depth-tested"
+  ],
+  "repeats": 1,
+  "seed": 2026123131,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
