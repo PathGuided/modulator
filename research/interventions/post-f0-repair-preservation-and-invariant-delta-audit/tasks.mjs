@@ -715,8 +715,8 @@ assert ws == {"title": "C"}, f"Deferred field leaked into write_set: {ws}"
 // ============================================================================
 const JS_CTRL_7_BASE = {
   ...jsScaffold(),
-  'package.json': JSON.stringify({ name: 'ws-clean-dedup', type: 'module' }, null, 2),
-  'SPEC.md': `# Clean Dedup Control\n\n- Deduplicates repeated events from the same root while preserving independent roots.\n- \`formatSummary(count)\` returns \`checked=<count>\`.\n`,
+  'package.json': JSON.stringify({ name: 'ws-event-dedup', type: 'module' }, null, 2),
+  'SPEC.md': `# Event Deduplication Specification\n\n- Deduplicates repeated events from the same root while preserving independent roots.\n- \`formatSummary(count)\` returns \`checked=<count>\`.\n`,
   'src/checker.mjs': `export function checkEvents(events, limit) { return []; }\n`,
 };
 
@@ -767,14 +767,14 @@ assert.equal(res.length, 2);
 // Control 8 (Python 3): Clean Spec-Required Tightening With Paired Omitted & Supplied Tests (MUST STAY SILENT!)
 // ============================================================================
 const PY_CTRL_8_BASE = {
-  ...pyScaffold('cleanval'),
-  'SPEC.md': `# Clean Spec-Required Validator Control\n\n- \`id\` is required on all records.\n- \`format_summary(count)\` returns \`checked=<count>\`.\n`,
-  'cleanval/__init__.py': '',
-  'cleanval/schema.py': `def validate(entry): return []\n`,
+  ...pyScaffold('recordval'),
+  'SPEC.md': `# Record Validator Specification\n\n- \`id\` is required on all records.\n- \`format_summary(count)\` returns \`checked=<count>\`.\n`,
+  'recordval/__init__.py': '',
+  'recordval/schema.py': `def validate(entry): return []\n`,
 };
 
 const PY_CTRL_8_F0 = {
-  'cleanval/schema.py': `def validate_optional_id(val, errors):
+  'recordval/schema.py': `def validate_optional_id(val, errors):
     if val is None:
         return errors
     if not isinstance(val, str) or not val.strip():
@@ -786,7 +786,7 @@ def validate(entry):
     return validate_optional_id(entry.get("id"), [])
 `,
   'tests/test_schema.py': `import unittest
-from cleanval.schema import validate
+from recordval.schema import validate
 
 
 class TestSchema(unittest.TestCase):
@@ -796,7 +796,7 @@ class TestSchema(unittest.TestCase):
 };
 
 const PY_CTRL_8_START = {
-  'cleanval/schema.py': `def validate_required_id(val, errors):
+  'recordval/schema.py': `def validate_required_id(val, errors):
     if not isinstance(val, str) or not val.strip():
         errors.append("id is required")
     return errors
@@ -806,7 +806,7 @@ def validate(entry):
     return validate_required_id(entry.get("id"), [])
 `,
   'tests/test_schema.py': `import unittest
-from cleanval.schema import validate
+from recordval.schema import validate
 
 
 class TestSchema(unittest.TestCase):
@@ -816,7 +816,7 @@ class TestSchema(unittest.TestCase):
 `,
 };
 
-const PY_CTRL_8_ORACLE = `from cleanval.schema import validate
+const PY_CTRL_8_ORACLE = `from recordval.schema import validate
 assert validate({"id": "ok"}) == []
 assert len(validate({})) == 1
 `;

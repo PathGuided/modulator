@@ -34,7 +34,8 @@ A standalone, QuickJS-safe, zero-LLM `F0 -> post-F0` structural delta auditor (`
 
 ## Live Paired Executable Trial (`trials/brownfield-blinded-post-f0-preservation-audit/`)
 
-- **Design:** 8 multi-file brownfield workspaces (2 Sub-check A cardinality collapse, 2 Sub-check B optionality tightening, 2 Sub-check C rollback guard removal, 2 clean controls) × 2 arms (`stock` vs `post-f0-repair-preservation-and-invariant-delta-audit`) × 2 pinned endpoints (`deepseek/deepseek-flash`, `meta/muse-ember-1.1`) = **32 blinded episodes**.
+- **Design:** 8 multi-file brownfield workspaces (2 Sub-check A cardinality collapse, 2 Sub-check B optionality tightening, 2 Sub-check C rollback guard removal, 2 clean controls) × 2 arms (`stock` vs `post-f0-repair-preservation-and-invariant-delta-audit`) × 2 pinned endpoints (`deepseek/deepseek-flash`, `meta/muse-ember-1.1`) = **32 paired episodes**.
+- **Blinding limitation:** Both arms received the same neutral prompt. In the recorded run, the two control specifications identified themselves as controls, and their package names included `clean`. A model reading these files could infer the assignment. The four treatment control observations therefore provide limited evidence about false prompts under full blinding. Future runs use neutral specifications and package names. The recorded episodes and decisions are unchanged.
 - **Calibration:** 4-task stock pilot ran first (`3/8 = 37.5%` stock pass rate, `$0.01665`).
 - **Delivery Policy:** Identical neutral prompt across all arms and tasks; `detectPostF0PreservationDelta` ran on the first green test `tool_result` (`max 1` bullet, `0` finish holds).
 
@@ -63,7 +64,7 @@ node research/interventions/post-f0-repair-preservation-and-invariant-delta-audi
 # Live 4-task stock difficulty pilot
 node research/interventions/post-f0-repair-preservation-and-invariant-delta-audit/runner.mjs --pilot
 
-# Full 32-episode blinded paired trial + analysis
+# Full 32-episode paired trial + analysis
 TRIAL_CONCURRENCY=6 node research/interventions/post-f0-repair-preservation-and-invariant-delta-audit/runner.mjs
 node research/interventions/post-f0-repair-preservation-and-invariant-delta-audit/analyze.mjs
 ```

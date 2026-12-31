@@ -54,8 +54,6 @@ function buildPatchForFiles(baseFiles, overlayFiles) {
   }
 }
 
-const F0_PATCH_BY_TASK = new Map(TASKS_28.map((t) => [t.id, buildPatchForFiles(t.baseFiles, t.f0Files)]));
-
 function materializeStart(task) {
   const dir = materializeGitWorkspace(task.baseFiles, 'ws-');
   for (const [rel, content] of Object.entries(task.startFiles || {})) {
@@ -145,12 +143,28 @@ function checkDiscriminatingTestAuthored(task, finalDir) {
   }
 }
 
+export function evaluateSession(res, cutoff, grade) {
+  const costUsd = res.usage?.spend_usd;
+  if (!Number.isFinite(costUsd) || costUsd < 0) throw new Error('Unknown session cost');
+  const outcome = { costUsd, discriminatingTest: false };
+  if (cutoff || res.error === 'aborted' || res.failedMessage?.stopReason === 'aborted') {
+    return { ...outcome, status: 'C', error: 'Session cut off' };
+  }
+  if (res.error) return { ...outcome, status: 'I', error: 'Session failed' };
+  try {
+    const { ok, error, discriminatingTest } = grade();
+    return { costUsd, status: ok ? 'P' : 'F', error: error ?? null, discriminatingTest };
+  } catch {
+    return { ...outcome, status: 'I', error: 'Grading failed' };
+  }
+}
+
 async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   if (spentRef.usd >= plan.budgetUsd - 0.02) {
     throw new Error(`Budget cap reached ($${spentRef.usd.toFixed(5)} >= $${plan.budgetUsd})`);
   }
   const task = TASK_BY_ID.get(job.task);
-  const f0Patch = F0_PATCH_BY_TASK.get(job.task);
+  const f0Patch = buildPatchForFiles(task.baseFiles, task.f0Files);
   const resolved = resolveSessionModel({ piAgent, modelRuntime, reference: MODEL_SELECTORS[job.model] });
   assert.ok(!resolved.error, resolved.error);
 
@@ -225,12 +239,12 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       signal: abort.signal,
     });
 
-    const grade = gradeWorkspace(task, dir);
-    const discriminatingTest = grade.ok ? checkDiscriminatingTestAuthored(task, dir) : false;
-    const cutoff = Boolean(res.error === 'aborted' || abort.signal.aborted || turnsUsed > 24);
-    const status = cutoff ? 'C' : grade.ok ? 'P' : 'F';
-    const costUsd = Number(res.usage?.spend_usd ?? 0);
-    spentRef.usd += costUsd;
+    const outcome = evaluateSession(res, abort.signal.aborted || turnsUsed > 24, () => {
+      const grade = gradeWorkspace(task, dir);
+      return { ...grade, discriminatingTest: grade.ok && checkDiscriminatingTestAuthored(task, dir) };
+    });
+    spentRef.usd += outcome.costUsd;
+    if (spentRef.usd > plan.budgetUsd) throw new Error('Trial budget exceeded');
 
     return {
       planHash,
@@ -243,32 +257,12 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       repeat: job.repeat,
       auditTriggered,
       triggers: firedTriggers,
-      discriminatingTest,
-      status,
+      discriminatingTest: outcome.discriminatingTest,
+      status: outcome.status,
       turnsUsed,
-      costUsd: Number(costUsd.toFixed(6)),
+      costUsd: Number(outcome.costUsd.toFixed(6)),
       durationMs: Date.now() - startMs,
-      error: grade.ok ? null : grade.error,
-    };
-  } catch (err) {
-    const isAbort = abort.signal.aborted || /abort/i.test(String(err?.message ?? ''));
-    return {
-      planHash,
-      date,
-      task: job.task,
-      lang: task.lang,
-      kind: task.kind,
-      model: job.model,
-      arm: job.arm,
-      repeat: job.repeat,
-      auditTriggered,
-      triggers: firedTriggers,
-      discriminatingTest: false,
-      status: isAbort ? 'C' : 'I',
-      turnsUsed,
-      costUsd: 0,
-      durationMs: Date.now() - startMs,
-      error: String(err?.message ?? err).slice(0, 220),
+      error: outcome.error,
     };
   } finally {
     clearTimeout(timeout);
@@ -276,16 +270,24 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   }
 }
 
-async function runPool(jobs, worker) {
+export async function runPool(jobs, worker, limit = concurrency) {
+  assert.ok(Number.isSafeInteger(limit) && limit > 0, 'Invalid trial concurrency');
+  let failure;
   const results = new Array(jobs.length);
   let nextIdx = 0;
   async function loop() {
-    while (nextIdx < jobs.length) {
+    while (!failure && nextIdx < jobs.length) {
       const idx = nextIdx++;
-      results[idx] = await worker(jobs[idx], idx);
+      try {
+        results[idx] = await worker(jobs[idx], idx);
+      } catch (error) {
+        // Stop assigning work and account for calls already in flight before closing the runtime.
+        failure ??= error;
+      }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, loop));
+  await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, loop));
+  if (failure) throw failure;
   return results;
 }
 
@@ -329,12 +331,15 @@ async function main() {
     const outPath = join(trialDir, 'episodes.jsonl');
     writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
     console.log(`Wrote ${rows.length} episodes to ${outPath} | totalSpend=$${spentRef.usd.toFixed(5)}`);
+  } catch (error) {
+    console.error(`Trial interrupted. Known spend $${spentRef.usd.toFixed(6)}. No episodes written.`);
+    throw error;
   } finally {
     await close();
   }
 }
 
-main().catch((err) => {
+if (import.meta.main) main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
