@@ -611,7 +611,7 @@ function evaluatePreparseReportTests(testFiles) {
     const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
     for (const blk of list) {
       const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, filePath: tf.path });
-      const callsExplain = /\b[A-Za-z0-9_]*(?:explain|plan)[A-Za-z0-9_]*\s*\(/i.test(noComments);
+      const callsExplain = /\b[A-Za-z0-9_]*(?:explain|plan|inspect)[A-Za-z0-9_]*\s*\(/i.test(noComments);
       if (!callsExplain) continue;
       const assertsNonEmptyViolation =
         /(?:\b(?:violations|enforcedViolations)\b[\s\S]{0,40}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0|,\s*[1-9]\d*\)|\.length\s*===?\s*[1-9]\d*|\[\s*0\s*\])|\blen\s*\([^)]*violations[^)]*\)\s*(?:>=?\s*1|>\s*0|==\s*[1-9]\d*)|\bexceeded\b[\s\S]{0,30}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\b(?:SOURCE_BYTES_EXCEEDED|MAX_BYTES_EXCEEDED|BUDGET_EXCEEDED|budget_exceeded|sourceBytes)\b[\s\S]{0,60}(?:exceeded|true|[1-9]))/.test(
@@ -621,10 +621,10 @@ function evaluatePreparseReportTests(testFiles) {
         /(?:\b(?:has[A-Z_][A-Za-z0-9_]*|runes|typescript)\b[\s\S]{0,60}(?:===?\s*true|\bis\s+True\b|,\s*true\)|assertTrue|toBe\(true\))|\b(?:ruleCount|block_count|totalSelectors|scopedSelectors|nodeCount|maxDepth|effectCount|sections|blocks)\b[\s\S]{0,45}(?:>\s*0|>=\s*1|!==\s*0|!=\s*0|===?\s*[1-9]\d*|,\s*[1-9]\d*\)|toBe\([1-9]\d*\)))/.test(
           noComments,
         );
+      // Source bytes are known before parsing. Only a measured structural
+      // metric can demonstrate that the report and the summary agree.
       const assertsPositivePostParseObserved =
-        /(?:\b(?:templateDepth|template_depth|templateNodes|template_nodes|cssSelectors|css_selectors|reactiveEffects|reactive_effects|derivedDepth|derived_depth)\b[\s\S]{0,45}\bobserved\b[\s\S]{0,35}(?:===?\s*[1-9]\d*|>\s*0|>=\s*1|,\s*[1-9]\d*\)|toBe\([1-9]\d*\))|\bobserved\b[\s\S]{0,35}(?:===?\s*[2-9]\d*|,\s*[2-9]\d*\)))/.test(
-          noComments,
-        );
+        /\b(?:templateDepth|template_depth|templateNodes|template_nodes|cssSelectors|css_selectors|reactiveEffects|reactive_effects|derivedDepth|derived_depth)\b(?:\s*\??\.\s*|["']\s*\]\s*\[\s*["'])observed\b(?:["']\s*\])?\s*(?:===?\s*[1-9]\d*|>\s*0|>=\s*1|,\s*[1-9]\d*\s*\)|\)\.toBe\([1-9]\d*\))/.test(noComments);
       const assertsNullObserved =
         /\bobserved\b[\s\S]{0,30}(?:===?\s*null\b|,\s*null\)|toBeNull\s*\(|\bis\s+None\b)/.test(noComments);
       if (

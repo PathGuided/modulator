@@ -1,7 +1,8 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -374,6 +375,66 @@ test('011 Follow-up Fix 2b (oversized >16 MiB untracked binary artifact + small 
   assert.equal(bigAccept.reviewSkipReason, undefined);
 });
 
+// node --test --test-name-pattern='streamed observations' test/post-011-followup-fixes.test.mjs
+test('streamed observations preserve added-line hygiene, revision bytes and per-file diff reads', t => {
+  const old = "<<<<<<< old\nit.only('old', () => {});\n";
+  const { cwd, write } = makeRepo(t, {
+    'a.txt': 'a\n', 'b.txt': 'b\n', 'old.test.js': old, 'small.test.js': '// before\n',
+  });
+  write('a.txt', 'a'.repeat(2300000));
+  write('b.txt', 'b'.repeat(2300000));
+  write('old.test.js', old + '// harmless\n');
+  write('small.test.js', "<<<<<<< HEAD\nit.only('new', () => {});\n");
+  const diff = (...paths) => execFileSync('git', ['diff', '--binary', 'HEAD', '--', ...paths],
+    { cwd, maxBuffer: 6 * 1024 * 1024 });
+  const diffReads = new Map();
+  const first = captureGitObservation(cwd, { diffReads, diffOutput: diff('a.txt').toString(), sessionStartMs: 0 });
+  assert.deepEqual(first.oversizedChanges.map(item => item.path), ['a.txt', 'b.txt']);
+  assert.deepEqual(first.git.problems, [
+    'Merge conflict marker found in small.test.js',
+    'Focused test that keeps the other tests from running in small.test.js',
+  ]);
+  assert.equal(first.git.diff_read_sha256, undefined);
+  const expected = createHash('sha256').update(first.git.head_sha).update('\0').update(diff()).digest('hex');
+  assert.equal(first.git.diff_sha256, 'sha256:' + expected);
+  const rest = diff('b.txt', 'small.test.js', 'old.test.js').toString();
+  const second = captureGitObservation(cwd, { diffReads, diffOutput: rest });
+  assert.equal(second.git.diff_read_sha256, first.git.diff_sha256);
+  assert.deepEqual(second.git.problems, ['Merge conflict marker found in small.test.js']);
+
+  write('output.bin', Buffer.alloc(17 * 1024 * 1024));
+  write('z.test.js', ' '.repeat(65532) + "\nit.only('later', () => {});\n");
+  const streamed = captureGitObservation(cwd, { sessionStartMs: 0 });
+  assert.ok(streamed.git.problems.includes('Focused test that keeps the other tests from running in z.test.js'));
+});
+
+// node --test --test-name-pattern='aggregate file limits' test/post-011-followup-fixes.test.mjs
+test('aggregate file limits distinguish individual sizes from a hard observation ceiling', async t => {
+  const { cwd, write, scratchDir, stateDir } = makeRepo(t, { 'app.js': '// app\n' });
+  const { controller } = buildController(cwd, scratchDir, stateDir, {
+    disabledRules: ['rothermel-verify', 'late-spec-recall'],
+  });
+  await controller.onSessionStart({}, { cwd });
+  for (const path of ['first output', 'second output']) {
+    write(path, '');
+    truncateSync(join(cwd, path), 9 * 1024 * 1024);
+  }
+  const hold = await controller.onFinishAttempt({ summary: 'Check outputs' }, { cwd });
+  assert.equal(hold.hold, 'oversized_change');
+  assert.match(hold.reason, /18\.0 MiB.*16\.0 MiB/);
+  assert.match(hold.reason, /first output.*9\.0 MiB/);
+  assert.doesNotMatch(hold.reason, /\brm |9\.0 MiB exceeds/);
+
+  truncateSync(join(cwd, 'second output'), 250 * 1024 * 1024);
+  const over = captureGitObservation(cwd);
+  assert.equal(over.missing, 'git_diff_incomplete');
+  assert.equal(over.git.diff_sha256, undefined);
+  const ceiling = await controller.onFinishAttempt({ summary: 'Recheck outputs' }, { cwd });
+  assert.equal(ceiling.hold, 'oversized_change');
+  assert.match(ceiling.reason, /259\.0 MiB.*second output.*256\.0 MiB/);
+  assert.doesNotMatch(ceiling.reason, /retry unchanged/i);
+});
+
 test('011 Follow-up Fix 2c (visible skipped review in completion message): reports incomplete/skipped review when git_diff_incomplete occurs', async (t) => {
   const { cwd, scratchDir, stateDir, write } = makeRepo(t, {
     'src/app.js': 'export const ok = 1;\n',
@@ -494,7 +555,7 @@ test('011 Follow-up Fix 3 (hybrid pre-parse null-observed budget report inside e
   assert.equal(emSvelte2.findings[0].mode, 'hybrid_preparse_budget_report');
 
   // 3. Clears when a test verifies BOTH populated summary metrics AND matching non-null numeric `budget.templateDepth.observed`:
-  const cleared = analyzeExceptionScopeAndCachedDelegate({
+  const coverage = {
     prodFiles: [
       {
         path: 'src/compiler/index.js',
@@ -527,8 +588,17 @@ test('011 Follow-up Fix 3 (hybrid pre-parse null-observed budget report inside e
         ].join('\n'),
       },
     ],
-  });
-  assert.equal(cleared.triggered, false);
+  };
+  assert.equal(analyzeExceptionScopeAndCachedDelegate(coverage).triggered, false);
+  const bytesOnly = structuredClone(coverage);
+  bytesOnly.testFiles[0].added = bytesOnly.testFiles[0].added.replace('templateDepth.observed, 2', 'sourceBytes.observed, 26');
+  assert.equal(analyzeExceptionScopeAndCachedDelegate(bytesOnly).findings[0].mode, 'hybrid_preparse_budget_report');
+  const inspect = structuredClone(coverage);
+  for (const file of [...inspect.prodFiles, ...inspect.testFiles]) {
+    file.added = file.added.replaceAll('explainCompile', 'inspectCompile');
+  }
+  assert.equal(analyzeExceptionScopeAndCachedDelegate({ ...inspect, testFiles: [] }).triggered, true);
+  assert.equal(analyzeExceptionScopeAndCachedDelegate(inspect).triggered, false);
 
   // 4. Clean execution-only `compile()` calling `make_preparse_report` while `explainCompile()` runs full evaluation stays 100% quiet:
   const cleanControl = analyzeExceptionScopeAndCachedDelegate({

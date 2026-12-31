@@ -3254,31 +3254,32 @@ export function createPiHookController({
         preFinishGitObs.incompleteDetail ?? '',
       ].join('|');
       if (!oversizedChangeHoldKeys.has(oversizedHoldKey)) {
-        const lines = items.map((item) => {
+        const lines = [];
+        const reported = new Set();
+        for (const item of items) {
+          const path = JSON.stringify(item.path);
+          const limit = formatObservationBytes(item.limitBytes);
+          if (!reported.has(item.scope) && item.scope !== 'untracked') {
+            const source = item.scope === 'patch' ? 'Tracked patch' : 'Combined file size';
+            lines.push(`${source} (${formatObservationBytes(item.totalBytes)}) exceeds the ${limit} buffer.`);
+            reported.add(item.scope);
+          }
+          const type = item.kind.startsWith('untracked') ? 'untracked' : 'tracked';
+          const size = item.bytes == null ? '' : ` ${formatObservationBytes(item.bytes)}`;
+          const threshold = item.scope === 'untracked' ? ` (review threshold ${limit})` : '';
+          lines.push(`- ${path} (${type}${item.isBinary ? ' binary' : ''})${size}${threshold}`);
           if (item.kind === 'line_ending_churn') {
-            return `- \`${item.path}\`: diff size ${formatObservationBytes(item.bytes)} exceeds the ${formatObservationBytes(item.limitBytes)} review diff limit (${item.rawChangedLines} changed lines raw vs ${item.contentChangedLines} content lines ignoring EOL; detected ${item.eolTransition} line-ending conversion). Restore \`HEAD\`'s original line endings on \`${item.path}\` while preserving your intended edits so \`git diff HEAD -- ${item.path}\` shows only actual code changes.`;
+            lines.push(`  Possible ${item.eolTransition} conversion. Ignoring trailing whitespace reduces ${item.rawChangedLines} changed lines to ${item.contentChangedLines}. Restore the original line endings if unintended, preserving edits.`);
           }
-          if (
-            item.kind === 'untracked_binary_artifact' ||
-            item.kind === 'tracked_binary_artifact' ||
-            item.kind === 'untracked_large_file'
-          ) {
-            const kindLabel = item.isBinary
-              ? item.kind.startsWith('untracked')
-                ? 'untracked binary artifact'
-                : 'binary file'
-              : 'untracked large file';
-            return `- \`${item.path}\`: ${kindLabel} of ${formatObservationBytes(item.bytes)} exceeds the ${formatObservationBytes(item.limitBytes)} review/observation limit. Remove or clean unintended generated build outputs/binaries (for example \`rm ${item.path}\`) before finishing.`;
-          }
-          return `- \`${item.path}\`: tracked diff of ${formatObservationBytes(item.bytes)} (${item.rawChangedLines ?? '?'} changed lines) exceeds the ${formatObservationBytes(item.limitBytes)} review diff limit. Check for unintended bulk formatting or generated output.`;
-        });
-        if (lines.length === 0 && preFinishGitObs.incompleteDetail) {
-          lines.push(`- ${preFinishGitObs.incompleteDetail}.`);
         }
+        if (preFinishGitObs.incompleteDetail) lines.push(`${preFinishGitObs.incompleteDetail}.`);
         oversizedChangeHoldReason = [
-          '[oversized-diff-check] Hold before review: working-tree changes exceed standard review/observation bounds:',
+          '[oversized-diff-check] Check large changes before review.',
           ...lines,
-          'Correct unintended line-ending churn or remove generated artifacts, re-run affected checks if source files changed, and attempt completion again so independent self-review can run on the resulting revision (if the large change is explicitly required by the specification, retry completion unchanged).',
+          'Preserve existing files and intended edits. Clean up only unintended outputs you generated during this build. Re-run affected checks after source changes.',
+          preFinishGitObs.missing
+            ? 'Git could not capture the complete change. Resolve the reported limit or missing data before retrying for self-review.'
+            : 'Retry completion after cleanup, or retry unchanged if the large change is intentional.',
         ].join('\n');
       }
     }
