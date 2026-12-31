@@ -478,25 +478,265 @@ function getModifiedFunctionContexts(prodFile, { cwd = null, fileContents = null
   return results;
 }
 
-const DEPTH_DEFERRED_OR_MUTATION_RE =
-  /\b(?:defer\s+[A-Za-z0-9_.]*(?:exit|leave|pop|dec|release|unwind|restore)[A-Za-z0-9_]*(?:Depth|Subroute|Scope|Route|Frame|Level)?\s*\(|(?:enter|exit|push|pop)_?(?:Subroute|Route_?Scope|Nested_?Route|Scope_?Depth|Middleware_?Depth|Depth|Scope)\s*\(|[A-Za-z0-9_.]*(?:subroute|route|nest|nesting|handler|middleware|scope|error)_?depth\s*(?:\+\+|--|\+=|-=)|(?:st|state|ctx|req|tracker|guard)\.(?:depth|cur_?depth|current_?depth|subroute_?depth|scope_?depth)\s*(?:\+\+|--|\+=|-=)|with\s+[A-Za-z0-9_.]*(?:enter|push|track|scope)[A-Za-z0-9_]*(?:depth|subroute|scope|level)[A-Za-z0-9_]*\s*\()/i;
+const DEPTH_HELPER_OR_LEGACY_MUTATION_RE =
+  /\b(?:defer\s+[A-Za-z0-9_.]*(?:exit|leave|pop|dec|release|unwind|restore)[A-Za-z0-9_]*(?:Depth|Subroute|Scope|Route|Frame|Level|Container)?\s*\(|(?:enter|exit|push|pop)_?(?:Subroute|Container|Route_?Scope|Nested_?Route|Scope_?Depth|Middleware_?Depth|Depth|Scope)\s*\(|[A-Za-z0-9_.]*(?:subroute|route|nest|nesting|handler|middleware|scope|error)_?depth\s*(?:\+\+|--|\+=|-=)|(?:st|state|ctx|req|tracker|guard)\.(?:depth|cur_?depth|current_?depth|subroute_?depth|scope_?depth)\s*(?:\+\+|--|\+=|-=)|with\s+[A-Za-z0-9_.]*(?:enter|push|track|scope)[A-Za-z0-9_]*(?:depth|subroute|scope|level|container)[A-Za-z0-9_]*\s*\()/i;
 
 const FINALLY_DEPTH_EXIT_RE =
-  /\bfinally\b[\s\S]{0,240}\b(?:(?:exit|leave|pop|dec|release|restore)[A-Za-z0-9_]*(?:Depth|Subroute|Scope|Level)?\s*\(|[A-Za-z0-9_.]*depth\s*(?:--|-=))/i;
+  /\bfinally\b[\s\S]{0,240}\b(?:(?:exit|leave|pop|dec|release|restore)[A-Za-z0-9_]*(?:Depth|Subroute|Scope|Level|Container)?\s*\(|[A-Za-z0-9_.]*depth[A-Za-z0-9_]*\s*(?:--|-=))/i;
 
 const OUTER_CONTINUATION_HANDOFF_RE =
-  /\b(?:Compile\s*\(\s*next\b|compile[A-Za-z0-9_]*\s*\([^)]*\b(?:next|call_next|next_handler|nextHandler)\b|ServeHTTP\s*\([^)]*,\s*next\b|next\.ServeHTTP\s*\(|call_next\s*\(|chain\.doFilter\s*\(|nextHandler\s*\(|next_handler\s*\(|invokeNext\s*\(|dispatch\s*\([^)]*\b(?:next|call_next|next_handler|nextHandler)\b|run[A-Za-z0-9_]*\s*\([^)]*\b(?:next|call_next|next_handler|nextHandler)\b)/;
+  /\b(?:Compile\s*\(\s*next\b|compile[A-Za-z0-9_]*\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler)\b|ServeHTTP\s*\([^()\n]*,\s*next\b|next\.ServeHTTP\s*\(|call_next\s*\(|chain\.doFilter\s*\(|nextHandler\s*\(|next_handler\s*\(|invokeNext\s*\(|dispatch\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler)\b|run[A-Za-z0-9_]*\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler)\b)/;
 
 const CONTINUATION_PARAM_RE =
-  /\((?:[^)]*,)?\s*(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b/;
+  /\((?:[^()\n]*,)?\s*(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b/;
 
 const CONTINUATION_FORWARD_RE =
-  /\b[A-Za-z0-9_.]+\s*\([^)]*\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b[^)]*\)/;
+  /\b(?!if\b|for\b|while\b|switch\b|catch\b|return\b|func\b|function\b|def\b|fn\b)[A-Za-z0-9_.]+\s*\([^()\n]*\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b[^()\n]*\)/;
 
 const HAS_EXIT_OR_DECREMENT_RE =
-  /\b(?:defer\s+[A-Za-z0-9_.]*(?:exit|leave|pop|dec|release|unwind|restore)|(?:exit|leave|pop)_?(?:Subroute|Route_?Scope|Scope_?Depth|Depth|Scope)\s*\(|with\s+[A-Za-z0-9_.]*(?:enter|push|track|scope)[A-Za-z0-9_]*(?:depth|subroute|scope|level)|\bfinally\b[\s\S]{0,200}(?:exit|pop|dec|depth\s*(?:--|-=))|[A-Za-z0-9_.]*depth\s*(?:--|-=\s*1))/i;
+  /\b(?:defer\s+[A-Za-z0-9_.]*(?:exit|leave|pop|dec|release|unwind|restore)|(?:exit|leave|pop)_?(?:Subroute|Container|Route_?Scope|Scope_?Depth|Depth|Scope)\s*\(|with\s+[A-Za-z0-9_.]*(?:enter|push|track|scope)[A-Za-z0-9_]*(?:depth|subroute|scope|level|container)|\bfinally\b[\s\S]{0,200}(?:exit|pop|dec|[A-Za-z0-9_.]*depth[A-Za-z0-9_]*\s*(?:--|-=))|[A-Za-z0-9_.]*depth[A-Za-z0-9_]*\s*(?:--|-=\s*1))/i;
 
-function evaluateSiblingContinuationTests(testFiles) {
+const DEPTH_WORD_BOUNDARY_RE = /(?:^|_|[a-z0-9])depth(?:$|_|[A-Z0-9])/i;
+const DEPTH_STATIC_NON_COUNTER_RE =
+  /(?:^|_)(?:max|min|limit|cap|peak|budget|threshold|want|expected)(?:$|_|[A-Z0-9])|[a-z0-9](?:Max|Min|Limit|Cap|Peak|Budget|Threshold|Want|Expected)(?:$|_|[A-Z0-9])/;
+
+function isDepthCounterIdentifier(ident) {
+  const clean = String(ident ?? '').trim();
+  if (!clean || !/^[A-Za-z_][A-Za-z0-9_.]*$/.test(clean)) return false;
+  const leaf = clean.split('.').at(-1).replace(/^_+/, '');
+  if (!leaf || !DEPTH_WORD_BOUNDARY_RE.test(leaf)) return false;
+  if (DEPTH_STATIC_NON_COUNTER_RE.test(leaf)) return false;
+  return true;
+}
+
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function extractBalancedBraceSlice(code, openBraceIdx) {
+  let depth = 0;
+  for (let i = openBraceIdx; i < code.length; i += 1) {
+    if (code[i] === '{') depth += 1;
+    else if (code[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return { end: i + 1, text: code.slice(openBraceIdx, i + 1) };
+    }
+  }
+  return { end: code.length, text: code.slice(openBraceIdx) };
+}
+
+function extractDeferAndFinallyRegions(code) {
+  const regions = [];
+  const deferRe = /\b(?:defer|finally)\b/g;
+  let m;
+  while ((m = deferRe.exec(code)) !== null) {
+    const kw = m[0];
+    const start = m.index;
+    const rest = code.slice(start + kw.length);
+    const headerMatch = /^\s*(?:func\s*\([^)]*\)\s*)?\{/.exec(rest);
+    if (headerMatch) {
+      const braceIdx = start + kw.length + headerMatch[0].length - 1;
+      const blk = extractBalancedBraceSlice(code, braceIdx);
+      let end = blk.end;
+      const callTail = /^\s*\([^)\n]*\)/.exec(code.slice(end));
+      if (callTail) end += callTail[0].length;
+      regions.push({ start, end, text: code.slice(start, end) });
+      deferRe.lastIndex = end;
+      continue;
+    }
+    if (kw === 'finally' && /^\s*:/.test(rest)) {
+      const end = Math.min(code.length, start + 280);
+      regions.push({ start, end, text: code.slice(start, end) });
+      continue;
+    }
+    const lineEnd = code.indexOf('\n', start);
+    const end = lineEnd === -1 ? code.length : lineEnd;
+    regions.push({ start, end, text: code.slice(start, end) });
+  }
+  return regions;
+}
+
+function extractUnwoundDepthCounters(unwindText) {
+  const counters = new Set();
+  for (const m of unwindText.matchAll(/([A-Za-z_][A-Za-z0-9_.]*)\s*(?:--|-=\s*[^;\n)}]+)/g)) {
+    if (isDepthCounterIdentifier(m[1])) counters.add(m[1]);
+  }
+  for (const m of unwindText.matchAll(/--\s*([A-Za-z_][A-Za-z0-9_.]*)/g)) {
+    if (isDepthCounterIdentifier(m[1])) counters.add(m[1]);
+  }
+  for (const m of unwindText.matchAll(/([A-Za-z_][A-Za-z0-9_.]*)\s*=\s*(?!=)([^;\n)}]+)/g)) {
+    if (!isDepthCounterIdentifier(m[1])) continue;
+    const rhs = m[2].trim();
+    if (/-\s*1\b/.test(rhs) || (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(rhs) && rhs !== m[1])) {
+      counters.add(m[1]);
+    }
+  }
+  return [...counters];
+}
+
+function hasSameCounterEntryAndDeferredExit(cleanAdded, cleanBody) {
+  const regions = extractDeferAndFinallyRegions(cleanBody);
+  if (regions.length === 0) return false;
+  const unwindText = regions.map((r) => r.text).join('\n');
+  const counters = extractUnwoundDepthCounters(unwindText);
+  if (counters.length === 0) return false;
+
+  let nonUnwindBody = '';
+  let cursor = 0;
+  for (const r of regions) {
+    if (r.start > cursor) nonUnwindBody += cleanBody.slice(cursor, r.start);
+    nonUnwindBody += '\n';
+    cursor = Math.max(cursor, r.end);
+  }
+  if (cursor < cleanBody.length) nonUnwindBody += cleanBody.slice(cursor);
+
+  for (const counter of counters) {
+    const esc = escapeRegExp(counter);
+    const entryMutationRe = new RegExp(
+      `(?:^|[^A-Za-z0-9_.])(?:${esc}\\s*(?:\\+\\+|\\+=\\s*[^;\\n]+|(?::=|=)(?!=)\\s*(?!0\\b)[^;\\n]+)|\\+\\+\\s*${esc})`,
+    );
+    const touchedInAddedRe = new RegExp(`(?:^|[^A-Za-z0-9_.])${esc}(?![A-Za-z0-9_])`);
+    if (
+      entryMutationRe.test(nonUnwindBody) &&
+      (touchedInAddedRe.test(cleanAdded) || /\b(?:defer|finally)\b/.test(cleanAdded))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasDepthStateWithDeferredExit(cleanAdded, cleanBody) {
+  const legacyMatch =
+    (DEPTH_HELPER_OR_LEGACY_MUTATION_RE.test(cleanAdded) || FINALLY_DEPTH_EXIT_RE.test(cleanAdded)) &&
+    HAS_EXIT_OR_DECREMENT_RE.test(cleanBody);
+  if (legacyMatch) {
+    // Guard against unrelated `defer exit()` when no depth/subroute/container/scope identifier appears anywhere.
+    if (/(?:depth|subroute|container|route_?scope|nested_?route|scope_?depth|middleware_?depth)/i.test(cleanBody)) {
+      return true;
+    }
+  }
+  return hasSameCounterEntryAndDeferredExit(cleanAdded, cleanBody);
+}
+
+function stripFunctionDeclarations(code) {
+  return code
+    .replace(/\bfunc\b\s*(?:\([^)]*\)\s*)?[A-Za-z_]?[A-Za-z0-9_]*\s*\([^)]*\)/g, 'func __DECL__()')
+    .replace(/\bfunction\s*\*?\s*[A-Za-z_]?[A-Za-z0-9_]*\s*\([^)]*\)/g, 'function __DECL__()')
+    .replace(/\bdef\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)/g, 'def __DECL__()')
+    .replace(/\bfn\s+[A-Za-z_][A-Za-z0-9_]*(?:\s*<[^>]*>)?\s*\([^)]*\)/g, 'fn __DECL__()')
+    .replace(
+      /^\s*(?:(?:public|private|protected|internal|static|final|override|async|virtual)\s+)+[A-Za-z0-9_<>,[\]?.]+\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)/gm,
+      'void __DECL__()',
+    );
+}
+
+function collectExitCallbackIdents(cleanBody) {
+  const idents = new Set();
+  for (const m of cleanBody.matchAll(
+    /\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:,\s*[A-Za-z_][A-Za-z0-9_]*)?\s*(?::=|=)\s*[A-Za-z0-9_.]*(?:enter|push|acquire|begin)[A-Za-z0-9_]*(?:Depth|Subroute|Container|Scope|Route|Frame|Level)\s*\(/gi,
+  )) {
+    idents.add(m[1]);
+  }
+  for (const m of cleanBody.matchAll(/\bdefer\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)/g)) {
+    idents.add(m[1]);
+  }
+  return idents;
+}
+
+function maskWrappedContinuations(rawBody, fullCleanBody) {
+  const exitIdents = collectExitCallbackIdents(fullCleanBody);
+  const contNameRe = /\b(?:next|call_next|next_handler|nextHandler|nextFunc|filterChain)\b/;
+  const exitArgRe = /\b(?:exit|leave|unwind|restore|release|pop|dec)[A-Za-z0-9_]*\b/i;
+
+  // 1. Mask inline non-defer wrapper closures BEFORE stripping `func(...)` headers so Go return
+  // types (`func(w, r) error { ... }`) and original closure parameter names are intact.
+  const closureRe =
+    /(?:\bfunc\s*\([^)]*\)(?:\s*[A-Za-z0-9_*[\].,\s()]+)?|\bfunction\s*\([^)]*\)(?:\s*:\s*[^{]+)?|\([^)]*\)(?:\s*:\s*[^=]+)?\s*=>|\b[A-Za-z_][A-Za-z0-9_]*\s*=>)\s*\{/g;
+  let masked = rawBody;
+  let cm;
+  const replacements = [];
+  while ((cm = closureRe.exec(masked)) !== null) {
+    const start = cm.index;
+    const prefix = masked.slice(Math.max(0, start - 16), start);
+    if (/\bdefer\s*$/.test(prefix)) continue;
+    const header = cm[0];
+    const paramList = /\([^)]*\)/.exec(header)?.[0] ?? header;
+    // If the closure declares its own `next` parameter, it is an outer middleware factory, not a wrapper around an existing `next`.
+    if (contNameRe.test(paramList)) continue;
+    const braceIdx = start + header.length - 1;
+    const blk = extractBalancedBraceSlice(masked, braceIdx);
+    const inner = blk.text.slice(1, -1);
+    const contInvokeMatch =
+      /\b(?:next\.ServeHTTP|next|call_next|next_handler|nextHandler|nextFunc|filterChain\.doFilter)\s*\(/.exec(inner);
+    if (!contInvokeMatch) continue;
+    const beforeInvoke = inner.slice(0, contInvokeMatch.index);
+    const withoutInnerDefers = beforeInvoke.replace(/\bdefer\b[^\n;]*/g, '');
+    const hasPriorUnwind =
+      extractUnwoundDepthCounters(withoutInnerDefers).length > 0 ||
+      /\b(?:exit|leave|unwind|restore|release|pop|dec)[A-Za-z0-9_]*\s*\(/.test(withoutInnerDefers) ||
+      [...exitIdents].some((id) => new RegExp(`\\b${escapeRegExp(id)}\\b`).test(withoutInnerDefers));
+    if (hasPriorUnwind) {
+      replacements.push({ start: braceIdx, end: blk.end });
+      closureRe.lastIndex = blk.end;
+    }
+  }
+  for (let i = replacements.length - 1; i >= 0; i -= 1) {
+    const r = replacements[i];
+    masked = `${masked.slice(0, r.start)}{ __WRAPPED_CONT__(); }${masked.slice(r.end)}`;
+  }
+
+  // 2. Strip function declarations so a method's own `(..., next Handler)` signature never looks like a call.
+  masked = stripFunctionDeclarations(masked);
+
+  // 3. Mask explicit wrapper calls such as `policyWrapContainerNext(next, exit)` or `wrapNext(next, unwind)`.
+  masked = masked.replace(
+    /\b([A-Za-z_][A-Za-z0-9_.]*)\s*\(([^()\n]*)\)/g,
+    (full, callee, argsText) => {
+      if (!contNameRe.test(argsText)) return full;
+      const leafCallee = callee.split('.').at(-1);
+      if (/wrap/i.test(leafCallee)) return '__WRAPPED_CONT__()';
+      const parts = argsText.split(',').map((p) => p.trim()).filter(Boolean);
+      if (
+        parts.length >= 2 &&
+        parts.some((p) => !contNameRe.test(p) && (exitArgRe.test(p) || exitIdents.has(p)))
+      ) {
+        return '__WRAPPED_CONT__()';
+      }
+      return full;
+    },
+  );
+
+  return masked;
+}
+
+function inspectUnwrappedContinuation(cleanBody, cleanAdded) {
+  const maskedBody = maskWrappedContinuations(cleanBody, cleanBody);
+  const hasDirectHandoff = OUTER_CONTINUATION_HANDOFF_RE.test(maskedBody);
+  const hasForwardedParam =
+    CONTINUATION_PARAM_RE.test(cleanBody) && CONTINUATION_FORWARD_RE.test(maskedBody);
+  if (!hasDirectHandoff && !hasForwardedParam) {
+    return { hasUnwrappedContinuation: false, continuationWasOnlyInUnchangedContext: false };
+  }
+  const addedWithoutDecls = maskWrappedContinuations(cleanAdded, cleanBody);
+  const inAdded =
+    OUTER_CONTINUATION_HANDOFF_RE.test(addedWithoutDecls) ||
+    (CONTINUATION_PARAM_RE.test(cleanBody) && CONTINUATION_FORWARD_RE.test(addedWithoutDecls));
+  return {
+    hasUnwrappedContinuation: true,
+    continuationWasOnlyInUnchangedContext: !inAdded,
+  };
+}
+
+function hasRestoredZeroDepthCheck(checks) {
+  for (const m of checks.matchAll(/([A-Za-z_][A-Za-z0-9_.]*)\s*(?:===?|,)\s*0\b/g)) {
+    if (isDepthCounterIdentifier(m[1])) return true;
+  }
+  return false;
+}
+
+export function evaluateSiblingContinuationTests(testFiles) {
+  let hasSiblingPassAndPeak = false;
   let hasLegalSequentialSibling = false;
   let hasNestedBreach = false;
   let hasUnwind = false;
@@ -507,7 +747,7 @@ function evaluateSiblingContinuationTests(testFiles) {
       const code = stripCommentsAndStrings(blk.body, tf.path);
       const identName = /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(blk.name ?? '')) ? blk.name : '';
       const words = `${identName}\n${code}`.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ');
-      const atLimit = /\bmax_?depth\s*(?::=|=|:)\s*1\b/i.test(code);
+      const atLimit = /\bmax[A-Za-z0-9_]*depth\s*(?::=|=|:)\s*1\b/i.test(code);
       const checks = code
         .split(/[\n;]/)
         .flatMap((line) => {
@@ -517,26 +757,37 @@ function evaluateSiblingContinuationTests(testFiles) {
           return /\b(?:assert\w*|require|expect|self\.assert\w*)\b/.test(line) ? [line] : [];
         })
         .join('\n');
-      const success = /\bstatus(?:_?code)?\s*(?:===?|,)\s*(?:200|(?:http\.)?StatusOK)\b/i.test(checks);
-      const peakOne = /\bpeak_?depth\s*(?:===?|,)\s*1\b/i.test(checks);
-      const restored = /\b(?:current|cur)_?depth\s*(?:===?|,)\s*0\b/i.test(checks);
+      const success =
+        /(?:\bstatus(?:_?code)?|\b[A-Za-z_][A-Za-z0-9_]*\.(?:Code|StatusCode|status_code|status)|\bcode)\s*(?:===?|,)\s*(?:200|(?:http\.)?StatusOK)\b/i.test(
+          checks,
+        );
+      const peakOne =
+        /(?:\bpeak[A-Za-z0-9_]*depth|\bdepth[A-Za-z0-9_]*peak|\b(?:[A-Za-z_][A-Za-z0-9_]*\.)*(?:report|policy_?report|stats|metrics|summary|plan)(?:\.[A-Za-z_][A-Za-z0-9_]*)*\.[A-Za-z0-9_]*depth[A-Za-z0-9_]*)\s*(?:===?|,)\s*1\b/i.test(
+          checks,
+        );
+      const restored = hasRestoredZeroDepthCheck(checks);
       const rejection =
-        /\bstatus(?:_?code)?\s*(?:===?|,)\s*(?:508|(?:http\.)?StatusLoopDetected)\b/i.test(checks) ||
-        /\b(?:assertRaises|throws|rejects)\s*\(|\berr\s*!=\s*nil\b/.test(checks);
+        /(?:\bstatus(?:_?code)?|\b[A-Za-z_][A-Za-z0-9_]*\.(?:Code|StatusCode|ErrorStatusCode|status_code|status)|\bcode)\s*(?:===?|,)\s*(?:508|(?:http\.)?StatusLoopDetected)\b/i.test(
+          checks,
+        ) || /\b(?:assertRaises|throws|rejects)\s*\(|\berr\s*!=\s*nil\b/.test(checks);
 
-      if (atLimit && /\b(?:siblings?|sequential|consecutive|adjacent)\b/i.test(words) && success && peakOne && restored) {
-        hasLegalSequentialSibling = true;
+      if (atLimit && /\b(?:siblings?|sequential|consecutive|adjacent)\b/i.test(words) && success && peakOne) {
+        hasSiblingPassAndPeak = true;
+        if (restored) {
+          hasLegalSequentialSibling = true;
+        }
       }
       if (atLimit && /\b(?:nested|grandchild|recursive)\b/i.test(words) && rejection) {
         hasNestedBreach = true;
       }
-      if (/\b(?:terminal|early return|error child|child error)\b/i.test(words) && restored) {
+      if (/\b(?:terminal|early return|error child|child error|unwind)\b/i.test(words) && restored) {
         hasUnwind = true;
       }
     }
   }
 
   return {
+    hasSiblingPassAndPeak,
     hasLegalSequentialSibling,
     hasNestedBreach,
     hasUnwind,
@@ -585,19 +836,13 @@ export function analyzeSiblingContinuationScope({
       const cleanAdded = stripCommentsAndStrings(ctx.addedInRange || '', pf.path);
       const cleanBody = stripCommentsAndStrings(ctx.body || '', pf.path);
 
-      const hasDepthStateInAdded =
-        (DEPTH_DEFERRED_OR_MUTATION_RE.test(cleanAdded) || FINALLY_DEPTH_EXIT_RE.test(cleanAdded)) &&
-        HAS_EXIT_OR_DECREMENT_RE.test(cleanBody);
-      if (!hasDepthStateInAdded) continue;
+      if (!hasDepthStateWithDeferredExit(cleanAdded, cleanBody)) continue;
 
-      const hasContinuationInBody =
-        OUTER_CONTINUATION_HANDOFF_RE.test(cleanBody) ||
-        (CONTINUATION_PARAM_RE.test(cleanBody) && CONTINUATION_FORWARD_RE.test(cleanBody));
-      if (!hasContinuationInBody) continue;
+      const cont = inspectUnwrappedContinuation(cleanBody, cleanAdded);
+      if (!cont.hasUnwrappedContinuation) continue;
 
-      const continuationWasOnlyInUnchangedContext = !OUTER_CONTINUATION_HANDOFF_RE.test(cleanAdded);
       fileFlagged = true;
-      if (continuationWasOnlyInUnchangedContext) unchangedContinuationOnly = true;
+      if (cont.continuationWasOnlyInUnchangedContext) unchangedContinuationOnly = true;
     }
 
     if (fileFlagged) {
@@ -616,6 +861,7 @@ export function analyzeSiblingContinuationScope({
       flaggedFiles: [],
       matchedDetails: [],
       testCoverage: {
+        hasSiblingPassAndPeak: false,
         hasLegalSequentialSibling: false,
         hasNestedBreach: false,
         hasUnwind: false,
@@ -642,7 +888,9 @@ export function analyzeSiblingContinuationScope({
   const missingParts = [];
   if (!testCoverage.hasLegalSequentialSibling) {
     missingParts.push(
-      'legal sequential siblings at max_depth=1 returning 200 with peak_depth==1 and current_depth restored before sibling 2 enters',
+      testCoverage.hasSiblingPassAndPeak
+        ? 'post-request current_depth==0 restoration on sequential siblings at max_depth=1'
+        : 'legal sequential siblings at max_depth=1 returning 200 with peak_depth==1 and current_depth restored before sibling 2 enters',
     );
   }
   if (!testCoverage.hasNestedBreach) {

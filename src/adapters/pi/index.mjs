@@ -139,6 +139,7 @@ export {
 export {
   classifyModuleVerificationScope,
   classifyVerifiedTestsFromCommand,
+  createPassingSelectionRetentionTracker,
   detectUnavailableTestDrivers,
   detectUnavailableTestServices,
   discoverVerifiedLocalJsAliases,
@@ -149,6 +150,7 @@ export {
   extractDiffBodySignaturesFromSource,
   extractSearchTestHitPaths,
   jsTestDriverTag,
+  parsePassingTestSelections,
   sourceChangedSinceCheck,
   testSubsystemBucket,
 } from './rothermel-verify.mjs';
@@ -237,6 +239,7 @@ export {
 export {
   analyzeSiblingContinuationScope,
   createSiblingContinuationTracker,
+  evaluateSiblingContinuationTests,
   formatSiblingContinuationAuditBlock,
   parseUnifiedPatchWithHunks,
 } from './sibling-continuation-audit.mjs';

@@ -435,7 +435,7 @@ const completeBuildParameters = Type.Object({
 	fixed_findings: Type.Optional(
 		Type.Array(Type.Number(), {
 			description:
-				"After a needs-fix review with several findings, the numbers of the findings that your changes fix.",
+				"After a needs-fix review with several findings, the 1-based numbers of the findings that your changes fix (e.g. [2, 3]). Prose in summary never closes findings.",
 		}),
 	),
 	rejected_findings: Type.Optional(
@@ -451,7 +451,7 @@ const completeBuildParameters = Type.Object({
 			}),
 			{
 				description:
-					"After a needs-fix review, give exactly one of requirement or evidence per rejected finding. The user sees each rejection.",
+					"After a needs-fix review, give structured entries with finding and either requirement or evidence for each rejected finding. Prose in summary never closes findings. The user sees each rejection.",
 			},
 		),
 	),
@@ -2158,6 +2158,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							{
 								finish_kind: "completion_tool",
 								signal,
+								summary: params.summary,
+								notes: params.notes,
 								review_brief: reviewBrief,
 								fixed_findings: params.fixed_findings,
 								rejected_findings: params.rejected_findings,
