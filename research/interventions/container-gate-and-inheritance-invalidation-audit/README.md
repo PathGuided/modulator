@@ -16,15 +16,17 @@ Pure `$0` static/structural check (QuickJS-safe, Rust-lifetime-safe comment/stri
 
 ## Offline Gate (`node research/interventions/container-gate-and-inheritance-invalidation-audit/check.mjs`)
 
-- **Zero forbidden benchmark tokens & zero spoiler comments** asserted in `check.mjs`.
+- `check.mjs` checks for a list of benchmark tokens and explicit `BUG:` markers.
 - **16 synthetic fixtures across 5 languages (Python, JS/TS, Go, Java, Rust):** `TP=8 FP=0 TN=8 FN=0` (`100.0%` precision & recall).
-- **8 executable multi-file brownfield workspaces (10–12 files each, Python/Node/Go):** `6/6` broken targets (`3` Sub A + `3` Sub B) flagged live via `cwd` and fail the hidden oracle while F0 stock tests pass; `2/2` controls stay `100%` silent and pass the oracle.
+- **8 executable multi-file brownfield workspaces (Python/Node/Go):** `6/6` broken targets (`3` Sub A + `3` Sub B) flagged live via `cwd` and fail the hidden oracle while F0 stock tests pass; `2/2` controls stay `100%` silent and pass the oracle.
 - **40 real archived patches (`009 + 006/008 + 005 + 009 Vanilla 2`):**
   - **Target `mypy 009`:** Fires **both** Sub-check A and Sub-check B on **both** `F0` and `Final`.
   - **Passing design validation:** Stays **`clean`** on `mypy 009 Vanilla 2` (element-level fixpoint + MRO base deps) AND on `mypy 008 Final` (after `008` added base-class invalidation edges; notably fires Sub-check B on `008 F0` before that fix!).
   - **Zero false positives (`0/39 = 0.0%` FP):** Completely silent across `Jackson 009 [6/6]`, `OPA 009 [6/6]`, `Commander 009 [6/6]`, `Django 009 [6/6]`, `OXC 009 [6/6]`, `Chi 009 [6/6]`, `Meson 006 [6/6]`, `Caddy`, `Kubernetes`, `PostgreSQL`, `Conan`, `Spring`, `MikroORM`, `TypeScript`, and all `005` runs.
 
-## Live Blinded Paired Trial (`trials/brownfield-blinded-container-inheritance-audit/result.json`)
+## Live Paired Trial (`trials/brownfield-blinded-container-inheritance-audit/result.json`)
+
+The prompt and workspace names conceal arm assignment. The six targets have 11–13 files each. The two controls have only 4 and 5 files, and the Python control identifies itself in `SPEC.md`. These differences can reveal control status, so the control results have limited value for estimating false prompts in other repositories.
 
 32 executable episodes (`8` brownfield workspaces × `2` arms × `2` models, max `1` non-blocking first-green delivery, `0` finish holds, total spend **`$0.12475`**, `0` cutoffs, `0` invalid; stock calibration pilot `2/8 = 25.0%`):
 
