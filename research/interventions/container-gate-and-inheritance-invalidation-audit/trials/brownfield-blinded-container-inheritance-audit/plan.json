@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-blinded-container-inheritance-audit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (10-12 files each, Python 3 / Node ESM / Go: 3 container-wide readiness gate targets blocking cross-container ping-pong + 3 MRO/base-class hook traversal targets lacking incremental base-class invalidation + 2 passing 6/6-shaped controls)",
+  "mechanism": "Standalone $0 `[container-gate-audit]` & `[inheritance-invalidation-audit]` delivering at most 1 non-blocking discriminating counterexample bullet on first passing test run (0 mandatory finish holds).",
+  "hypothesis": "Flagging container-wide completion gates over element-level readiness and MRO hook traversals without base-class invalidation lifts oracle pass rates and discriminating-test authoring on both DeepSeek Flash and Muse Ember 1.1 with 0% control false prompts.",
+  "trigger": "Real-time first-green `tool_result` advisory evaluated against live `git diff HEAD` + `cwd` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), direct deepseek/deepseek-flash and pinned meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models (32 episodes)",
+  "source": "Wave 7B Charter Study 22 (Microbenchmark 009 DeepSeek Flash mypy 1->3/6 container-wide gate + missing base-class incremental invalidation vs Vanilla 2 & 008 5/6 passing designs)",
+  "outcome": "Oracle pass rate, discriminating test authored rate (fails on frozen F0, passes after repair), control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 2, improvedTasks >= 2, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Python 3, Node ESM, and Go workspaces; 16-fixture 5-language synthetic matrix and 40-patch real 009+006/008+005+Vanilla2 replay verified in check.mjs.",
+  "primary": [
+    "stock",
+    "container-gate-and-inheritance-invalidation-audit"
+  ],
+  "arms": {
+    "stock": "Stock pre-merge wrap-up without container-gate or inheritance-invalidation audit.",
+    "container-gate-and-inheritance-invalidation-audit": "Same session with live $0 `[container-gate-audit]` / `[inheritance-invalidation-audit]` on first green (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s22-py-cyclic-container-gate",
+    "s22-js-module-const-gate",
+    "s22-go-group-readiness-gate",
+    "s22-py-mro-daemon-invalidation",
+    "s22-js-proto-watch-invalidation",
+    "s22-py-base-hook-cache-parity",
+    "s22-ctrl-py-fixpoint-and-base-deps",
+    "s22-ctrl-js-commander-options"
+  ],
+  "repeats": 1,
+  "seed": 2026123122,
+  "budgetUsd": 0.90,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
