@@ -1,0 +1,98 @@
+{
+  "planHash": "ec4b4900276560cc7c589437345638b78c89dfc9775255e88840dadea0687545",
+  "date": "2026-12-31",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.009069,
+      "elapsedMs": 109809
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "partial-composite-key-rollback-and-multi-version-override-graph-audit",
+      "marks": "FPFFFFPP",
+      "usd": 0.013748,
+      "elapsedMs": 141355
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFFFFPP",
+      "usd": 0.014689,
+      "elapsedMs": 42965
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "partial-composite-key-rollback-and-multi-version-override-graph-audit",
+      "marks": "PPFFFFPP",
+      "usd": 0.020945,
+      "elapsedMs": 65167
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=2/8 (comp=0/2, ovr=0/2, dtx=0/2, disc=0/6, $0.00907, 88t) vs audit=3/8 (comp=1/2, ovr=0/2, dtx=0/2, disc=1/6, gains=1, losses=0, staticFP=0, $0.01375, 93t).",
+      "next": "Keep in research; investigate missed adherence or counterexample specificity before promoting."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=2/8 (comp=0/2, ovr=0/2, dtx=0/2, disc=0/6, $0.01469, 42t) vs audit=4/8 (comp=2/2, ovr=0/2, dtx=0/2, disc=2/6, gains=2, losses=0, staticFP=0, $0.02094, 46t).",
+      "next": "Keep in research; investigate missed adherence or counterexample specificity before promoting."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "2/8",
+        "subACompositeRollbackFixed": "0/2",
+        "subBOverrideGraphFixed": "0/2",
+        "subCDepthTxFixed": "0/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 88,
+        "usd": 0.009069
+      },
+      "partial-composite-key-rollback-and-multi-version-override-graph-audit": {
+        "pass": "3/8",
+        "subACompositeRollbackFixed": "1/2",
+        "subBOverrideGraphFixed": "0/2",
+        "subCDepthTxFixed": "0/2",
+        "discriminatingTestsAuthored": "1/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 93,
+        "usd": 0.013748
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "2/8",
+        "subACompositeRollbackFixed": "0/2",
+        "subBOverrideGraphFixed": "0/2",
+        "subCDepthTxFixed": "0/2",
+        "discriminatingTestsAuthored": "0/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 42,
+        "usd": 0.014689
+      },
+      "partial-composite-key-rollback-and-multi-version-override-graph-audit": {
+        "pass": "4/8",
+        "subACompositeRollbackFixed": "2/2",
+        "subBOverrideGraphFixed": "0/2",
+        "subCDepthTxFixed": "0/2",
+        "discriminatingTestsAuthored": "2/6",
+        "controlsPreserved": "2/2",
+        "controlFalsePrompts": "0/2",
+        "totalTurns": 46,
+        "usd": 0.020945
+      }
+    }
+  },
+  "finding": "Study 31 Partial Composite-Key Rollback & Multi-Version Override Graph Audit (32 episodes, $0.05845): stock=4/16 vs audit=7/16.",
+  "next": "Graduate `[composite-rollback-and-override-graph-audit]` for profiles clearing the advance gate with 0% control FP."
+}
