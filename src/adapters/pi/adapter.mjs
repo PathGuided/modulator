@@ -1073,6 +1073,11 @@ export function createPiAdapter(options = {}) {
             model: event.model ?? sessionState.model,
             disabledRules: effectiveDisabled,
           });
+        const displacedHookParityActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('displaced-hook-and-durable-roundtrip-parity', {
+            model: event.model ?? sessionState.model,
+            disabledRules: effectiveDisabled,
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1141,6 +1146,11 @@ export function createPiAdapter(options = {}) {
             specOmissionGrounding: specOmissionActive,
             acceptedRepairInvariants: ctx.acceptedRepairInvariants ?? [],
             separateRequiredAndOptional: requiredOptionalArbitrationActive,
+            displacedHookAndDurableParity: displacedHookParityActive,
+            changedFiles: [
+              ...(event.observations?.git?.changed_files ?? []),
+              ...(event.observations?.git?.untracked_files ?? []),
+            ],
           }),
         };
 

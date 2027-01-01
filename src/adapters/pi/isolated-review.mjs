@@ -28,6 +28,7 @@ import { scheduleDeadline } from './deadline.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import { buildFindingSpecOmissionAnnotations } from './spec-omission-grounding.mjs';
+import { annotateFindingsWithWorkspaceParityChecks } from './displaced-hook-and-durable-parity-audit.mjs';
 import {
   FINDING_SEVERITY_SET,
   REVIEW_OUTCOME_VERDICT_SET,
@@ -799,7 +800,13 @@ export function buildFindingPriorInvariantAnnotations(findings, acceptedRepairIn
 function describeFindingsInFull(
   findings,
   cwd = null,
-  { omitSuggestedCorrection = false, specAnnotations = null, peerAnnotations = null, priorInvariantAnnotations = null } = {},
+  {
+    omitSuggestedCorrection = false,
+    specAnnotations = null,
+    peerAnnotations = null,
+    priorInvariantAnnotations = null,
+    workspaceParityAnnotations = null,
+  } = {},
 ) {
   const texts = findings.map(f => {
     const anchor = readDiskAnchor(cwd, f.path, f.line);
@@ -826,7 +833,8 @@ function describeFindingsInFull(
     const specNote = specAnnotations?.get(i);
     const peerNote = peerAnnotations?.get(i);
     const priorInvNote = priorInvariantAnnotations?.get(i);
-    const extras = [priorInvNote, peerNote, specNote].filter(Boolean).join('\n');
+    const parityNote = workspaceParityAnnotations?.get(i);
+    const extras = [priorInvNote, peerNote, specNote, parityNote].filter(Boolean).join('\n');
     return findingHeading(findings[i], i + 1) + visible.join('\n') + (extras ? `\n${extras}` : '');
   });
 }
@@ -1139,6 +1147,8 @@ export function formatReviewFindingsForBuilder(
     specOmissionGrounding = false,
     acceptedRepairInvariants = [],
     separateRequiredAndOptional = false,
+    displacedHookAndDurableParity = false,
+    changedFiles = [],
   } = {},
 ) {
   if (!reviewResult) return '';
@@ -1156,6 +1166,9 @@ export function formatReviewFindingsForBuilder(
       Array.isArray(acceptedRepairInvariants) && acceptedRepairInvariants.length > 0
         ? buildFindingPriorInvariantAnnotations(normalizedFindings, acceptedRepairInvariants)
         : null;
+    const workspaceParityAnnotations = displacedHookAndDurableParity
+      ? annotateFindingsWithWorkspaceParityChecks(normalizedFindings, { cwd, changedFiles }).annotations
+      : null;
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
@@ -1164,6 +1177,7 @@ export function formatReviewFindingsForBuilder(
       specAnnotations,
       peerAnnotations,
       priorInvariantAnnotations,
+      workspaceParityAnnotations,
     });
     const blockingIndices = [];
     const optionalIndices = [];

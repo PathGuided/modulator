@@ -294,6 +294,13 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness'], {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
+  // Wave 10B promotion: Study 34 (PR #1015) advanced on marathoner DeepSeek (+4/0, 0% control FP, 0.91x cost/pass, 96->90t)
+  // while holding on sprinter Ember (stock already 15/16 -> 16/16, +1 < 3 minNetGains).
+  guard('displaced-hook-and-durable-roundtrip-parity',
+    'Cross-check repair findings and post-review edits against coexisting outer wrapper layers, sibling lockfile/manifest serializers, and per-step durable checkpoint readers',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',
