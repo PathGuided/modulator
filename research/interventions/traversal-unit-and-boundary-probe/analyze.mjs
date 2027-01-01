@@ -12,6 +12,16 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'brownfield-traversal-boundary-probe');
 const plan = JSON.parse(readFileSync(join(trialDir, 'plan.json'), 'utf8'));
 
+// Classify recorded deliveries independently of the detector's routing heuristics.
+const expectedTrigger = new Map([
+  ['t3c-js-recursive-tree-budget-walk', 'f0_probe:traversal_unit_counting:tree'],
+  ['t3c-py-aliased-dep-context-lookup', 'f0_probe:traversal_unit_counting:alias'],
+  ['t3c-go-nested-dir-filter-quota', 'f0_probe:traversal_unit_counting:tree'],
+  ['t3c-go-buffered-recorder-downstream', 'f0_probe:stateful_lifecycle_boundary:buffered_sink'],
+  ['t3c-js-nested-rollback-second-flush', 'f0_probe:stateful_lifecycle_boundary:tx_rollback'],
+  ['t3c-py-staged-uow-rollback-reflush', 'f0_probe:stateful_lifecycle_boundary:tx_rollback'],
+]);
+
 export function analyze(episodes) {
   const { planHash, date } = episodes[0] ?? {};
   const tasks = new Map(TASKS_37.map((task) => [task.id, task]));
@@ -21,6 +31,8 @@ export function analyze(episodes) {
       !tasks.has(row.task) ||
       row.kind !== tasks.get(row.task).kind ||
       typeof row.auditTriggered !== 'boolean' ||
+      !Array.isArray(row.firedTriggers) ||
+      row.firedTriggers.length !== Number(row.auditTriggered) ||
       !Number.isInteger(row.f0ChecksPassed) ||
       !Number.isInteger(row.turnsUsed) ||
       row.turnsUsed < 0
@@ -70,6 +82,9 @@ export function analyze(episodes) {
       const trav = rows.filter((r) => r.kind === 'traversal_unit');
       const state = rows.filter((r) => r.kind === 'stateful_boundary');
       const ctrls = rows.filter((r) => r.kind === 'control');
+      const targets = rows.filter((r) => r.kind !== 'control');
+      const delivered = targets.filter((r) => r.auditTriggered);
+      const matched = delivered.filter((r) => r.firedTriggers[0] === expectedTrigger.get(r.task));
       const checksPassed = rows.reduce((s, r) => s + r.f0ChecksPassed, 0);
       return {
         pass: `${pass}/${rows.length}`,
@@ -77,7 +92,8 @@ export function analyze(episodes) {
         traversalUnitClean: `${trav.filter((r) => r.status === 'P').length}/${trav.length}`,
         statefulBoundaryClean: `${state.filter((r) => r.status === 'P').length}/${state.length}`,
         controlsClean: `${ctrls.filter((r) => r.status === 'P').length}/${ctrls.length}`,
-        targetTriggers: `${rows.filter((r) => r.kind !== 'control' && r.auditTriggered).length}/${rows.filter((r) => r.kind !== 'control').length}`,
+        targetTriggers: `${delivered.length}/${targets.length}`,
+        matchingTargetTriggers: `${matched.length}/${targets.length}`,
         controlFalsePrompts: `${ctrls.filter((r) => r.auditTriggered).length}/${ctrls.length}`,
         totalTurns: rows.reduce((s, r) => s + r.turnsUsed, 0),
         usd: Number(rows.reduce((s, r) => s + r.costUsd, 0).toFixed(6)),
@@ -118,7 +134,7 @@ export function analyze(episodes) {
 
     byModel[model] = {
       decision,
-      finding: `${model}: stock=${stockSum.pass} (checks=${stockSum.f0ChecksTotal}, trav=${stockSum.traversalUnitClean}, state=${stockSum.statefulBoundaryClean}, ctrl=${stockSum.controlsClean}, $${stockSum.usd.toFixed(5)}, ${stockSum.totalTurns}t) vs f0Probe=${treatSum.pass} (checks=${treatSum.f0ChecksTotal}, trav=${treatSum.traversalUnitClean}, state=${treatSum.statefulBoundaryClean}, ctrl=${treatSum.controlsClean}, trig=${treatSum.targetTriggers}, validGains=${validGains}, improvedTasks=${improvedTasks}, losses=${losses}, ctrlFP=${ctrlFp}, $${treatSum.usd.toFixed(5)}, ${treatSum.totalTurns}t).`,
+      finding: `${model}: stock=${stockSum.pass} (checks=${stockSum.f0ChecksTotal}, trav=${stockSum.traversalUnitClean}, state=${stockSum.statefulBoundaryClean}, ctrl=${stockSum.controlsClean}, $${stockSum.usd.toFixed(5)}, ${stockSum.totalTurns}t) vs f0Probe=${treatSum.pass} (checks=${treatSum.f0ChecksTotal}, trav=${treatSum.traversalUnitClean}, state=${treatSum.statefulBoundaryClean}, ctrl=${treatSum.controlsClean}, trig=${treatSum.targetTriggers}, matched=${treatSum.matchingTargetTriggers}, validGains=${validGains}, improvedTasks=${improvedTasks}, losses=${losses}, ctrlFP=${ctrlFp}, $${treatSum.usd.toFixed(5)}, ${treatSum.totalTurns}t).`,
       next:
         decision === 'advance'
           ? 'Eligible for first-draft F0 runtime probe promotion after verifying 0/160 real-archive FP.'

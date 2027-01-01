@@ -2,9 +2,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { materializeGitWorkspace } from '../background-trajectory-facts/workspace.mjs';
 import { detectTraversalOrStatefulBoundaryProbeGap } from './prototype/traversal-boundary-probe.mjs';
+import { analyze } from './analyze.mjs';
 import { gradeWorkspace } from './runner.mjs';
 import { TASKS_37 } from './tasks.mjs';
 
@@ -117,4 +118,17 @@ test('detectTraversalOrStatefulBoundaryProbeGap emits 0 false positives on pure-
     });
     assert.equal(det.triggered, false, `Unexpected control FP on ${ctrl.id}: ${JSON.stringify(det.triggers)}`);
   }
+});
+
+test('a tree or sink advisory on an alias or rollback task counts as delivered but mismatched', () => {
+  const log = new URL('./trials/brownfield-traversal-boundary-probe/episodes.jsonl', import.meta.url);
+  const episodes = readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse);
+  const { breakdown } = analyze(episodes);
+  const arm = 'traversal-unit-and-boundary-probe';
+  const deepseek = breakdown['deepseek/deepseek-flash'][arm];
+  const ember = breakdown['meta/muse-ember-1.1'][arm];
+  assert.equal(deepseek.targetTriggers, '10/12');
+  assert.equal(deepseek.matchingTargetTriggers, '9/12');
+  assert.equal(ember.targetTriggers, '11/12');
+  assert.equal(ember.matchingTargetTriggers, '6/12');
 });
