@@ -1,0 +1,45 @@
+{
+  "id": "deceptive-green-followup-review-and-repair",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable 22-to-25-file multi-package post-Repair-1 checkpoints against F0 HEAD (Go / Python 3 / Node ESM: 6 deceptive-green 5/6 checkpoints where all repository tests pass while hiding single-key callback persistence loss, post-F0 dirty-registry count inflation, conditional recursion shallow-accumulator overrun, or an uninspected confirmed-defect peer CLI entrypoint; plus 2 already-valid 6/6 cached-delegate and dry-run exception non-regression baselines)",
+  "mechanism": "Byte-identical post-Repair-1 workspace & git diff across arms; $0 structurally-gated follow-up reviewer verification check (`buildStateReachabilityAndPeerReviewAudit`) asking which state the test creates, which concrete consumer implementation observes it, and what fails if the disputed behavior is removed (or carrying 1 still-unread peer entrypoint after a confirmed shared-accessor repair; 0 builder holds, 0 mandatory edits), followed by conditional 1-round builder repair when review returns `needs-fix`.",
+  "hypothesis": "In multi-package repositories where deceptive Repair-1 tests already pass, giving the follow-up isolated reviewer one structurally-grounded state-reachability/consumer or confirmed-peer question breaks false `pass` approvals, recovers missing checks, and reverses post-F0 count/recursion regressions with 0 spoilage and 0% false prompts on valid 6/6 repairs.",
+  "trigger": "Follow-up isolated review audit (`buildStateReachabilityAndPeerReviewAudit`, max 1 concise verification block, 0 builder holds, 0% trigger rate on valid 6/6 baselines).",
+  "settings": "Pi in-process read-only isolated review (`tools=[read,grep,find]`, <=6 turns) + conditional 1-round builder repair (`tools=[read,write,edit,bash,grep,find]`, <=14 turns when `verdict == needs-fix`, 160s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and deepseek/deepseek-flash, 2 arms x 8 multi-package workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Wave 11 Post-013 Ember Non-Regression Experiment (controlled fixed-patch follow-up review + conditional repair across 22+ file multi-package repositories)",
+  "outcome": "6-check oracle pass rate (`5/6 -> 6/6` on deceptive-green targets, `6/6 -> 6/6` preserved on valid non-regression baselines), reviewer recall on deceptive-green diffs, post-F0 lost-check elimination, 0% control false prompts, 0 control spoilage, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control spoilage losses, and 0% control false prompts.",
+  "limits": "Executable 22-to-25-file Go, Python 3, and Node ESM post-Repair-1 multi-package workspaces with 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "state-reachability-and-peer-carryforward"
+  ],
+  "arms": {
+    "stock": "Stock isolated follow-up review (`SPEC.md` + `git diff HEAD` + workspace `read`/`grep`/`find`) + conditional builder repair on `needs-fix`.",
+    "state-reachability-and-peer-carryforward": "Isolated follow-up review augmented with at most one $0 structurally-gated state-reachability/consumer or confirmed-peer carry-forward check + conditional builder repair on `needs-fix`."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s35d-go-single-target-hook-dependent-consumer",
+    "s35d-js-single-key-sink-linked-invalidation",
+    "s35d-py-count-inflation-mixed-dirty-exclusion",
+    "s35d-js-count-inflation-filtered-batch-recount",
+    "s35d-js-recursion-accumulator-vs-shrinking-pair",
+    "s35d-go-confirmed-peer-entrypoint-carryforward",
+    "s35d-js-cached-codec-nested-prefix-valid",
+    "s35d-py-scoped-quota-dryrun-valid"
+  ],
+  "repeats": 2,
+  "seed": 2027010136,
+  "budgetUsd": 1.40,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

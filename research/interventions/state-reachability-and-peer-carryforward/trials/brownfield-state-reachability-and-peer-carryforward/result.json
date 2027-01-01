@@ -1,0 +1,106 @@
+{
+  "planHash": "50368cf4e5a39c6115363f60615ec3d3387e57895c432e7dbcf2a194893e31b4",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.043511,
+      "elapsedMs": 422465
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "state-reachability-and-peer-carryforward",
+      "marks": "PPPPPPPPPPPPPPPC",
+      "usd": 0.047361,
+      "elapsedMs": 468744
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.108054,
+      "elapsedMs": 322728
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "state-reachability-and-peer-carryforward",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.109953,
+      "elapsedMs": 323092
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "meta/muse-ember-1.1: stock=16/16 (callback=4/4, count=4/4, recursion=2/2, peer=2/2, ctrl=4/4, rec=34, lostF0=0, $0.04351, 213t) vs reachability=15/16 (callback=4/4, count=4/4, recursion=2/2, peer=2/2, ctrl=3/4, rec=32, lostF0=4, validGains=0, improvedTasks=0, losses=1, ctrlFP=0, $0.04736, 222t).",
+      "next": "Keep in research on this model profile without modifying runtime defaults."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=16/16 (callback=4/4, count=4/4, recursion=2/2, peer=2/2, ctrl=4/4, rec=34, lostF0=0, $0.10805, 148t) vs reachability=16/16 (callback=4/4, count=4/4, recursion=2/2, peer=2/2, ctrl=4/4, rec=34, lostF0=0, validGains=0, improvedTasks=0, losses=0, ctrlFP=0, $0.10995, 148t).",
+      "next": "Keep in research on this model profile without modifying runtime defaults."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "16/16",
+        "callbackConsumerClean": "4/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 34,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 213,
+        "usd": 0.043511
+      },
+      "state-reachability-and-peer-carryforward": {
+        "pass": "15/16",
+        "callbackConsumerClean": "4/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsRepaired": "3/4",
+        "recoveredChecksTotal": 32,
+        "lostF0ChecksTotal": 4,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 222,
+        "usd": 0.047361
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "16/16",
+        "callbackConsumerClean": "4/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 34,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 148,
+        "usd": 0.108054
+      },
+      "state-reachability-and-peer-carryforward": {
+        "pass": "16/16",
+        "callbackConsumerClean": "4/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 34,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 148,
+        "usd": 0.109953
+      }
+    }
+  },
+  "finding": "Study 35 State-Reachability Consumer Verification & Confirmed-Peer Carry-Forward (64 episodes, repeats=2, $0.30888): stock=32/32 vs reachability=31/32.",
+  "next": "Promote only profile-scoped winners clearing advance, 0 control losses, 0% control FP, and 160-patch 0% archive FP check."
+}
