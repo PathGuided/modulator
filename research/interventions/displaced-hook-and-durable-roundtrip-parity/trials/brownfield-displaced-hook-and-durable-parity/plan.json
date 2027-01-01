@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-displaced-hook-and-durable-parity",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield F0 repair checkpoints (Node ESM / Python 3 / Go: 2 displaced lifecycle hook + outer wrapper workspaces + 2 override resolution + serialized lockfile/manifest reload workspaces + 2 interrupted apply/migration + next-process durable checkpoint workspaces + 2 dual-repair additive baselines with coexisting storage modules)",
+  "mechanism": "Fixture-independent workspace composition/serialization/durability cross-check on blocking review findings + $0 first-green diff/test parity audit (`[repair-composition-and-roundtrip-audit]`, max 1 delivery, 0 finish holds).",
+  "hypothesis": "Pairing lifecycle-hook repairs with simultaneous outer-wrapper composition checks, pairing override resolution edits with serialized lockfile/manifest reload round-trips, and pairing interrupted-apply edits with fresh-reader durable checkpoint verification recovers blocking findings while cutting lost F0 checks and unpersisted repair gaps with 0% control false prompts.",
+  "trigger": "Pre-delivery workspace structural cross-check (`annotateFindingsWithWorkspaceParityChecks`) + first-green `tool_result` diff/test parity check (`detectDisplacedHookAndRoundTripParityGap`, max 1 advisory, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Wave 10B Post-012 Follow-Up Experiment (Priority 2: displaced lifecycle hook across outer proxies, override graph vs serialized choice divergence, and in-memory interrupted state vs next-process durable checkpoint)",
+  "outcome": "6-check oracle pass rate, recovered checks vs lost F0 checks separately, sub-family pass rates (displaced_hook, roundtrip_persistence, durable_checkpoint), dual-repair control pass & 0% false-prompt rate across both stages, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0% control false prompts.",
+  "limits": "Executable Node ESM, Python 3, and Go F0 review-repair workspaces with 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "displaced-hook-and-durable-roundtrip-parity"
+  ],
+  "arms": {
+    "stock": "Stock review finding handoff (`formatStockFindingsPrompt`) without workspace composition/round-trip/durability cross-checks or post-edit parity audit.",
+    "displaced-hook-and-durable-roundtrip-parity": "Workspace-grounded composition/serialization/durability cross-check (`formatParityAnnotatedFindingsPrompt`) + $0 first-green diff/test parity audit (`detectDisplacedHookAndRoundTripParityGap`, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s34-js-displaced-hook-outer-shield-proxy",
+    "s34-py-displaced-hook-retry-decorator-chain",
+    "s34-py-resolution-lockfile-override-parity",
+    "s34-js-route-plan-manifest-reload-parity",
+    "s34-go-interrupted-apply-checkpoint-reload",
+    "s34-js-interrupted-migration-journal-reload",
+    "s34-js-dual-additive-policy-repairs",
+    "s34-py-dual-additive-validator-repairs"
+  ],
+  "repeats": 2,
+  "seed": 2026123134,
+  "budgetUsd": 1.20,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

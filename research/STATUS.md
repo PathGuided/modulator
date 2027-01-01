@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **471** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 228 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **472** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 229 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 192 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 34 | All current verdicts are `retire` |
 | Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 15 | 2 with no trials yet, 13 retrospective notes |
-| **Total logged trials** | **686** | 146 offline · 232 decision · 276 build · 0 holdout · 32 notes |
-| **Recorded trial spend** | **$95.68** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **687** | 146 offline · 233 decision · 276 build · 0 holdout · 32 notes |
+| **Recorded trial spend** | **$95.89** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (228)
+## Advancing / Showing Promise (229)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -112,6 +112,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
 | [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
 | [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
+| [displaced-hook-and-durable-roundtrip-parity](interventions/displaced-hook-and-durable-roundtrip-parity/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2027-01-01 | Study 34 Displaced-Hook Composition, Serialization Round-Trip & Durable Checkpoint Parity (64 episodes, repeats=2, $0.21729): stock=27/32 vs parity=3… |
 | [external-consumer-public-contract-check](interventions/external-consumer-public-contract-check/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: hold | 2027-01-01 | Study 32 External-Consumer Public Contract Check (64 episodes, repeats=2, $0.13777): stock=16/32 vs check=32/32. |
 | [required-vs-optional-repair-and-reversal-arbitration](interventions/required-vs-optional-repair-and-reversal-arbitration/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: advance | 2027-01-01 | Study 33 Required-vs-Optional Review Separation & Reversal Arbitration (64 episodes, repeats=2, $0.15298): stock=17/32 vs arb=30/32. |
 | [container-gate-and-inheritance-invalidation-audit](interventions/container-gate-and-inheritance-invalidation-audit/README.md) | decision | 1 (1/0/0) | deepseek-flash: advance; Ember 1.1: advance | 2026-12-31 | Study 22 Container-Gate & Inheritance-Invalidation Audit (32 episodes, $0.12475): stock=6/16 vs containerInheritanceAudit=16/16. |
@@ -530,6 +531,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2027-01-01 | [displaced-hook-and-durable-roundtrip-parity/brownfield-displaced-hook-and-durable-parity](interventions/displaced-hook-and-durable-roundtrip-parity/trials/brownfield-displaced-hook-and-durable-parity/result.json) | decision | deepseek-flash: advance (12→16/16); Ember 1.1: hold (15→16/16) | $0.22 | Study 34 Displaced-Hook Composition, Serialization Round-Trip & Durable Checkpoint Parity (64 episodes, repeats=2, $0.2… |
 | 2027-01-01 | [external-consumer-public-contract-check/brownfield-sibling-entrypoint-consumer-contract](interventions/external-consumer-public-contract-check/trials/brownfield-sibling-entrypoint-consumer-contract/result.json) | decision | deepseek-flash: advance (8→16/16); Ember 1.1: hold (8→16/16) | $0.14 | Study 32 External-Consumer Public Contract Check (64 episodes, repeats=2, $0.13777): stock=16/32 vs check=32/32. |
 | 2027-01-01 | [required-vs-optional-repair-and-reversal-arbitration/brownfield-review-separation-and-reversal-arbitration](interventions/required-vs-optional-repair-and-reversal-arbitration/trials/brownfield-review-separation-and-reversal-arbitration/result.json) | decision | deepseek-flash: advance (8→16/16); Ember 1.1: advance (9→14/16) | $0.15 | Study 33 Required-vs-Optional Review Separation & Reversal Arbitration (64 episodes, repeats=2, $0.15298): stock=17/32… |
 | 2026-12-31 | [container-gate-and-inheritance-invalidation-audit/brownfield-blinded-container-inheritance-audit](interventions/container-gate-and-inheritance-invalidation-audit/trials/brownfield-blinded-container-inheritance-audit/result.json) | decision | deepseek-flash: advance (2→8/8); Ember 1.1: advance (4→8/8) | $0.12 | Study 22 Container-Gate & Inheritance-Invalidation Audit (32 episodes, $0.12475): stock=6/16 vs containerInheritanceAud… |
@@ -549,4 +551,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-30 | [binding-mode-context-variation-falsification/brownfield-blinded-binding-mode-ab](interventions/binding-mode-context-variation-falsification/trials/brownfield-blinded-binding-mode-ab/result.json) | build | Ember 1.1: advance (4→8/8); deepseek-flash: advance (2→6/8) | $0.20 | Blinded 3-Arm Binding-Mode Context-Variation Falsification study (48 episodes, $0.20341): stock=6/16, armA-singleScenar… |
 | 2026-12-30 | [clean-head-ambient-gate-and-pre-edit-repro-ab/brownfield-blinded-ambient-repro-ab](interventions/clean-head-ambient-gate-and-pre-edit-repro-ab/trials/brownfield-blinded-ambient-repro-ab/result.json) | build | Ember 1.1: hold (8→8/8); deepseek-flash: hold (8→8/8) | $0.04 | Blinded Mixed-Finding Pre-Edit Repro A/B & Clean-HEAD Ambient Gate study (32 episodes, $0.04232): reminder=16/16, 1-blo… |
 | 2026-12-30 | [context-variation-falsification/brownfield-blinded-context-variation](interventions/context-variation-falsification/trials/brownfield-blinded-context-variation/result.json) | build | Ember 1.1: hold (8→8/8); deepseek-flash: advance (5→8/8) | $0.09 | Blinded Context-Variation Falsification study (32 episodes, 0 holds, $0.09132): stock=13/16, 0-hold-context=16/16. |
-| 2026-12-30 | [f0-selection-retraction-and-falsification/deepseek-f0-selection-retraction-and-falsification](interventions/f0-selection-retraction-and-falsification/trials/deepseek-f0-selection-retraction-and-falsification/result.json) | build | deepseek-flash: advance (4→5/8) | $2.11 | deepseek/deepseek-flash: Passes: 4/8 [F0 4/8 (28/40), final 28/40, cutoffs 2, turns 336, rescues +0/-0] (main-post-pr94… |

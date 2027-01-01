@@ -1,0 +1,102 @@
+{
+  "planHash": "85e552800325e0c80358e716cd1a54f00dca9ddfb2a9d8e8d7b8269bffd5071c",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PPFFPFPPPPPPPFPP",
+      "usd": 0.064148,
+      "elapsedMs": 201798
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "displaced-hook-and-durable-roundtrip-parity",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.077458,
+      "elapsedMs": 278823
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPPPPPPPPPFPPP",
+      "usd": 0.03621,
+      "elapsedMs": 348876
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "displaced-hook-and-durable-roundtrip-parity",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.039471,
+      "elapsedMs": 356441
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=12/16 (hook=4/4, roundtrip=2/4, durable=2/4, ctrl=4/4, rec=16, lostF0=0, $0.06415, 96t) vs parity=16/16 (hook=4/4, roundtrip=4/4, durable=4/4, ctrl=4/4, rec=20, lostF0=0, validGains=4, improvedTasks=3, losses=0, ctrlFP=0, $0.07746, 90t).",
+      "next": "Promote fixture-independent composition, serialization round-trip, and durable checkpoint parity checks to runtime profile after verifying 0% archive FP."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=15/16 (hook=4/4, roundtrip=4/4, durable=3/4, ctrl=4/4, rec=19, lostF0=0, $0.03621, 159t) vs parity=16/16 (hook=4/4, roundtrip=4/4, durable=4/4, ctrl=4/4, rec=20, lostF0=0, validGains=1, improvedTasks=1, losses=0, ctrlFP=0, $0.03947, 150t).",
+      "next": "Keep in research on this model profile; refine structural specificity before runtime enablement."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "12/16",
+        "displacedHookClean": "4/4",
+        "roundtripPersistenceClean": "2/4",
+        "durableCheckpointClean": "2/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 16,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 96,
+        "usd": 0.064148
+      },
+      "displaced-hook-and-durable-roundtrip-parity": {
+        "pass": "16/16",
+        "displacedHookClean": "4/4",
+        "roundtripPersistenceClean": "4/4",
+        "durableCheckpointClean": "4/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 20,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 90,
+        "usd": 0.077458
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "15/16",
+        "displacedHookClean": "4/4",
+        "roundtripPersistenceClean": "4/4",
+        "durableCheckpointClean": "3/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 19,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 159,
+        "usd": 0.03621
+      },
+      "displaced-hook-and-durable-roundtrip-parity": {
+        "pass": "16/16",
+        "displacedHookClean": "4/4",
+        "roundtripPersistenceClean": "4/4",
+        "durableCheckpointClean": "4/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 20,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 150,
+        "usd": 0.039471
+      }
+    }
+  },
+  "finding": "Study 34 Displaced-Hook Composition, Serialization Round-Trip & Durable Checkpoint Parity (64 episodes, repeats=2, $0.21729): stock=27/32 vs parity=32/32.",
+  "next": "Promote profile-scoped winners clearing advance and 127-patch 0% archive FP check."
+}
