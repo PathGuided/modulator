@@ -482,10 +482,16 @@ const completeBuildParameters = Type.Object({
 					description:
 						"Exact verbatim quote from the specification or user request requiring that baseline expectation change.",
 				}),
+				before_after: Type.Optional(
+					Type.String({
+						description:
+							"Specific before -> after consequence on that existing HEAD fixture explaining why the quoted clause mandates changing its expected output rather than preserving existing behavior.",
+					}),
+				),
 			}),
 			{
 				description:
-					"Optional requirement-backed justifications when the specification explicitly requires changing an existing HEAD test expectation.",
+					"Optional requirement-backed justifications when the specification explicitly requires changing an existing HEAD test expectation (include before_after stating the specific before -> after consequence on that case).",
 			},
 		),
 	),
@@ -1193,7 +1199,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						remainingGaps: reviewParams?.remainingGaps ?? null,
 						reconciledTestFiles: v2ReconciledBaselineTests,
 					});
-					const ceBlock = formatContradictoryEvidenceAuditBlock(ceSnapshot);
+					const ceBlock = formatContradictoryEvidenceAuditBlock(ceSnapshot, {
+						specText: activeSpec?.markdown ?? "",
+					});
 					if (ceBlock) blocks.push(ceBlock);
 				}
 				const probeRatchetOn = isGuardEnabled("pre-review-probe-ratchet", {

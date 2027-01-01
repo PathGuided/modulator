@@ -3329,14 +3329,24 @@ export function createPiHookController({
             ? [event.requirements]
             : []),
       ].filter(Boolean);
-      const verifiedRecs = rawRecs.filter((rec) => {
-        if (!rec || typeof rec.test_file !== 'string' || !rec.test_file.trim()) return false;
-        // Baseline edits require the entire clause, unlike a review rebuttal
-        // which may include a quoted fragment within a longer explanation.
-        const quote = typeof rec.spec_quote === 'string' ? rec.spec_quote.trim() : '';
-        return quote.length >= 8 && /[\p{L}\p{N}]/u.test(quote) &&
-          reqSources.some(source => typeof source === 'string' && source.includes(quote));
-      });
+      const verifiedRecs = rawRecs
+        .filter((rec) => {
+          if (!rec || typeof rec.test_file !== 'string' || !rec.test_file.trim()) return false;
+          // Baseline edits require the entire clause, unlike a review rebuttal
+          // which may include a quoted fragment within a longer explanation.
+          const quote = typeof rec.spec_quote === 'string' ? rec.spec_quote.trim() : '';
+          return (
+            quote.length >= 8 &&
+            /[\p{L}\p{N}]/u.test(quote) &&
+            reqSources.some((source) => typeof source === 'string' && source.includes(quote))
+          );
+        })
+        .map((rec) => ({
+          ...rec,
+          ...(typeof rec.before_after === 'string' && rec.before_after.trim()
+            ? { before_after: rec.before_after.trim().slice(0, 400) }
+            : {}),
+        }));
       ceSnapshot = contradictoryEvidence.evaluate({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',

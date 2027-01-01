@@ -366,6 +366,7 @@ function verificationChecks(command, cwd) {
     checks.push({
       kind: parsedInfo.kind,
       runner: parsedInfo.runner,
+      words: displayWords,
       targets: parsedInfo.targets,
       directory,
       inCheckout,
@@ -437,8 +438,12 @@ function scanCompoundVerificationSelections(command, cwd) {
   return found;
 }
 
+export function checkoutTestRuns(command, cwd) {
+  return verificationChecks(command, cwd).filter(check => !check.masked && check.inCheckout !== false && check.kind === 'test');
+}
+
 export function invokesTestRunner(command, cwd) {
-  return verificationChecks(command, cwd).some(check => !check.masked && check.inCheckout !== false && check.kind === 'test');
+  return checkoutTestRuns(command, cwd).length > 0;
 }
 
 function classifyVerificationKind(checks) {
@@ -488,10 +493,26 @@ function extractExplicitFileTargets(cwd, command) {
   return [...new Set(targets)];
 }
 
+const GENERIC_STEM_PART_RE =
+  /^(?:index|mod|lib|main|init|__init__|types|utils|helpers|file|files|node|nodes|item|items|data|base|core|util|test|tests|spec|specs|info|common|internal|model|models)$/i;
+
+const CLASS_INVARIANT_INSPECTION_RE =
+  /\b(?:__dict__|vars\s*\(|dir\s*\(|getattr\s*\(|hasattr\s*\(|inspect\.|startswith\s*\(\s*['"]_|Object\.keys\s*\(|getOwnPropertyNames|reflect\.)/;
+
 function extractSearchTermsFromEditedPaths(cwd, editedRelPaths) {
   const stems = new Set();
+  const classNames = new Set();
   const symbols = new Set();
   const dirs = new Set();
+  const repoTopSegments = new Set();
+  if (cwd) {
+    const repoBase = posix.basename(String(cwd).replaceAll('\\', '/')).toLowerCase();
+    if (repoBase) repoTopSegments.add(repoBase);
+  }
+  for (const rel of editedRelPaths) {
+    const firstSeg = String(rel ?? '').replaceAll('\\', '/').split('/')[0]?.toLowerCase();
+    if (firstSeg && firstSeg.length >= 3) repoTopSegments.add(firstSeg);
+  }
 
   for (const rel of editedRelPaths) {
     if (isBaselineTestFilePath(rel)) continue;
@@ -500,17 +521,35 @@ function extractSearchTermsFromEditedPaths(cwd, editedRelPaths) {
     const base = posix.basename(rel).replace(/\.[^.]+$/, '');
     if (base && base.length >= 3 && !/^(?:index|mod|lib|main|init|__init__|types|utils|helpers)$/i.test(base)) {
       stems.add(base);
-      // Split CamelCase / kebab-case stems (`RollbackManager` -> `Rollback`, `UnitOfWork` -> `UnitOfWork`)
+      const collapsed = base.replace(/[-_]/g, '');
+      if (collapsed !== base && collapsed.length >= 6) {
+        stems.add(collapsed);
+      }
+      // Split kebab-case / snake_case stems, skipping repo-wide top-level tokens (`pkgmgr`) and generic words (`file`).
       for (const part of base.split(/[-_]/)) {
-        if (part.length >= 4) stems.add(part);
+        if (
+          part.length >= 4 &&
+          !GENERIC_STEM_PART_RE.test(part) &&
+          !repoTopSegments.has(part.toLowerCase())
+        ) {
+          stems.add(part);
+        }
       }
     }
     if (cwd) {
       try {
         const abs = join(cwd, rel);
         if (existsSync(abs)) {
-          const text = readFileSync(abs, 'utf8').slice(0, 24_000);
-          for (const m of text.matchAll(/\b(?:export\s+(?:async\s+)?(?:function|class|const|interface|type)|pub\s+(?:fn|struct|enum)|func|def|class)\s+([A-Za-z_][A-Za-z0-9_]{3,})\b/g)) {
+          const text = readFileSync(abs, 'utf8').slice(0, 96_000);
+          for (const cm of text.matchAll(
+            /\b(?:(?:export\s+(?:default\s+)?)?(?:abstract\s+)?(?:class|interface|trait)|(?:pub\s+)?struct)\s+([A-Za-z_][A-Za-z0-9_]{2,})\b|\btype\s+([A-Za-z_][A-Za-z0-9_]{2,})\s+struct\b/g,
+          )) {
+            const cls = cm[1] || cm[2];
+            if (cls && classNames.size < 24) classNames.add(cls);
+          }
+          for (const m of text.slice(0, 24_000).matchAll(
+            /\b(?:export\s+(?:async\s+)?(?:function|class|const|interface|type)|pub\s+(?:fn|struct|enum)|func|def|class)\s+([A-Za-z_][A-Za-z0-9_]{3,})\b/g,
+          )) {
             symbols.add(m[1]);
             if (symbols.size >= 30) break;
           }
@@ -520,7 +559,12 @@ function extractSearchTermsFromEditedPaths(cwd, editedRelPaths) {
       }
     }
   }
-  return { stems: [...stems], symbols: [...symbols], dirs: [...dirs] };
+  return {
+    stems: [...stems],
+    classNames: [...classNames],
+    symbols: [...symbols],
+    dirs: [...dirs],
+  };
 }
 
 /**
@@ -536,19 +580,43 @@ export function rankRelevantUnrunHeadTests(cwd, {
   const prodEdits = editedRelPaths.filter((p) => !isBaselineTestFilePath(p));
   if (prodEdits.length === 0) return [];
 
-  const { stems, symbols, dirs } = extractSearchTermsFromEditedPaths(cwd, prodEdits);
+  const { stems, classNames, symbols, dirs } = extractSearchTermsFromEditedPaths(cwd, prodEdits);
   const candidates = headTests.filter((t) => !executedHeadTests.has(t));
   if (candidates.length === 0) return [];
+
+  const lowerClassEntries = classNames.map((cn) => ({
+    raw: cn,
+    collapsedLower: cn.replace(/[-_]/g, '').toLowerCase(),
+  }));
 
   // First score path similarity across all HEAD tests, then inspect contents of the top 240 candidates.
   const preScored = candidates.map((testPath) => {
     let pathScore = 0;
     const lowerPath = testPath.toLowerCase();
+    const collapsedTestBase = posix
+      .basename(testPath)
+      .replace(/\.[^.]+$/, '')
+      .replace(/[-_]/g, '')
+      .toLowerCase();
     for (const st of stems) {
-      if (lowerPath.includes(st.toLowerCase())) pathScore += 35;
+      const lowerSt = st.toLowerCase();
+      const collapsedSt = lowerSt.replace(/[-_]/g, '');
+      if (
+        lowerPath.includes(lowerSt) ||
+        (collapsedSt.length >= 6 && collapsedTestBase.includes(collapsedSt))
+      ) {
+        pathScore += 35;
+      }
+    }
+    for (const cls of lowerClassEntries) {
+      if (cls.collapsedLower.length >= 5 && collapsedTestBase.includes(cls.collapsedLower)) {
+        pathScore += 45;
+      }
     }
     for (const d of dirs) {
-      const segs = d.split('/').filter((s) => s.length >= 3 && s !== 'src' && s !== 'lib' && s !== 'packages');
+      const segs = d
+        .split('/')
+        .filter((s) => s.length >= 3 && !/^(?:src|lib|packages|internal)$/i.test(s));
       for (const seg of segs) {
         if (lowerPath.includes(seg.toLowerCase())) pathScore += 14;
       }
@@ -568,8 +636,19 @@ export function rankRelevantUnrunHeadTests(cwd, {
       for (const st of stems) {
         if (content.includes(st)) item.score += 25;
       }
+      let classHits = 0;
+      for (const cls of lowerClassEntries) {
+        if (content.includes(cls.raw)) {
+          classHits += 1;
+          if (classHits <= 2) item.score += 30;
+        }
+      }
+      if (classHits > 0 && CLASS_INVARIANT_INSPECTION_RE.test(content)) {
+        item.score += 15;
+      }
       let symHits = 0;
       for (const sym of symbols) {
+        if (classNames.includes(sym)) continue;
         if (content.includes(sym)) {
           symHits += 1;
           if (symHits <= 4) item.score += 12;

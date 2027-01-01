@@ -64,6 +64,7 @@ function loadCheckoutSource(pf, cwd) {
 function attachPatchContext(patchText, parsedEntries) {
   if (!patchText || !Array.isArray(parsedEntries) || parsedEntries.length === 0) return parsedEntries;
   const contextByPath = new Map();
+  const hunkHeadersByPath = new Map();
   let curPath = null;
   let buf = [];
   const flush = () => {
@@ -81,11 +82,24 @@ function attachPatchContext(patchText, parsedEntries) {
       continue;
     }
     if (!curPath) continue;
+    if (line.startsWith('@@ ')) {
+      const hm = /^@@ [^@]+ @@\s*(.+)$/.exec(line);
+      if (hm && hm[1].trim()) {
+        const list = hunkHeadersByPath.get(curPath) ?? [];
+        // Multiple hunks may belong to a single existing test.
+        const signature = hm[1].trim();
+        if (list.at(-1) !== signature) {
+          list.push(signature);
+          hunkHeadersByPath.set(curPath, list);
+          buf.push(signature);
+        }
+      }
+      continue;
+    }
     if (
       line.startsWith('index ') ||
       line.startsWith('--- ') ||
       line.startsWith('+++ ') ||
-      line.startsWith('@@ ') ||
       line.startsWith('\\ No newline')
     ) {
       continue;
@@ -95,9 +109,11 @@ function attachPatchContext(patchText, parsedEntries) {
     }
   }
   flush();
-  return parsedEntries.map((entry) =>
-    contextByPath.has(entry.path) ? { ...entry, withContext: contextByPath.get(entry.path) } : entry,
-  );
+  return parsedEntries.map((entry) => ({
+    ...entry,
+    ...(contextByPath.has(entry.path) ? { withContext: contextByPath.get(entry.path) } : {}),
+    ...(hunkHeadersByPath.has(entry.path) ? { hunkHeaders: hunkHeadersByPath.get(entry.path) } : {}),
+  }));
 }
 
 function collectWorkspaceProdAndTestChanges(cwd, baseRef = 'HEAD') {
@@ -241,58 +257,112 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
 // ============================================================================
 
 const LAZY_CHECK_CALL_RE = /\b(?:_?check_lazy_load|checkLazyLoad|enforce_lazy_load|enforceLazyLoad|intercept_lazy_load)\s*\(/;
+// Generic SQL-emission permission bits (such as `SQL_OK` or `NO_RAISE`) only indicate
+// whether SQL may be emitted, NOT whether the caller explicitly requested `refresh`/`reload`.
 const EXPLICIT_REFRESH_GUARD_RE =
-  /(?:\bif\b[^\n]*\b(?:alternate_effective_path|is_explicit_refresh|isExplicitRefresh|explicit_refresh|explicitRefresh|from_refresh|fromRefresh|in_refresh|inRefresh|populate_existing|skip_lazy_check|SQL_OK)\b|(?:!|not\s+)(?:[A-Za-z0-9_.]*(?:is_explicit_refresh|isExplicitRefresh|explicit_refresh|explicitRefresh|from_refresh|fromRefresh|in_refresh|inRefresh))\s*(?:&&|\band\b))/;
+  /(?:\bif\b[^\n]*\b(?:alternate_effective_path|is_explicit_refresh|isExplicitRefresh|explicit_refresh|explicitRefresh|from_refresh|fromRefresh|in_refresh|inRefresh|populate_existing|skip_lazy_check|allow_lazy|allowLazy)\b|(?:!|not\s+)(?:[A-Za-z0-9_.]*(?:is_explicit_refresh|isExplicitRefresh|explicit_refresh|explicitRefresh|from_refresh|fromRefresh|in_refresh|inRefresh|allow_lazy|allowLazy))\s*(?:&&|\band\b|:))/;
 
-function evaluateSubcheckBTests(testFiles) {
+const SCALAR_LOADER_CONTEXT_RE =
+  /\b(?:_?load_scalar\w*|loadScalar\w*|scalar_loader\w*|_?load_expired\w*|loadExpired\w*|refresh_scalar\w*)\b/;
+
+function blockCoversScalarOrWholeRefresh(noComments) {
+  const refreshCalls = [...noComments.matchAll(/\b(?:refresh|reload)\s*\(([^)]*)\)/gi)];
+  if (refreshCalls.length === 0) return false;
+
+  for (const m of refreshCalls) {
+    const args = m[1] ?? '';
+    const listMatch = /(?:(?:attribute_names|attrs|fields)\s*=\s*)?\[([^\]]*)\]/.exec(args);
+    if (!listMatch) {
+      // Whole-instance `refresh(obj)` refreshes scalar attributes directly.
+      return true;
+    }
+    const attrNames = [...listMatch[1].matchAll(/['"]([A-Za-z_][A-Za-z0-9_]*)['"]/g)].map((x) => x[1]);
+    if (attrNames.length === 0) continue;
+    for (const attr of attrNames) {
+      const escaped = attr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const usedAsSizedCollection = new RegExp(
+        `(?:\\blen\\s*\\(\\s*[A-Za-z_][\\w.]*\\.${escaped}\\s*\\)|\\.${escaped}\\.(?:append|extend|add|push)\\s*\\(|\\.${escaped}\\.length\\b)`,
+      ).test(noComments);
+      if (!usedAsSizedCollection) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function evaluateSubcheckBTests(testFiles, { hasScalarLoaderSite = false } = {}) {
   let hasPairedRefreshAndLazyTest = false;
+  let hasPairedScalarRefreshTest = false;
   for (const tf of testFiles) {
-    const blocks = splitIntoTestBlocks(tf.added, tf.path);
-    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
-    let sawExplicitRefresh = false;
-    let sawImplicitLazyDenial = false;
+    const source = tf.withContext ?? tf.added;
+    const blocks = splitIntoTestBlocks(source, tf.path);
+    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: source }];
     for (const blk of list) {
       const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, filePath: tf.path });
-      const hasRefresh = /\b(?:refresh|reload)\s*\([^)]*(?:attribute_names|attrs|fields|\[)/i.test(noComments);
+      const hasRefresh = /\b(?:refresh|reload)\s*\(/i.test(noComments);
       const hasLazyDenial =
-        /\b(?:assertRaises|pytest\.raises|assert\.throws|toThrow|PolicyError|denied)\b/i.test(noComments) &&
+        /\b(?:assertRaises|pytest\.raises|assert\.throws|toThrow|Policy\w*Error|denied)\b/i.test(noComments) &&
         /\b(?:lazy|implicit|expire\w*)\b/i.test(noComments);
-      if (hasRefresh && hasLazyDenial) hasPairedRefreshAndLazyTest = true;
-      if (hasRefresh) sawExplicitRefresh = true;
-      if (hasLazyDenial) sawImplicitLazyDenial = true;
+      if (hasRefresh && hasLazyDenial) {
+        hasPairedRefreshAndLazyTest = true;
+        if (blockCoversScalarOrWholeRefresh(noComments)) {
+          hasPairedScalarRefreshTest = true;
+        }
+      }
     }
-    if (sawExplicitRefresh && sawImplicitLazyDenial) hasPairedRefreshAndLazyTest = true;
   }
-  return { hasPairedRefreshAndLazyTest, satisfied: hasPairedRefreshAndLazyTest };
+  const satisfied = hasScalarLoaderSite
+    ? hasPairedRefreshAndLazyTest && hasPairedScalarRefreshTest
+    : hasPairedRefreshAndLazyTest;
+  return {
+    hasPairedRefreshAndLazyTest,
+    hasPairedScalarRefreshTest,
+    hasScalarLoaderSite,
+    satisfied,
+  };
 }
 
 function checkSubcheckB(prodFiles, testFiles, { cwd = null } = {}) {
   const flaggedFiles = [];
+  let hasScalarLoaderSite = false;
   for (const pf of prodFiles) {
     if (/\.d\.[cm]?ts$/i.test(pf.path)) continue;
     const src = loadCheckoutSource(pf, cwd);
     const noComments = stripCommentsAndStrings(src, { stripStrings: false, filePath: pf.path });
     const lines = noComments.split(/\r?\n/);
+    const headerHint = Array.isArray(pf.hunkHeaders) ? pf.hunkHeaders.join('\n') : '';
+    let fileFlagged = false;
     for (let i = 0; i < lines.length; i++) {
       if (!LAZY_CHECK_CALL_RE.test(lines[i])) continue;
       if (/^\s*(?:export\s+)?(?:async\s+)?(?:def|function|func)\s+/.test(lines[i])) continue;
       const contextWindow = lines.slice(Math.max(0, i - 6), Math.min(lines.length, i + 3)).join('\n');
       if (!EXPLICIT_REFRESH_GUARD_RE.test(contextWindow)) {
-        flaggedFiles.push(pf.path);
-        break;
+        if (!fileFlagged) {
+          flaggedFiles.push(pf.path);
+          fileFlagged = true;
+        }
+        const enclosingWindow = lines.slice(Math.max(0, i - 45), i + 1).join('\n');
+        if (
+          SCALAR_LOADER_CONTEXT_RE.test(enclosingWindow) ||
+          SCALAR_LOADER_CONTEXT_RE.test(headerHint) ||
+          /(?:^|\/)(?:loading|state)\.(?:py|m?js|ts|go|rs)$/i.test(pf.path)
+        ) {
+          hasScalarLoaderSite = true;
+        }
       }
     }
   }
 
   if (flaggedFiles.length === 0) return null;
-  const cov = evaluateSubcheckBTests(testFiles);
+  const cov = evaluateSubcheckBTests(testFiles, { hasScalarLoaderSite });
   if (cov.satisfied) return null;
 
   return {
     trigger: 'explicit_refresh_vs_implicit_lazy_load_pair',
     files: flaggedFiles.slice(0, 2),
     testCoverage: cov,
-    bullet: `- [lifecycle-and-provenance-audit:explicit_refresh_vs_implicit_lazy_load_pair] ${flaggedFiles.slice(0, 2).join(', ')} calls a lazy-load policy check unconditionally without guarding against explicit refresh/reload/alternate-path operations, which can misclassify caller-initiated \`refresh(..., attribute_names=[...])\` on an expired relation as a forbidden implicit lazy load. Guard the lazy check so explicit refresh/reload operations are allowed while implicit lazy reads remain enforced, and add a paired test covering BOTH explicit refresh on an expired relation (allowed) and implicit lazy access (denied/counted).`,
+    bullet: `- [lifecycle-and-provenance-audit:explicit_refresh_vs_implicit_lazy_load_pair] ${flaggedFiles.slice(0, 2).join(', ')} calls a lazy-load policy check without an explicit-refresh allowance guard (generic SQL-emission permission bits do not distinguish caller-initiated refresh from implicit lazy loads), or tests only exercise collection refresh while leaving scalar/resident-expired attribute refresh uncovered. Scope an explicit-refresh allowance across both relationship and scalar attribute loaders, and add a single paired test block with a resident-then-expired related object comparing explicit \`refresh\`/\`reload\` (allowed) against implicit lazy access (denied) on equivalent expired state.`,
   };
 }
 

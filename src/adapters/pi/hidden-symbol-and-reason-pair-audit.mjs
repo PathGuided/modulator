@@ -300,14 +300,231 @@ function checkSubcheckB(prodFiles, testFiles, { cwd = null } = {}) {
 // Sub-check C: Real-Tool Manifest Validation & Allow/Deny Clause Polarity Matrix
 // ============================================================================
 
-const SHARED_CLAUSE_POLARITY_RE =
-  /(?:defp?\s+validate_rules\s*\([^)]*kind[^)]*\)[\s\S]{0,400}\brespect_public_api\b|function\s+validateRules\s*\([^)]*(?:kind|polarity)[^)]*\)[\s\S]{0,400}\brespectPublicApi\b)/;
+const ALLOW_ONLY_CLAUSE_KEY_RE =
+  /\b(?:respect_public_api|respectPublicApi|allow_private_api|allowPrivateApi|exempt_public_api|exemptPublicApi)\b/;
 
-const POLARITY_SPLIT_GUARD_RE =
-  /(?:if\s+kind\s*==\s*:?['"]?allow|case\s+kind\s+do[\s\S]{0,160}:allow[\s\S]{0,160}:deny|\bALLOW_KEYS\b[\s\S]{0,160}\bDENY_KEYS\b|kind\s*===?\s*['"]deny['"][\s\S]{0,160}respect_?public_?api)/i;
+const POLARITY_PARAM_RE =
+  /\b(?:kind|polarity|rule_?kind|clause_?kind|section(?:_?kind|_?name)?|mode|rule_?type|action)\b/i;
 
 const STRICT_MANIFEST_READER_RE =
   /\b(?:read_manifest_checked|readManifestChecked|classify_checked_manifest|validate_compiled_manifest)\s*\(/;
+
+function extractElixirOrRubyFunctionUnits(noComments) {
+  const units = [];
+  const defRe = /(?:^|\n)[ \t]*defp?\s+([A-Za-z_][A-Za-z0-9_?!]*)\s*(?:\(([^)]*)\))?/g;
+  for (const m of noComments.matchAll(defRe)) {
+    const fnName = m[1];
+    const params = m[2] ?? '';
+    const startIdx = m.index + (m[0].startsWith('\n') ? 1 : 0);
+    const afterSigIdx = m.index + m[0].length;
+    const headerTail = noComments.slice(afterSigIdx, afterSigIdx + 240);
+    // Single-line `, do: expr` definition
+    const inlineDo = /^[^\n]*,\s*do:\s*/.exec(headerTail);
+    if (inlineDo) {
+      const lineEnd = noComments.indexOf('\n', afterSigIdx + inlineDo[0].length);
+      const endIdx = lineEnd === -1 ? noComments.length : lineEnd;
+      units.push({ name: fnName, params, body: noComments.slice(startIdx, endIdx) });
+      continue;
+    }
+    const doMatch = /(?<!:)\bdo\b(?!:)/.exec(headerTail);
+    if (!doMatch) continue;
+    const blockOpenIdx = afterSigIdx + doMatch.index;
+    const tokenRe = /(?<!:)\b(?:do(?!:)|fn|end(?!:))\b/g;
+    tokenRe.lastIndex = blockOpenIdx;
+    let depth = 0;
+    let endIdx = noComments.length;
+    let tok;
+    while ((tok = tokenRe.exec(noComments)) !== null) {
+      if (tok[0] === 'end') {
+        depth -= 1;
+        if (depth <= 0) {
+          endIdx = tok.index + tok[0].length;
+          break;
+        }
+      } else {
+        depth += 1;
+      }
+    }
+    units.push({ name: fnName, params, body: noComments.slice(startIdx, endIdx) });
+  }
+  return units;
+}
+
+function extractPythonFunctionUnits(noComments) {
+  const units = [];
+  const lines = noComments.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^([ \t]*)(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)/.exec(lines[i]);
+    if (!m) continue;
+    const baseIndent = m[1].length;
+    const fnName = m[2];
+    const params = m[3] ?? '';
+    let sigEnd = i;
+    if (!lines[i].includes(')')) {
+      while (sigEnd + 1 < lines.length && !lines[sigEnd].includes('):')) sigEnd += 1;
+    }
+    const bodyLines = lines.slice(i, sigEnd + 1);
+    for (let j = sigEnd + 1; j < lines.length; j++) {
+      const ln = lines[j];
+      if (!ln.trim()) {
+        bodyLines.push(ln);
+        continue;
+      }
+      const indent = /^([ \t]*)/.exec(ln)[1].length;
+      if (indent <= baseIndent) break;
+      bodyLines.push(ln);
+    }
+    units.push({ name: fnName, params, body: bodyLines.join('\n') });
+  }
+  return units;
+}
+
+function extractBraceFunctionUnits(noComments) {
+  const units = [];
+  const fnRe =
+    /\b(?:(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(([^)]*)\)\s*=>|func(?:\s+\([^)]+\))?\s+([A-Za-z_]\w*)\s*\(([^)]*)\)|(?:pub\s+)?fn\s+([A-Za-z_]\w*)\s*\(([^)]*)\))/g;
+  for (const m of noComments.matchAll(fnRe)) {
+    const fnName = m[1] || m[3] || m[5] || m[7] || '';
+    const params = m[2] ?? m[4] ?? m[6] ?? m[8] ?? '';
+    const afterSig = m.index + m[0].length;
+    const braceRel = noComments.slice(afterSig, afterSig + 200).indexOf('{');
+    if (braceRel === -1) continue;
+    const openIdx = afterSig + braceRel;
+    let depth = 0;
+    let endIdx = noComments.length;
+    for (let k = openIdx; k < noComments.length; k++) {
+      const ch = noComments[k];
+      if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth <= 0) {
+          endIdx = k + 1;
+          break;
+        }
+      }
+    }
+    units.push({ name: fnName, params, body: noComments.slice(m.index, endIdx) });
+  }
+  return units;
+}
+
+function extractValidatorFunctionUnits(noComments, filePath = '') {
+  if (/\.(?:ex|exs|rb)$/i.test(filePath)) return extractElixirOrRubyFunctionUnits(noComments);
+  if (/\.py$/i.test(filePath)) return extractPythonFunctionUnits(noComments);
+  return [
+    ...extractBraceFunctionUnits(noComments),
+    ...extractElixirOrRubyFunctionUnits(noComments),
+    ...extractPythonFunctionUnits(noComments),
+  ];
+}
+
+function functionCalledForBothAllowAndDeny(fnName, fullNoComments) {
+  if (!fnName) return false;
+  const esc = fnName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const allowCallRe = new RegExp(`\\b${esc}\\s*\\([^;\\n]*?(?::allow\\b|['"]allow['"])`, 'i');
+  const denyCallRe = new RegExp(`\\b${esc}\\s*\\([^;\\n]*?(?::deny\\b|['"]deny['"])`, 'i');
+  return allowCallRe.test(fullNoComments) && denyCallRe.test(fullNoComments);
+}
+
+function validatorHasPolaritySplit(unitBody, fullNoComments) {
+  const hasDirectBranch =
+    /(?:\b(?:if|unless|when|elif|else\s+if)\b[^\n{;:]*?(?:==|===|!=|!==|\bin\b)[^\n{;:]*?(?::allow\b|:deny\b|['"]allow['"]|['"]deny['"])|\b(?:case|switch|match)\b[\s\S]{0,180}(?::allow\b|['"]allow['"])[\s\S]{0,240}(?::deny\b|['"]deny['"])|(?:==|===|!=|!==)\s*(?::allow\b|:deny\b|['"]allow['"]|['"]deny['"])\s*\?)/.test(
+      unitBody,
+    );
+  if (hasDirectBranch) return true;
+
+  // Also honor distinct allow-vs-deny key constants/helpers referenced inside the validator body.
+  const refsAllowAndDenyKeySets =
+    /\b(?:ALLOW(?:ED)?_(?:RULE_)?KEYS|allow_?(?:rule_?)?keys)\b/i.test(unitBody) &&
+    /\b(?:DENY_(?:RULE_)?KEYS|deny_?(?:rule_?)?keys)\b/i.test(unitBody);
+  if (refsAllowAndDenyKeySets) return true;
+
+  for (const hm of unitBody.matchAll(/\b([A-Za-z_][A-Za-z0-9_?!]*)\s*\(\s*(?:kind|polarity|rule_?kind|clause_?kind|section|mode)\b/gi)) {
+    const helperName = hm[1];
+    const esc = helperName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const helperSplitRe = new RegExp(
+      `\\b(?:defp?|function|func|fn)\\s+${esc}\\b[\\s\\S]{0,360}(?::allow\\b|['"]allow['"])[\\s\\S]{0,360}(?::deny\\b|['"]deny['"])`,
+      'i',
+    );
+    if (helperSplitRe.test(fullNoComments)) return true;
+  }
+  return false;
+}
+
+const VALIDATOR_KEY_CHECK_RE =
+  /\b(?:unknown_?key\w*|check_?keys?\s*\(|allowed_?keys?\b|valid_?keys?\b|reject_?unknown\w*|invalid_?option\b|unknown_?option\b|unexpected_?key\b|is_boolean\b|typeof\s+[^\n]+===\s*['"]boolean['"]|isinstance\s*\([^,]+,\s*bool\)|Object\.keys\s*\(|Map\.keys\s*\()/i;
+
+function hasSharedClausePolarityWithoutSplit(noComments, filePath = '') {
+  const units = extractValidatorFunctionUnits(noComments, filePath);
+  for (const unit of units) {
+    if (!ALLOW_ONLY_CLAUSE_KEY_RE.test(unit.body)) continue;
+    if (!VALIDATOR_KEY_CHECK_RE.test(unit.body)) continue;
+    const isSharedPolarityValidator =
+      POLARITY_PARAM_RE.test(unit.params) || functionCalledForBothAllowAndDeny(unit.name, noComments);
+    if (!isSharedPolarityValidator) continue;
+    if (!validatorHasPolaritySplit(unit.body, noComments)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractBalancedSlice(text, openIndex, openChar, closeChar) {
+  let depth = 0;
+  for (let i = openIndex; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === openChar) depth += 1;
+    else if (ch === closeChar) {
+      depth -= 1;
+      if (depth <= 0) return text.slice(openIndex, i + 1);
+    }
+  }
+  return text.slice(openIndex);
+}
+
+function hasDenyClauseCarryingAllowOnlyKey(noComments) {
+  // 1. Section-scoped `deny: [...]`, `:deny => [...]`, `"deny": [...]`, `Map.put(..., :deny, [...])`, `deny=[...]`
+  const denyListRe =
+    /(?:(?::deny\b|['"]deny['"]|\bdeny)\s*(?:=>|:|=)|Map\.put\s*\([^,]+,\s*(?::deny|['"]deny['"])\s*,)\s*\[/gi;
+  for (const m of noComments.matchAll(denyListRe)) {
+    const bracketIdx = m.index + m[0].length - 1;
+    const listSlice = extractBalancedSlice(noComments, bracketIdx, '[', ']');
+    if (ALLOW_ONLY_CLAUSE_KEY_RE.test(listSlice)) return true;
+  }
+
+  // 2. Single rule map/object/struct carrying both an explicit `deny` kind/polarity and the allow-only key
+  const braceRe = /%?\{/g;
+  for (const m of noComments.matchAll(braceRe)) {
+    const openBraceIdx = m.index + m[0].length - 1;
+    const objSlice = extractBalancedSlice(noComments, openBraceIdx, '{', '}');
+    // Skip outer policy containers that contain separate `allow: [...]` and `deny: [...]` lists
+    if (/(?::allow\b|['"]allow['"]|\ballow)\s*(?:=>|:)\s*\[/i.test(objSlice)) continue;
+    if (
+      /\b(?:kind|polarity|rule_?kind|type|action)\s*(?:=>|:|=)\s*(?::deny\b|['"]deny['"])/i.test(objSlice) &&
+      ALLOW_ONLY_CLAUSE_KEY_RE.test(objSlice)
+    ) {
+      return true;
+    }
+  }
+
+  // 3. Direct validator/constructor call passing `:deny` / `'deny'` alongside a rule containing the allow-only key
+  const callRe = /\b[A-Za-z_][A-Za-z0-9_?!]*\s*\(/g;
+  for (const m of noComments.matchAll(callRe)) {
+    const parenIdx = m.index + m[0].length - 1;
+    const callSlice = extractBalancedSlice(noComments, parenIdx, '(', ')');
+    if (/(?::allow\b|['"]allow['"]|\ballow)\s*(?:=>|:)\s*\[/i.test(callSlice)) continue;
+    if (
+      /(?:,\s*(?::deny\b|['"]deny['"])|(?::deny\b|['"]deny['"])\s*,|\b(?:kind|polarity)\s*=\s*['"]deny['"])/i.test(
+        callSlice,
+      ) &&
+      ALLOW_ONLY_CLAUSE_KEY_RE.test(callSlice)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 function evaluateModeC1Tests(testFiles) {
   let hasDenyRejectsAllowOnlyKeyTest = false;
@@ -316,11 +533,21 @@ function evaluateModeC1Tests(testFiles) {
     const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
     for (const blk of list) {
       const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, filePath: tf.path });
-      const testsDenyWithAllowKey =
-        /\bdeny\b/i.test(noComments) &&
-        /\b(?:respect_public_api|respectPublicApi)\b/.test(noComments) &&
-        /\b(?:error|errors|invalid|reject|assertRaises|assert\.throws|len\(|length)\b/i.test(noComments);
-      if (testsDenyWithAllowKey) hasDenyRejectsAllowOnlyKeyTest = true;
+      // A success assertion (e.g. errors == []) and a later, unrelated
+      // rejection cannot establish that this particular deny input failed.
+      const assertions = noComments.split(/(?:^|\n|;)\s*(?=(?:assert\b|assert_raise\b|refute\b|expect\s*\(|with\s+|self\.assert))/);
+      for (const assertion of assertions) {
+        const raises =
+          /\b(?:assert_raise|assertRaises|pytest\.raises|assert\.(?:throws|rejects)|(?<!not\.)toThrow)\b/.test(assertion);
+        const expectsError = /^\s*assert\b/.test(assertion) && (
+          /\{\s*:error\b|==\s*:error\b/.test(assertion) ||
+          /\b(?:unknown_?key|unexpected_?key|unknown_?option)\b/i.test(assertion) ||
+          /\berrors\b\s*!=\s*\[\s*\]|\blength\([^)]*\berrors\)\s*(?:>\s*0|==\s*[1-9])/.test(assertion)
+        );
+        if ((raises || expectsError) && hasDenyClauseCarryingAllowOnlyKey(assertion)) {
+          hasDenyRejectsAllowOnlyKeyTest = true;
+        }
+      }
     }
   }
   return { hasDenyRejectsAllowOnlyKeyTest, satisfied: hasDenyRejectsAllowOnlyKeyTest };
@@ -353,7 +580,7 @@ function checkSubcheckC(prodFiles, testFiles, { cwd = null } = {}) {
     const src = loadCheckoutSource(pf, cwd);
     const noComments = stripCommentsAndStrings(src, { stripStrings: false, filePath: pf.path });
 
-    if (SHARED_CLAUSE_POLARITY_RE.test(noComments) && !POLARITY_SPLIT_GUARD_RE.test(noComments)) {
+    if (hasSharedClausePolarityWithoutSplit(noComments, pf.path)) {
       polarityFiles.push(pf.path);
     }
     if (STRICT_MANIFEST_READER_RE.test(noComments)) {

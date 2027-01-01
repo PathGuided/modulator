@@ -15,7 +15,8 @@
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix, relative, sep } from 'node:path';
-import { invokesTestRunner } from './verification-integrity.mjs';
+import { parseGoTestInvocation } from '../../shell-command.mjs';
+import { checkoutTestRuns, invokesTestRunner } from './verification-integrity.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 import { classifyModuleVerificationScope, moduleCoveredByVerification } from './rothermel-verify.mjs';
@@ -130,6 +131,51 @@ function extractDefinedSymbols(sourceText) {
   return syms;
 }
 
+function stemsEquivalent(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const ca = String(a).replace(/[-_]/g, '');
+  const cb = String(b).replace(/[-_]/g, '');
+  return ca.length >= 6 && ca === cb;
+}
+
+function goTargetCoversDir(target, dir) {
+  const normDir = !dir || dir === '' ? '.' : dir;
+  if (target === '...') return true;
+  if (target === '.') return normDir === '.';
+  if (target.endsWith('/...')) {
+    const base = target.slice(0, -4);
+    return normDir === base || normDir.startsWith(`${base}/`);
+  }
+  return normDir === target;
+}
+
+// Keep flags and relative package paths attached to their own shell segment.
+function goTestScope(runs, cwd) {
+  const targets = new Set();
+  const raceTargets = new Set();
+  const files = new Set();
+  let hasGoRace = false;
+  for (const { words, directory } of runs) {
+    const prefix = cwd ? resolveInsideCheckout(cwd, directory).relPath : posix.relative('/', directory);
+    const run = parseGoTestInvocation(words);
+    if (!run) {
+      // Named files are not package runs, even when a sibling package used -race.
+      for (const arg of words.slice(2)) {
+        if (arg.endsWith('_test.go')) files.add(posix.join(prefix, arg));
+      }
+      continue;
+    }
+    if (run.race) hasGoRace = true;
+    for (const pkg of run.pkgs) {
+      const target = posix.join(prefix, pkg);
+      targets.add(target);
+      if (run.race && !run.narrowed) raceTargets.add(target);
+    }
+  }
+  return { goTargets: [...targets], goRaceTargets: [...raceTargets], hasGoRace, files };
+}
+
 export function resolveNpmScriptTestCommand(command, cwd = null) {
   const cmd = String(command ?? '').trim();
   if (!cwd) return cmd;
@@ -183,18 +229,23 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
     }
   }
 
-  if (!invokesTestRunner(rawCmd, cwd)) return null;
+  const runs = checkoutTestRuns(cmd, cwd);
+  if (!runs.length) return null;
 
-  // A Go package target runs its own tests, unlike a single test file
-  // whose path happens to contain the same package name.
-  const goTargets = /\bgo\s+test\b/.test(cmd)
-    ? cmd.split(/\s+/).filter(arg => arg.startsWith('./')).map(arg => arg.slice(2))
-    : [];
+  const goRuns = runs.filter((run) => run.runner === 'go');
+  const isGoTest = goRuns.length > 0;
+  const { goTargets, goRaceTargets, hasGoRace, files } = goTestScope(goRuns, cwd);
+  const isWildcardGoFull = isGoTest && goTargets.includes('...');
   const explicitTestFiles = [];
   for (const tf of testFiles) {
-    const ranPackage = tf.endsWith('_test.go') && goTargets.some(target =>
-      posix.dirname(tf) === target || (target.endsWith('/...') && tf.startsWith(target.slice(0, -3))));
-    if (ranPackage || cmd.includes(tf) || (tf.includes('/') && cmd.includes(posix.basename(tf)))) {
+    const ranPackage =
+      tf.endsWith('_test.go') &&
+      goTargets.some((target) => goTargetCoversDir(target, posix.dirname(tf)));
+    if (
+      ranPackage ||
+      (!isGoTest && (cmd.includes(tf) || (tf.includes('/') && cmd.includes(posix.basename(tf))))) ||
+      files.has(tf)
+    ) {
       explicitTestFiles.push(tf);
     }
   }
@@ -202,6 +253,12 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
   const explicitPackages = [];
   for (const pkg of allPackages) {
     if (pkg === '.') continue;
+    if (isGoTest) {
+      if (!isWildcardGoFull && goTargets.some((target) => goTargetCoversDir(target, pkg))) {
+        explicitPackages.push(pkg);
+      }
+      continue;
+    }
     const shortPkg = pkg.split('/').pop();
     if (
       cmd.includes(pkg) ||
@@ -213,8 +270,7 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
 
   const hasFilter = filterPatterns.length > 0;
   const hasPathRestriction =
-    explicitTestFiles.length > 0 ||
-    explicitPackages.length > 0 ||
+    (!isWildcardGoFull && (isGoTest || explicitTestFiles.length > 0 || explicitPackages.length > 0)) ||
     /\b(?:test|tests|__tests__|spec|specs)\/[A-Za-z0-9_./-]+/.test(cmd);
 
   return {
@@ -224,6 +280,10 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
     filterPatterns,
     explicitTestFiles: [...new Set(explicitTestFiles)],
     explicitPackages: [...new Set(explicitPackages)],
+    isGoTest,
+    hasGoRace,
+    goTargets,
+    goRaceTargets,
   };
 }
 
@@ -263,9 +323,11 @@ export function createDiscoveredPathRadar() {
   const verifiedPackagesUnfiltered = new Set();
   const verifiedTestFilesUnfiltered = new Set();
   const verifiedFilesBySelector = new Set();
+  const verifiedGoRaceTargets = new Set();
   const packageFilteredRuns = new Map(); // pkg -> Array<filterPatterns[]>
   const narrowCommandCounts = new Map(); // cmd -> count
   let fullSuiteRuns = 0;
+  let sawAnyGoRaceRun = false;
   let totalPassingTestRuns = 0;
   let midBuildRadarNotes = 0;
   let finishHoldsDelivered = 0;
@@ -280,9 +342,11 @@ export function createDiscoveredPathRadar() {
     verifiedPackagesUnfiltered.clear();
     verifiedTestFilesUnfiltered.clear();
     verifiedFilesBySelector.clear();
+    verifiedGoRaceTargets.clear();
     packageFilteredRuns.clear();
     narrowCommandCounts.clear();
     fullSuiteRuns = 0;
+    sawAnyGoRaceRun = false;
     totalPassingTestRuns = 0;
     midBuildRadarNotes = 0;
     finishHoldsDelivered = 0;
@@ -311,7 +375,10 @@ export function createDiscoveredPathRadar() {
     const stemCounts = new Map();
     for (const sf of srcFiles) {
       const st = productionModuleStem(sf);
-      if (st) stemCounts.set(st, (stemCounts.get(st) ?? 0) + 1);
+      if (st) {
+        const key = st.length >= 6 ? st.replace(/[-_]/g, '') : st;
+        stemCounts.set(key, (stemCounts.get(key) ?? 0) + 1);
+      }
     }
 
     for (const tf of testFiles) {
@@ -338,18 +405,20 @@ export function createDiscoveredPathRadar() {
         const sPkg = packageOfRepoPath(sf);
         const sShortPkg = sPkg.split('/').pop().toLowerCase();
         const sStem = productionModuleStem(sf);
+        const sStemKey = sStem && sStem.length >= 6 ? sStem.replace(/[-_]/g, '') : sStem;
+        const matchedStem = stemsEquivalent(tStem, sStem);
         const samePkgOrReferenced =
           body.includes(sf) ||
           tfPkg === sPkg ||
           sPkg === '.' ||
           referencesPackage(sPkg) ||
           (sShortPkg.length >= 3 && (body.includes(`/${sShortPkg}/`) || body.includes(`.${sShortPkg}.`) || tStem === sShortPkg)) ||
-          (sStem && stemCounts.get(sStem) === 1 && tStem === sStem);
+          (sStem && stemCounts.get(sStemKey) === 1 && matchedStem);
         if (
           samePkgOrReferenced &&
           (body.includes(sf) ||
             (sStem.length >= 3 &&
-              (tStem === sStem ||
+              (matchedStem ||
                 body.includes(`/${posix.basename(sf)}`) ||
                 body.includes(`/${sStem}'`) ||
                 body.includes(`/${sStem}"`))))
@@ -400,6 +469,10 @@ export function createDiscoveredPathRadar() {
     if (!scope) return;
 
     totalPassingTestRuns += 1;
+    if (scope.isGoTest && scope.hasGoRace) {
+      sawAnyGoRaceRun = true;
+      for (const target of scope.goRaceTargets) verifiedGoRaceTargets.add(target);
+    }
     if (scope.isFullUnfiltered) {
       fullSuiteRuns += 1;
       for (const pkg of inv.allPackages) verifiedPackagesUnfiltered.add(pkg);
@@ -440,8 +513,37 @@ export function createDiscoveredPathRadar() {
     }
   }
 
+  function collectMissingGoRaceTargets(inv, allEdited) {
+    if (!sawAnyGoRaceRun || verifiedGoRaceTargets.has('...')) return [];
+    const editedGoByDir = new Map();
+    for (const ef of allEdited) {
+      if (!ef.endsWith('.go')) continue;
+      const goDir = posix.dirname(ef);
+      const list = editedGoByDir.get(goDir) ?? [];
+      list.push(ef);
+      editedGoByDir.set(goDir, list);
+    }
+    const missing = [];
+    for (const [goDir, files] of editedGoByDir.entries()) {
+      if ([...verifiedGoRaceTargets].some((target) => goTargetCoversDir(target, goDir))) continue;
+      const dirTests = inv.testFiles.filter(
+        (tf) => tf.endsWith('_test.go') && posix.dirname(tf) === goDir,
+      );
+      if (dirTests.length === 0) continue;
+      missing.push({
+        pkg: goDir,
+        kind: 'missing_go_race',
+        missingRace: true,
+        excludedByFilter: false,
+        files: files.sort().slice(0, 4),
+        tests: dirTests.sort().slice(0, 4),
+      });
+    }
+    return missing;
+  }
+
   function evaluate({ cwd = null, editedPaths = [], ruledOutPaths = [] } = {}) {
-    if (!cwd || fullSuiteRuns > 0) {
+    if (!cwd) {
       return {
         fullSuiteRuns,
         totalPassingTestRuns,
@@ -468,6 +570,16 @@ export function createDiscoveredPathRadar() {
         totalPassingTestRuns,
         narrowCommandCounts: Object.fromEntries(narrowCommandCounts),
         unverifiedTargets: [],
+      };
+    }
+
+    const missingGoRaceTargets = collectMissingGoRaceTargets(inv, allEdited);
+    if (fullSuiteRuns > 0) {
+      return {
+        fullSuiteRuns,
+        totalPassingTestRuns,
+        narrowCommandCounts: Object.fromEntries(narrowCommandCounts),
+        unverifiedTargets: missingGoRaceTargets,
       };
     }
 
@@ -550,6 +662,12 @@ export function createDiscoveredPathRadar() {
       files: e.files.sort().slice(0, 4),
       tests: [...e.tests].sort().slice(0, 4),
     }));
+    const coveredPkgs = new Set(unverifiedTargets.map((t) => t.pkg));
+    for (const raceTarget of missingGoRaceTargets) {
+      if (!coveredPkgs.has(raceTarget.pkg)) {
+        unverifiedTargets.push(raceTarget);
+      }
+    }
 
     return {
       fullSuiteRuns,
@@ -591,6 +709,13 @@ export function createDiscoveredPathRadar() {
       );
     }
     for (const t of snapshot.unverifiedTargets.slice(0, 4)) {
+      if (t.missingRace) {
+        const pkgArg = t.pkg === '.' ? '.' : `./${t.pkg}`;
+        lines.push(
+          `- Missing \`-race\` verification (${t.pkg}): ${t.files.map((x) => `\`${x}\``).join(', ')} ran without \`-race\` while other packages used \`-race\` — run \`go test -race ${pkgArg}\``,
+        );
+        continue;
+      }
       const testHint = t.tests.length > 0 ? ` — unrun tests: ${t.tests.map((x) => `\`${x}\``).join(', ')}` : '';
       lines.push(`- Unverified path (${t.pkg}): ${t.files.map((x) => `\`${x}\``).join(', ')}${testHint}`);
     }
@@ -640,6 +765,13 @@ export function formatDiscoveredPathAuditBlock(snapshot) {
     'Discovered or sibling implementation paths with 0 covering test executions during build (audit these files directly against <spec>):',
   ];
   for (const t of snapshot.unverifiedTargets.slice(0, 4)) {
+    if (t.missingRace) {
+      const tests = t.tests.length > 0 ? `; package tests: ${t.tests.join(', ')}` : '';
+      lines.push(
+        `- ${t.files.join(', ')} (modified Go package ${t.pkg} never ran with -race even though subpackages/peers used -race${tests})`,
+      );
+      continue;
+    }
     const tests = t.tests.length > 0 ? ` (unrun tests: ${t.tests.join(', ')})` : '';
     lines.push(`- ${t.files.join(', ')}${tests}`);
   }
