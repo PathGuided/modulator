@@ -538,7 +538,16 @@ export function createContradictoryEvidenceTracker() {
 
       if (!hunks) {
         if (fileRecs.length > 0) {
-          reconciledHeadTestEdits.push({ ...edit, specQuote: fileRecs[0].spec_quote });
+          const beforeAfter = fileRecs
+            .map((r) => (typeof r.before_after === 'string' ? r.before_after.trim() : ''))
+            .filter(Boolean)
+            .join(' | ');
+          reconciledHeadTestEdits.push({
+            ...edit,
+            specQuote: fileRecs[0].spec_quote,
+            ...(beforeAfter ? { beforeAfter } : {}),
+            linkedFailedCases: [],
+          });
         } else {
           unreconciledHeadTestEdits.push({ ...edit, linkedFailedCases: [] });
         }
@@ -546,7 +555,9 @@ export function createContradictoryEvidenceTracker() {
       }
 
       const unreconciledHunks = [];
+      const reconciledHunks = [];
       const reconciledQuotes = [];
+      const reconciledBeforeAfters = [];
       for (const h of hunks) {
         const isLinkedPriorFail = Boolean(h.caseName && priorFailedCases.has(h.caseName));
         const matchingRec = fileRecs.find((rec) => {
@@ -563,53 +574,69 @@ export function createContradictoryEvidenceTracker() {
           return true;
         });
         if (matchingRec) {
+          reconciledHunks.push(h);
           if (matchingRec.spec_quote && !reconciledQuotes.includes(matchingRec.spec_quote)) {
             reconciledQuotes.push(matchingRec.spec_quote);
+          }
+          const ba = typeof matchingRec.before_after === 'string' ? matchingRec.before_after.trim() : '';
+          if (ba && !reconciledBeforeAfters.includes(ba)) {
+            reconciledBeforeAfters.push(ba);
           }
         } else {
           unreconciledHunks.push(h);
         }
       }
 
-      if (reconciledQuotes.length > 0) {
-        reconciledHeadTestEdits.push({
-          ...edit,
-          specQuote: reconciledQuotes.join(' | '),
-        });
-      }
-
-      if (unreconciledHunks.length > 0) {
-        const linkedHunks = unreconciledHunks.filter((h) => h.caseName && priorFailedCases.has(h.caseName));
-        const otherHunks = unreconciledHunks.filter((h) => !(h.caseName && priorFailedCases.has(h.caseName)));
-        const orderedHunks = [...linkedHunks, ...otherHunks];
-        const orderedRemoved = orderedHunks.flatMap((h) => h.removedExpectations);
-        const linkedFailedCases = [];
-        const seenLinked = new Set();
-        for (const lh of linkedHunks) {
-          if (seenLinked.has(lh.caseName)) continue;
-          seenLinked.add(lh.caseName);
+      const summarizeHunkSubset = (subsetHunks) => {
+        const linkedH = subsetHunks.filter((h) => h.caseName && priorFailedCases.has(h.caseName));
+        const otherH = subsetHunks.filter((h) => !(h.caseName && priorFailedCases.has(h.caseName)));
+        const orderedH = [...linkedH, ...otherH];
+        const orderedRem = orderedH.flatMap((h) => h.removedExpectations);
+        const linkedCases = [];
+        const seenL = new Set();
+        for (const lh of linkedH) {
+          if (seenL.has(lh.caseName)) continue;
+          seenL.add(lh.caseName);
           const meta = priorFailedCases.get(lh.caseName);
-          linkedFailedCases.push({
+          linkedCases.push({
             caseName: lh.caseName,
             firstFailedTurn: meta.firstFailedTurn,
             command: meta.command,
             removedExpectations: lh.removedExpectations.slice(0, 4),
           });
         }
-        const prioritizedSection = [
+        const prioritized = [
           edit.fileHeaderText,
-          ...new Set(orderedHunks.map((h) => h.rawHunkText)),
+          ...new Set(orderedH.map((h) => h.rawHunkText)),
         ]
           .filter(Boolean)
           .join('\n');
+        return {
+          netRemovedCount: orderedRem.length,
+          removedExpectations: orderedRem.slice(0, 6),
+          allRemovedExpectations: orderedRem,
+          diffExcerpt: buildBoundedDiffExcerpt(prioritized, 900),
+          linkedFailedCases: linkedCases,
+        };
+      };
 
+      if (reconciledQuotes.length > 0) {
+        const recSummary = summarizeHunkSubset(reconciledHunks);
+        reconciledHeadTestEdits.push({
+          ...edit,
+          ...recSummary,
+          specQuote: reconciledQuotes.join(' | '),
+          ...(reconciledBeforeAfters.length > 0
+            ? { beforeAfter: reconciledBeforeAfters.join(' | ') }
+            : {}),
+        });
+      }
+
+      if (unreconciledHunks.length > 0) {
+        const unrecSummary = summarizeHunkSubset(unreconciledHunks);
         unreconciledHeadTestEdits.push({
           ...edit,
-          netRemovedCount: orderedRemoved.length,
-          removedExpectations: orderedRemoved.slice(0, 6),
-          allRemovedExpectations: orderedRemoved,
-          diffExcerpt: buildBoundedDiffExcerpt(prioritizedSection, 900),
-          linkedFailedCases,
+          ...unrecSummary,
         });
       }
     }
@@ -885,8 +912,8 @@ export function createContradictoryEvidenceTracker() {
         .join('\n');
       parts.push(
         hasLinkedPriorFailures
-          ? `[contradictory-evidence] Earlier failing baseline test case(s) had their expected output modified:\n${details}\nPassing the edited test suite verifies only your revised expectation, NOT the implementation against the original baseline contract — final grading restores unmodified HEAD test data for non-superseded cases. Run the original unmodified failing case(s) against your new implementation in an isolated probe (or restore their HEAD expectations and fix production code), unless a specific requirement explicitly changes that case's expected output (reconcile via reconciled_baseline_tests with test_file, case_name, and an exact verbatim spec_quote).`
-          : `[contradictory-evidence] Existing HEAD baseline test expectations were modified or deleted:\n${details}\nDo not weaken or rewrite pre-existing baseline test expectations to accommodate your implementation — final grading runs the original HEAD regression tests. Restore the original HEAD expectations in those files (while keeping any newly added test cases) and fix the production implementation, unless the specification explicitly requires changing that pre-existing behavior (reconcile via reconciled_baseline_tests with test_file and an exact verbatim spec_quote).`,
+          ? `[contradictory-evidence] Earlier failing baseline test case(s) had their expected output modified:\n${details}\nPassing the edited test suite verifies only your revised expectation, NOT the implementation against the original baseline contract — final grading restores unmodified HEAD test data for non-superseded cases. Run the original unmodified failing case(s) against your new implementation in an isolated probe (or restore their HEAD expectations and fix production code), unless a specific requirement explicitly changes that case's expected output (reconcile via reconciled_baseline_tests with test_file, case_name, an exact verbatim spec_quote, and before_after explaining why that specific HEAD input's output must change rather than remaining preserved).`
+          : `[contradictory-evidence] Existing HEAD baseline test expectations were modified or deleted:\n${details}\nDo not weaken or rewrite pre-existing baseline test expectations to accommodate your implementation — final grading runs the original HEAD regression tests. Restore the original HEAD expectations in those files (while keeping any newly added test cases) and fix the production implementation, unless the specification explicitly requires changing that pre-existing behavior (reconcile via reconciled_baseline_tests with test_file, an exact verbatim spec_quote, and before_after stating the specific before -> after consequence).`,
       );
     }
     if (evaded.length > 0) {
@@ -922,12 +949,56 @@ export function createContradictoryEvidenceTracker() {
   };
 }
 
+export function extractContraryPreservationClauses(specText = '', citedQuote = '', maxClauses = 3) {
+  const raw = String(specText ?? '').trim();
+  if (!raw) return [];
+  const quoteNorm = String(citedQuote ?? '').trim().toLowerCase();
+
+  const candidates = [];
+  const seen = new Set();
+  for (const line of raw.split(/\r?\n/)) {
+    const cleaned = line.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim();
+    if (cleaned.length < 18 || /^```|^#+/.test(cleaned)) continue;
+    const sentences = cleaned.length > 260 ? cleaned.split(/(?<=[.!?])\s+/) : [cleaned];
+    for (const seg of sentences) {
+      const s = seg.trim();
+      if (s.length < 18 || s.length > 320) continue;
+      const lower = s.toLowerCase();
+      if (quoteNorm && (quoteNorm.includes(lower) || lower.includes(quoteNorm))) continue;
+      if (seen.has(lower)) continue;
+
+      let score = 0;
+      if (
+        /\b(?:preserv\w*|unchanged|existing\s+(?:behavior|semantics|types?|tests?|cases?)|other\s+(?:behavior|cases?|forms?)|backward[s]?[- ]compatib\w*|must\s+not\s+change|do\s+not\s+(?:change|alter)|keep\s+existing|remain[s]?\s+(?:unchanged|the\s+same|as\s+is)|continue\s+to)\b/i.test(
+          s,
+        )
+      ) {
+        score += 3;
+      }
+      if (
+        /\b(?:only\s+when|known\s+value\w*|unknown|dynamic|fallback|untyped|cannot\s+be\s+(?:statically\s+)?determined|non-literal|otherwise\s+(?:fall\s+back|preserve|keep|retain))\b/i.test(
+          s,
+        )
+      ) {
+        score += 2;
+      }
+      if (score > 0) {
+        seen.add(lower);
+        candidates.push({ text: s, score });
+      }
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates.slice(0, maxClauses).map((c) => c.text);
+}
+
 /**
  * Format persistent contradictory evidence (modified `HEAD` test expectation diffs, silenced
  * or selector-evaded test failures, still-failing checks, and retry-exhausted verification gates)
  * for injection into isolated review (`buildReviewTask`).
  */
-export function formatContradictoryEvidenceAuditBlock(snapshot) {
+export function formatContradictoryEvidenceAuditBlock(snapshot, { specText = '' } = {}) {
   if (!snapshot) return '';
   const {
     unreconciledHeadTestEdits = [],
@@ -977,11 +1048,36 @@ export function formatContradictoryEvidenceAuditBlock(snapshot) {
 
   if (reconciledHeadTestEdits.length > 0) {
     lines.push(
-      '- Builder-reconciled HEAD test edits (unverified claims — confirm the quoted specification clause actually requires altering these baseline tests):',
+      '- Builder-reconciled HEAD test edits (unverified claims — re-running a changed fixture does NOT resolve whether HEAD had to change; confirm the quoted clause genuinely mandates changing this specific input\'s before -> after output rather than merely stating feature scope while preservation clauses keep HEAD intact):',
     );
+    let recDiffBudget = 2000;
     for (const item of reconciledHeadTestEdits.slice(0, 4)) {
-      lines.push(`  * ${item.path} (${item.netRemovedCount} pre-existing line(s) altered)`);
+      const linkedPrefix = item.linkedFailedCases?.length
+        ? `PRIOR FAILING CASE(S) EDITED [${item.linkedFailedCases.map((lc) => `${lc.caseName}@T${lc.firstFailedTurn}`).join(', ')}]; `
+        : '';
+      const removedList = Array.isArray(item.removedExpectations) && item.removedExpectations.length > 0
+        ? `; removed expectations: ${item.removedExpectations.slice(0, 3).map((x) => JSON.stringify(x.slice(0, 100))).join(', ')}`
+        : '';
+      lines.push(`  * ${item.path} (${linkedPrefix}${item.netRemovedCount} pre-existing line(s) altered${removedList})`);
       if (item.specQuote) lines.push('    Cited requirement: ' + JSON.stringify(item.specQuote.slice(0, 500)));
+      if (item.beforeAfter) {
+        lines.push('    Claimed before -> after consequence: ' + JSON.stringify(item.beforeAfter.slice(0, 400)));
+      } else {
+        lines.push(
+          '    Claimed before -> after consequence: (not provided — check whether the cited quote only states general scope without mandating a changed output on this existing HEAD fixture)',
+        );
+      }
+      const contraryClauses = extractContraryPreservationClauses(specText, item.specQuote, 3);
+      if (contraryClauses.length > 0) {
+        lines.push(
+          '    Contrary preservation / boundary clauses in <spec> to weigh against this edit: ' +
+            contraryClauses.map((c) => JSON.stringify(c)).join(' | '),
+        );
+      }
+      if (item.diffExcerpt && recDiffBudget - item.diffExcerpt.length > 0) {
+        recDiffBudget -= item.diffExcerpt.length;
+        lines.push(`    Diff against HEAD (${item.path}):\n${item.diffExcerpt}`);
+      }
     }
   }
 

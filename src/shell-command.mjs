@@ -1005,7 +1005,7 @@ const GO_TEST_SAFE_VALUE_FLAGS = new Set([
 ]);
 const GO_TEST_NON_EXEC_FLAGS = new Set(['-c', '-n', '-o', '-exec', '-h', '--help']);
 
-function parseGoTestInvocation(tokens) {
+export function parseGoTestInvocation(tokens) {
   const index = tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
   if (index < 0 || tokens[index] !== 'go' || tokens[index + 1] !== 'test') return null;
   const env = tokens.slice(0, index);

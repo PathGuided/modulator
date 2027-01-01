@@ -175,7 +175,9 @@ export async function runSession({
     const probeDriftAudit = isGuardEnabled('probe-drift-review-audit', { model, disabledRules: activeDisabledRules });
     const audit = [
       isGuardEnabled('contradictory-evidence-ledger', { model, disabledRules: activeDisabledRules }) &&
-        formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps })),
+        formatContradictoryEvidenceAuditBlock(controller.evaluateContradictoryEvidence({ remainingGaps }), {
+          specText: task,
+        }),
       (probeDriftAudit || isGuardEnabled('pre-review-probe-ratchet', { model, disabledRules: activeDisabledRules })) &&
         formatProbeRatchetAuditBlock(controller.evaluateProbeRatchet(), { includeSetupChanges: probeDriftAudit }),
       isGuardEnabled('workbench-soft-failure-guard', { model, disabledRules: activeDisabledRules }) &&
