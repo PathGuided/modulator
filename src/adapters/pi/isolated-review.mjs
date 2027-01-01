@@ -918,6 +918,43 @@ export function quotesRequirement(quote, requirements) {
   return false;
 }
 
+/**
+ * Keep `quotesRequirement` strictly exact while distinguishing composite quotes that
+ * stitch separate verbatim specification clauses together (or place them out of order)
+ * from genuinely fabricated or missing quotes.
+ */
+export function explainRequirementQuoteFailure(quote, requirements, { number = null } = {}) {
+  const prefix = Number.isInteger(number) ? `Finding ${number} was not rejected: ` : '';
+  const generic = `${prefix}"${quote}" is not in the spec or the user's messages. Quote the requirement's own words, not only its ID.`;
+  if (typeof quote !== 'string' || !quote.trim()) {
+    return { reason: 'mismatch', message: generic };
+  }
+
+  const rawSegments = quote
+    .split(/\s*(?:\.\.\.|…|\n+|(?<=[.;:])\s+(?=[A-Za-z`"'(]))\s*/)
+    .map((s) => s.trim())
+    .filter((s) => plainText(s).length >= MIN_QUOTE_LENGTH);
+
+  const matchedSegments = [];
+  for (const seg of rawSegments) {
+    if (quotesRequirement(seg, requirements)) {
+      const cleaned = seg.replace(/^["“]+|["”]+$/g, '').trim();
+      if (cleaned && !matchedSegments.includes(cleaned)) matchedSegments.push(cleaned);
+    }
+  }
+
+  if (matchedSegments.length >= 2) {
+    const example = matchedSegments[0].slice(0, 140);
+    return {
+      reason: 'composite_quote',
+      matchedSegments,
+      message: `${prefix}your requirement quote combines separate passages from the specification. Quote one single contiguous verbatim clause (e.g. "${example}") and move any synthesis into notes or summary.`,
+    };
+  }
+
+  return { reason: 'mismatch', message: generic };
+}
+
 function cleanCodeFragment(rawFrag) {
   let s = String(rawFrag ?? '').trim();
   const btMatch = /^`([^`]{8,})`\s*(?:(?:—|–|--|\/\/|\().*)?$/.exec(s);
@@ -1022,7 +1059,9 @@ export function explainSourceCitationFailure(root, evidence, { number = null, ma
   } else if (!/^[`"']/.test(trimmedFrag)) {
     const sepMatch =
       /^(.{8,}?)\s+(?:--|—|–|\/\/|#)\s+\S[\s\S]*$/.exec(trimmedFrag) ??
-      /^(.{8,}[;}])\s+(?:\([A-Za-z][^()]{6,}\)|[A-Z][a-z]+\b[\s\S]{8,})$/.exec(trimmedFrag);
+      /^(.{8,}[;}])\s+(?:\([A-Za-z][^()]{6,}\)|[A-Za-z][a-z]+(?:\s+[A-Za-z][A-Za-z0-9_'-]*){1,}[\s\S]*)$/.exec(
+        trimmedFrag,
+      );
     if (sepMatch) {
       codeOnly = sepMatch[1].trim();
     }
