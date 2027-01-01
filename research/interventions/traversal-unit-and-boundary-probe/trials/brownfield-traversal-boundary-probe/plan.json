@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-traversal-boundary-probe",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-language brownfield F0 first-draft implementation tasks with review disabled (Node ESM / Python 3 / Go: 3 traversal unit-of-counting & aliased host/tool dependency total tasks + 3 stateful buffered-sink & nested-rollback partial-load second-flush tasks + 2 unrelated pure-computation negative controls)",
+  "mechanism": "First-draft F0 $0 deterministic structural framing probe (`detectTraversalOrStatefulBoundaryProbeGap`) evaluated on the first green test run (max 1 advisory, 0 finish holds, review disabled in both arms to isolate F0 effect).",
+  "hypothesis": "Prompting for one concrete unit-of-counting test (two leaves under a shared nested parent + empty/filtered parent, or local alias vs physical package across host/tool contexts) or one concrete lifecycle-boundary test (fresh un-flushed downstream sink delivery, or outer rollback after nested commit + second flush exact write-set) on first green F0 tests catches multi-check framing errors before review while emitting 0% false prompts on unrelated pure-computation tasks.",
+  "trigger": "First passing test command (`tool_result`) after production edits when traversal/alias or buffered-sink/nested-rollback production edits lack the corresponding concrete boundary probe in added tests (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout, NO review round to isolate F0), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Post-013 Phase 3 Trial 3C (`traversal-unit-and-boundary-probe`): improve pre-review F0 structural framing quality with review settings fixed",
+  "outcome": "6-check F0 oracle pass rate, total F0 checks passed (out of 96 per model/arm), sub-family F0 pass rates (traversal_unit, stateful_boundary), mandatory negative control pass & 0% false-prompt rate, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0% control false prompts.",
+  "limits": "Executable Node ESM, Python 3, and Go F0 greenfield-on-brownfield tasks with review disabled and 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "traversal-unit-and-boundary-probe"
+  ],
+  "arms": {
+    "stock": "Stock F0 implementation from SPEC.md with no review round and no first-green boundary probe.",
+    "traversal-unit-and-boundary-probe": "Identical F0 prompt from SPEC.md (review disabled) + $0 first-green traversal unit-of-counting & stateful boundary probe (`detectTraversalOrStatefulBoundaryProbeGap`, max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "t3c-js-recursive-tree-budget-walk",
+    "t3c-py-aliased-dep-context-lookup",
+    "t3c-go-nested-dir-filter-quota",
+    "t3c-go-buffered-recorder-downstream",
+    "t3c-js-nested-rollback-second-flush",
+    "t3c-py-staged-uow-rollback-reflush",
+    "t3c-js-control-rate-window-math",
+    "t3c-py-control-semver-range-match"
+  ],
+  "repeats": 2,
+  "seed": 2027010137,
+  "budgetUsd": 1.60,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
