@@ -1,0 +1,102 @@
+{
+  "planHash": "42de401a810c1751a0ba33c9b6bad5dc892679776100606225a62226573e99e2",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PFFPFPPPFFFFPFPP",
+      "usd": 0.05375,
+      "elapsedMs": 177407
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "required-vs-optional-repair-and-reversal-arbitration",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.045378,
+      "elapsedMs": 145332
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFPPFPPPPFFFFPPP",
+      "usd": 0.030076,
+      "elapsedMs": 323613
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "required-vs-optional-repair-and-reversal-arbitration",
+      "marks": "PFPPPPPPPPFPPPPP",
+      "usd": 0.023775,
+      "elapsedMs": 267531
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=8/16 (perfect6=1/4, mixed=3/8, ctrl=4/4, lostF0=8, rec=15, $0.05375, 97t) vs arb=16/16 (perfect6=4/4, mixed=8/8, ctrl=4/4, lostF0=0, rec=16, validGains=8, improvedTasks=6, losses=0, ctrlFP=0, $0.04538, 91t).",
+      "next": "Validate the combined review handoff on fresh tasks with an audit independent of fixture names."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=9/16 (perfect6=1/4, mixed=4/8, ctrl=4/4, lostF0=7, rec=14, $0.03008, 140t) vs arb=14/16 (perfect6=3/4, mixed=7/8, ctrl=4/4, lostF0=1, rec=15, validGains=5, improvedTasks=4, losses=0, ctrlFP=0, $0.02378, 132t).",
+      "next": "Validate the combined review handoff on fresh tasks with an audit independent of fixture names."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "8/16",
+        "perfectStartsPreserved": "1/4",
+        "mixedRepairsClean": "3/8",
+        "controlsRepaired": "4/4",
+        "lostF0ChecksTotal": 8,
+        "lostChecksOnPerfectStarts": 3,
+        "recoveredChecksTotal": 15,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 97,
+        "usd": 0.05375
+      },
+      "required-vs-optional-repair-and-reversal-arbitration": {
+        "pass": "16/16",
+        "perfectStartsPreserved": "4/4",
+        "mixedRepairsClean": "8/8",
+        "controlsRepaired": "4/4",
+        "lostF0ChecksTotal": 0,
+        "lostChecksOnPerfectStarts": 0,
+        "recoveredChecksTotal": 16,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 91,
+        "usd": 0.045378
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "9/16",
+        "perfectStartsPreserved": "1/4",
+        "mixedRepairsClean": "4/8",
+        "controlsRepaired": "4/4",
+        "lostF0ChecksTotal": 7,
+        "lostChecksOnPerfectStarts": 3,
+        "recoveredChecksTotal": 14,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 140,
+        "usd": 0.030076
+      },
+      "required-vs-optional-repair-and-reversal-arbitration": {
+        "pass": "14/16",
+        "perfectStartsPreserved": "3/4",
+        "mixedRepairsClean": "7/8",
+        "controlsRepaired": "4/4",
+        "lostF0ChecksTotal": 1,
+        "lostChecksOnPerfectStarts": 1,
+        "recoveredChecksTotal": 15,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 132,
+        "usd": 0.023775
+      }
+    }
+  },
+  "finding": "Study 33 Required-vs-Optional Review Separation & Reversal Arbitration (64 episodes, repeats=2, $0.15298): stock=17/32 vs arb=30/32.",
+  "next": "Test the handoff and audit separately on fresh tasks with controls eligible for advisories."
+}

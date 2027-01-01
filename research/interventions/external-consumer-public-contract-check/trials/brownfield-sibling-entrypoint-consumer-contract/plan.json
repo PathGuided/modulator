@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-sibling-entrypoint-consumer-contract",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield workspaces (Node ESM + .d.ts / Python 3 / Go: 2 helper-masked direct-vs-envelope sibling entry points + 2 public .d.ts / JSON wire contract drift targets + 2 greenfield sibling public API authoring targets + 2 aligned sibling controls)",
+  "mechanism": "Pre-build external-consumer direct caller exercise + $0 first-green `[external-consumer-contract-audit]` flagging fallback unwrapping helpers (`res.sub ?? res`), `.d.ts` vs runtime return-field mismatches, and wrapped Go JSON wire structs (max 1 advisory delivery, 0 finish holds).",
+  "hypothesis": "Deriving direct external-caller top-level assertions from SPEC.md/.d.ts and auditing shape-masking test helpers cuts first-attempt sibling public contract failures and downstream check halts across both DeepSeek Flash and Ember 1.1 with 0% control false prompts.",
+  "trigger": "Start-of-task external-caller contract guidance + real-time first-green `tool_result` advisory from `analyzeExternalConsumerContract` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Wave 10 Post-012 Experiment 1 (Microbenchmark 012 sibling public entry-point return-shape mismatch and helper-projection masking analysis)",
+  "outcome": "4-stage external-consumer oracle pass rate, downstream external checks halted per mismatch (0..4), discriminating external-caller test authored rate, control false-prompt rate (0% required), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM + .d.ts, Python 3, and Go brownfield workspaces with 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "external-consumer-public-contract-check"
+  ],
+  "arms": {
+    "stock": "Stock workflow without external-consumer pre-implementation exercise or helper-projection contract audit.",
+    "external-consumer-public-contract-check": "Same session with pre-build external-consumer caller guidance and $0 first-green `[external-consumer-contract-audit]` (max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s32-js-direct-vs-envelope-sibling-entry",
+    "s32-py-direct-vs-envelope-sibling-entry",
+    "s32-js-dts-vs-runtime-sibling-contract",
+    "s32-go-json-contract-sibling-entry",
+    "s32-js-author-sibling-inspection-api",
+    "s32-py-author-sibling-preview-api",
+    "s32-js-aligned-sibling-entrypoints",
+    "s32-py-aligned-sibling-entrypoints"
+  ],
+  "repeats": 2,
+  "seed": 2026123132,
+  "budgetUsd": 1.20,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
