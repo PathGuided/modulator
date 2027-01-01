@@ -35,7 +35,7 @@ import {
   runGit,
   sha256Prefixed,
 } from './observations.mjs';
-import { citesSource, describeFinding, effectiveReviewVerdict, explainSourceCitationFailure, findingsToAnswer, hasOnlyVacuousEffectiveBlockers, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
+import { citesSource, describeFinding, effectiveReviewVerdict, explainRequirementQuoteFailure, explainSourceCitationFailure, findingsToAnswer, hasOnlyVacuousEffectiveBlockers, listFindings, priorRepairFindings, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
 import {
   classifyVerificationCommandEvidence,
   extractVerificationCommandFacts,
@@ -4717,7 +4717,10 @@ export function createPiHookController({
       if (review.fixed.includes(number) || isRejected(number)) continue;
       if (evidence !== undefined) {
         if (requirement !== undefined) {
-          problems.push(`Finding ${number}: give either a requirement or factual evidence, not both.`);
+          problems.push(
+            `Finding ${number}: give either a requirement or factual evidence, not both (e.g. { "finding": ${number}, "evidence": "path/to/file:line: exact code from that line" } or { "finding": ${number}, "requirement": "exact contiguous clause from the spec" }), and move commentary into notes or summary.`,
+          );
+          citationFormatNumbers.add(number);
         } else if (citesSource(checkoutRoot(sessionCwd), evidence)) {
           review.rejected.push({ number, evidence, verified: false });
         } else {
@@ -4730,7 +4733,11 @@ export function createPiHookController({
       } else if (quotesRequirement(requirement, requirements)) {
         review.rejected.push({ number, requirement: String(requirement) });
       } else {
-        problems.push(`Finding ${number} was not rejected: "${requirement}" is not in the spec or the user's messages. Quote the requirement's own words, not only its ID.`);
+        const explained = explainRequirementQuoteFailure(requirement, requirements, { number });
+        problems.push(explained.message);
+        if (explained.reason === 'composite_quote') {
+          citationFormatNumbers.add(number);
+        }
       }
     }
     const failedRejection = number => rejections.some(r => r.finding === number);

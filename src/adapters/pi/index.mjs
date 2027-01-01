@@ -11,6 +11,7 @@ export {
   buildFindingPriorInvariantAnnotations,
   citesSource,
   createIsolatedWorkspace,
+  explainRequirementQuoteFailure,
   explainSourceCitationFailure,
   findingTouchesLookupTraversalOrBranch,
   formatReviewFindingsForBuilder,
