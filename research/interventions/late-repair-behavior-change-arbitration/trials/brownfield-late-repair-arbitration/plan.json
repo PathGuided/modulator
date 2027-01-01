@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-late-repair-arbitration",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-language brownfield final-round repair workspaces with explicit SPEC.md contracts (Node ESM / Python 3 / Go: 2 dry-run vs execution entry-point exception false-blocking findings + 2 legacy ordering/sort-flag spoilage findings + 2 accepted option/wildcard over-tightening findings + 2 mandatory valid behavior-changing repair safety controls covering multi-consumer bypass and cached-delegate composition)",
+  "mechanism": "Deterministic late-round / behavior-altering [blocking] finding classifier + compact 3-point pre-edit arbitration check against SPEC.md (observable change, governing spec clause/exception, adjacent held-constant invariant) with a single $0 SPEC-read pre-edit guard if production edits precede reading SPEC.md.",
+  "hypothesis": "Requiring a compact 3-point pre-edit comparison against SPEC.md on final-round behavior-altering blocking findings prevents builders from blindly spoiling passing F0 checks on overreaching late-round findings while preserving 0 regressions on valid multi-consumer bypass and cached-delegate repairs.",
+  "trigger": "Deterministic classifier (`classifyLateRepairArbitration`) on final-round / behavior-altering [blocking] findings touching return fields, sort/ordering flags, or accepted option forms + $0 pre-edit SPEC-read reminder on first ungrounded production edit.",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Post-013 Phase 3 Trial 3B (`late-repair-behavior-change-arbitration`): prevent final-round F0 spoilage without vetoing valid behavior-changing repairs",
+  "outcome": "6-check oracle pass rate, preserved vs spoiled F0 checks on overreaching late findings, valid-repair recovery rate on mandatory safety controls (multi-consumer bypass + cached delegate), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, and 0 regressions on valid behavior-changing repair safety controls.",
+  "limits": "Executable Node ESM, Python 3, and Go final-round review workspaces with explicit SPEC.md contracts and 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "late-repair-behavior-change-arbitration"
+  ],
+  "arms": {
+    "stock": "Stock final-round blocking review finding handoff (`formatStockLateRepairPrompt`) without pre-edit arbitration.",
+    "late-repair-behavior-change-arbitration": "Arbitrated final-round blocking review handoff (`formatArbitratedLateRepairPrompt`) requiring 3-point SPEC.md comparison + adjacent-case test verification (plus single $0 SPEC-read reminder if editing production code before reading SPEC.md)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "t3b-js-dryrun-preparse-exception",
+    "t3b-py-preview-endpoint-exception",
+    "t3b-js-legacy-descending-index-order",
+    "t3b-py-legacy-rank-tiebreak-order",
+    "t3b-js-optional-bridge-reason-wildcard",
+    "t3b-go-wildcard-filter-option-compat",
+    "t3b-go-valid-multiconsumer-bypass-repair",
+    "t3b-js-valid-cached-delegate-repair"
+  ],
+  "repeats": 2,
+  "seed": 2027010136,
+  "budgetUsd": 1.40,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
