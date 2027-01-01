@@ -1174,7 +1174,7 @@ export function formatReviewFindingsForBuilder(
     if (separateRequiredAndOptional && optionalIndices.length > 0) {
       if (blockingIndices.length > 0) {
         lines.push(
-          `REQUIRED BLOCKING FINDINGS (${blockingIndices.map((i) => `#${i + 1}`).join(', ')} — mandatory to evaluate; fix defects confirmed against the spec, or reject via rejected_findings with an exact quote if they contradict the requirements):`,
+          `REQUIRED BLOCKING FINDINGS (${blockingIndices.map((i) => `#${i + 1}`).join(', ')} — fix confirmed defects or reject incorrect findings with evidence. Quote the exact requirement for a spec conflict):`,
         );
         for (const i of blockingIndices) lines.push(renderedItems[i]);
         lines.push(
@@ -1183,7 +1183,7 @@ export function formatReviewFindingsForBuilder(
         for (const i of optionalIndices) lines.push(renderedItems[i]);
       } else {
         lines.push(
-          `NON-BLOCKING REVIEW NOTES (${optionalIndices.map((i) => `#${i + 1}`).join(', ')} — preserve working pre-review public status/exit codes, boolean outcomes, and read-only boundaries unless the specification explicitly requires changing them):`,
+          `RESPONSE REQUIRED (${optionalIndices.map((i) => `#${i + 1}`).join(', ')} — this needs-fix review lists no blockers, so answer every finding. Fix confirmed defects or reject incorrect findings with evidence. Preserve working public status/exit codes, boolean outcomes, and read-only boundaries unless the specification explicitly requires changing them):`,
         );
         lines.push(...renderedItems);
       }

@@ -276,6 +276,9 @@ test('a mixed repair reports the rejection and sends only the numbered fix for r
   const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), REJECTION, text(followUp)]);
   const result = await build(setup(t), complete, legacyReview);
   assert.equal(result.outcome, 'finished', result.reason);
+  const repair = contexts[3].messages.at(-1).content;
+  assert.match(repair, /Rejected <number>:/);
+  assert.doesNotMatch(repair, /rejected_findings/);
   assert.equal(result.reviewed, true);
   assert.equal(result.rejected_findings?.length, 1);
   const [rejection] = result.rejected_findings;
@@ -292,6 +295,9 @@ test('an advisory-only repair carries the finding the builder had to answer', as
   const { complete, contexts } = scripted([fix('*'), text('Done.'), text(review), fix('+'), text('Fixed.'), text(PASS)]);
   const result = await build(setup(t), complete, legacyReview);
   assert.equal(result.outcome, 'finished', result.reason);
+  const repair = contexts[3].messages.at(-1).content;
+  assert.match(repair, /answer every finding/i);
+  assert.doesNotMatch(repair, /non-blocking/i);
   assert.match(contexts[5].messages[0].content, /^1\. Wrong sign$/m);
 });
 
