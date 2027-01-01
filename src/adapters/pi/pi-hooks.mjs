@@ -3751,6 +3751,7 @@ export function createPiHookController({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
       hasRepairs,
+      priorReviewRounds: reviewRound,
       priorReviewFindings: currentRoundPriorFindings,
       acceptedRepairInvariants: [...acceptedRepairInvariants, ...currentRoundPriorFindings],
       uncitedChangedFiles,
@@ -4177,6 +4178,22 @@ export function createPiHookController({
             preReviewRevision: activeRevision ?? null,
             verdictRevision,
           });
+          const lateArb = reviewOut.lateRepairArbitration;
+          if (lateArb && (lateArb.triggered || lateArb.isFinalRound || reviewRound >= 3)) {
+            onAuditDecision?.({
+              guard: 'late-repair-behavior-change-arbitration',
+              turn,
+              round: reviewRound,
+              recipient: 'builder_repair_prompt',
+              revision: verdictRevision,
+              mode: lateArb.categories?.length ? lateArb.categories.join(',') : 'none',
+              paths: [...new Set((lateArb.matchedFindings ?? []).map((m) => m.path).filter(Boolean))],
+              delivery_count: lateArb.triggered ? 1 : 0,
+              eligible: Boolean(lateArb.triggered),
+              delivered: Boolean(lateArb.triggered),
+              suppression_reason: lateArb.suppressionReason ?? null,
+            });
+          }
           if (guardOn('repair-repro-before-edit')) {
             repairReproGate.beginRepairRound(reviewRound);
           }

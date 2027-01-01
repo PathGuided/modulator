@@ -30,6 +30,10 @@ import { filterGroundedReviewResult } from './fagan-grounded-review.mjs';
 import { buildFindingSpecOmissionAnnotations } from './spec-omission-grounding.mjs';
 import { annotateFindingsWithWorkspaceParityChecks } from './displaced-hook-and-durable-parity-audit.mjs';
 import {
+  buildLateRepairArbitrationNotice,
+  classifyLateRepairArbitration,
+} from './late-repair-arbitration.mjs';
+import {
   FINDING_SEVERITY_SET,
   REVIEW_OUTCOME_VERDICT_SET,
 } from '../../contracts/index.mjs';
@@ -1149,6 +1153,11 @@ export function formatReviewFindingsForBuilder(
     separateRequiredAndOptional = false,
     displacedHookAndDurableParity = false,
     changedFiles = [],
+    lateRepairArbitration = false,
+    reviewRound = 1,
+    maxReviewRounds = 4,
+    isFinalReviewRound = false,
+    onLateRepairArbitration = null,
   } = {},
 ) {
   if (!reviewResult) return '';
@@ -1229,6 +1238,27 @@ export function formatReviewFindingsForBuilder(
       lines.push(
         'When modifying or replacing an existing lookup, traversal, or decision branch to fix a finding (especially when delegating to a helper that returns a single winner or override), retain every distinct fact the original branch accumulated and keep a passing positive control on the original caller\'s observable output combining an existing working consumer/caller path with the repaired edge alongside the new regression case.',
       );
+    }
+    if (lateRepairArbitration) {
+      const arb = classifyLateRepairArbitration(normalizedFindings, {
+        reviewRound,
+        maxReviewRounds,
+        isFinalRound: isFinalReviewRound,
+      });
+      onLateRepairArbitration?.({
+        ...arb,
+        reviewRound,
+        maxReviewRounds,
+      });
+      if (arb.triggered) {
+        lines.push(
+          buildLateRepairArbitrationNotice({
+            reviewRound,
+            maxReviewRounds,
+            isFinalRound: arb.isFinalRound,
+          }),
+        );
+      }
     }
     lines.push(
       counterDerivation
