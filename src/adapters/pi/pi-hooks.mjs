@@ -181,6 +181,10 @@ import {
   analyzeHiddenSymbolAndReasonPair,
   createHiddenSymbolAndReasonPairTracker,
 } from './hidden-symbol-and-reason-pair-audit.mjs';
+import {
+  analyzeExternalConsumerContract,
+  createExternalConsumerContractTracker,
+} from './external-consumer-contract-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -678,6 +682,7 @@ export function createPiHookController({
     lifecycleAndProvenanceDelivered: 0,
     postF0PreservationDelivered: 0,
     hiddenSymbolAndReasonPairDelivered: 0,
+    externalConsumerContractDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -696,6 +701,7 @@ export function createPiHookController({
   const lifecycleAndProvenance = createLifecycleAndProvenanceTracker();
   const postF0Preservation = createPostF0PreservationTracker();
   const hiddenSymbolAndReasonPair = createHiddenSymbolAndReasonPairTracker();
+  const externalConsumerContract = createExternalConsumerContractTracker();
   let modeScopeHoldDelivered = false;
   let lastStoppedFinishKey = null;
   let lastKnownMatrixRows = [];
@@ -1236,6 +1242,7 @@ export function createPiHookController({
     reviewerAuditTelemetry.lifecycleAndProvenanceDelivered = 0;
     reviewerAuditTelemetry.postF0PreservationDelivered = 0;
     reviewerAuditTelemetry.hiddenSymbolAndReasonPairDelivered = 0;
+    reviewerAuditTelemetry.externalConsumerContractDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
@@ -1253,6 +1260,7 @@ export function createPiHookController({
     lifecycleAndProvenance.reset();
     postF0Preservation.reset();
     hiddenSymbolAndReasonPair.reset();
+    externalConsumerContract.reset();
     modeScopeHoldDelivered = false;
     lastStoppedFinishKey = null;
     lastKnownMatrixRows = [];
@@ -2040,7 +2048,7 @@ export function createPiHookController({
           guardOn('container-inheritance-audit') || guardOn('partial-load-write-set-audit') ||
           guardOn('boundary-purity-audit') || guardOn('exception-and-cached-delegate-audit') ||
           guardOn('lifecycle-and-provenance-audit') || guardOn('post-f0-preservation-audit') ||
-          guardOn('hidden-symbol-and-reason-pair-audit')) &&
+          guardOn('hidden-symbol-and-reason-pair-audit') || guardOn('external-consumer-contract-audit')) &&
         isDetectedTestRun &&
         !ranZeroTests) {
       greenTestRun = shellPassed && !observedTestFailure;
@@ -2707,6 +2715,21 @@ export function createPiHookController({
             });
           }
         }
+        if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('external-consumer-contract-audit')) {
+          const bullets = externalConsumerContract.peekFirstGreenBullets(
+            analyzeExternalConsumerContract({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (bullets.length > 0) {
+            firstGreenCandidates.push({
+              tag: 'external-consumer-contract-audit',
+              bullets,
+              commit: () => externalConsumerContract.markFirstGreenNoteDelivered(),
+            });
+          }
+        }
         if ((reviewRound > 0 || postF0Preservation.hasBaseline()) && guardOn('post-f0-preservation-audit')) {
           const preservationBullets = postF0Preservation.peekPreservationBullets(
             analyzePostF0PreservationDelta({
@@ -2755,6 +2778,23 @@ export function createPiHookController({
               [
                 '[hidden-symbol-and-reason-pair-audit] Before wrapping up repair verification, check hidden-symbol namespace isolation and diagnostic reason pairs:',
                 ...repairHiddenBullets,
+              ].join('\n'),
+            );
+          }
+        }
+        if (reviewRound > 0 && guardOn('external-consumer-contract-audit')) {
+          const repairConsumerBullets = externalConsumerContract.peekRepairBullets(
+            analyzeExternalConsumerContract({
+              cwd: sessionCwd,
+              baseRef,
+            }),
+          );
+          if (repairConsumerBullets.length > 0) {
+            externalConsumerContract.markRepairNoteDelivered();
+            allNotes.push(
+              [
+                '[external-consumer-contract-audit] Before wrapping up repair verification, check direct external-caller top-level return shapes across sibling entry points:',
+                ...repairConsumerBullets,
               ].join('\n'),
             );
           }
@@ -5347,6 +5387,26 @@ export function createPiHookController({
       }
       return res;
     },
+    evaluateExternalConsumerContract() {
+      const res = analyzeExternalConsumerContract({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      externalConsumerContract.observeSnapshot(res);
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.externalConsumerContractDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'external_consumer_contract_advisory_cap_reached',
+            bullets: [],
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.externalConsumerContractDelivered += 1;
+      }
+      return res;
+    },
     evaluateWorkbenchSoftFailures() {
       return workbenchSoftFailure.evaluate();
     },
@@ -5428,6 +5488,10 @@ export function createPiHookController({
             ...hiddenSymbolAndReasonPair.getState(),
             reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.hiddenSymbolAndReasonPairDelivered,
           },
+          externalConsumerContract: {
+            ...externalConsumerContract.getState(),
+            reviewerAuditEvaluationsTriggered: reviewerAuditTelemetry.externalConsumerContractDelivered,
+          },
           verificationIntegrity: verificationIntegrity.getState(),
           repairReproGate: {
             totalBlocks: repairReproGate.getState().totalBlocks,
@@ -5480,6 +5544,7 @@ export function createPiHookController({
         lifecycleAndProvenance: lifecycleAndProvenance.getState(),
         postF0Preservation: postF0Preservation.getState(),
         hiddenSymbolAndReasonPair: hiddenSymbolAndReasonPair.getState(),
+        externalConsumerContract: externalConsumerContract.getState(),
         passingSelectionRetention: passingSelectionRetention.getState(),
         lastObservedRevision,
         buildLifecycle: {

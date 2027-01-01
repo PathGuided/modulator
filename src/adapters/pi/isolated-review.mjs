@@ -1138,6 +1138,7 @@ export function formatReviewFindingsForBuilder(
     specText = null,
     specOmissionGrounding = false,
     acceptedRepairInvariants = [],
+    separateRequiredAndOptional = false,
   } = {},
 ) {
   if (!reviewResult) return '';
@@ -1158,16 +1159,44 @@ export function formatReviewFindingsForBuilder(
     lines.push(
       `[modulator review: needs-fix] Reviewer (${reviewResult.reviewer_session_id}) reported these problems:`,
     );
-    lines.push(
-      ...describeFindingsInFull(normalizedFindings, cwd, {
-        omitSuggestedCorrection,
-        specAnnotations,
-        peerAnnotations,
-        priorInvariantAnnotations,
-      }),
-    );
+    const renderedItems = describeFindingsInFull(normalizedFindings, cwd, {
+      omitSuggestedCorrection,
+      specAnnotations,
+      peerAnnotations,
+      priorInvariantAnnotations,
+    });
+    const blockingIndices = [];
+    const optionalIndices = [];
+    normalizedFindings.forEach((f, idx) => {
+      if (f.severity === 'blocking') blockingIndices.push(idx);
+      else optionalIndices.push(idx);
+    });
+    if (separateRequiredAndOptional && optionalIndices.length > 0) {
+      if (blockingIndices.length > 0) {
+        lines.push(
+          `REQUIRED BLOCKING FINDINGS (${blockingIndices.map((i) => `#${i + 1}`).join(', ')} — fix confirmed defects or reject incorrect findings with evidence. Quote the exact requirement for a spec conflict):`,
+        );
+        for (const i of blockingIndices) lines.push(renderedItems[i]);
+        lines.push(
+          `OPTIONAL NON-BLOCKING INTERPRETATIONS (${optionalIndices.map((i) => `#${i + 1}`).join(', ')} — DO NOT BLOCK APPROVAL; default to preserving working pre-review behavior! Skip any [minor] or [advisory] suggestion that alters a working public exit/status code, boolean flag, error classification, or read-only boundary unless the specification explicitly and unambiguously requires that exact change):`,
+        );
+        for (const i of optionalIndices) lines.push(renderedItems[i]);
+      } else {
+        lines.push(
+          `RESPONSE REQUIRED (${optionalIndices.map((i) => `#${i + 1}`).join(', ')} — this needs-fix review lists no blockers, so answer every finding. Fix confirmed defects or reject incorrect findings with evidence. Preserve working public status/exit codes, boolean outcomes, and read-only boundaries unless the specification explicitly requires changing them):`,
+        );
+        lines.push(...renderedItems);
+      }
+    } else {
+      lines.push(...renderedItems);
+    }
     if (reviewResult.summary && reviewResult.findings?.length) {
       lines.push(`Summary: ${clipText(oneLine(reviewResult.summary), MAX_SUMMARY_CHARS)}`);
+    }
+    if (separateRequiredAndOptional) {
+      lines.push(
+        'Before reversing any working pre-review public status/exit code, boolean outcome, or multi-field explanation tuple, record the disputed input, its current output, and the exact governing specification rule (decomposing coupled multi-attribute sentences field-by-field and checking sibling repository helpers before overturning working behavior).',
+      );
     }
     if (siblingAssumptionSweep) {
       lines.push(

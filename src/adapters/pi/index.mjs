@@ -291,3 +291,9 @@ export {
   createHiddenSymbolAndReasonPairTracker,
   formatHiddenSymbolAndReasonPairAuditBlock,
 } from './hidden-symbol-and-reason-pair-audit.mjs';
+
+export {
+  analyzeExternalConsumerContract,
+  createExternalConsumerContractTracker,
+  formatExternalConsumerContractAuditBlock,
+} from './external-consumer-contract-audit.mjs';

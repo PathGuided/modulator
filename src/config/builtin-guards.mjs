@@ -284,6 +284,16 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness'], {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
+  // Wave 10 promotions: Study 33 advanced on both DeepSeek (+8/0, 0.42x cost/pass) and Ember (+5/0, 0.51x cost/pass);
+  // Study 32 advanced on marathoner DeepSeek (+8/0, 0% control FP) while holding on sprinter Ember (ctrlFP=2/4).
+  guard('required-vs-optional-review-arbitration',
+    'Separate mandatory blocking review repairs from optional non-blocking interpretations and require explicit governing-clause arbitration before reversing working F0 status or boolean outcomes',
+    ['pi', 'harness']),
+  guard('external-consumer-contract-audit',
+    'Flag sibling public entry points sharing an unverified explain/plan wrapper, fallback test-helper projections masking top-level return shapes, and .d.ts vs runtime return-field drift',
+    ['pi', 'harness'], {
+      excludeTraits: { buildTempo: ['sprinter'] },
+    }),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

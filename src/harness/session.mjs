@@ -13,6 +13,7 @@ import {
   formatEvaluatorParityAuditBlock,
   formatExceptionAndCachedDelegateAuditBlock,
   formatExpectedOutputFormatAuditBlock,
+  formatExternalConsumerContractAuditBlock,
   formatFalsificationContractAuditBlock,
   formatHiddenSymbolAndReasonPairAuditBlock,
   formatInteractionCoverageAuditBlock,
@@ -222,6 +223,8 @@ export async function runSession({
         formatPostF0PreservationAuditBlock(controller.evaluatePostF0Preservation?.()),
       isGuardEnabled('hidden-symbol-and-reason-pair-audit', { model, disabledRules: activeDisabledRules }) &&
         formatHiddenSymbolAndReasonPairAuditBlock(controller.evaluateHiddenSymbolAndReasonPair?.()),
+      isGuardEnabled('external-consumer-contract-audit', { model, disabledRules: activeDisabledRules }) &&
+        formatExternalConsumerContractAuditBlock(controller.evaluateExternalConsumerContract?.()),
       isGuardEnabled('requirement-interaction-gate', { model, disabledRules: activeDisabledRules }) &&
         formatInteractionCoverageAuditBlock(controller.evaluateInteractionCoverage?.()),
     ].filter(Boolean).join('\n\n');

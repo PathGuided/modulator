@@ -1068,6 +1068,11 @@ export function createPiAdapter(options = {}) {
             model: event.model ?? sessionState.model,
             disabledRules: effectiveDisabled,
           });
+        const requiredOptionalArbitrationActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('required-vs-optional-review-arbitration', {
+            model: event.model ?? sessionState.model,
+            disabledRules: effectiveDisabled,
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1135,6 +1140,7 @@ export function createPiAdapter(options = {}) {
             specText: attachedSpec()?.markdown ?? null,
             specOmissionGrounding: specOmissionActive,
             acceptedRepairInvariants: ctx.acceptedRepairInvariants ?? [],
+            separateRequiredAndOptional: requiredOptionalArbitrationActive,
           }),
         };
 
