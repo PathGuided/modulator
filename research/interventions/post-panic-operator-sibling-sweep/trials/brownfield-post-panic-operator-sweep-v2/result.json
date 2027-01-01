@@ -1,0 +1,94 @@
+{
+  "planHash": "acae664c3a74e5fd7619fb4147a1eb45069166bc48051537c7096f08441c301c",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PFFPFFPPFFFFFFPP",
+      "usd": 0.030592,
+      "elapsedMs": 106230
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "post-panic-operator-sibling-sweep",
+      "marks": "PPPPPPPPFFPPPPPP",
+      "usd": 0.040562,
+      "elapsedMs": 136824
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PFFFFFPPFFFFPFPP",
+      "usd": 0.017282,
+      "elapsedMs": 216896
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "post-panic-operator-sibling-sweep",
+      "marks": "PFPPPPPPPPPPPPPP",
+      "usd": 0.026741,
+      "elapsedMs": 287716
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=6/16 (targets=2/12, ctrl=4/4, checks=72/96, $0.03059, 87t) vs sweep=14/16 (targets=10/12, ctrl=4/4, checks=91/96, delivered=7, validGains=8, improvedTasks=5, losses=0, ctrlReg=0, $0.04056, 105t).",
+      "next": "Eligible for runtime promotion as a $0 reactive post-panic sibling sweep guard in src/adapters/pi/."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=6/16 (targets=2/12, ctrl=4/4, checks=71/96, $0.01728, 148t) vs sweep=15/16 (targets=11/12, ctrl=4/4, checks=94/96, delivered=11, validGains=9, improvedTasks=6, losses=0, ctrlReg=0, $0.02674, 188t).",
+      "next": "Eligible for runtime promotion as a $0 reactive post-panic sibling sweep guard in src/adapters/pi/."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "6/16",
+        "targetsPassed": "2/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 0,
+        "controlSweepsDelivered": 0,
+        "totalChecks": "72/96",
+        "totalTurns": 87,
+        "usd": 0.030592
+      },
+      "post-panic-operator-sibling-sweep": {
+        "pass": "14/16",
+        "targetsPassed": "10/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 7,
+        "controlSweepsDelivered": 0,
+        "totalChecks": "91/96",
+        "totalTurns": 105,
+        "usd": 0.040562
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "6/16",
+        "targetsPassed": "2/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 0,
+        "controlSweepsDelivered": 0,
+        "totalChecks": "71/96",
+        "totalTurns": 148,
+        "usd": 0.017282
+      },
+      "post-panic-operator-sibling-sweep": {
+        "pass": "15/16",
+        "targetsPassed": "11/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 11,
+        "controlSweepsDelivered": 1,
+        "totalChecks": "94/96",
+        "totalTurns": 188,
+        "usd": 0.026741
+      }
+    }
+  },
+  "finding": "Study 38 Post-Panic Operator-Replacement Sibling Sweep (64 episodes, repeats=2, $0.11518): stock=12/32 vs sweep=29/32.",
+  "next": "Evaluate promotion eligibility against advance criteria and zero safety-control regressions."
+}

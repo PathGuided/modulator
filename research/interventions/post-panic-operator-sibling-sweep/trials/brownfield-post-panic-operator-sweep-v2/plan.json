@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-post-panic-operator-sweep-v2",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable multi-package brownfield workspaces (Go, Python 3, Node ESM): 6 positive target tasks with surviving off-screen panicking expressions + 2 mandatory safety controls (comparable reflection type and clean single-site fix), testing widened Node 24 test-runner panic parsing and Go reflect.DeepEqual swap recognition.",
+  "mechanism": "Deterministic ($0-LLM, zero-hold) reactive post-panic operator-replacement sibling sweep with broadened panic detection (including Node 24 test-runner serialization diagnostics) and Go reflect.DeepEqual / cmp.Equal swap recognition.",
+  "hypothesis": "Closing the Node 24 serialization diagnostic and Go reflect.DeepEqual swap detection gaps increases reactive delivery coverage across all 6 target tasks while keeping 0 safety-control regressions and 0 false triggers on clean fixes.",
+  "trigger": "Reactive post-edit scan (`createPanicOperatorSweepTracker`) firing strictly after a failed test run with a runtime panic/TypeError followed by a semantic operator/serializer replacement when >= 1 modified production line still retains the old expression.",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Post-014 Trial 1 v2 (`post-panic-operator-sibling-sweep`): confirmation trial after fixing Node 24 serialization panic matching and Go reflect.DeepEqual swap recognition",
+  "outcome": "6-check oracle pass rate, surviving-panic elimination rate, mandatory safety-control preservation (0 regressions on reflection-type & clean-fix controls), turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, and 0 regressions on mandatory safety controls.",
+  "limits": "Executable Go, Python 3, and Node ESM multi-package brownfield workspaces with 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "post-panic-operator-sibling-sweep"
+  ],
+  "arms": {
+    "stock": "Stock Pi builder fixing the failing test and completing the task without reactive post-panic sibling scanning.",
+    "post-panic-operator-sibling-sweep": "Stock Pi builder plus deterministic $0 reactive post-panic operator-replacement sibling note appended to tool_result when remaining modified production lines still use the swapped-out panicking expression."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s38-go-uncomparable-schema-type-diff",
+    "s38-go-uncomparable-descriptor-merge",
+    "s38-py-unhashable-record-dedup",
+    "s38-py-unhashable-cache-lookup",
+    "s38-js-bigint-json-audit-log",
+    "s38-js-circular-context-snapshot",
+    "s38-go-control-comparable-reflect-type",
+    "s38-py-control-already-clean-fix"
+  ],
+  "repeats": 2,
+  "seed": 2027010139,
+  "budgetUsd": 1.40,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

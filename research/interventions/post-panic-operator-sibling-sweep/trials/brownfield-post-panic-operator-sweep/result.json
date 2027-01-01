@@ -1,0 +1,94 @@
+{
+  "planHash": "b60541655136a240f52904f35ade5b307d8da9e8eb7e580ce37e70a191376f05",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PFFFFFPPFPFFFFPP",
+      "usd": 0.029567,
+      "elapsedMs": 110899
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "post-panic-operator-sibling-sweep",
+      "marks": "FFPPFPPPPFPPFFPP",
+      "usd": 0.03556,
+      "elapsedMs": 130807
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPFFPFPPFPFFFFPP",
+      "usd": 0.018859,
+      "elapsedMs": 223862
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "post-panic-operator-sibling-sweep",
+      "marks": "PPPPFFPPPFPPFFPP",
+      "usd": 0.025395,
+      "elapsedMs": 271310
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=6/16 (targets=2/12, ctrl=4/4, checks=71/96, $0.02957, 91t) vs sweep=10/16 (targets=6/12, ctrl=4/4, checks=83/96, delivered=5, validGains=6, improvedTasks=3, losses=2, ctrlReg=0, $0.03556, 99t).",
+      "next": "Keep in research on this model profile; inspect remaining panic/swap detection coverage."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=8/16 (targets=4/12, ctrl=4/4, checks=75/96, $0.01886, 147t) vs sweep=11/16 (targets=7/12, ctrl=4/4, checks=86/96, delivered=4, validGains=5, improvedTasks=3, losses=2, ctrlReg=0, $0.02540, 154t).",
+      "next": "Keep in research on this model profile; inspect remaining panic/swap detection coverage."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "6/16",
+        "targetsPassed": "2/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 0,
+        "controlSweepsDelivered": 0,
+        "totalChecks": "71/96",
+        "totalTurns": 91,
+        "usd": 0.029567
+      },
+      "post-panic-operator-sibling-sweep": {
+        "pass": "10/16",
+        "targetsPassed": "6/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 5,
+        "controlSweepsDelivered": 0,
+        "totalChecks": "83/96",
+        "totalTurns": 99,
+        "usd": 0.03556
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "8/16",
+        "targetsPassed": "4/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 0,
+        "controlSweepsDelivered": 0,
+        "totalChecks": "75/96",
+        "totalTurns": 147,
+        "usd": 0.018859
+      },
+      "post-panic-operator-sibling-sweep": {
+        "pass": "11/16",
+        "targetsPassed": "7/12",
+        "controlsPassed": "4/4",
+        "sweepDelivered": 4,
+        "controlSweepsDelivered": 0,
+        "totalChecks": "86/96",
+        "totalTurns": 154,
+        "usd": 0.025395
+      }
+    }
+  },
+  "finding": "Study 38 Post-Panic Operator-Replacement Sibling Sweep (64 episodes, repeats=2, $0.10938): stock=14/32 vs sweep=21/32.",
+  "next": "Evaluate promotion eligibility against advance criteria and zero safety-control regressions."
+}
