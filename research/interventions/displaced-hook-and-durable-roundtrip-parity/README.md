@@ -1,0 +1,20 @@
+# Study 34: Displaced-Hook Composition, Serialization Round-Trip & Durable Checkpoint Parity (`displaced-hook-and-durable-roundtrip-parity`)
+
+## Motivation & Source
+Post-`012` Follow-Up Experiment (Priority 2): prior-finding reminder annotations (`buildFindingPriorInvariantAnnotations`) only recall previous review repairs and cannot protect pre-review (`F0`) mechanisms displaced when a repair crosses a lifecycle, serialization, or process-persistence boundary:
+1. **Displaced lifecycle hook across outer wrapper/proxy layers**: moving accounting/inspection from an inner post-init/compile hook to a final exposure/binding hook loses visibility when an outer concurrency/timeout wrapper proxy sits outside the instrumented target, while separate tests for the new hook and the outer wrapper both pass.
+2. **In-memory override resolution vs serialized artifact reload**: changing how forced/override requirements contribute to the active graph/plan selection without updating sibling serialized choice logic (or testing `resolved == serialized == reloaded` on an overridden graph) fixes in-memory queries while breaking persisted lockfiles/manifests.
+3. **Interrupted execution in-memory return vs next-process durable checkpoint**: updating returned partial state in an error/abort handler after an earlier per-step checkpoint was already written to disk passes in-memory error assertions while leaving stale state on disk when reloaded by the next process.
+
+## What the treatment tests
+- **Pre-delivery workspace structural cross-check (`annotateFindingsWithWorkspaceParityChecks`)**: scans workspace production files using language-neutral structural patterns (verified free of fixture symbol names) when formatting blocking findings. Attaches a concise workspace-grounded parity check only when both the finding hazard and a coexisting outer wrapper layer, sibling serializer/loader module, or per-step loop checkpoint writer/reader are present in the codebase.
+- **Post-edit first-green diff/test parity audit (`detectDisplacedHookAndRoundTripParityGap`)**: after the first passing test command following production edits, delivers at most one advisory (`0` finish holds) if the diff exhibits a displaced hook without inner-target unwrapping or a combined test block, an override precedence edit without serialized round-trip coverage, or an interrupted loop error edit without checkpoint persistence and fresh-reader reload coverage.
+- **Trigger attribution**: `auditTriggered` records `preDeliveryTriggered || postTestTriggered` across every episode, and control workspaces include coexisting JSON persistence modules (`snapshot-store.mjs`, `storage.py`) with zero condition labels in paths or contents. Across the 32 treatment episodes, `preDeliveryTriggered` fired on `24/24` target episodes (`0/8` controls) and `postTestTriggered` fired on `1/24` target episodes (`0/8` controls), showing that the pre-delivery workspace structural cross-check drives almost all of the observed lift.
+
+## Trial Design & Results (`brownfield-displaced-hook-and-durable-parity`, `64` episodes, `repeats = 2`, `$0.21729`)
+- **`deepseek/deepseek-flash` (`advance`)**:
+  - `stock`: **`12/16`** (`displaced_hook=4/4`, `roundtrip_persistence=2/4`, `durable_checkpoint=2/4`, `control=4/4`, `recovered=16`, `lostF0=0`, `$0.06415`, `96` turns)
+  - `displaced-hook-and-durable-roundtrip-parity`: **`16/16`** (`displaced_hook=4/4`, `roundtrip_persistence=4/4`, `durable_checkpoint=4/4`, `control=4/4`, `recovered=20`, `lostF0=0`, **`validGains=4`**, **`improvedTasks=3`**, **`losses=0`**, **`controlFP=0/4 (0.0%)`**, `$0.07746`, **`0.91x` cost-per-pass**, **`96 -> 90` turns**)
+- **`meta/muse-ember-1.1` (`hold`)**:
+  - `stock`: `15/16` (`displaced_hook=4/4`, `roundtrip_persistence=4/4`, `durable_checkpoint=3/4`, `control=4/4`, `recovered=19`, `lostF0=0`, `$0.03621`, `159` turns)
+  - `displaced-hook-and-durable-roundtrip-parity`: `16/16` (`validGains=1`, `improvedTasks=1`, `losses=0`, `controlFP=0/4`, `$0.03947`, `159 -> 150` turns) — held from sprinter promotion because `stock` already passed `15/16` (`+1 < 3` `minNetGains`).
