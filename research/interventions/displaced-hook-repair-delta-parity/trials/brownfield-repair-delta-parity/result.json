@@ -1,0 +1,106 @@
+{
+  "planHash": "b5400dff81cdd7da32f669cf496455ff8722fc54433876d07a0b5affe06ee3f6",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PPPPFFPPPPFPFFPP",
+      "usd": 0.057092,
+      "elapsedMs": 174007
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "displaced-hook-repair-delta-parity",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.07665,
+      "elapsedMs": 245647
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPFFPPPPFPFFPP",
+      "usd": 0.032251,
+      "elapsedMs": 313850
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "displaced-hook-repair-delta-parity",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.040748,
+      "elapsedMs": 381510
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=11/16 (hook=4/4, roundtrip=3/4, durable=0/4, ctrl=4/4, rec=27, lostF0=0, $0.05709, 94t) vs deltaParity=16/16 (hook=4/4, roundtrip=4/4, durable=4/4, ctrl=4/4, rec=32, lostF0=0, trig=11/12, validGains=5, improvedTasks=3, losses=0, ctrlFP=0, $0.07665, 118t).",
+      "next": "Wire pre-repair -> post-repair snapshot delta parity check into runtime after confirming 0/160 archive FP."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=11/16 (hook=4/4, roundtrip=3/4, durable=0/4, ctrl=4/4, rec=27, lostF0=0, $0.03225, 173t) vs deltaParity=16/16 (hook=4/4, roundtrip=4/4, durable=4/4, ctrl=4/4, rec=32, lostF0=0, trig=8/12, validGains=5, improvedTasks=3, losses=0, ctrlFP=0, $0.04075, 196t).",
+      "next": "Wire pre-repair -> post-repair snapshot delta parity check into runtime after confirming 0/160 archive FP."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "11/16",
+        "crossFileHookClean": "4/4",
+        "overrideRoundtripClean": "3/4",
+        "durableCheckpointClean": "0/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 27,
+        "lostF0ChecksTotal": 0,
+        "targetTriggers": "0/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 94,
+        "usd": 0.057092
+      },
+      "displaced-hook-repair-delta-parity": {
+        "pass": "16/16",
+        "crossFileHookClean": "4/4",
+        "overrideRoundtripClean": "4/4",
+        "durableCheckpointClean": "4/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 32,
+        "lostF0ChecksTotal": 0,
+        "targetTriggers": "11/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 118,
+        "usd": 0.07665
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "11/16",
+        "crossFileHookClean": "4/4",
+        "overrideRoundtripClean": "3/4",
+        "durableCheckpointClean": "0/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 27,
+        "lostF0ChecksTotal": 0,
+        "targetTriggers": "0/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 173,
+        "usd": 0.032251
+      },
+      "displaced-hook-repair-delta-parity": {
+        "pass": "16/16",
+        "crossFileHookClean": "4/4",
+        "overrideRoundtripClean": "4/4",
+        "durableCheckpointClean": "4/4",
+        "controlsRepaired": "4/4",
+        "recoveredChecksTotal": 32,
+        "lostF0ChecksTotal": 0,
+        "targetTriggers": "8/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 196,
+        "usd": 0.040748
+      }
+    }
+  },
+  "finding": "Study 35 / Trial 3A Pre-Repair Snapshot Delta Parity (64 episodes, repeats=2, $0.20674): stock=22/32 vs deltaParity=32/32.",
+  "next": "Evaluate promotion eligibility against advance criteria, 0% control FP, and 0/160 real-archive FP."
+}

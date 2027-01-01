@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-repair-delta-parity",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield F0 repair checkpoints (Node ESM / Python 3 / Go: 2 cross-file lifecycle accounting relocation workspaces including move into a newly created helper module + 2 override resolution vs serialized lockfile/manifest reload workspaces + 2 interrupted loop early-error vs durable checkpoint fresh-reader reload workspaces + 2 mandatory negative control workspaces moving unrelated formatting/helper code across files while keeping lifecycle accounting in place)",
+  "mechanism": "Pre-repair -> post-repair snapshot delta parity audit (`detectRepairDeltaParityGap({ preRepairFiles, postRepairFiles })`) evaluated independently of pre-delivery finding annotations on the first passing repair test run (max 1 advisory, 0 finish holds), requiring concrete caller/reader/accounting-target linkage across files.",
+  "hypothesis": "Evaluating cross-file pre-repair -> post-repair content deltas after the first passing repair test recovers cross-file displaced lifecycle hooks (including newly created helper modules), unpersisted override serialization mismatches, and unflushed interrupted checkpoints without pre-delivery finding hints, while emitting 0% false prompts on unrelated cross-file formatting/helper refactors.",
+  "trigger": "First passing test command (`tool_result`) after production edits comparing `preRepairFiles` snapshot against `postRepairFiles` workspace snapshot (`detectRepairDeltaParityGap`, max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Post-013 Phase 3 Trial 3A (`displaced-hook-repair-delta-parity`): isolate pre-repair -> post-repair snapshot delta parity from pre-delivery finding annotation",
+  "outcome": "6-check oracle pass rate, recovered checks vs lost F0 checks separately, sub-family pass rates (cross_file_hook, override_roundtrip, durable_checkpoint), mandatory negative control pass & 0% false-prompt rate, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0% control false prompts.",
+  "limits": "Executable Node ESM, Python 3, and Go F0 review-repair workspaces with 2 repeated attempts per cell and zero pre-delivery finding annotations in either arm.",
+  "primary": [
+    "stock",
+    "displaced-hook-repair-delta-parity"
+  ],
+  "arms": {
+    "stock": "Stock review finding handoff (`formatStockFindingsPrompt`) with zero pre-delivery annotations and zero post-edit snapshot delta audits.",
+    "displaced-hook-repair-delta-parity": "Identical stock review finding handoff (`formatStockFindingsPrompt`) + $0 pre-repair -> post-repair snapshot delta parity audit (`detectRepairDeltaParityGap({ preRepairFiles, postRepairFiles })`, max 1 delivery, 0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "t3a-js-crossfile-lifecycle-move",
+    "t3a-py-new-helper-module-hook-move",
+    "t3a-py-override-manifest-roundtrip",
+    "t3a-js-override-route-manifest-roundtrip",
+    "t3a-go-interrupted-batch-checkpoint-reload",
+    "t3a-js-interrupted-migration-journal-reload",
+    "t3a-js-control-unrelated-formatter-move",
+    "t3a-py-control-unrelated-helper-move"
+  ],
+  "repeats": 2,
+  "seed": 2027010135,
+  "budgetUsd": 1.40,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
