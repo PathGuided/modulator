@@ -84,6 +84,7 @@ export {
 
 export {
   createContradictoryEvidenceTracker,
+  extractContraryPreservationClauses,
   formatContradictoryEvidenceAuditBlock,
   hasNarrowTestSelector,
   inspectModifiedHeadTestFiles,
