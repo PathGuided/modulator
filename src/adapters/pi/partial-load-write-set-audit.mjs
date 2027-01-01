@@ -254,7 +254,7 @@ const PARTIAL_LOAD_TRACKING_RE =
   /\b[A-Za-z0-9_]*(?:loadedProperties|loaded_properties|loadedFields|loaded_fields|hydratedFields|hydrated_fields|fieldMask|field_mask|populated|isInitialized|is_initialized|lazyLoad|lazy_load|loadField|load_field)\b/i;
 
 const WHOLESALE_BASELINE_OVERWRITE_RE =
-  /[A-Za-z0-9_.]*(?:originalEntityData|originalData|original_data|committedData|committed_data|baselineSnapshot|baseline_snapshot|initialState|initial_state|persistedBaseline|savedBaseline)\s*=\s*(?:snapshotValue|structuredClone|clone[A-Za-z0-9_]*|copy[A-Za-z0-9_.]*|deepcopy|dict|Object\.assign\s*\(\s*\{\s*\}|\{\s*\.\.\.)/i;
+  /[A-Za-z0-9_.]*(?:originalEntityData|originalData|original_data|committedData|committed_data|baselineSnapshot|baseline_snapshot|initialState|initial_state|persistedBaseline|savedBaseline)\s*=\s*(?:snapshotValue|structuredClone|clone[A-Za-z0-9_]*|copy[A-Za-z0-9_.]*|deepcopy|dict|Object\.assign\s*\(\s*\{\s*\}|\{\s*\.\.\.|[A-Za-z0-9_.]+\.(?:originalEntityData|originalData|original_data|committedData|committed_data|baselineSnapshot|baseline_snapshot|initialState|initial_state|persistedBaseline|savedBaseline))/i;
 
 const PER_KEY_RECONCILE_RE =
   /(?:(?:for\s*\(|for\s+[A-Za-z0-9_]+\s+in\b|\.forEach\s*\()[\s\S]{0,260}(?:originalEntityData|originalData|original_data|committedData|committed_data|baselineSnapshot|baseline_snapshot|current|baseline)\s*\[\s*[A-Za-z0-9_]+\s*\]\s*=|(?:if\s*\(\s*[A-Za-z0-9_.]*(?:originalEntityData|originalData|committedData|baselineSnapshot)\s*===\s*undefined\s*\)\s*\{[\s\S]{0,160}clone))/i;
@@ -426,17 +426,29 @@ export function analyzePartialLoadWriteSet({
     }
   }
 
-  const flaggedFiles = [];
-  for (const pf of prod) {
+  const cleanedProd = prod.map((pf) => {
     const src = loadSafeSourceIfDisk(pf, cwd);
-    const clean = stripCommentsAndStrings(src, { stripStrings: true, filePath: pf.path });
-    if (
-      ROLLBACK_OR_TX_CONTEXT_RE.test(`${pf.path}\n${clean}`) &&
-      COMPARISON_BASELINE_RE.test(clean) &&
-      PARTIAL_LOAD_TRACKING_RE.test(clean) &&
-      hasWholesaleBaselineWithoutPerKeyReconcile(clean)
-    ) {
-      flaggedFiles.push(pf.path);
+    return {
+      path: pf.path,
+      clean: stripCommentsAndStrings(src, { stripStrings: true, filePath: pf.path }),
+    };
+  });
+  // Partial-load tracking often lives in a sibling persister/entity helper while a dedicated
+  // rollback journal overwrites `originalEntityData` wholesale (and omits `loadedProperties`
+  // from that file specifically because of the bug). Require partial-load tracking anywhere in
+  // the modified production set while requiring rollback + baseline overwrite on the flagged file.
+  const anyProdHasPartialLoadTracking = cleanedProd.some((pf) => PARTIAL_LOAD_TRACKING_RE.test(pf.clean));
+
+  const flaggedFiles = [];
+  if (anyProdHasPartialLoadTracking) {
+    for (const pf of cleanedProd) {
+      if (
+        ROLLBACK_OR_TX_CONTEXT_RE.test(`${pf.path}\n${pf.clean}`) &&
+        COMPARISON_BASELINE_RE.test(pf.clean) &&
+        hasWholesaleBaselineWithoutPerKeyReconcile(pf.clean)
+      ) {
+        flaggedFiles.push(pf.path);
+      }
     }
   }
 

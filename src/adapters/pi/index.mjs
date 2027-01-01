@@ -302,3 +302,8 @@ export {
   annotateFindingsWithWorkspaceParityChecks,
   detectDisplacedHookAndRoundTripParityGap,
 } from './displaced-hook-and-durable-parity-audit.mjs';
+
+export {
+  buildLateRepairArbitrationNotice,
+  classifyLateRepairArbitration,
+} from './late-repair-arbitration.mjs';

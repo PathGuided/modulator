@@ -301,6 +301,11 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness'], {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
+  // Wave 11 promotion: Study 36 / Trial 3B (PR #1019) advanced on both DeepSeek (+5/0, lostF0 10->0, 0.72x cost/pass, 81->78t)
+  // and Ember (+6/0, lostF0 12->0, 0.44x cost/pass, 128->99t) while preserving 8/8 valid repair controls.
+  guard('late-repair-behavior-change-arbitration',
+    'Require a 3-point pre-edit specification and held-constant invariant check on late or final-round behavior-altering blocking review findings',
+    ['pi', 'harness']),
   // Study E advanced 3/8 -> 8/8 on marathoner DeepSeek Flash while holding on sprinter Ember due to turn caps.
   guard('discovered-path-radar',
     'Track discovered and sibling implementation paths against narrow test selectors and require verification coverage',

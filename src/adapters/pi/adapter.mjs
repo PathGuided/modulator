@@ -1078,6 +1078,11 @@ export function createPiAdapter(options = {}) {
             model: event.model ?? sessionState.model,
             disabledRules: effectiveDisabled,
           });
+        const lateRepairArbitrationActive = ['pi', 'harness'].includes(adapterCapabilities.adapter_id) &&
+          isGuardEnabled('late-repair-behavior-change-arbitration', {
+            model: event.model ?? sessionState.model,
+            disabledRules: effectiveDisabled,
+          });
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1128,6 +1133,15 @@ export function createPiAdapter(options = {}) {
           (Array.isArray(effectiveReviewResult?.findings) &&
             effectiveReviewResult.findings.some((f) => f.severity === 'blocking'));
 
+        const priorPassesInAdapter = sessionState.reviewPasses - (reviewRes.review_result ? 1 : 0);
+        const priorRoundsOffset = Math.max(0, (ctx.priorReviewRounds ?? 0) - priorPassesInAdapter);
+        const currentReviewRound = sessionState.reviewPasses + priorRoundsOffset;
+        const totalMaxReviewRounds = budgets.retries.max_review_passes_per_session + priorRoundsOffset;
+        const isFinalReviewRound =
+          budgets.retries.max_review_passes_per_session > 0 &&
+          sessionState.reviewPasses >= budgets.retries.max_review_passes_per_session;
+        let lateRepairArbitrationOutcome = null;
+
         ctx.reviewOutcome = {
           ...reviewRes,
           needsRepair:
@@ -1151,7 +1165,15 @@ export function createPiAdapter(options = {}) {
               ...(event.observations?.git?.changed_files ?? []),
               ...(event.observations?.git?.untracked_files ?? []),
             ],
+            lateRepairArbitration: lateRepairArbitrationActive,
+            reviewRound: currentReviewRound,
+            maxReviewRounds: totalMaxReviewRounds,
+            isFinalReviewRound,
+            onLateRepairArbitration: (arb) => {
+              lateRepairArbitrationOutcome = arb;
+            },
           }),
+          lateRepairArbitration: lateRepairArbitrationOutcome,
         };
 
         if (reviewRes.delivered) {
