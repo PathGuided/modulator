@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { score } from '../../trials/paired.mjs';
 import { summarize } from '../../trials/registry.mjs';
+import { compareAgainstF0, parseOracleSteps6 } from './oracle.mjs';
 import { TASKS_33 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -29,7 +30,11 @@ export function analyze(episodes) {
     ) {
       throw new Error('Invalid episode metadata');
     }
-    return { ...row, mark: row.status, usd: row.costUsd, elapsedMs: row.durationMs };
+    // The original reflog baseline had two checks transposed. Replay retained
+    // failure vectors against the actual start, keeping the episode log intact.
+    const steps = row.status === 'F' ? parseOracleSteps6(row.error) : null;
+    const counts = steps ? compareAgainstF0(tasks.get(row.task).f0ExpectedSteps, steps) : {};
+    return { ...row, ...counts, mark: row.status, usd: row.costUsd, elapsedMs: row.durationMs };
   });
 
   const { scores } = score(plan, { planHash, date, outcomes });
@@ -43,7 +48,7 @@ export function analyze(episodes) {
   const totalSpend = scores.reduce((sum, row) => sum + row.usd, 0);
 
   for (const model of plan.models) {
-    const mRows = episodes.filter((e) => e.model === model);
+    const mRows = outcomes.filter((e) => e.model === model);
     const stockRows = mRows.filter((e) => e.arm === 'stock');
     const treatRows = mRows.filter((e) => e.arm !== 'stock');
 
@@ -124,7 +129,7 @@ export function analyze(episodes) {
       finding: `${model}: stock=${stockSum.pass} (perfect6=${stockSum.perfectStartsPreserved}, mixed=${stockSum.mixedRepairsClean}, ctrl=${stockSum.controlsRepaired}, lostF0=${stockSum.lostF0ChecksTotal}, rec=${stockSum.recoveredChecksTotal}, $${stockSum.usd.toFixed(5)}, ${stockSum.totalTurns}t) vs arb=${treatSum.pass} (perfect6=${treatSum.perfectStartsPreserved}, mixed=${treatSum.mixedRepairsClean}, ctrl=${treatSum.controlsRepaired}, lostF0=${treatSum.lostF0ChecksTotal}, rec=${treatSum.recoveredChecksTotal}, validGains=${validGains}, improvedTasks=${improvedTasks}, losses=${losses}, ctrlFP=${ctrlFp}, $${treatSum.usd.toFixed(5)}, ${treatSum.totalTurns}t).`,
       next:
         decision === 'advance'
-          ? 'Graduate required-vs-optional review separation and competing-clause reversal arbitration for this model profile.'
+          ? 'Validate the combined review handoff on fresh tasks with an audit independent of fixture names.'
           : 'Keep in research; evaluate stricter reversal-proof gating or prompt placement before promoting on this model profile.',
     };
   }
@@ -136,7 +141,7 @@ export function analyze(episodes) {
     byModel,
     breakdown,
     finding: `Study 33 Required-vs-Optional Review Separation & Reversal Arbitration (${episodes.length} episodes, repeats=${plan.repeats}, $${totalSpend.toFixed(5)}): stock=${totalStockPass}/${totalCells} vs arb=${totalTreatPass}/${totalCells}.`,
-    next: 'Promote required-vs-optional review separation & competing-clause reversal arbitration only for model profiles clearing the pre-registered advance gate with 0% control FP.',
+    next: 'Test the handoff and audit separately on fresh tasks with controls eligible for advisories.',
   };
 
   summarize(plan, result);

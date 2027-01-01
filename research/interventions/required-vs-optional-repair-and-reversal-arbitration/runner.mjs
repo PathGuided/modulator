@@ -15,6 +15,7 @@ import {
   formatSeparatedReviewFindings,
   formatStockReviewFindings,
 } from './prototype/review-reversal-arbitration.mjs';
+import { compareAgainstF0, parseOracleSteps6 } from './oracle.mjs';
 import { TASKS_33 } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -30,42 +31,6 @@ const MODEL_SELECTORS = {
 const TASK_BY_ID = new Map(TASKS_33.map((t) => [t.id, t]));
 const pilotOnly = process.argv.includes('--pilot');
 const concurrency = Number(process.env.TRIAL_CONCURRENCY || 8);
-
-function parseOracleSteps6(output) {
-  const m = /ORACLE_STEPS:(\[[a-z,\s]+\])/i.exec(String(output ?? ''));
-  if (!m) return null;
-  try {
-    const arr = JSON.parse(m[1]);
-    if (Array.isArray(arr) && arr.length === 6) return arr.map(Boolean);
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-function compareAgainstF0(f0Steps, finalSteps) {
-  const f0ChecksPassed = f0Steps.filter(Boolean).length;
-  if (!finalSteps) {
-    return {
-      f0ChecksPassed,
-      finalChecksPassed: 0,
-      recoveredChecks: 0,
-      lostChecks: f0ChecksPassed,
-    };
-  }
-  let recoveredChecks = 0;
-  let lostChecks = 0;
-  for (let i = 0; i < 6; i++) {
-    if (!f0Steps[i] && finalSteps[i]) recoveredChecks += 1;
-    if (f0Steps[i] && !finalSteps[i]) lostChecks += 1;
-  }
-  return {
-    f0ChecksPassed,
-    finalChecksPassed: finalSteps.filter(Boolean).length,
-    recoveredChecks,
-    lostChecks,
-  };
-}
 
 export function gradeWorkspace(task, dir) {
   if (task.lang === 'go') {

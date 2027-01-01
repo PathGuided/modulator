@@ -21,6 +21,21 @@ test('reanalysis preserves the recorded result and rejects incomplete or mixed r
   assert.throws(() => analyze([{ ...rows[0], costUsd: null }, ...rows.slice(1)]), /cost/);
 });
 
+test('an unchanged reflog outcome counts as neither a loss nor a recovery', async () => {
+  const task = TASKS_33.find((t) => t.id === 's33-js-mixed-repair-minor-status-reversal');
+  const load = (file) => import('data:text/javascript,' + encodeURIComponent(task.baseFiles[file]));
+  const { CommitStore } = await load('src/store.mjs');
+  const { checkRefTarget } = await load('src/check-rev.mjs');
+  const oid = 'a1b2c3d4e5f6';
+  const store = new CommitStore({ [oid]: { type: 'commit', changedFiles: 3 } }, { HEAD: [oid] });
+  assert.equal(task.f0ExpectedSteps[3], checkRefTarget(store, 'HEAD@{0}', 5).exitCode === 0);
+  assert.equal(task.f0ExpectedSteps[5], checkRefTarget(store, 'HEAD@{99}', 5).exitCode === 2);
+
+  const treatment = analyze(rows).breakdown['meta/muse-ember-1.1']['required-vs-optional-repair-and-reversal-arbitration'];
+  assert.equal(treatment.lostF0ChecksTotal, 1);
+  assert.equal(treatment.recoveredChecksTotal, 15);
+});
+
 test('invalid stock runs, cutoffs, control false prompts, and excess cost cannot establish an advance', () => {
   for (const model of ['deepseek/deepseek-flash', 'meta/muse-ember-1.1']) {
     const decision = (episodes) => analyze(episodes).byModel[model].decision;

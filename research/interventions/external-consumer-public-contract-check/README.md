@@ -13,3 +13,9 @@ Combines two lightweight, language-agnostic components (`0` mandatory finish hol
 - **Models**: `deepseek/deepseek-flash`, `meta/muse-ember-1.1`
 - **Repeats**: `2` (`8 tasks x 2 arms x 2 models x 2 repeats = 64 paired episodes`)
 - **Metrics**: Full 4-stage external-consumer oracle pass rate (`P`/`F`), mean downstream external checks halted per mismatch (`0..4`), discriminating external-caller test authored rate, control false-prompt rate (`0%` required), turns, and USD spend.
+
+## Interpreting the comparison
+
+On the first four tasks the stock request asks for formatter coverage. The treatment adds explicit public contract work. Both models gained eight passes on those tasks, so the result measures the combined guidance and audit against that narrow request. It does not isolate the audit’s effect.
+
+Both Ember control prompts led with a helper projection warning, one in JavaScript and one in Python. The JavaScript episode also recorded a declaration mismatch. The two prompts exceed the zero-prompt limit, so Ember remains on hold.

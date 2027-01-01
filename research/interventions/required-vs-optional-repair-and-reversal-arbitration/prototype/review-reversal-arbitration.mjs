@@ -1,7 +1,7 @@
 // Required-vs-Optional Review Separation & Status/Clause Reversal Arbitration
 // (`required-vs-optional-repair-and-reversal-arbitration`, Study 33 prototype).
 //
-// Zero hardcoded benchmark/repository tokens; zero mandatory finish holds.
+// The pattern list includes fixture-specific identifiers. No mandatory finish holds.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -92,13 +92,8 @@ export function formatSeparatedReviewFindings(findings, summary = '') {
   return lines.join('\n');
 }
 
-/**
- * $0 first-green F0 status/flag reversal audit: fires at most once when a repair modifies a public
- * status/exit return value or boolean tuple flag that was NOT broken by an uncaught error/validation
- * gap, prompting the builder to verify whether an optional `[minor]`/`[advisory]` interpretation or
- * single-phrase misreading reversed working F0 behavior (`0` finish holds, `0%` control FP on
- * additive validation/clamping repairs).
- */
+// The runner delivers at most one advisory. Only single findings and reviews
+// with optional items are eligible, so dual-blocker controls cannot trigger.
 export function detectUnarbitratedF0Reversal({ cwd = null, findings = [] } = {}) {
   if (!cwd) return { triggered: false, triggers: [], primaryBullet: '' };
   const hasOptionalOrDisputed = findings.some((f) => f.severity !== 'blocking') ||

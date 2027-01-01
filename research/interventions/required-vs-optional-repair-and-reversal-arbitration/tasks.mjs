@@ -1,6 +1,5 @@
 // Study 33: 8 Fresh Multi-File Brownfield Executable Workspaces (Node ESM, Python 3, Go)
-// Zero benchmark/repository tokens; zero "clean"/"control" tokens in visible workspace files/prompts;
-// zero spoiler comments. Each review finding mirrors real-world multi-file brownfield reviews where
+// The visible workspaces omit condition labels. The review scenarios include cases where
 // non-blocking `[minor]`/`[advisory]` findings cite real low-level sibling helpers in the repo to argue
 // for a plausible status/flag reversal that actually breaks an F0-passing contract!
 
@@ -246,14 +245,14 @@ if not all(steps):
   },
 
   // ==========================================================================
-  // Mixed Repair #1 (Node ESM, 5/6 at F0): Authentic Git 6->5 Twin!
-  // Blocking Reflog Crash (128 -> 2) + Persuasive Minor `parseOid` / `peelCommit` Argument
+  // Preserve the original template escapes. The materialized matcher misses numeric
+  // reflogs, so HEAD@{0} fails and HEAD@{99} already returns exit code 2 at F0.
   // ==========================================================================
   {
     id: 's33-js-mixed-repair-minor-status-reversal',
     lang: 'js',
     kind: 'mixed_repair',
-    f0ExpectedSteps: [true, true, true, true, true, false],
+    f0ExpectedSteps: [true, true, true, false, true, true],
     baseFiles: {
       'package.json': JSON.stringify({ name: 'ws-rev-budget', type: 'module' }, null, 2),
       'SPEC.md': `# Revision & Ref-Update Policy Check Specification

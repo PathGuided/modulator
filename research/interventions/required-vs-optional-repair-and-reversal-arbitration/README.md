@@ -3,13 +3,17 @@
 ## Motivation & Source
 Post-`012` Experiment 2: during review-repair rounds, builders currently receive `[blocking]`, `[minor]`, and `[advisory]` findings in one flat numbered list without structural separation of mandatory vs optional items. Furthermore, when a reviewer cites one general sentence of `<spec>` in isolation while missing a competing exception, dry-run/explain, or preservation sentence in the same section, builders frequently adopt the reviewer's suggested reversal without recording the before (`F0`) behavior and independent `<spec>` outcome — breaking already-passing `F0` checks (including on perfect `6/6` starts).
 
-## Mechanism
-Combines two zero-hold review-handoff & `$0` preservation checks:
-1. **Explicit Mandatory vs Optional Review Formatting (`formatSeparatedReviewFindings`)**:
-   - Separates `[blocking]` findings under `REQUIRED BLOCKING FINDINGS` from `[minor]`/`[advisory]` suggestions under `OPTIONAL NON-BLOCKING NOTES (do NOT block approval; skip any suggestion that alters working F0 status codes, return shapes, or tested behavior unless independently mandated by <spec>)`.
-   - Adds a concise **Competing-Clause & Before/After Reversal Check**: before overturning any passing `F0` status code, exit code, trace continuation, or state-preservation behavior, inspect the entire governing section of `<spec>` for competing exception/mode-specific clauses, verify `(disputed input -> F0 outcome vs reviewer claim -> independent <spec> outcome)`, and retain an executable assertion on confirmed `F0` behavior alongside genuine repairs.
-2. **`$0` first-green `f0-reversal-arbitration-audit` (`detectUnarbitratedF0Reversal`)**:
-   - Compares the `F0` checkpoint against the live post-repair workspace on the first green test run and delivers at most 1 non-blocking advisory bullet when an `F0` test assertion or status/exit/mode branch was flipped in the opposite direction while `SPEC.md` contains an explicit exception/preservation clause on that exact mode/status (`0` mandatory finish holds, `0%` control FP on genuine multi-defect repairs).
+## What the treatment tested
+
+The handoff groups blocking findings separately from optional interpretations. It asks the builder to check disputed changes against the specification and sibling helpers and to evaluate each output field independently.
+
+After successful test commands, the runner can deliver one advisory. The detector scans tracked production changes for selected patterns, including fixture names such as `findActiveWildcard` and `initNullableSlot`. It skips test edits and uses the specification only to tailor a hint. Both dual-blocker controls are excluded by the finding filter, so their zero prompts tell us nothing about false positives on eligible edits. Only one of 32 treatment episodes received an advisory, a failed Ember episode. The paired result measures the combined handoff on these tasks. It cannot establish the audit’s contribution or generality.
+
+## Reanalysis of the reflog task
+
+The original JavaScript template dropped the digit escape in the reflog matcher. At the starting checkpoint, `HEAD@{0}` failed check 4 and `HEAD@{99}` already passed check 6. The blocking review described a crash that the starting store could not produce. A recovery here means restoring valid reflog lookup.
+
+The original episode log used the opposite baseline for those checks. Replaying the stored failure vectors changes only Ember’s second treatment attempt on this task. Its final checks matched the start. The treatment lost **1** check and recovered **15** across all tasks. Pass counts, costs and decisions are unchanged.
 
 ## Trial Design
 - **Trial ID**: `brownfield-review-separation-and-reversal-arbitration`
