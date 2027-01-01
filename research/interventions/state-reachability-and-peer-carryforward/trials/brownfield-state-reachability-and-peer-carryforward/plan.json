@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-state-reachability-and-peer-carryforward",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield F0 repair-and-followup-review checkpoints (Go / Python 3 / Node ESM: 2 single-target persistence callback + secondary dependent mutation workspaces + 2 post-F0 dirty-registry count-inflation workspaces + 1 conditional recursion shrinking-vs-accumulator stopping-pair workspace + 1 confirmed shared-defect unexamined peer entrypoint workspace with exempt raw consumer + 2 productive-repair & dry-run non-regression baselines)",
+  "mechanism": "Identical Round-1 builder repair input across arms; $0 structurally-gated follow-up reviewer verification check asking which state the test creates, which concrete consumer implementation observes it, and what fails if the disputed behavior is removed (plus carrying at most 1 unread peer entrypoint caller after a confirmed shared-accessor repair; 0 builder finish holds, 0 mandatory edits).",
+  "hypothesis": "Giving the follow-up reviewer one structurally-grounded state-reachability & consumer question when tests miss intermediate single-key persistence reloads, mixed included+excluded dirty counts, paired recursion stopping shapes, or an uninspected confirmed-defect peer entrypoint recovers hidden repair misses and prevents post-F0 count/recursion regressions with 0 control regressions and 0% control false prompts.",
+  "trigger": "Follow-up isolated review audit (`buildStateReachabilityAndPeerReviewAudit`, max 1 concise verification block, 0 builder holds, 0% trigger rate on clean repairs and controls).",
+  "settings": "Pi in-process repair + read-only follow-up isolated review + conditional 1-round targeted fix (Repair 1 <=18 turns, Follow-up Review <=6 read-only turns, Conditional Repair 2 <=12 turns, 180s timeout), pinned meta/muse-ember-1.1 (openrouter-meta) and deepseek/deepseek-flash, 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Wave 11 Post-013 Ember Non-Regression Experiment (state-reachability & concrete consumer verification + confirmed-peer carry-forward with hard productive-repair and dry-run preservation controls)",
+  "outcome": "6-check oracle pass rate, recovered checks vs lost F0 checks separately, sub-family pass rates (callback_consumer, count_inflation_repair, recursion_pair, peer_carryforward), non-regression control pass (including 1->6 multi-check recovery) & 0% false-prompt rate, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0% control false prompts.",
+  "limits": "Executable Go, Python 3, and Node ESM F0 repair-and-review workspaces with 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "state-reachability-and-peer-carryforward"
+  ],
+  "arms": {
+    "stock": "Identical Round-1 builder repair handoff followed by stock isolated follow-up review (`SPEC.md` + `git diff` + workspace read/grep/find).",
+    "state-reachability-and-peer-carryforward": "Identical Round-1 builder repair handoff followed by isolated follow-up review augmented with at most one $0 structurally-gated state-reachability/consumer or confirmed-peer carry-forward check (`0` builder holds)."
+  },
+  "models": [
+    "meta/muse-ember-1.1",
+    "deepseek/deepseek-flash"
+  ],
+  "tasks": [
+    "s35-go-single-target-hook-dependent-consumer",
+    "s35-js-single-key-sink-linked-invalidation",
+    "s35-py-count-inflation-mixed-dirty-exclusion",
+    "s35-js-count-inflation-filtered-batch-recount",
+    "s35-js-recursion-accumulator-vs-shrinking-pair",
+    "s35-go-confirmed-peer-entrypoint-carryforward",
+    "s35-js-cached-codec-nested-prefix-repair",
+    "s35-py-scoped-quota-and-dryrun-preservation"
+  ],
+  "repeats": 2,
+  "seed": 2027010135,
+  "budgetUsd": 1.60,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

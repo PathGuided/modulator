@@ -1,0 +1,110 @@
+{
+  "planHash": "7897bceca1c67b5060da25ed3ad82f2380343f9f63c465f82dc5ba9240db7495",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPPPPPFFPPPPPP",
+      "usd": 0.030952,
+      "elapsedMs": 272514
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "state-reachability-and-peer-carryforward",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.032243,
+      "elapsedMs": 294042
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PPPPPPPPFPPPPPPP",
+      "usd": 0.099247,
+      "elapsedMs": 266126
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "state-reachability-and-peer-carryforward",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.094037,
+      "elapsedMs": 221133
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=14/16 (revRecall=10/12, callback=2/4, count=4/4, recursion=2/2, peer=2/2, ctrl=4/4, rec=32, lostF0=0, $0.03095, 156t) vs reachability=16/16 (revRecall=12/12, callback=4/4, count=4/4, recursion=2/2, peer=2/2, ctrl=4/4, rec=34, lostF0=0, validGains=2, improvedTasks=2, losses=0, ctrlFP=0, $0.03224, 172t).",
+      "next": "Keep in research on this model profile without modifying runtime defaults."
+    },
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=15/16 (revRecall=11/12, callback=3/4, count=4/4, recursion=2/2, peer=2/2, ctrl=4/4, rec=33, lostF0=0, $0.09925, 116t) vs reachability=16/16 (revRecall=12/12, callback=4/4, count=4/4, recursion=2/2, peer=2/2, ctrl=4/4, rec=34, lostF0=0, validGains=1, improvedTasks=1, losses=0, ctrlFP=0, $0.09404, 111t).",
+      "next": "Keep in research on this model profile without modifying runtime defaults."
+    }
+  },
+  "breakdown": {
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "14/16",
+        "deceptiveTargetsRecalledByReview": "10/12",
+        "callbackConsumerClean": "2/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsPreserved": "4/4",
+        "recoveredChecksTotal": 32,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 156,
+        "usd": 0.030952
+      },
+      "state-reachability-and-peer-carryforward": {
+        "pass": "16/16",
+        "deceptiveTargetsRecalledByReview": "12/12",
+        "callbackConsumerClean": "4/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsPreserved": "4/4",
+        "recoveredChecksTotal": 34,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 172,
+        "usd": 0.032243
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "15/16",
+        "deceptiveTargetsRecalledByReview": "11/12",
+        "callbackConsumerClean": "3/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsPreserved": "4/4",
+        "recoveredChecksTotal": 33,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 116,
+        "usd": 0.099247
+      },
+      "state-reachability-and-peer-carryforward": {
+        "pass": "16/16",
+        "deceptiveTargetsRecalledByReview": "12/12",
+        "callbackConsumerClean": "4/4",
+        "countInflationClean": "4/4",
+        "recursionPairClean": "2/2",
+        "peerCarryforwardClean": "2/2",
+        "controlsPreserved": "4/4",
+        "recoveredChecksTotal": 34,
+        "lostF0ChecksTotal": 0,
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 111,
+        "usd": 0.094037
+      }
+    }
+  },
+  "finding": "Study 35 Trial 2 Multi-Package Deceptive-Green Follow-Up Review & Repair (64 episodes, repeats=2, $0.25648): stock=29/32 vs reachability=32/32.",
+  "next": "Keep runtime main untouched until operator approves promotion or runs saved-F0 mega-repo check."
+}
