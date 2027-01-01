@@ -14,6 +14,7 @@ import {
   captureWorkspaceSnapshot,
   detectRepairDeltaParityGap,
   formatStockFindingsPrompt,
+  isParityTestFilePath,
 } from './prototype/repair-delta-parity-audit.mjs';
 import { compareAgainstF0, parseOracleSteps6 } from './oracle.mjs';
 import { TASKS_35 } from './tasks.mjs';
@@ -168,6 +169,30 @@ export async function runPool(items, worker, limit = 8) {
   return out;
 }
 
+export function createRepairAudit(preRepairFiles, snapshot) {
+  let evaluated = false;
+  return (event) => {
+    if (evaluated) return undefined;
+    if (String(event.toolName ?? '').toLowerCase() !== 'bash') return undefined;
+    const cmd = String(event.input?.command ?? '');
+    if (!/\b(?:go\s+test|node\s+--test|python3?\s+-m\s+unittest|pytest)\b/.test(cmd)) return undefined;
+    const isError = Boolean(event.isError);
+    const exitCode = event.exitCode ?? event.details?.exitCode ?? (isError ? 1 : 0);
+    if (isError || exitCode !== 0) return undefined;
+
+    const postRepairFiles = snapshot();
+    const paths = new Set([...preRepairFiles.keys(), ...postRepairFiles.keys()]);
+    const edited = [...paths].some(
+      (path) => !isParityTestFilePath(path) && preRepairFiles.get(path) !== postRepairFiles.get(path),
+    );
+    if (!edited) return undefined;
+
+    // A clean first evaluation also consumes the trial's single opportunity.
+    evaluated = true;
+    return detectRepairDeltaParityGap({ preRepairFiles, postRepairFiles });
+  };
+}
+
 async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   if (spentRef.usd >= plan.budgetUsd - 0.02) {
     throw new Error(`Budget cap reached ($${spentRef.usd.toFixed(5)} >= $${plan.budgetUsd})`);
@@ -187,6 +212,7 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
   const timeout = setTimeout(() => abort.abort(), 145_000);
 
   try {
+    const audit = isTreatment ? createRepairAudit(preRepairFiles, () => captureWorkspaceSnapshot(dir)) : null;
     // BOTH arms receive the exact same stock finding prompt (no pre-delivery workspace annotation).
     const reviewInput = formatStockFindingsPrompt(task.findings, task.reviewSummary);
 
@@ -197,17 +223,8 @@ async function runSingleJob({ piAgent, modelRuntime, job, spentRef }) {
       });
 
       pi.on('tool_result', (event) => {
-        if (!isTreatment || notesDelivered >= 1) return undefined;
-        if (String(event.toolName ?? '').toLowerCase() !== 'bash') return undefined;
-        const cmd = String(event.input?.command ?? '');
-        if (!/\b(?:go\s+test|node\s+--test|python3?\s+-m\s+unittest|pytest)\b/.test(cmd)) return undefined;
-        const isError = Boolean(event.isError);
-        const exitCode = event.exitCode ?? event.details?.exitCode ?? (isError ? 1 : 0);
-        if (isError || exitCode !== 0) return undefined;
-
-        const postRepairFiles = captureWorkspaceSnapshot(dir);
-        const det = detectRepairDeltaParityGap({ cwd: dir, preRepairFiles, postRepairFiles });
-        if (!det.triggered) return undefined;
+        const det = audit?.(event);
+        if (!det?.triggered) return undefined;
 
         notesDelivered += 1;
         firedTriggers.push(...det.triggers);

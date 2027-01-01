@@ -8,7 +8,7 @@ import {
   captureWorkspaceSnapshot,
   detectRepairDeltaParityGap,
 } from './prototype/repair-delta-parity-audit.mjs';
-import { gradeWorkspace } from './runner.mjs';
+import { createRepairAudit, gradeWorkspace } from './runner.mjs';
 import { TASKS_35 } from './tasks.mjs';
 
 const FORBIDDEN_PATH_LABELS = /\b(?:control|clean|trap|armA|armB)\b|t3a-/i;
@@ -186,3 +186,53 @@ def render_table(records):
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('only the first passing test after a production edit can issue an advisory', () => {
+  const pre = new Map(Object.entries(TASKS_35[4].baseFiles));
+  const post = new Map(pre);
+  const green = { toolName: 'bash', input: { command: 'go test ./...' }, exitCode: 0 };
+  const audit = createRepairAudit(pre, () => post);
+  assert.equal(audit(green), undefined);
+  post.set('extra_test.go', 'package batchrun');
+  assert.equal(audit(green), undefined);
+  post.set('formatter.go', pre.get('formatter.go').replace('","', '", "'));
+  assert.equal(audit(green).triggered, false);
+
+  post.set('executor.go', pre.get('executor.go').replace('return state, err', 'state.Status = "aborted"\nreturn state, err'));
+  assert.equal(audit(green), undefined);
+
+  const fresh = createRepairAudit(pre, () => post);
+  assert.equal(fresh({ ...green, exitCode: 1 }), undefined);
+  assert.equal(fresh({ ...green, input: { command: 'go fmt ./...' } }), undefined);
+  assert.equal(fresh(green).triggered, true);
+  assert.equal(fresh(green), undefined);
+});
+
+for (const [task, source, earlyReturn, update, flush, testPath] of [
+  [
+    TASKS_35[4], 'executor.go', 'return state, err',
+    'state.Status = "aborted"\nstate.FailedStep = step.Name',
+    'if hooks != nil { _ = hooks.AfterStep(state) }',
+    'repair_test.go',
+  ],
+  [
+    TASKS_35[5], 'src/migrator.mjs', 'return { ok: false',
+    "state.status = 'aborted';\nstate.abortedStep = step.id;",
+    'hooks?.onStep?.(state);',
+    'repaired.test.mjs',
+  ],
+]) {
+  test(`${task.lang} abort repair needs both the step hook and a fresh checkpoint read`, () => {
+    const pre = new Map(Object.entries(task.baseFiles));
+    const post = new Map(pre);
+    const check = () => detectRepairDeltaParityGap({ preRepairFiles: pre, postRepairFiles: post }).triggered;
+    const repair = (hook) => pre.get(source).replace(earlyReturn, [update, hook, earlyReturn].join('\n'));
+    post.set(source, repair(flush));
+    assert.equal(check(), true, 'missing reload test');
+    // The task oracle exercises the abort and reloads it from a fresh store.
+    post.set(testPath, task.oracleCode);
+    assert.equal(check(), false, 'flush and fresh reload are both present');
+    post.set(source, repair(''));
+    assert.equal(check(), true, 'missing abort flush');
+  });
+}

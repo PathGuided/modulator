@@ -132,8 +132,12 @@ function isSerializerModule(relPath, content) {
 const RE_DIRECT_PERSIST_IN_LOOP =
   /(?:for\s*\([^)]*\)|for\s+[A-Za-z0-9_,\s]+\s+in\s+|for\s+[^{]+\{)[\s\S]{0,650}?\.\s*(?:save|Save|write[A-Za-z0-9_]*|Write[A-Za-z0-9_]*|persist[A-Za-z0-9_]*|Persist[A-Za-z0-9_]*|checkpoint[A-Za-z0-9_]*|Checkpoint[A-Za-z0-9_]*)\s*\(/;
 
-const RE_STEP_HOOK_IN_LOOP =
-  /(?:for\s*\([^)]*\)|for\s+[A-Za-z0-9_,\s]+\s+in\s+|for\s+[^{]+\{)[\s\S]{0,750}?(?:\?\.|\.)\s*(?:AfterStep|OnStep[A-Za-z0-9_]*|PostState[A-Za-z0-9_]*|PersistState|onStep[A-Za-z0-9_]*|afterStep|after_step|on_step[A-Za-z0-9_]*)\s*(?:\?\.)?\s*\(/;
+const RE_STEP_HOOK_CALL =
+  /(?:\?\.|\.)\s*(?:AfterStep|OnStep[A-Za-z0-9_]*|PostState[A-Za-z0-9_]*|PersistState|onStep[A-Za-z0-9_]*|afterStep|after_step|on_step[A-Za-z0-9_]*)\s*(?:\?\.)?\s*\(/;
+const RE_STEP_HOOK_IN_LOOP = new RegExp(
+  /(?:for\s*\([^)]*\)|for\s+[A-Za-z0-9_,\s]+\s+in\s+|for\s+[^{]+\{)[\s\S]{0,750}?/.source +
+    RE_STEP_HOOK_CALL.source,
+);
 
 const RE_DISK_PERSIST_IMPL =
   /\b(?:WriteFile|writeFileSync|json\.dump|os\.WriteFile)\b|\.\s*(?:Save|writeCheckpoint|save_checkpoint|WriteCheckpoint|WriteState)\s*\(/;
@@ -621,10 +625,15 @@ export function detectRepairDeltaParityGap({
         (/\b(?:catch\b|except\b|err\s*!=\s*nil)\b/.test(sec.afterText) &&
           /\b(?:status|aborted|failed|error|state)\b/i.test(`${sec.addedText}\n${sec.hunkContext}`));
       const flushesOnInterrupt =
+        RE_STEP_HOOK_CALL.test(sec.addedText) ||
         /(?:\?\.|\.)\s*(?:save|Save|write[A-Za-z0-9_]*|Write[A-Za-z0-9_]*|persist[A-Za-z0-9_]*|Persist[A-Za-z0-9_]*|checkpoint[A-Za-z0-9_]*|Checkpoint[A-Za-z0-9_]*|AfterBatch|OnAbort|afterBatch|onAbort|after_batch|on_abort)\s*(?:\?\.)?\s*\(/.test(
           sec.addedText,
         );
-      const hasFreshReaderBlock = testBlocks.some((blk) => RE_STORE_READER_API.test(blk));
+      const hasFreshReaderBlock = testBlocks.some(
+        (blk) =>
+          /\b(?:Open[A-Z]\w*|open_[a-z0-9_]+|[A-Z]\w*\.open)\s*\(/.test(blk) &&
+          /\.\s*(?:readLatest|Load|RefreshState|read_latest)\s*\(/.test(blk),
+      );
       if (touchesErrorOrAbort && (!flushesOnInterrupt || !hasFreshReaderBlock)) {
         triggers.push(`delta:interrupted_checkpoint_durability:${sec.path}:${linkedLoader}`);
         bullets.push(
