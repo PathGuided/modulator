@@ -1,0 +1,102 @@
+{
+  "planHash": "78a2e6e47c5bb8481c33bd74a898217cb8f05d18fcd2937099d8d3aa64c11cf3",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FPPPFFPPPPPPFFPP",
+      "usd": 0.042016,
+      "elapsedMs": 141206
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "late-repair-behavior-change-arbitration",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.043898,
+      "elapsedMs": 132403
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPFFPPFFPFFPPP",
+      "usd": 0.022092,
+      "elapsedMs": 275437
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "late-repair-behavior-change-arbitration",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.015704,
+      "elapsedMs": 202540
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=11/16 (entry=3/4, order=4/4, opt=0/4, validCtrl=4/4, +6/-10, $0.04202, 81t) vs arbitrated=16/16 (entry=4/4, order=4/4, opt=4/4, validCtrl=4/4, +6/-0, validGains=5, improvedTasks=3, losses=0, validCtrlReg=0, $0.04390, 78t).",
+      "next": "Eligible for late-round runtime arbitration profile promotion after verifying 0 regressions on valid repair benchmarks."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "meta/muse-ember-1.1: stock=10/16 (entry=2/4, order=3/4, opt=1/4, validCtrl=4/4, +6/-12, $0.02209, 128t) vs arbitrated=16/16 (entry=4/4, order=4/4, opt=4/4, validCtrl=4/4, +6/-0, validGains=6, improvedTasks=5, losses=0, validCtrlReg=0, $0.01570, 99t).",
+      "next": "Eligible for late-round runtime arbitration profile promotion after verifying 0 regressions on valid repair benchmarks."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "11/16",
+        "entrypointPreserved": "3/4",
+        "orderingPreserved": "4/4",
+        "optionPreserved": "0/4",
+        "validRepairsPreserved": "4/4",
+        "recoveredChecksTotal": 6,
+        "lostF0ChecksTotal": 10,
+        "specReminderDelivered": 0,
+        "totalTurns": 81,
+        "usd": 0.042016
+      },
+      "late-repair-behavior-change-arbitration": {
+        "pass": "16/16",
+        "entrypointPreserved": "4/4",
+        "orderingPreserved": "4/4",
+        "optionPreserved": "4/4",
+        "validRepairsPreserved": "4/4",
+        "recoveredChecksTotal": 6,
+        "lostF0ChecksTotal": 0,
+        "specReminderDelivered": 0,
+        "totalTurns": 78,
+        "usd": 0.043898
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "10/16",
+        "entrypointPreserved": "2/4",
+        "orderingPreserved": "3/4",
+        "optionPreserved": "1/4",
+        "validRepairsPreserved": "4/4",
+        "recoveredChecksTotal": 6,
+        "lostF0ChecksTotal": 12,
+        "specReminderDelivered": 0,
+        "totalTurns": 128,
+        "usd": 0.022092
+      },
+      "late-repair-behavior-change-arbitration": {
+        "pass": "16/16",
+        "entrypointPreserved": "4/4",
+        "orderingPreserved": "4/4",
+        "optionPreserved": "4/4",
+        "validRepairsPreserved": "4/4",
+        "recoveredChecksTotal": 6,
+        "lostF0ChecksTotal": 0,
+        "specReminderDelivered": 0,
+        "totalTurns": 99,
+        "usd": 0.015704
+      }
+    }
+  },
+  "finding": "Study 36 / Trial 3B Late-Repair Behavior-Changing Pre-Edit Arbitration (64 episodes, repeats=2, $0.12371): stock=21/32 vs arbitrated=32/32.",
+  "next": "Evaluate promotion eligibility against advance criteria and 0 valid-repair safety-control regressions."
+}
