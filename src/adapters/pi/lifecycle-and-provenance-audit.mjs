@@ -202,13 +202,121 @@ const NARROW_HANDLER_LIFECYCLE_RE =
 const GENERIC_INTERFACE_PROVISION_RE =
   /(?:\.\(\s*[A-Za-z0-9_.]*(?:Provisioner|Initializer|Configurable)\s*\)|typeof\s+\w+\.(?:init|initialize|provision|setup)\s*===?\s*['"]function['"]|hasattr\s*\([^,]+,\s*['"](?:init|initialize|provision|setup)['"]\))/;
 
-const QUALIFIED_EXTERNAL_HANDLER_STRUCT_RE =
-  /\b(?!http\b|httptest\b|url\b|tls\b|net\b|context\b|sync\b|time\b|json\b|regexp\b|bytes\b|strings\b|reflect\b|os\b|io\b)[a-z][a-z0-9_]*\.[A-Z]\w*\s*\{/;
+const EXCLUDED_EXTERNAL_PKG_SET = new Set([
+  'http', 'httptest', 'url', 'tls', 'net', 'context', 'sync', 'time', 'json',
+  'regexp', 'bytes', 'strings', 'reflect', 'os', 'io', 'testing', 'atomic',
+  'filepath', 'errors', 'fmt', 'slices', 'maps', 'strconv', 'math', 'sort',
+]);
 
-const STATEFUL_CONSUMER_TYPE_RE =
-  /\b(?:new\s+(?!Mock|Dummy|Fake|Stub|Noop|Test)[A-Z]\w*(?:Rewriter|Handler|Middleware|Plugin|Processor)|&?(?!Mock|Dummy|Fake|Stub|Noop|Test)(?:HeaderRewriter|AuditRewriter|RealHandler|StatefulPlugin|BuiltInRewriter|[A-Z]\w*(?:Rewriter|Plugin|Processor))\b)/;
+const NON_HANDLER_TYPE_PREFIX_RE = /^(?:Mock|Dummy|Fake|Stub|Noop|Synthetic|Test)/;
 
-function evaluateSubcheckATests(testFiles) {
+const NON_HANDLER_TYPE_SUFFIX_RE =
+  /(?:Context|Config|Configuration|Options|Option|Settings|Request|Response|Recorder|Writer|Reader|Buffer|Plan|Report|Summary|Result|Decision|Outcome|Budget|Budgets|Limit|Limits|Policy|Rule|Rules|Matcher|Match|Error|Err|Event|Entry|Log|Logger|Metric|Metrics|Stats|State|Snapshot|Store|Token|Header|Headers|Cookie|Client|Transport|Conn|Listener|ServerConfig)$/;
+
+const CONTROL_FLOW_HEADER_BRACE_RE =
+  /\b(?:if|for|switch|select)\b([^\n{;]*)\{/g;
+
+const QUALIFIED_STRUCT_LITERAL_RE =
+  /&?([a-z][a-z0-9_]*)\.([A-Z]\w*)\s*\{(?!\s*["'`])/g;
+
+const STATEFUL_CONSUMER_EXPR_RE =
+  /\b(?:new\s+([A-Z]\w*(?:Rewriter|Handler|Middleware|Plugin|Processor))\s*\(|&?((?:HeaderRewriter|AuditRewriter|RealHandler|StatefulPlugin|BuiltInRewriter|[A-Z]\w*(?:Rewriter|Plugin|Processor)))\s*\{(?!\s*["'`]))/g;
+
+const HANDLER_COLLECTION_PREFIX_RE =
+  /\b(?:Handlers|handlers|Plugins|plugins|Middlewares|middlewares|Middleware|middleware|Routes|routes|Chain|chain|Steps|steps|Filters|filters|Interceptors|interceptors)\b[\s\S]{0,160}$/;
+
+const HANDLER_REGISTRATION_CALL_PREFIX_RE =
+  /(?:\.(?:Use|Register|Add|Append|Wrap|Attach|With|Install)[A-Za-z0-9_]*|\b(?:append|setupHandlers|NewPipeline|createPipeline|buildPipeline|runPipeline))\s*\([^;{}]{0,140}$/i;
+
+function maskControlFlowHeaderBraces(code) {
+  return String(code ?? '').replace(CONTROL_FLOW_HEADER_BRACE_RE, (full) => {
+    // Preserve exact string length so character offsets remain stable if needed.
+    return `${' '.repeat(Math.max(0, full.length - 1))} `;
+  });
+}
+
+function isRealConcreteHandlerType(pkgName, typeName) {
+  if (!typeName || NON_HANDLER_TYPE_PREFIX_RE.test(typeName) || NON_HANDLER_TYPE_SUFFIX_RE.test(typeName)) {
+    return false;
+  }
+  if (pkgName && EXCLUDED_EXTERNAL_PKG_SET.has(pkgName)) {
+    return false;
+  }
+  return true;
+}
+
+function variableWiredIntoHandlerPipeline(maskedCode, varName) {
+  if (!varName) return false;
+  const esc = varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const inCollectionRe = new RegExp(
+    `\\b(?:Handlers|handlers|Plugins|plugins|Middlewares|middlewares|Middleware|middleware|Routes|routes|Chain|chain|Steps|steps|Filters|filters|Interceptors|interceptors)\\s*(?::|=)\\s*(?:\\[\\][A-Za-z0-9_.*]+\\s*\\{|\\[)[^}\\]]*\\b${esc}\\b`,
+  );
+  if (inCollectionRe.test(maskedCode)) return true;
+
+  const inAppendRe = new RegExp(
+    `\\bappend\\s*\\([^)]*\\b(?:Handlers|handlers|Plugins|plugins|Middlewares|middlewares|Routes|routes)\\b[^)]*,[^)]*\\b${esc}\\b`,
+  );
+  if (inAppendRe.test(maskedCode)) return true;
+
+  const inRegisterRe = new RegExp(
+    `(?:\\.(?:Use|Register|Add|Append|Wrap|Attach|With|Install)[A-Za-z0-9_]*|\\b(?:setupHandlers|NewPipeline|createPipeline|buildPipeline|runPipeline))\\s*\\([^)]*\\b${esc}\\b`,
+    'i',
+  );
+  return inRegisterRe.test(maskedCode);
+}
+
+function extractNarrowlyHandledTypeNames(prodSources) {
+  const handled = new Set();
+  for (const src of prodSources) {
+    for (const m of String(src ?? '').matchAll(/switch\s+\w+\s*:=\s*\w+\.\(type\)\s*\{([\s\S]{0,520})/g)) {
+      for (const cm of m[1].matchAll(/\bcase\s+([^:]+):/g)) {
+        for (const tm of cm[1].matchAll(/\*?(?:[a-z][a-z0-9_]*\.)?([A-Z]\w*)/g)) {
+          handled.add(tm[1]);
+        }
+      }
+    }
+    for (const m of String(src ?? '').matchAll(/\binstanceof\s+([A-Z]\w*)/g)) {
+      handled.add(m[1]);
+    }
+  }
+  return handled;
+}
+
+function testBlockLinksRealChildHandler(noComments, narrowlyHandledTypes = new Set()) {
+  const masked = maskControlFlowHeaderBraces(noComments);
+  const candidates = [];
+
+  for (const m of masked.matchAll(QUALIFIED_STRUCT_LITERAL_RE)) {
+    const [, pkgName, typeName] = m;
+    if (!narrowlyHandledTypes.has(typeName) && isRealConcreteHandlerType(pkgName, typeName)) {
+      candidates.push({ index: m.index });
+    }
+  }
+  for (const m of masked.matchAll(STATEFUL_CONSUMER_EXPR_RE)) {
+    const typeName = m[1] || m[2];
+    if (!narrowlyHandledTypes.has(typeName) && isRealConcreteHandlerType('', typeName)) {
+      candidates.push({ index: m.index });
+    }
+  }
+
+  for (const cand of candidates) {
+    const prefix = masked.slice(Math.max(0, cand.index - 180), cand.index);
+    if (
+      HANDLER_COLLECTION_PREFIX_RE.test(prefix) ||
+      HANDLER_REGISTRATION_CALL_PREFIX_RE.test(prefix)
+    ) {
+      return true;
+    }
+    const assignMatch =
+      /(?:^|[;\n{]\s*)(?:(?:const|let|var)\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::=|=)\s*[^;\n]{0,40}$/.exec(prefix);
+    if (assignMatch && variableWiredIntoHandlerPipeline(masked, assignMatch[1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function evaluateSubcheckATests(testFiles, narrowlyHandledTypes = new Set()) {
   let hasRealStatefulConsumerTest = false;
   for (const tf of testFiles) {
     const blocks = splitIntoTestBlocks(tf.added, tf.path);
@@ -218,9 +326,10 @@ function evaluateSubcheckATests(testFiles) {
       const invokesSetupAndDispatch =
         /\b(?:Provision|Setup|Initialize|Configure|setupHandlers|setup)\s*\(/i.test(noComments) &&
         /\b(?:ServeHTTP|Dispatch|Handle|runPipeline|execute)\s*\(/i.test(noComments);
+      const hasAssertion =
+        /\b(?:assert|expect|require|t\.Error|t\.Fatal|t\.Fail|!=|===)\b/.test(noComments);
       const usesRealStatefulHandler =
-        (QUALIFIED_EXTERNAL_HANDLER_STRUCT_RE.test(noComments) || STATEFUL_CONSUMER_TYPE_RE.test(noComments)) &&
-        /\b(?:assert|expect|t\.Error|t\.Fatal|t\.Fail|!=|===)\b/.test(noComments);
+        hasAssertion && testBlockLinksRealChildHandler(noComments, narrowlyHandledTypes);
       if (invokesSetupAndDispatch && usesRealStatefulHandler) {
         hasRealStatefulConsumerTest = true;
       }
@@ -231,17 +340,20 @@ function evaluateSubcheckATests(testFiles) {
 
 function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
   const flaggedFiles = [];
+  const flaggedSources = [];
   for (const pf of prodFiles) {
     if (/\.d\.[cm]?ts$/i.test(pf.path)) continue;
     const src = loadCheckoutSource(pf, cwd);
     const noComments = stripCommentsAndStrings(src, { stripStrings: false, filePath: pf.path });
     if (NARROW_HANDLER_LIFECYCLE_RE.test(noComments) && !GENERIC_INTERFACE_PROVISION_RE.test(noComments)) {
       flaggedFiles.push(pf.path);
+      flaggedSources.push(noComments);
     }
   }
 
   if (flaggedFiles.length === 0) return null;
-  const cov = evaluateSubcheckATests(testFiles);
+  const narrowlyHandledTypes = extractNarrowlyHandledTypeNames(flaggedSources);
+  const cov = evaluateSubcheckATests(testFiles, narrowlyHandledTypes);
   if (cov.satisfied) return null;
 
   return {

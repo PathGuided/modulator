@@ -712,6 +712,7 @@ function evaluateModeA2Tests(testFiles, optNames) {
 }
 
 function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
+  const findings = [];
   const stubFiles = [];
   const stubFns = [];
   const hybridReportFiles = [];
@@ -758,14 +759,14 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
     if (!cov.satisfied) {
       const files = [...new Set(stubFiles)].slice(0, 2);
       const fns = [...new Set(stubFns)].slice(0, 2);
-      return {
+      findings.push({
         trigger: 'explain_early_stub_and_enforcement_option_parity',
         mode: 'early_stub_return',
         files,
         functions: fns,
         testCoverage: cov,
         bullet: `- [exception-and-cached-delegate-audit:explain_early_stub_and_enforcement_option_parity] ${files.join(', ')} (${fns.join(', ')}) returns an early hardcoded zero/false stub inside an explain/plan entry point when a budget/limit is breached, skipping structural analysis, and tests do not verify over-budget structural metadata. Check the spec's exact entry-point exception clause (only explicitly listed execution entry points may short-circuit) and add a test calling \`${fns[0]}\` on an input that simultaneously breaches the limit AND contains real structure, asserting both the violation and populated structural metadata (\`has* === true\` / non-zero counts).`,
-      };
+      });
     }
   }
 
@@ -774,14 +775,14 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
     if (!cov.satisfied) {
       const files = [...new Set(hybridReportFiles)].slice(0, 2);
       const fns = [...new Set(hybridReportFns)].slice(0, 2);
-      return {
+      findings.push({
         trigger: 'explain_early_stub_and_enforcement_option_parity',
         mode: 'hybrid_preparse_budget_report',
         files,
         functions: fns,
         testCoverage: cov,
         bullet: `- [exception-and-cached-delegate-audit:explain_early_stub_and_enforcement_option_parity] ${files.join(', ')} (${fns.join(', ')}) substitutes a pre-parse / null-observation budget report inside an explain/plan entry point when an enforced size/byte budget is exceeded, pairing an analyzed structural summary (e.g. non-zero depth/nodes) with \`observed: null\` budget metrics. Check the spec's exact entry-point exception clause (pre-parse null observations apply only to execution entry points that abort before parsing unless \`explain*\` itself hit the parser's hard recursion safety abort) and add a test calling \`${fns[0]}\` on an over-byte-limit structured input asserting BOTH populated summary metrics AND matching non-null numeric \`budget.*.observed\` counts together.`,
-      };
+      });
     }
   }
 
@@ -832,19 +833,19 @@ function checkSubcheckA(prodFiles, testFiles, { cwd = null } = {}) {
       const cov = evaluateModeA2Tests(testFiles, missingOpts);
       if (!cov.satisfied) {
         const files = [...new Set([...missingExecFiles.slice(0, 1), ...[...policyFiles].slice(0, 1)])];
-        return {
+        findings.push({
           trigger: 'explain_early_stub_and_enforcement_option_parity',
           mode: 'enforcement_option_parity',
           files,
           options: missingOpts,
           testCoverage: cov,
           bullet: `- [exception-and-cached-delegate-audit:explain_early_stub_and_enforcement_option_parity] ${files.join(', ')} reads mapping option \`${missingOpts[0]}\` in the explain/policy helper without passing or applying it in the live execution/enforcement path, and tests do not assert live enforcement denial under \`${missingOpts[0]}\`. Wire \`${missingOpts[0]}\` through the live execution precheck so enforcement evaluates the same translated targets as \`explain*\`, and add a test exercising \`${missingOpts[0]}\` through BOTH \`explain*\` and live execution denial.`,
-        };
+        });
       }
     }
   }
 
-  return null;
+  return findings;
 }
 
 // ============================================================================
@@ -947,14 +948,16 @@ export function analyzeExceptionScopeAndCachedDelegate({
 
   const findings = [];
   const subA = checkSubcheckA(prod, tests, { cwd });
-  if (subA) findings.push(subA);
+  if (Array.isArray(subA)) findings.push(...subA);
+  else if (subA) findings.push(subA);
   const subB = checkSubcheckB(prod, tests, { cwd });
   if (subB) findings.push(subB);
   const bullets = findings.map((f) => f.bullet);
 
   return {
     triggered: findings.length > 0,
-    triggers: findings.map((f) => f.trigger),
+    triggers: [...new Set(findings.map((f) => f.trigger))],
+    modes: findings.map((f) => f.mode ?? f.trigger),
     findings,
     bullets,
     primaryBullet: bullets[0] ?? '',
@@ -974,49 +977,245 @@ export function formatExceptionAndCachedDelegateAuditBlock(snapshot) {
   return snapshot.auditBlock;
 }
 
-export function createExceptionAndCachedDelegateTracker() {
-  let deliveries = 0;
-  let clearedSinceLastDelivery = false;
+const MAX_TRACKED_DECISIONS = 32;
 
-  const observeCleanIfClear = (snapshot) => {
-    if (deliveries === 1 && snapshot && !snapshot.triggered) {
-      clearedSinceLastDelivery = true;
+function findingModeId(finding) {
+  return String(finding?.mode ?? finding?.trigger ?? 'default');
+}
+
+export function createExceptionAndCachedDelegateTracker({ onDecision = null } = {}) {
+  const modeStates = new Map(); // modeId -> { deliveries, clearedSinceLastDelivery, lastFiles }
+  let totalDeliveries = 0;
+  let pendingFirstGreen = null; // { modeIds: string[], findings: object[], meta: object }
+  let pendingRepair = null; // { modeIds: string[], findings: object[], meta: object }
+  const decisions = [];
+  let lastDecisionKey = '';
+
+  const getOrCreateModeState = (modeId) => {
+    let st = modeStates.get(modeId);
+    if (!st) {
+      st = { deliveries: 0, clearedSinceLastDelivery: false, lastFiles: [] };
+      modeStates.set(modeId, st);
+    }
+    return st;
+  };
+
+  const emitDecision = ({
+    recipient,
+    mode,
+    paths = [],
+    deliveryCount = 0,
+    eligible = false,
+    delivered = false,
+    suppressionReason = null,
+    meta = {},
+  }) => {
+    const record = {
+      guard: 'exception-and-cached-delegate-audit',
+      recipient,
+      mode,
+      paths: [...paths].slice(0, 4),
+      revision: meta?.revision ?? null,
+      turn: meta?.turn ?? null,
+      round: meta?.round ?? null,
+      delivery_count: deliveryCount,
+      eligible: Boolean(eligible),
+      delivered: Boolean(delivered),
+      suppression_reason: suppressionReason ?? null,
+    };
+    const dedupKey = JSON.stringify([
+      record.recipient,
+      record.mode,
+      record.paths,
+      record.revision,
+      record.delivery_count,
+      record.eligible,
+      record.delivered,
+      record.suppression_reason,
+    ]);
+    if (dedupKey === lastDecisionKey) return;
+    lastDecisionKey = dedupKey;
+    decisions.push(record);
+    if (decisions.length > MAX_TRACKED_DECISIONS) decisions.shift();
+    onDecision?.(record);
+  };
+
+  const observeCleanForAbsentModes = (snapshot, meta = {}) => {
+    const activeModes = new Set(
+      Array.isArray(snapshot?.findings) && snapshot.findings.length > 0
+        ? snapshot.findings.map(findingModeId)
+        : snapshot?.triggered
+          ? ['legacy_snapshot']
+          : [],
+    );
+    for (const [modeId, st] of modeStates.entries()) {
+      if (st.deliveries === 1 && !st.clearedSinceLastDelivery && !activeModes.has(modeId)) {
+        st.clearedSinceLastDelivery = true;
+      }
+    }
+    if (meta && meta.logClear && activeModes.size === 0 && totalDeliveries > 0) {
+      emitDecision({
+        recipient: meta.recipient ?? 'observer',
+        mode: 'none',
+        paths: [],
+        deliveryCount: totalDeliveries,
+        eligible: false,
+        delivered: false,
+        suppressionReason: 'clean_snapshot',
+        meta,
+      });
     }
   };
 
-  const canDeliver = () => deliveries === 0 || (deliveries === 1 && clearedSinceLastDelivery);
+  const normalizedFindings = (snapshot) => {
+    if (!snapshot?.triggered) return [];
+    if (Array.isArray(snapshot.findings) && snapshot.findings.length > 0) {
+      return snapshot.findings;
+    }
+    const firstBullet = Array.isArray(snapshot.bullets) ? snapshot.bullets[0] : snapshot.primaryBullet;
+    return firstBullet ? [{ trigger: 'legacy_snapshot', mode: 'legacy_snapshot', files: [], bullet: firstBullet }] : [];
+  };
+
+  const evaluateEligibility = (snapshot, recipient, meta = {}) => {
+    observeCleanForAbsentModes(snapshot, meta);
+    const active = normalizedFindings(snapshot);
+    if (active.length === 0) return { eligibleFindings: [], suppressedFindings: [] };
+
+    // Prioritize brand-new modes (`deliveries === 0`) ahead of re-armed modes (`deliveries === 1 && cleared`).
+    const eligibleFindings = [];
+    const suppressedFindings = [];
+    for (const f of active) {
+      const modeId = findingModeId(f);
+      const st = getOrCreateModeState(modeId);
+      if (Array.isArray(f.files) && f.files.length > 0) st.lastFiles = [...f.files];
+      if (st.deliveries === 0 || (st.deliveries === 1 && st.clearedSinceLastDelivery)) {
+        eligibleFindings.push({ finding: f, modeId, deliveries: st.deliveries });
+      } else {
+        const suppressionReason =
+          st.deliveries >= 2 ? 'per_mode_delivery_cap_reached' : 'already_delivered_without_clear';
+        suppressedFindings.push({ finding: f, modeId, deliveries: st.deliveries, suppressionReason });
+        emitDecision({
+          recipient,
+          mode: modeId,
+          paths: f.files ?? [],
+          deliveryCount: st.deliveries,
+          eligible: false,
+          delivered: false,
+          suppressionReason,
+          meta,
+        });
+      }
+    }
+    eligibleFindings.sort((a, b) => a.deliveries - b.deliveries);
+    return { eligibleFindings, suppressedFindings };
+  };
+
+  const commitPending = (pending, recipient, overrideMeta = null) => {
+    const meta = overrideMeta ?? pending?.meta ?? {};
+    const items = pending?.items ?? [{ modeId: 'legacy_snapshot', finding: { files: [] } }];
+    for (const item of items) {
+      const st = getOrCreateModeState(item.modeId);
+      st.deliveries += 1;
+      st.clearedSinceLastDelivery = false;
+      totalDeliveries += 1;
+      emitDecision({
+        recipient,
+        mode: item.modeId,
+        paths: item.finding?.files ?? st.lastFiles,
+        deliveryCount: st.deliveries,
+        eligible: true,
+        delivered: true,
+        suppressionReason: null,
+        meta,
+      });
+    }
+  };
 
   return {
     reset() {
-      deliveries = 0;
-      clearedSinceLastDelivery = false;
+      modeStates.clear();
+      totalDeliveries = 0;
+      pendingFirstGreen = null;
+      pendingRepair = null;
+      decisions.length = 0;
+      lastDecisionKey = '';
     },
-    observeSnapshot(snapshot) {
-      observeCleanIfClear(snapshot);
+    observeSnapshot(snapshot, meta = {}) {
+      observeCleanForAbsentModes(snapshot, meta);
     },
-    peekFirstGreenBullets(snapshot) {
-      observeCleanIfClear(snapshot);
-      if (!canDeliver() || !snapshot?.triggered) return [];
-      return snapshot.bullets.slice(0, 1);
+    peekFirstGreenBullets(snapshot, meta = {}) {
+      pendingFirstGreen = null;
+      const { eligibleFindings } = evaluateEligibility(snapshot, 'builder_first_green', meta);
+      if (eligibleFindings.length === 0) return [];
+      const chosen = eligibleFindings.slice(0, 1);
+      pendingFirstGreen = { items: chosen, meta };
+      return chosen.map((x) => x.finding.bullet);
     },
-    markFirstGreenNoteDelivered() {
-      deliveries += 1;
-      clearedSinceLastDelivery = false;
+    markFirstGreenNoteDelivered(meta = null) {
+      commitPending(pendingFirstGreen, 'builder_first_green', meta);
+      pendingFirstGreen = null;
     },
-    peekRepairBullets(snapshot) {
-      observeCleanIfClear(snapshot);
-      if (!canDeliver() || !snapshot?.triggered) return [];
-      return snapshot.bullets.slice(0, 1);
+    markFirstGreenNoteSkipped(suppressionReason = 'first_green_slot_budget_reached', meta = null) {
+      if (!pendingFirstGreen) return;
+      const useMeta = meta ?? pendingFirstGreen.meta ?? {};
+      for (const item of pendingFirstGreen.items) {
+        const st = getOrCreateModeState(item.modeId);
+        emitDecision({
+          recipient: 'builder_first_green',
+          mode: item.modeId,
+          paths: item.finding?.files ?? st.lastFiles,
+          deliveryCount: st.deliveries,
+          eligible: true,
+          delivered: false,
+          suppressionReason,
+          meta: useMeta,
+        });
+      }
+      pendingFirstGreen = null;
     },
-    markRepairNoteDelivered() {
-      deliveries += 1;
-      clearedSinceLastDelivery = false;
+    peekRepairBullets(snapshot, meta = {}) {
+      pendingRepair = null;
+      const { eligibleFindings } = evaluateEligibility(snapshot, 'builder_repair', meta);
+      if (eligibleFindings.length === 0) return [];
+      const chosen = eligibleFindings.slice(0, 1);
+      pendingRepair = { items: chosen, meta };
+      return chosen.map((x) => x.finding.bullet);
+    },
+    markRepairNoteDelivered(meta = null) {
+      commitPending(pendingRepair, 'builder_repair', meta);
+      pendingRepair = null;
+    },
+    recordReviewerEvaluation(snapshot, { delivered = false, deliveryCount = 0, suppressionReason = null, ...meta } = {}) {
+      observeCleanForAbsentModes(snapshot, meta);
+      const active = normalizedFindings(snapshot);
+      if (active.length === 0) return;
+      for (const f of active) {
+        emitDecision({
+          recipient: 'isolated_reviewer',
+          mode: findingModeId(f),
+          paths: f.files ?? [],
+          deliveryCount,
+          eligible: true,
+          delivered,
+          suppressionReason: delivered ? null : suppressionReason,
+          meta,
+        });
+      }
     },
     getState() {
+      const anyCleared = [...modeStates.values()].some((st) => st.clearedSinceLastDelivery);
+      const byMode = Object.fromEntries(
+        [...modeStates.entries()].map(([k, v]) => [
+          k,
+          { deliveries: v.deliveries, clearedSinceLastDelivery: v.clearedSinceLastDelivery, lastFiles: [...v.lastFiles] },
+        ]),
+      );
       return {
-        greenNoteDelivered: deliveries > 0,
-        deliveries,
-        clearedSinceLastDelivery,
+        greenNoteDelivered: totalDeliveries > 0,
+        deliveries: totalDeliveries,
+        clearedSinceLastDelivery: anyCleared,
+        byMode,
+        decisions: structuredClone(decisions),
       };
     },
   };

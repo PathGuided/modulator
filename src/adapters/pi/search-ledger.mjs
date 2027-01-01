@@ -10,6 +10,7 @@
 // Reviewer handoff emits only repository-relative `file:line` coordinates (never raw shell
 // command strings or file contents).
 
+import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { readAuditSource } from './audit-source.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
@@ -87,6 +88,47 @@ function sanitizeDismissalReason(rawText) {
   return cleaned.length <= 220 ? cleaned : `${cleaned.slice(0, 217)}...`;
 }
 
+function readFileContentDigest(cwd, relPath) {
+  if (!cwd || !relPath) return null;
+  const src = readAuditSource(cwd, relPath);
+  if (typeof src !== 'string') return null;
+  return createHash('sha256').update(src).digest('hex');
+}
+
+function extractPathScopedDismissalReason(rawEntry, relPath, reasonText, { fromGeneralNotes = false } = {}) {
+  if (rawEntry && typeof rawEntry === 'object' && typeof rawEntry.reason === 'string') {
+    return sanitizeDismissalReason(rawEntry.reason);
+  }
+  const rawStr = typeof rawEntry === 'string' ? rawEntry.trim() : '';
+  const inlineMatch = /^[^\s:]+(?::\d+)?\s*(?:—|--|-|:)\s*(.{6,})$/.exec(rawStr);
+  if (inlineMatch) {
+    return sanitizeDismissalReason(inlineMatch[1]);
+  }
+  const text = String(reasonText ?? '').trim();
+  if (!text) return '';
+
+  const base = posix.basename(relPath);
+  const stem = base.replace(/\.[^.]+$/, '');
+  const segments = text
+    .split(/(?:\r?\n|;\s+)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const pathMention = segments.find(
+    (seg) =>
+      seg.includes(relPath) ||
+      (base.length >= 4 && seg.includes(base)) ||
+      (stem.length >= 6 && new RegExp(`\\b${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(seg)),
+  );
+  if (pathMention) {
+    return sanitizeDismissalReason(pathMention);
+  }
+  if (fromGeneralNotes) {
+    // Do not clip general completion notes onto specific sibling paths when the note never mentions them.
+    return '';
+  }
+  return sanitizeDismissalReason(text);
+}
+
 function citedSourceLines(cwd, relPath, text) {
   const cited = new Set();
   if (!cwd || !text.includes(':')) return cited;
@@ -116,8 +158,9 @@ const RE_SHELL_INSPECT_CMD =
 export function createSiblingSearchTracker() {
   const clusters = [];
   const editedByPath = new Map(); // relPath -> latest edit turn
-  const readRangesByPath = new Map(); // relPath -> Array<{ turn, start, end }>
-  const dismissedByPath = new Map(); // relPath -> { dismissedLines, verifiedLines, reason }
+  const readRangesByPath = new Map(); // relPath -> Array<{ turn, start, end, revision, fileDigest }>
+  const historicalReadLinesByPath = new Map(); // relPath -> Set<line> previously inspected before a dependency/file change
+  const dismissedByPath = new Map(); // relPath -> { dismissedLines, verifiedLines, priorInspectedLines, reason, consumerDigest, producerDigests }
   let activeRevision = null;
   let finishHoldsDelivered = 0;
 
@@ -125,6 +168,7 @@ export function createSiblingSearchTracker() {
     clusters.length = 0;
     editedByPath.clear();
     readRangesByPath.clear();
+    historicalReadLinesByPath.clear();
     activeRevision = null;
     dismissedByPath.clear();
     finishHoldsDelivered = 0;
@@ -175,6 +219,7 @@ export function createSiblingSearchTracker() {
       turn,
       start: Math.max(1, Number(startLine) || 1),
       end: Math.max(1, Number(endLine) || 2000),
+      fileDigest: readFileContentDigest(cwd, rel),
     });
     if (list.length > 24) list.shift();
     readRangesByPath.set(rel, list);
@@ -231,25 +276,134 @@ export function createSiblingSearchTracker() {
     ) ?? false;
   }
 
-  // Bind new reads at the next finish, when the workspace digest is available.
-  // An old read must not re-verify a dismissal submitted again after a repair.
-  function syncRevision(revision) {
-    if (revision !== activeRevision) {
-      dismissedByPath.clear();
-      activeRevision = revision;
+  function wasLinePreviouslyInspected(relPath, hitLine) {
+    return historicalReadLinesByPath.get(relPath)?.has(hitLine) ?? false;
+  }
+
+  function snapshotClusterProducerDigests(cwd, consumerRelPath) {
+    const digests = new Map();
+    if (!cwd) return digests;
+    for (const cluster of clusters) {
+      if (!cluster.hits.has(consumerRelPath)) continue;
+      for (const candidateRel of cluster.hits.keys()) {
+        if (candidateRel === consumerRelPath) continue;
+        if (editedByPath.has(candidateRel) && !digests.has(candidateRel)) {
+          digests.set(candidateRel, readFileContentDigest(cwd, candidateRel));
+        }
+      }
     }
-    for (const [rel, ranges] of readRangesByPath) {
-      const current = ranges.filter(r => r.revision === undefined || r.revision === revision);
-      for (const range of current) range.revision = revision;
-      if (current.length) readRangesByPath.set(rel, current);
+    return digests;
+  }
+
+  function areConsumerAndProducersUnchanged(cwd, consumerRelPath, dismissal) {
+    if (!cwd || !dismissal?.consumerDigest) return false;
+    const curConsumer = readFileContentDigest(cwd, consumerRelPath);
+    if (!curConsumer || curConsumer !== dismissal.consumerDigest) return false;
+
+    const currentProducers = snapshotClusterProducerDigests(cwd, consumerRelPath);
+    const savedProducers = dismissal.producerDigests ?? new Map();
+    if (currentProducers.size !== savedProducers.size) return false;
+    for (const [prodRel, curDigest] of currentProducers.entries()) {
+      const prevDigest = savedProducers.get(prodRel);
+      if (!curDigest || !prevDigest || curDigest !== prevDigest) return false;
+    }
+    return true;
+  }
+
+  function rememberHistoricalReadsForPath(relPath, ranges = [], verifiedSet = null) {
+    const hist = historicalReadLinesByPath.get(relPath) ?? new Set();
+    if (verifiedSet) {
+      for (const ln of verifiedSet) hist.add(ln);
+    }
+    for (const cluster of clusters) {
+      for (const ln of cluster.hits.get(relPath)?.lines ?? []) {
+        if (ranges.some((r) => r.turn >= cluster.turn && ln >= r.start && ln <= r.end)) {
+          hist.add(ln);
+        }
+      }
+    }
+    if (hist.size > 0) historicalReadLinesByPath.set(relPath, hist);
+  }
+
+  // Bind new reads at finish, retaining bound evidence only when both the inspected
+  // consumer file and all edited producer files in its cluster(s) remain unchanged on disk.
+  function syncRevision(revision, cwd = null) {
+    if (revision === activeRevision) {
+      for (const [rel, ranges] of readRangesByPath) {
+        for (const range of ranges) {
+          if (range.revision === undefined) range.revision = revision;
+          if (!range.fileDigest && cwd) range.fileDigest = readFileContentDigest(cwd, rel);
+        }
+      }
+      return;
+    }
+
+    const hadPriorRevision = activeRevision !== null;
+    activeRevision = revision;
+
+    if (!hadPriorRevision) {
+      for (const [rel, ranges] of readRangesByPath) {
+        for (const range of ranges) {
+          range.revision ??= revision;
+          if (!range.fileDigest && cwd) range.fileDigest = readFileContentDigest(cwd, rel);
+        }
+      }
+      return;
+    }
+
+    const retainedConsumers = new Set();
+    for (const [rel, dismissal] of [...dismissedByPath.entries()]) {
+      if (areConsumerAndProducersUnchanged(cwd, rel, dismissal)) {
+        retainedConsumers.add(rel);
+      } else {
+        rememberHistoricalReadsForPath(rel, readRangesByPath.get(rel) ?? [], dismissal.verifiedLines);
+        dismissedByPath.delete(rel);
+      }
+    }
+
+    for (const [rel, ranges] of [...readRangesByPath.entries()]) {
+      const fresh = [];
+      const stale = [];
+      const curConsumerDigest = cwd ? readFileContentDigest(cwd, rel) : null;
+      const producerDigests = cwd ? snapshotClusterProducerDigests(cwd, rel) : null;
+      const canRetainUnchanged =
+        retainedConsumers.has(rel) ||
+        Boolean(
+          cwd &&
+            curConsumerDigest &&
+            producerDigests &&
+            ranges.every((r) => r.fileDigest && r.fileDigest === curConsumerDigest) &&
+            [...producerDigests.entries()].every(([pRel, pDig]) => {
+              const pEditTurn = editedByPath.get(pRel) ?? 0;
+              return Boolean(pDig) && ranges.some((r) => r.turn >= pEditTurn);
+            }),
+        );
+
+      for (const range of ranges) {
+        if (range.revision === undefined || range.revision === revision || canRetainUnchanged) {
+          range.revision = revision;
+          if (curConsumerDigest) range.fileDigest = curConsumerDigest;
+          fresh.push(range);
+        } else {
+          stale.push(range);
+        }
+      }
+      if (stale.length > 0) {
+        rememberHistoricalReadsForPath(rel, stale);
+      }
+      if (fresh.length > 0) readRangesByPath.set(rel, fresh);
       else readRangesByPath.delete(rel);
     }
   }
 
-  function recordRuledOutSiblings(cwd, paths = [], { reasonText = '', revision = activeRevision } = {}) {
-    syncRevision(revision);
-    const cleanReason = sanitizeDismissalReason(reasonText);
-    for (const raw of Array.isArray(paths) ? paths : []) {
+  function recordRuledOutSiblings(
+    cwd,
+    paths = [],
+    { reasonText = '', fromGeneralNotes = false, revision = activeRevision } = {},
+  ) {
+    syncRevision(revision, cwd);
+    for (const rawEntry of Array.isArray(paths) ? paths : []) {
+      const raw = typeof rawEntry === 'string' ? rawEntry : rawEntry?.path;
       if (typeof raw !== 'string' || !raw.trim()) continue;
       let rel = null;
       const colonPath = /^([^\s:]+?)(?::\d+.*)?$/.exec(raw.trim())?.[1] ?? raw.trim();
@@ -263,20 +417,31 @@ export function createSiblingSearchTracker() {
       }
       if (!rel) continue;
 
+      const cleanReason = extractPathScopedDismissalReason(rawEntry, rel, reasonText, { fromGeneralNotes });
       const prev = dismissedByPath.get(rel);
       const dismissedLines = new Set();
       const verifiedLines = new Set();
-      const cited = citedSourceLines(cwd, rel, raw + '\n' + reasonText);
+      const priorInspectedLines = new Set();
+      const cited = citedSourceLines(cwd, rel, `${raw}\n${reasonText}`);
       for (const cluster of clusters) {
         for (const line of cluster.hits.get(rel)?.lines ?? []) {
           dismissedLines.add(line);
           if (prev?.verifiedLines.has(line) || cited.has(line) || wasLineReadAfterSearch(rel, line, cluster.turn)) {
             verifiedLines.add(line);
+          } else if (prev?.priorInspectedLines?.has(line) || wasLinePreviouslyInspected(rel, line)) {
+            priorInspectedLines.add(line);
           }
         }
       }
       if (dismissedLines.size) {
-        dismissedByPath.set(rel, { dismissedLines, verifiedLines, reason: cleanReason || prev?.reason || '' });
+        dismissedByPath.set(rel, {
+          dismissedLines,
+          verifiedLines,
+          priorInspectedLines,
+          reason: cleanReason || prev?.reason || '',
+          consumerDigest: readFileContentDigest(cwd, rel),
+          producerDigests: snapshotClusterProducerDigests(cwd, rel),
+        });
       }
     }
   }
@@ -287,10 +452,14 @@ export function createSiblingSearchTracker() {
     changedFiles = [],
     ruledOut = [],
     reasonText = '',
+    fromGeneralNotes = false,
     revision = activeRevision,
   } = {}) {
-    if (ruledOut?.length) recordRuledOutSiblings(cwd, ruledOut, { reasonText, revision });
-    else syncRevision(revision);
+    if (ruledOut?.length) {
+      recordRuledOutSiblings(cwd, ruledOut, { reasonText, fromGeneralNotes, revision });
+    } else {
+      syncRevision(revision, cwd);
+    }
 
     const allEdited = new Set(editedByPath.keys());
     for (const raw of [...(editedPaths || []), ...(changedFiles || [])]) {
@@ -308,15 +477,18 @@ export function createSiblingSearchTracker() {
 
     const unresolvedClusters = [];
     const unverifiedDismissalClusters = [];
+    const staleDismissalClusters = [];
     const uninspectedByPath = new Map();
     const uneditedSiblingByPath = new Map();
     const unverifiedDismissalByPath = new Map();
+    const staleDismissalByPath = new Map();
 
     for (const cluster of clusters) {
       const editedInCluster = [];
       const uninspectedInCluster = [];
       const uneditedInCluster = [];
       const unreadDismissedInCluster = [];
+      const staleDismissedInCluster = [];
 
       for (const [rel, info] of cluster.hits.entries()) {
         if (allEdited.has(rel)) {
@@ -326,17 +498,42 @@ export function createSiblingSearchTracker() {
 
         const dismissal = dismissedByPath.get(rel);
         if (dismissal) {
-          const unread = info.lines.filter(line => {
-            if (!dismissal.dismissedLines.has(line)) return false;
-            if (wasLineReadAfterSearch(rel, line, cluster.turn)) dismissal.verifiedLines.add(line);
-            return !dismissal.verifiedLines.has(line);
-          });
-          if (unread.length) {
-            const entry = { path: rel, firstLine: unread[0], lines: unread, reason: dismissal.reason, revision };
+          const neverRead = [];
+          const staleAfterChange = [];
+          for (const line of info.lines) {
+            if (!dismissal.dismissedLines.has(line)) continue;
+            if (wasLineReadAfterSearch(rel, line, cluster.turn)) {
+              dismissal.verifiedLines.add(line);
+              dismissal.priorInspectedLines?.delete(line);
+              continue;
+            }
+            if (dismissal.verifiedLines.has(line)) continue;
+            if (dismissal.priorInspectedLines?.has(line) || wasLinePreviouslyInspected(rel, line)) {
+              staleAfterChange.push(line);
+            } else {
+              neverRead.push(line);
+            }
+          }
+          if (neverRead.length) {
+            const entry = { path: rel, firstLine: neverRead[0], lines: neverRead, reason: dismissal.reason, revision };
             unreadDismissedInCluster.push(entry);
             const prior = unverifiedDismissalByPath.get(rel);
-            const lines = prior ? [...new Set([...prior.lines, ...unread])] : unread;
+            const lines = prior ? [...new Set([...prior.lines, ...neverRead])] : neverRead;
             unverifiedDismissalByPath.set(rel, { ...entry, firstLine: lines[0], lines });
+          }
+          if (staleAfterChange.length) {
+            const entry = {
+              path: rel,
+              firstLine: staleAfterChange[0],
+              lines: staleAfterChange,
+              reason: dismissal.reason,
+              revision,
+              status: 'previously_inspected_dependency_changed',
+            };
+            staleDismissedInCluster.push(entry);
+            const prior = staleDismissalByPath.get(rel);
+            const lines = prior ? [...new Set([...prior.lines, ...staleAfterChange])] : staleAfterChange;
+            staleDismissalByPath.set(rel, { ...entry, firstLine: lines[0], lines });
           }
         }
 
@@ -365,6 +562,14 @@ export function createSiblingSearchTracker() {
           turn: cluster.turn,
           editedFiles: editedInCluster,
           unreadDismissals: unreadDismissedInCluster,
+        });
+      }
+      if (staleDismissedInCluster.length > 0) {
+        staleDismissalClusters.push({
+          id: cluster.id,
+          turn: cluster.turn,
+          editedFiles: editedInCluster,
+          staleDismissals: staleDismissedInCluster,
         });
       }
 
@@ -409,7 +614,9 @@ export function createSiblingSearchTracker() {
       totalClusters: clusters.length,
       unresolvedClusters,
       unverifiedDismissalClusters,
+      staleDismissalClusters,
       unverifiedDismissals: [...unverifiedDismissalByPath.values()],
+      staleDismissals: [...staleDismissalByPath.values()],
       uninspectedSiblings: [...uninspectedByPath.values()],
       uneditedTightSiblings: [...uneditedSiblingByPath.values()],
     };
@@ -441,13 +648,22 @@ export function createSiblingSearchTracker() {
     finishHoldsDelivered += 1;
   }
 
-  function getState(revision = activeRevision) {
+  function getState(revision = activeRevision, cwd = null) {
+    if (revision !== activeRevision && cwd) {
+      syncRevision(revision, cwd);
+    }
     const verifiedRuledOut = [];
     const unverifiedRuledOut = [];
+    const staleRuledOut = [];
     for (const [rel, d] of dismissedByPath.entries()) {
       if (revision !== activeRevision) continue;
-      if (d.verifiedLines.size < d.dismissedLines.size) unverifiedRuledOut.push(rel);
-      else if (clusters.every(c => c.hits.get(rel)?.lines.every(line => d.verifiedLines.has(line)) ?? true)) {
+      if (d.verifiedLines.size < d.dismissedLines.size) {
+        const hasUnread = [...d.dismissedLines].some(
+          (ln) => !d.verifiedLines.has(ln) && !(d.priorInspectedLines?.has(ln) || wasLinePreviouslyInspected(rel, ln)),
+        );
+        if (hasUnread) unverifiedRuledOut.push(rel);
+        else staleRuledOut.push(rel);
+      } else if (clusters.every((c) => c.hits.get(rel)?.lines.every((line) => d.verifiedLines.has(line)) ?? true)) {
         verifiedRuledOut.push(rel);
       }
     }
@@ -456,6 +672,7 @@ export function createSiblingSearchTracker() {
       editedPaths: [...editedByPath.keys()],
       ruledOutPaths: verifiedRuledOut,
       unverifiedRuledOutPaths: unverifiedRuledOut,
+      staleRuledOutPaths: staleRuledOut,
       finishHoldsDelivered,
     };
   }
@@ -484,7 +701,10 @@ export function formatSiblingSearchAuditBlock(snapshot) {
   const unreadDismissed = Array.isArray(snapshot?.unverifiedDismissalClusters)
     ? snapshot.unverifiedDismissalClusters
     : [];
-  if (unresolved.length === 0 && unreadDismissed.length === 0) {
+  const staleDismissed = Array.isArray(snapshot?.staleDismissalClusters)
+    ? snapshot.staleDismissalClusters
+    : [];
+  if (unresolved.length === 0 && unreadDismissed.length === 0 && staleDismissed.length === 0) {
     return '';
   }
 
@@ -508,16 +728,33 @@ export function formatSiblingSearchAuditBlock(snapshot) {
     for (const c of unreadDismissed.slice(0, 4)) {
       const edited = c.editedFiles.slice(0, 3).map((e) => `${e.path}:${e.firstLine}`).join(', ');
       const dismissed = c.unreadDismissals
-        .flatMap(d => (d.lines ?? [d.firstLine]).map(line => d.path + ':' + line))
+        .flatMap((d) => (d.lines ?? [d.firstLine]).map((line) => `${d.path}:${line}`))
         .slice(0, 6)
         .join(', ');
       const reason = c.unreadDismissals.find((d) => d.reason)?.reason;
-      const reasonPart = reason ? ` (builder rationale: "${reason}")` : '';
+      const reasonPart = reason ? ` (path rationale: "${reason}")` : '';
       lines.push(`- Builder edited [${edited}] and dismissed unread sibling hit(s): [${dismissed}]${reasonPart}`);
     }
     lines.push(
       'Follow the shared operation\'s return value to its next use in each unread dismissed caller: verify whether the caller consumes the filtered/updated output directly, or re-reads/appends/rebuilds from raw original inputs.',
     );
+    sections.push(lines.join('\n'));
+  }
+
+  if (staleDismissed.length > 0) {
+    const lines = [
+      'Previously inspected sibling callers re-dismissed in `ruled_out_siblings` after an edited dependency changed without re-checking those lines:',
+    ];
+    for (const c of staleDismissed.slice(0, 4)) {
+      const edited = c.editedFiles.slice(0, 3).map((e) => `${e.path}:${e.firstLine}`).join(', ');
+      const dismissed = c.staleDismissals
+        .flatMap((d) => (d.lines ?? [d.firstLine]).map((line) => `${d.path}:${line}`))
+        .slice(0, 6)
+        .join(', ');
+      const reason = c.staleDismissals.find((d) => d.reason)?.reason;
+      const reasonPart = reason ? ` (path rationale: "${reason}")` : '';
+      lines.push(`- Edited dependency [${edited}] changed after prior inspection of [${dismissed}]${reasonPart}`);
+    }
     sections.push(lines.join('\n'));
   }
 

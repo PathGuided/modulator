@@ -139,11 +139,23 @@ function isOuterWrapperModule(content) {
   return RE_OUTER_WRAPPER_DEF.test(content) && RE_INNER_TARGET_LINK.test(content);
 }
 
-const RE_FINDING_LIFECYCLE_BYPASS =
-  /\b(?:bypass\w*|skip\w*|omit\w*|miss\w*|never\s+(?:record|count|track|register)\w*|early[- ]created|precompiled|bootstrap|post[- ]?(?:init|processor)|afterBeanInstantiation|exposure|finalize)\b/i;
+const RE_FINDING_LIFECYCLE_STAGE =
+  /\b(?:post[-_ ]?(?:init|processor)|pre[-_ ]?init|afterBeanInstantiation|bootstrap|early[- ]created|precompiled|expose|exposure|finalize|lifecycle)\b/i;
+
+const RE_FINDING_LIFECYCLE_INSTRUMENTATION =
+  /\b(?:middleware\w*|advisor\w*|advice|interceptor\w*|hook\w*|decorator\w*|proxy|wrapper|instrument\w*|span\w*|count\w*|metric\w*|accounting|audit\w*)\b/i;
+
+const RE_FINDING_LIFECYCLE_BYPASS_VERB =
+  /\b(?:bypass\w*|skip\w*|omit\w*|miss\w*|drop\w*|lose\w*|never\s+(?:record|count|track|register|invoke|run)\w*)\b/i;
+
+const RE_FINDING_GRAPH_CYCLE_ONLY =
+  /\b(?:cycle\w*|circular|acyclic|topological)\b/i;
 
 const RE_FINDING_OVERRIDE_PRECEDENCE =
   /\b(?:force\b|forced\b|override\w*|precedence\b|supersede\w*|higher[- ]priority|transitive\s+traversal)\b/i;
+
+const RE_FINDING_DEPENDENCY_RESOLUTION_DOMAIN =
+  /\b(?:version\w*|candidate\w*|node\w*|package\w*|dependenc(?:y|ies)|requirement\w*|graph|transitive|lock(?:file)?|manifest)\b/i;
 
 const RE_SERIALIZER_FILENAME =
   /(?:^|\/)(?:lockfile|manifest|[^/]*[_-](?:lock|lockfile|manifest))\.[A-Za-z0-9]+$/i;
@@ -182,23 +194,114 @@ function isSerializerModule(relPath, content) {
   );
 }
 
-function findPerStepPersistencePair(prodFiles, prodContents, preferredPath = '') {
-  const loopFile =
-    (preferredPath &&
-    (RE_DIRECT_PERSIST_IN_LOOP.test(prodContents.get(preferredPath) ?? '') ||
-      RE_STEP_HOOK_IN_LOOP.test(prodContents.get(preferredPath) ?? ''))
-      ? preferredPath
-      : null) ??
-    prodFiles.find((rel) => {
-      const c = prodContents.get(rel) ?? '';
-      return RE_DIRECT_PERSIST_IN_LOOP.test(c) || RE_STEP_HOOK_IN_LOOP.test(c);
-    });
+function extractExportedOrDefinedSymbols(content) {
+  const syms = new Set();
+  if (!content) return syms;
+  const re =
+    /\b(?:export\s+(?:async\s+)?(?:function|class|const|let)|def|func(?:\s*\([^)]+\))?|class|interface|type|struct)\s+([A-Za-z_][A-Za-z0-9_]{3,})\b/g;
+  for (const m of content.matchAll(re)) {
+    syms.add(m[1]);
+  }
+  return syms;
+}
+
+function filesHaveConcreteCounterpartLink(
+  sourcePath,
+  sourceContent,
+  counterpartPath,
+  counterpartContent,
+  changedSet,
+  prodContents,
+) {
+  if (!counterpartPath) return false;
+  if (sourcePath && sourcePath === counterpartPath) return true;
+  if (changedSet?.has(counterpartPath)) return true;
+
+  const counterpartStem = posix.basename(counterpartPath).replace(/\.[^.]+$/, '');
+  const sourceStem = sourcePath ? posix.basename(sourcePath).replace(/\.[^.]+$/, '') : '';
+  if (counterpartStem.length >= 4 && sourceContent && new RegExp(`\\b${counterpartStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(sourceContent)) {
+    return true;
+  }
+  if (sourceStem.length >= 4 && counterpartContent && new RegExp(`\\b${sourceStem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(counterpartContent)) {
+    return true;
+  }
+
+  const counterpartSyms = extractExportedOrDefinedSymbols(counterpartContent);
+  for (const sym of counterpartSyms) {
+    const symRe = new RegExp(`\\b${sym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+    if (sourceContent && symRe.test(sourceContent)) return true;
+    for (const chPath of changedSet ?? []) {
+      if (chPath === counterpartPath) continue;
+      const chBody = prodContents.get(chPath) ?? '';
+      if (chBody && symRe.test(chBody)) return true;
+    }
+  }
+
+  const sourceSyms = extractExportedOrDefinedSymbols(sourceContent);
+  for (const sym of sourceSyms) {
+    const symRe = new RegExp(`\\b${sym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+    if (counterpartContent && symRe.test(counterpartContent)) return true;
+  }
+
+  for (const m of (counterpartContent ?? '').matchAll(
+    /(?:\.|\[['"])(_[A-Za-z0-9_]*(?:candidate|selection|chosen|choice|picked|raw|winner|alternative)[A-Za-z0-9_]*)/gi,
+  )) {
+    const field = m[1];
+    if (sourceContent && sourceContent.includes(field)) return true;
+    for (const chPath of changedSet ?? []) {
+      if ((prodContents.get(chPath) ?? '').includes(field)) return true;
+    }
+  }
+
+  return false;
+}
+
+function isPerStepLoopContent(content) {
+  return Boolean(content) && (RE_DIRECT_PERSIST_IN_LOOP.test(content) || RE_STEP_HOOK_IN_LOOP.test(content));
+}
+
+function findPerStepPersistencePair(
+  prodFiles,
+  prodContents,
+  preferredPath = '',
+  { requirePreferredLoop = false, changedSet = null } = {},
+) {
+  let loopFile = null;
+  if (preferredPath && isPerStepLoopContent(prodContents.get(preferredPath) ?? '')) {
+    loopFile = preferredPath;
+  } else if (requirePreferredLoop && preferredPath) {
+    const preferredBody = prodContents.get(preferredPath) ?? '';
+    loopFile =
+      prodFiles.find((rel) => {
+        if (!changedSet?.has(rel)) return false;
+        const c = prodContents.get(rel) ?? '';
+        return (
+          isPerStepLoopContent(c) &&
+          filesHaveConcreteCounterpartLink(preferredPath, preferredBody, rel, c, changedSet, prodContents)
+        );
+      }) ?? null;
+  } else if (!requirePreferredLoop) {
+    loopFile = prodFiles.find((rel) => isPerStepLoopContent(prodContents.get(rel) ?? '')) ?? null;
+  }
   if (!loopFile) return null;
 
-  const loaderFile = prodFiles.find((rel) => {
+  const loopContent = prodContents.get(loopFile) ?? '';
+  const loaderCandidates = prodFiles.filter((rel) => {
     const c = prodContents.get(rel) ?? '';
     return RE_STORE_READER_API.test(c) && RE_DISK_PERSIST_IMPL.test(c);
   });
+  const loaderFile = requirePreferredLoop
+    ? loaderCandidates.find((rel) =>
+        filesHaveConcreteCounterpartLink(
+          loopFile,
+          loopContent,
+          rel,
+          prodContents.get(rel) ?? '',
+          changedSet,
+          prodContents,
+        ),
+      ) ?? null
+    : loaderCandidates[0] ?? null;
   if (!loaderFile) return null;
   return { loopFile, loaderFile };
 }
@@ -217,11 +320,17 @@ export function annotateFindingsWithWorkspaceParityChecks(
     return { annotations: byIdx, triggered: false, triggers };
   }
 
+  const changedSet = new Set(
+    (changedFiles ?? [])
+      .map((c) => String(c ?? '').replaceAll('\\', '/').replace(/^\.\//, '').trim())
+      .filter(Boolean),
+  );
   const prodFiles = collectRelevantProductionFiles(cwd, findings, changedFiles);
   if (prodFiles.length === 0) {
     return { annotations: byIdx, triggered: false, triggers };
   }
   const prodContents = new Map(prodFiles.map((rel) => [rel, readBoundedFile(cwd, rel)]));
+  const isCompactWorkspace = prodFiles.length <= 12;
 
   for (let i = 0; i < findings.length; i += 1) {
     if (byIdx.size >= 3) break;
@@ -229,10 +338,27 @@ export function annotateFindingsWithWorkspaceParityChecks(
     if (!f || String(f.severity ?? 'blocking').toLowerCase() !== 'blocking') continue;
     const text = [f.summary, f.detail, f.evidence, f.correction].filter(Boolean).join('\n');
     const citedPath = String(f.path ?? f.file ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+    const citedContent = citedPath ? (prodContents.get(citedPath) ?? readBoundedFile(cwd, citedPath)) : '';
 
     // 1. Displaced lifecycle hook + outer wrapper/proxy layer
-    if (RE_FINDING_LIFECYCLE_BYPASS.test(text)) {
-      const wrapperCandidates = prodFiles.filter((rel) => isOuterWrapperModule(prodContents.get(rel) ?? ''));
+    const matchesLifecycleHookDisplacement =
+      RE_FINDING_LIFECYCLE_STAGE.test(text) &&
+      RE_FINDING_LIFECYCLE_INSTRUMENTATION.test(text) &&
+      RE_FINDING_LIFECYCLE_BYPASS_VERB.test(text) &&
+      (!RE_FINDING_GRAPH_CYCLE_ONLY.test(text) || /\b(?:proxy|wrapper|advisor|middleware|interceptor)\b/i.test(text)) &&
+      (!citedContent || RE_ACCOUNTING_STMT.test(citedContent));
+
+    if (matchesLifecycleHookDisplacement) {
+      const wrapperCandidates = prodFiles.filter((rel) => {
+        const body = prodContents.get(rel) ?? '';
+        if (!isOuterWrapperModule(body)) return false;
+        if (
+          filesHaveConcreteCounterpartLink(citedPath, citedContent, rel, body, changedSet, prodContents)
+        ) {
+          return true;
+        }
+        return isCompactWorkspace && /__internal_|INTERNAL_/i.test(body);
+      });
       const wrapperFile =
         wrapperCandidates.find((rel) => /__internal_|INTERNAL_/i.test(prodContents.get(rel) ?? '')) ??
         wrapperCandidates.find((rel) => rel !== citedPath) ??
@@ -251,10 +377,37 @@ export function annotateFindingsWithWorkspaceParityChecks(
     }
 
     // 2. Override/force resolution precedence + sibling lockfile/manifest serializer
-    if (RE_FINDING_OVERRIDE_PRECEDENCE.test(text)) {
-      const serializerFile = prodFiles.find(
-        (rel) => rel !== citedPath && isSerializerModule(rel, prodContents.get(rel) ?? ''),
+    const isPureOptionsFinding =
+      /\boptions?\b/i.test(text) && !/\b(?:lock(?:file)?|manifest|candidate\w*|version\w*)\b/i.test(text);
+    const isOptionsOnlyModule = /(?:^|\/)options?\.[A-Za-z0-9]+$/i.test(citedPath);
+    const citedHasResolverSignal =
+      !citedContent ||
+      /\b(?:resolve[A-Za-z0-9_]*|transitive[A-Za-z0-9_]*|override[A-Za-z0-9_]*|precedence|dependenc|reqs?\b|candidates?\b|nodes?\b)\b/i.test(
+        citedContent,
       );
+
+    if (
+      RE_FINDING_OVERRIDE_PRECEDENCE.test(text) &&
+      RE_FINDING_DEPENDENCY_RESOLUTION_DOMAIN.test(text) &&
+      !isPureOptionsFinding &&
+      !isOptionsOnlyModule &&
+      citedHasResolverSignal
+    ) {
+      const serializerFile = prodFiles.find((rel) => {
+        if (rel === citedPath) return false;
+        const body = prodContents.get(rel) ?? '';
+        if (!isSerializerModule(rel, body)) return false;
+        if (
+          filesHaveConcreteCounterpartLink(citedPath, citedContent, rel, body, changedSet, prodContents)
+        ) {
+          return true;
+        }
+        return (
+          isCompactWorkspace &&
+          citedPath &&
+          posix.dirname(citedPath).split('/')[0] === posix.dirname(rel).split('/')[0]
+        );
+      });
       if (serializerFile) {
         triggers.push(`pre_delivery:resolution_persistence_roundtrip:${serializerFile}`);
         byIdx.set(
@@ -270,7 +423,10 @@ export function annotateFindingsWithWorkspaceParityChecks(
 
     // 3. Interrupted mid-run execution + per-step durable checkpoint persistence
     if (RE_FINDING_INTERRUPTED_EXECUTION.test(text)) {
-      const pair = findPerStepPersistencePair(prodFiles, prodContents, citedPath);
+      const pair = findPerStepPersistencePair(prodFiles, prodContents, citedPath, {
+        requirePreferredLoop: true,
+        changedSet,
+      });
       if (pair) {
         triggers.push(`pre_delivery:interrupted_checkpoint_durability:${pair.loaderFile}`);
         byIdx.set(
@@ -342,21 +498,81 @@ const RE_ACCOUNTING_STMT =
 const RE_UNWRAP_LOOP =
   /\b(?:while|for)\b[\s\S]{0,160}?\b[A-Za-z0-9_]*(?:inner|wrapped|target|delegate|underlying|targetSource)[A-Za-z0-9_]*\b/i;
 
+function toFileMap(input) {
+  if (!input) return null;
+  if (input instanceof Map) {
+    return new Map(
+      [...input.entries()].map(([k, v]) => [String(k).replaceAll('\\', '/').replace(/^\.\//, ''), String(v ?? '')]),
+    );
+  }
+  if (typeof input === 'object') {
+    return new Map(
+      Object.entries(input).map(([k, v]) => [String(k).replaceAll('\\', '/').replace(/^\.\//, ''), String(v ?? '')]),
+    );
+  }
+  return null;
+}
+
+function buildSnapshotSections(preMap, postMap) {
+  const allPaths = new Set([...preMap.keys(), ...postMap.keys()]);
+  const sections = [];
+  for (const rel of allPaths) {
+    const before = preMap.get(rel) ?? '';
+    const after = postMap.get(rel) ?? '';
+    if (before === after) continue;
+    const beforeSet = new Set(before.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+    const afterSet = new Set(after.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+    const added = after
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !beforeSet.has(l.trim()));
+    const removed = before
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !afterSet.has(l.trim()));
+    if (added.length === 0 && removed.length === 0) continue;
+    sections.push({
+      path: rel,
+      isTest: isParityTestFilePath(rel),
+      hunks: [{ headerCtx: '', added, removed, raw: `${removed.join('\n')}\n${added.join('\n')}` }],
+      addedText: added.join('\n'),
+      removedText: removed.join('\n'),
+    });
+  }
+  return sections;
+}
+
+function extractAccountingTargets(text) {
+  const targets = new Set();
+  for (const m of String(text ?? '').matchAll(
+    /(?:([A-Za-z_][A-Za-z0-9_]*)\s*\.(?:set|add|push|append)\s*\(|\b(record|count|track|collect|audit)[A-Za-z0-9_]*\s*\()/gi,
+  )) {
+    const id = (m[1] || m[2] || '').trim();
+    if (id) targets.add(id);
+  }
+  return targets;
+}
+
 /**
  * Post-review repair diff & test parity audit (`$0`, zero finish holds).
- * Fires when a post-review repair edit exhibits one of the 3 structural displacement patterns
- * AND the added test diff has not yet exercised the combined / round-trip / next-process reload check.
+ * Supports both pre-repair -> post-repair cross-file content snapshots (`preRepairFiles` + `postRepairFiles`,
+ * covering moves across files and edits to newly created files) and unified git diffs (`diffText` / `baseRef`).
  */
 export function detectDisplacedHookAndRoundTripParityGap({
   cwd = null,
   baseRef = 'HEAD',
   diffText = null,
   changedFiles = [],
+  preRepairFiles = null,
+  postRepairFiles = null,
 } = {}) {
-  const patch = typeof diffText === 'string' ? diffText : runGitDiff(cwd, baseRef);
-  if (!patch) return { triggered: false, triggers: [], bullets: [], primaryBullet: null };
-
-  const sections = parseDiffSections(patch);
+  const preMap = toFileMap(preRepairFiles);
+  const postMap = toFileMap(postRepairFiles);
+  const sections =
+    preMap && postMap
+      ? buildSnapshotSections(preMap, postMap)
+      : (() => {
+          const patch = typeof diffText === 'string' ? diffText : runGitDiff(cwd, baseRef);
+          return patch ? parseDiffSections(patch) : [];
+        })();
   const prodSections = sections.filter((s) => !s.isTest);
   const testSections = sections.filter((s) => s.isTest);
   if (prodSections.length === 0) {
@@ -366,30 +582,47 @@ export function detectDisplacedHookAndRoundTripParityGap({
   const addedTestsBlob = testSections.map((s) => s.addedText).join('\n');
   const testBlocks = splitAddedTestBlocks(addedTestsBlob);
   const seedFiles = [...changedFiles, ...prodSections.map((s) => s.path)];
-  const prodFiles = cwd ? collectRelevantProductionFiles(cwd, [], seedFiles) : [];
-  const prodContents = new Map(prodFiles.map((rel) => [rel, readBoundedFile(cwd, rel)]));
+  const prodFiles =
+    postMap
+      ? [...new Set([...[...postMap.keys()].filter((p) => !isParityTestFilePath(p)), ...(cwd ? collectRelevantProductionFiles(cwd, [], seedFiles) : [])])]
+      : cwd
+        ? collectRelevantProductionFiles(cwd, [], seedFiles)
+        : [];
+  const prodContents = new Map(
+    prodFiles.map((rel) => [rel, postMap?.get(rel) ?? (cwd ? readBoundedFile(cwd, rel) : '')]),
+  );
 
   const triggers = [];
   const bullets = [];
 
   // 1. Displaced lifecycle hook without inner-target unwrapping or combined wrapper+instrumentation test
+  //    Supports both same-file relocation and cross-file moves (including into newly created files).
   const wrapperFile = prodFiles.find((r) => isOuterWrapperModule(prodContents.get(r) ?? ''));
   if (wrapperFile) {
-    for (const sec of prodSections) {
-      const removedAccounting = RE_ACCOUNTING_STMT.test(sec.removedText);
-      const addedAccounting = RE_ACCOUNTING_STMT.test(sec.addedText);
-      const unwrapsInner = RE_UNWRAP_LOOP.test(sec.addedText) || RE_INNER_TARGET_LINK.test(sec.addedText);
-
-      if (removedAccounting && addedAccounting && !unwrapsInner) {
+    const removedAccountingSections = prodSections.filter((s) => RE_ACCOUNTING_STMT.test(s.removedText));
+    const addedAccountingSections = prodSections.filter((s) => RE_ACCOUNTING_STMT.test(s.addedText));
+    if (removedAccountingSections.length > 0 && addedAccountingSections.length > 0) {
+      const removedTargets = new Set(
+        removedAccountingSections.flatMap((s) => [...extractAccountingTargets(s.removedText)]),
+      );
+      const matchingAddedSection = addedAccountingSections.find((s) => {
+        const addedTargets = extractAccountingTargets(s.addedText);
+        if (removedTargets.size === 0 || addedTargets.size === 0) return true;
+        return [...addedTargets].some((t) => removedTargets.has(t));
+      });
+      const anyUnwrapsInner = addedAccountingSections.some(
+        (s) => RE_UNWRAP_LOOP.test(s.addedText) || RE_INNER_TARGET_LINK.test(s.addedText),
+      );
+      if (matchingAddedSection && !anyUnwrapsInner) {
         const hasCombinedBlock = testBlocks.some(
           (blk) =>
             /\b(?:shield|guard|bulkhead|deadline|wrapper|proxy|concurrency)\b/i.test(blk) &&
             /(?:@[A-Za-z_][A-Za-z0-9_]*|\b(?:attach|use|decorate|intercept|middleware|span|hook|advisor)[A-Za-z0-9_]*)/i.test(blk),
         );
         if (!hasCombinedBlock) {
-          triggers.push(`post_edit:displaced_hook_composition:${sec.path}`);
+          triggers.push(`post_edit:displaced_hook_composition:${matchingAddedSection.path}`);
           bullets.push(
-            `[repair-composition-and-roundtrip-audit] \`${sec.path}\` relocated accounting/inspection across lifecycle functions while \`${wrapperFile}\` wraps targets in an outer guard/proxy, without unwrapping inner targets or testing both mechanisms together. Add and run ONE test combining custom instrumentation WITH the outer wrapper from \`${wrapperFile}\` enabled simultaneously.`,
+            `[repair-composition-and-roundtrip-audit] \`${matchingAddedSection.path}\` relocated accounting/inspection across lifecycle functions while \`${wrapperFile}\` wraps targets in an outer guard/proxy, without unwrapping inner targets or testing both mechanisms together. Add and run ONE test combining custom instrumentation WITH the outer wrapper from \`${wrapperFile}\` enabled simultaneously.`,
           );
         }
       }

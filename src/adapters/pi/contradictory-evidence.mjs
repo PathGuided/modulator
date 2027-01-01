@@ -8,7 +8,15 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { auditCommand } from '../../junior-protocol.mjs';
-import { extractTestFileTargets, parseShellCommand, pytestInvocation, testCaseName, testCheckKey } from '../../shell-command.mjs';
+import {
+  chainIncludesCheck,
+  extractTestFileTargets,
+  parseGoTestInvocation,
+  parseShellCommand,
+  pytestInvocation,
+  testCaseName,
+  testCheckKey,
+} from '../../shell-command.mjs';
 
 const DEFAULT_GIT_DIFF_TIMEOUT_MS = 5_000;
 const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
@@ -38,10 +46,10 @@ const RE_NARROW_SELECTOR =
   /(?:^|\s)(?:-k|--grep|-g|-t|-run|--filter|--test-name-pattern|--only|--lf|--last-failed)(?:=|\s|$)|::\S+|_test\.exs:\d+\b/;
 
 const RE_FULL_SUITE_CMD =
-  /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test|node\s+--test|pytest|python3?\s+-m\s+(?:pytest|unittest)|cargo\s+test(?:\s+--workspace)?|go\s+test\s+\.\/\.\.\.|mix\s+test)$/;
+  /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test|node\s+--test|pytest(?:\s+(?:-[vqra]+|--tb=\S+))*|python3?\s+-m\s+(?:pytest|unittest)|cargo\s+test(?:\s+(?:--workspace|--all-targets|--no-fail-fast|-q))*|go\s+test(?:\s+(?:-race|-v|-short|-failfast|-cover|-json|-count=[1-9]\d*|-timeout=\S+|-p=\S+|-parallel=\S+|-vet=(?!off\b)\S+))*\s+\.\/\.\.\.|mix\s+test)$/;
 
 const RE_STATIC_ONLY_CMD =
-  /(?:^|\s)(?:tsc|vue-tsc|pyright|mypy|ruff|eslint|biome|flake8|golangci-lint)\b|\bcargo\s+(?:check|clippy)\b|\bmix\s+compile\b|\bnode\s+(?:--no-warnings\s+)?(?:-c|--check)\b/;
+  /(?:^|\s)(?:tsc|vue-tsc|pyright|mypy|ruff|eslint|biome|flake8|golangci-lint|gofmt)\b|\bgo\s+vet\b|\bcargo\s+(?:check|clippy)\b|\bmix\s+compile\b|\bnode\s+(?:--no-warnings\s+)?(?:-c|--check)\b/;
 
 /**
  * True when `relPath` is an executable test, fixture-test, golden, or snapshot file
@@ -129,7 +137,197 @@ function extractTestCaseHeaderName(rawLine) {
   if (jsIt) return jsIt[1];
   const exTest = /^test\s+"([^"]+)"\s+do\b/.exec(line);
   if (exTest) return exTest[1];
+  const tclDoTest =
+    /^do_[a-z0-9_]*test[a-z0-9_]*\s+(?:-[a-z][a-z0-9_-]*\s+\S+\s+)*["'{]?([A-Za-z0-9_.:$(){}/-]+)["'}]?(?=\s|\{|$)/i.exec(
+      line,
+    );
+  if (tclDoTest) return tclDoTest[1];
+  const tclShortTest =
+    /^(?:t|terr)\s+([0-9$][A-Za-z0-9_.:$(){}/-]*|[A-Za-z][A-Za-z0-9_]*[-.][0-9$][A-Za-z0-9_.:$(){}/-]*)\s+(?:["{]|\[)/.exec(
+      line,
+    );
+  if (tclShortTest) return tclShortTest[1];
   return null;
+}
+
+const RE_TCL_PARAM_VAR = /\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|\([A-Za-z0-9_.:-]+\)|[A-Za-z_][A-Za-z0-9_]*)/;
+
+export function hasParameterizedCaseId(caseName) {
+  return RE_TCL_PARAM_VAR.test(String(caseName ?? ''));
+}
+
+function escapeRegExpLiteral(str) {
+  return String(str ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function candidateCasePrefixes(filePath = '', testPrefix = null) {
+  const out = new Set();
+  if (typeof testPrefix === 'string' && testPrefix.trim()) {
+    out.add(testPrefix.trim());
+  }
+  const norm = String(filePath ?? '').replaceAll('\\', '/');
+  const base = posix.basename(norm);
+  const stem = base.replace(/\.[^.]+$/, '');
+  if (stem) out.add(stem);
+  return [...out];
+}
+
+function caseHeaderMatchesTarget(headerCaseName, targetCaseName, filePath = '', testPrefix = null) {
+  const h = String(headerCaseName ?? '').trim();
+  const t = String(targetCaseName ?? '').trim();
+  if (!h || !t) return false;
+  if (h === t) return true;
+  const prefixes = candidateCasePrefixes(filePath, testPrefix);
+  if (!hasParameterizedCaseId(h)) {
+    for (const pfx of prefixes) {
+      if (`${pfx}-${h}` === t || `${pfx}.${h}` === t || `${pfx}_${h}` === t) return true;
+      if (`${pfx}-${t}` === h || `${pfx}.${t}` === h || `${pfx}_${t}` === h) return true;
+    }
+    return false;
+  }
+
+  const parts = h.split(/(\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|\([A-Za-z0-9_.:-]+\)|[A-Za-z_][A-Za-z0-9_]*))/g);
+  // If the entire case header is a single bare variable (`$tc`), refuse wildcard matching
+  // so it falls through as an unresolved parameter expansion rather than matching every test in the file.
+  const literalChars = parts
+    .filter((part) => !RE_TCL_PARAM_VAR.test(part))
+    .join('')
+    .replace(/[-_.:/]/g, '');
+  if (literalChars.length === 0) return false;
+
+  const bodyPattern = parts
+    .map((part) => (RE_TCL_PARAM_VAR.test(part) ? '([A-Za-z0-9_.:-]+?)' : escapeRegExpLiteral(part)))
+    .join('');
+  if (new RegExp(`^${bodyPattern}$`).test(t)) return true;
+  for (const pfx of prefixes) {
+    const pfxEsc = escapeRegExpLiteral(pfx);
+    if (new RegExp(`^${pfxEsc}[-_.]${bodyPattern}$`).test(t)) return true;
+  }
+  return false;
+}
+
+const RE_ENV_ASSIGN_TOKEN = /^[A-Za-z_]\w*=/;
+const RE_SETUP_OR_FORMAT_STEP_HEAD = /^(?:gofmt|rustfmt|prettier|black|isort|rm|mkdir|cp|mv|touch|true|echo|printf|set)$/;
+
+function isTestExecutionTokens(tokens) {
+  if (!Array.isArray(tokens) || tokens.length === 0) return false;
+  const idx = tokens.findIndex((t) => !RE_ENV_ASSIGN_TOKEN.test(t));
+  if (idx < 0) return false;
+  const rest = tokens.slice(idx);
+  const head = posix.basename(String(rest[0] ?? '').replaceAll('\\', '/')).toLowerCase();
+  if (head === 'go' && rest[1] === 'test') return true;
+  if (head === 'cargo' && (rest[1] === 'test' || rest[1] === 'nextest')) return true;
+  if ((head === 'mix' || head === 'mix.ps1') && rest[1] === 'test') return true;
+  if ((head === 'bun' || head === 'deno') && rest[1] === 'test') return true;
+  if (['npm', 'pnpm', 'yarn'].includes(head) && (rest[1] === 'test' || (rest[1] === 'run' && rest[2] === 'test'))) {
+    return true;
+  }
+  if (head === 'node' && rest.some((w, i) => i > 0 && (w === '--test' || w.startsWith('--test=')))) return true;
+  if (['pytest', 'vitest', 'jest', 'mocha', 'ava', 'tclsh'].includes(head)) return true;
+  if (pytestInvocation(rest)) return true;
+  if (/^python[\d.]*$/.test(head) && rest.includes('unittest')) return true;
+  if (['gradle', 'gradlew', 'mvn', 'mvnw'].includes(head) && /\b(?:test|check|verify)\b/i.test(rest.slice(1).join(' '))) {
+    return true;
+  }
+  return false;
+}
+
+function extractCommandVerificationSteps(command) {
+  const parsed = parseShellCommand(String(command ?? ''));
+  if (!parsed?.segments?.length) return null;
+  let dir = '.';
+  const testSteps = [];
+  const staticSteps = [];
+  let hasPreTestStep = false;
+
+  for (const seg of parsed.segments) {
+    const tokens = seg.tokens ?? [];
+    if (!tokens.length) continue;
+    const cmdIdx = tokens.findIndex((t) => !RE_ENV_ASSIGN_TOKEN.test(t));
+    if (cmdIdx < 0) continue;
+    const env = tokens.slice(0, cmdIdx).slice().sort();
+    const rest = tokens.slice(cmdIdx);
+    const head = posix.basename(String(rest[0] ?? '').replaceAll('\\', '/')).toLowerCase();
+    if (head === 'cd' && rest.length === 2 && !rest[1].startsWith('-')) {
+      const target = rest[1].replaceAll('\\', '/');
+      dir = target.startsWith('/') ? target : posix.normalize(posix.join(dir, target));
+      continue;
+    }
+    const raw = tokens.join(' ');
+    if (isTestExecutionTokens(tokens)) {
+      testSteps.push({
+        dir,
+        env,
+        tokens,
+        rest,
+        raw,
+        stepKey: testCheckKey(raw),
+        isNarrow: hasNarrowTestSelector(raw),
+        isFull: isFullSuiteTestCommand(raw),
+        go: parseGoTestInvocation(tokens),
+      });
+    } else if (isStaticOnlyCommand(raw)) {
+      if (testSteps.length === 0) hasPreTestStep = true;
+      staticSteps.push({
+        dir,
+        env,
+        tokens,
+        rest,
+        raw,
+        stepKey: testCheckKey(raw),
+        isGoVet: head === 'go' && rest[1] === 'vet',
+      });
+    } else if (RE_SETUP_OR_FORMAT_STEP_HEAD.test(head) && testSteps.length === 0) {
+      hasPreTestStep = true;
+    }
+  }
+  if (testSteps.length === 0) return null;
+  return { testSteps, staticSteps, hasPreTestStep };
+}
+
+function goPkgCoversTarget(passPkg, wantedPkg) {
+  if (passPkg === wantedPkg) return true;
+  if (passPkg === './...') return wantedPkg === '.' || wantedPkg.startsWith('./');
+  if (passPkg.endsWith('/...')) {
+    const base = passPkg.slice(0, -4);
+    return wantedPkg === base || wantedPkg.startsWith(`${base}/`);
+  }
+  return false;
+}
+
+function testStepCoversWanted(passStep, wantedStep) {
+  if (passStep.dir !== wantedStep.dir) return false;
+  if (JSON.stringify(passStep.env) !== JSON.stringify(wantedStep.env)) return false;
+  if (!wantedStep.isNarrow && passStep.isNarrow) return false;
+  if (passStep.stepKey === wantedStep.stepKey) return true;
+
+  if (passStep.go && wantedStep.go) {
+    if (passStep.go.narrowed && !wantedStep.go.narrowed) return false;
+    if (passStep.go.short && !wantedStep.go.short) return false;
+    if (wantedStep.go.race && !passStep.go.race) return false;
+    if (wantedStep.go.tags !== passStep.go.tags) return false;
+    if (/-vet=off\b/.test(passStep.raw) && !/-vet=off\b/.test(wantedStep.raw)) return false;
+    return wantedStep.go.pkgs.every((w) => passStep.go.pkgs.some((p) => goPkgCoversTarget(p, w)));
+  }
+
+  if (!wantedStep.isNarrow && passStep.isFull) {
+    const pHead = posix.basename(String(passStep.rest[0] ?? '')).toLowerCase();
+    const wHead = posix.basename(String(wantedStep.rest[0] ?? '')).toLowerCase();
+    if (pHead === wHead || (pytestInvocation(passStep.rest) && pytestInvocation(wantedStep.rest))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const RE_TEST_RUNNER_FAILURE_MARKER =
+  /(?:^|\n)\s*(?:--- FAIL:|FAIL\s+\S+\s+\[\d|FAILED\s+\S|test result: FAILED|Tests?:\s+[1-9]\d*\s+failed|\d+\s+failing\b|[✖✗×]\s+\S)/;
+
+function detectFailedCommandStage(profile, failedCases, outputExcerpt) {
+  if (!profile?.hasPreTestStep) return 'test';
+  if (Array.isArray(failedCases) && failedCases.length > 0) return 'test';
+  if (RE_TEST_RUNNER_FAILURE_MARKER.test(String(outputExcerpt ?? ''))) return 'test';
+  return 'prerequisite';
 }
 
 // Keep qualified node IDs for coverage. The leaf name alone links a pytest
@@ -292,6 +490,7 @@ export function inspectModifiedHeadTestFiles(
     if (netRemoved.length === 0) continue;
 
     let originalLines = null;
+    let testPrefix = null;
     if (cwd && isTestFile) {
       try {
         const rawOrig = runGit(cwd, ['show', '--no-textconv', `${baseRef || 'HEAD'}:${oldPath}`], timeoutMs);
@@ -300,6 +499,14 @@ export function inspectModifiedHeadTestFiles(
         }
       } catch {
         originalLines = null;
+      }
+    }
+    for (const srcLine of originalLines ?? lines) {
+      const cleanSrc = originalLines ? srcLine : srcLine.replace(/^[ +-]/, '');
+      const mPrefix = /^\s*set\s+testprefix\s+["'{]?([A-Za-z0-9_.-]+)["'}]?/.exec(cleanSrc);
+      if (mPrefix) {
+        testPrefix = mPrefix[1];
+        break;
       }
     }
 
@@ -345,6 +552,7 @@ export function inspectModifiedHeadTestFiles(
 
     results.push({
       path: oldPath,
+      ...(testPrefix ? { testPrefix } : {}),
       diffDigest: createHash('sha256').update(sec).digest('hex'),
       netRemovedCount: netRemoved.length,
       removedExpectations: netRemoved.slice(0, 6),
@@ -558,23 +766,52 @@ export function createContradictoryEvidenceTracker() {
       const reconciledHunks = [];
       const reconciledQuotes = [];
       const reconciledBeforeAfters = [];
+      const allNamedCasesInFileRecs = fileRecs.flatMap((rec) =>
+        [
+          ...(rec.case_name ? [testCaseName(rec.case_name) || rec.case_name] : []),
+          ...(Array.isArray(rec.cases) ? rec.cases.map((c) => testCaseName(c) || c) : []),
+        ].filter(Boolean),
+      );
       for (const h of hunks) {
-        const isLinkedPriorFail = Boolean(h.caseName && priorFailedCases.has(h.caseName));
-        const matchingRec = fileRecs.find((rec) => {
-          const namedCases = [
-            ...(rec.case_name ? [testCaseName(rec.case_name) || rec.case_name] : []),
-            ...(Array.isArray(rec.cases) ? rec.cases.map((c) => testCaseName(c) || c) : []),
-          ].filter(Boolean);
-          if (namedCases.length > 0) {
-            return Boolean(h.caseName && namedCases.includes(h.caseName));
-          }
-          // A file-wide justification without `case_name` cannot silently umbrella-excuse an
-          // earlier failing case when multiple distinct cases in the same file were edited.
-          if (isLinkedPriorFail && hasMultiCases) return false;
-          return true;
-        });
+        const matchedPriorFails = h.caseName
+          ? [...priorFailedCases.values()].filter((pf) =>
+              caseHeaderMatchesTarget(h.caseName, pf.caseName, edit.path, edit.testPrefix),
+            )
+          : [];
+        const isLinkedPriorFail = matchedPriorFails.length > 0;
+        const isParameterized = Boolean(h.caseName && hasParameterizedCaseId(h.caseName));
+        const allFailedExpansionsCovered =
+          !isParameterized ||
+          matchedPriorFails.length <= 1 ||
+          allNamedCasesInFileRecs.includes(h.caseName) ||
+          matchedPriorFails.every((pf) =>
+            allNamedCasesInFileRecs.some(
+              (nc) => nc === pf.caseName || caseHeaderMatchesTarget(nc, pf.caseName, edit.path, edit.testPrefix),
+            ),
+          );
+
+        const matchingRec = allFailedExpansionsCovered
+          ? fileRecs.find((rec) => {
+              const namedCases = [
+                ...(rec.case_name ? [testCaseName(rec.case_name) || rec.case_name] : []),
+                ...(Array.isArray(rec.cases) ? rec.cases.map((c) => testCaseName(c) || c) : []),
+              ].filter(Boolean);
+              if (namedCases.length > 0) {
+                return Boolean(
+                  h.caseName &&
+                    namedCases.some((nc) =>
+                      caseHeaderMatchesTarget(h.caseName, nc, edit.path, edit.testPrefix),
+                    ),
+                );
+              }
+              // A file-wide justification without `case_name` cannot silently umbrella-excuse an
+              // earlier failing case when multiple distinct cases in the same file were edited.
+              if (isLinkedPriorFail && hasMultiCases) return false;
+              return true;
+            })
+          : null;
         if (matchingRec) {
-          reconciledHunks.push(h);
+          reconciledHunks.push({ ...h, matchedPriorFails });
           if (matchingRec.spec_quote && !reconciledQuotes.includes(matchingRec.spec_quote)) {
             reconciledQuotes.push(matchingRec.spec_quote);
           }
@@ -583,27 +820,38 @@ export function createContradictoryEvidenceTracker() {
             reconciledBeforeAfters.push(ba);
           }
         } else {
-          unreconciledHunks.push(h);
+          const reconciliationStatus =
+            isParameterized && allNamedCasesInFileRecs.length > 0
+              ? 'unresolved_parameter_expansion'
+              : 'missing_explanation';
+          unreconciledHunks.push({
+            ...h,
+            matchedPriorFails,
+            parameterizedCaseId: isParameterized,
+            reconciliationStatus,
+          });
         }
       }
 
       const summarizeHunkSubset = (subsetHunks) => {
-        const linkedH = subsetHunks.filter((h) => h.caseName && priorFailedCases.has(h.caseName));
-        const otherH = subsetHunks.filter((h) => !(h.caseName && priorFailedCases.has(h.caseName)));
+        const linkedH = subsetHunks.filter((h) => (h.matchedPriorFails?.length ?? 0) > 0);
+        const otherH = subsetHunks.filter((h) => (h.matchedPriorFails?.length ?? 0) === 0);
         const orderedH = [...linkedH, ...otherH];
         const orderedRem = orderedH.flatMap((h) => h.removedExpectations);
         const linkedCases = [];
         const seenL = new Set();
         for (const lh of linkedH) {
-          if (seenL.has(lh.caseName)) continue;
-          seenL.add(lh.caseName);
-          const meta = priorFailedCases.get(lh.caseName);
-          linkedCases.push({
-            caseName: lh.caseName,
-            firstFailedTurn: meta.firstFailedTurn,
-            command: meta.command,
-            removedExpectations: lh.removedExpectations.slice(0, 4),
-          });
+          for (const meta of lh.matchedPriorFails) {
+            if (seenL.has(meta.caseName)) continue;
+            seenL.add(meta.caseName);
+            linkedCases.push({
+              caseName: meta.caseName,
+              ...(lh.caseName && lh.caseName !== meta.caseName ? { templateCaseName: lh.caseName } : {}),
+              firstFailedTurn: meta.firstFailedTurn,
+              command: meta.command,
+              removedExpectations: lh.removedExpectations.slice(0, 4),
+            });
+          }
         }
         const prioritized = [
           edit.fileHeaderText,
@@ -611,12 +859,22 @@ export function createContradictoryEvidenceTracker() {
         ]
           .filter(Boolean)
           .join('\n');
+        const hasUnresolvedParam = subsetHunks.some(
+          (h) => h.reconciliationStatus === 'unresolved_parameter_expansion',
+        );
         return {
           netRemovedCount: orderedRem.length,
           removedExpectations: orderedRem.slice(0, 6),
           allRemovedExpectations: orderedRem,
           diffExcerpt: buildBoundedDiffExcerpt(prioritized, 900),
           linkedFailedCases: linkedCases,
+          ...(subsetHunks.some((h) => h.reconciliationStatus)
+            ? {
+                reconciliationStatus: hasUnresolvedParam
+                  ? 'unresolved_parameter_expansion'
+                  : 'missing_explanation',
+              }
+            : {}),
         };
       };
 
@@ -646,10 +904,14 @@ export function createContradictoryEvidenceTracker() {
       (a, b) => (b.linkedFailedCases?.length ?? 0) - (a.linkedFailedCases?.length ?? 0),
     );
 
-    const greenChecks = [...checks.values()].filter(entry => {
+    const allCurrentChecks = [...checks.values()].filter((entry) => {
       const last = entry.runs.at(-1);
-      return !entry.isStaticOnly && last.passed && (!currentRevision || last.revisionSha256 === currentRevision);
+      return Boolean(last && (!currentRevision || last.revisionSha256 === currentRevision));
     });
+    const greenChecks = allCurrentChecks.filter((entry) => !entry.isStaticOnly && entry.runs.at(-1).passed);
+    const currentFailingStaticSteps = allCurrentChecks
+      .filter((entry) => entry.isStaticOnly && !entry.runs.at(-1).passed)
+      .map((entry) => ({ dir: entry.directory, key: entry.checkKey }));
 
     const byDisposition = {
       resolved_by_prod_fix: [],
@@ -669,10 +931,15 @@ export function createContradictoryEvidenceTracker() {
       const latestFail = failedRuns.at(-1);
       const lastRun = entry.runs.at(-1);
       const activeFailedCases = latestFail.failedCases.length ? latestFail.failedCases : firstFail.failedCases;
+      const entryProfile = extractCommandVerificationSteps(entry.command);
+      const failedStage = detectFailedCommandStage(
+        entryProfile,
+        activeFailedCases,
+        latestFail.outputExcerpt || firstFail.outputExcerpt,
+      );
       const related = greenChecks.filter(other => other !== entry && entry.family &&
         other.family === entry.family && other.directory === entry.directory &&
         other.runs.at(-1).seq > latestFail.seq);
-      const narrowerGreenFollowed = !entry.isNarrowSelector && related.some(other => other.isNarrowSelector);
 
       const caseLinkedEdits =
         activeFailedCases.length > 0
@@ -730,12 +997,44 @@ export function createContradictoryEvidenceTracker() {
             })
           : [];
 
-      const coveredByLaterExactOrFullRun =
+      const staticPrerequisitesClean =
+        !entryProfile ||
+        entryProfile.staticSteps.every(
+          (st) => !currentFailingStaticSteps.some((failSt) => failSt.dir === st.dir && failSt.key === st.stepKey),
+        );
+
+      const postFailCurrentGreenChecks = greenChecks.filter(
+        (other) => other !== entry && other.runs.at(-1).seq > latestFail.seq,
+      );
+      const greenStepCandidates = postFailCurrentGreenChecks.flatMap(
+        (other) => extractCommandVerificationSteps(other.command)?.testSteps ?? [],
+      );
+
+      const coveredByEquivalentCurrentPass =
         !entry.isStaticOnly &&
-        activeFailedCases.length > 0 &&
+        staticPrerequisitesClean &&
         !latestFail.casesOmitted &&
         unverifiedFailedCases.length === 0 &&
-        related.length > 0;
+        Boolean(
+          (entryProfile &&
+            entryProfile.testSteps.every((wStep) =>
+              greenStepCandidates.some((pStep) => testStepCoversWanted(pStep, wStep)),
+            )) ||
+            postFailCurrentGreenChecks.some((other) => chainIncludesCheck(other.command, entry.command)),
+        );
+
+      const coveredByLaterExactOrFullRun =
+        coveredByEquivalentCurrentPass ||
+        (!entry.isStaticOnly &&
+          activeFailedCases.length > 0 &&
+          !latestFail.casesOmitted &&
+          unverifiedFailedCases.length === 0 &&
+          related.length > 0);
+
+      const narrowerGreenFollowed =
+        !entry.isNarrowSelector &&
+        !coveredByLaterExactOrFullRun &&
+        related.some((other) => other.isNarrowSelector);
 
       const currentRevMatchesLastPass =
         lastRun.passed &&
@@ -792,6 +1091,7 @@ export function createContradictoryEvidenceTracker() {
         checkKey: entry.checkKey,
         command: entry.command,
         disposition,
+        failedStage,
         firstFailedTurn: firstFail.turn,
         lastTurn: lastRun.turn,
         narrowerGreenFollowed: narrowerGreenFollowed || evadedExactFailedCases,
@@ -1036,8 +1336,12 @@ export function formatContradictoryEvidenceAuditBlock(snapshot, { specText = '' 
       const linkedPrefix = item.linkedFailedCases?.length
         ? `PRIOR FAILING CASE(S) EDITED [${item.linkedFailedCases.map((lc) => `${lc.caseName}@T${lc.firstFailedTurn}`).join(', ')}] — passing the edited suite only verifies the revised expectation; `
         : '';
+      const statusTag =
+        item.reconciliationStatus === 'unresolved_parameter_expansion'
+          ? 'unresolved parameter expansion against supplied case_name; '
+          : '';
       lines.push(
-        `  * ${item.path} (${linkedPrefix}${item.netRemovedCount} pre-existing line(s) removed/altered; removed expectations: ${item.removedExpectations.slice(0, 3).map((x) => JSON.stringify(x.slice(0, 100))).join(', ')})`,
+        `  * ${item.path} (${statusTag}${linkedPrefix}${item.netRemovedCount} pre-existing line(s) removed/altered; removed expectations: ${item.removedExpectations.slice(0, 3).map((x) => JSON.stringify(x.slice(0, 100))).join(', ')})`,
       );
       if (item.diffExcerpt && diffBudget - item.diffExcerpt.length > 0) {
         diffBudget -= item.diffExcerpt.length;
