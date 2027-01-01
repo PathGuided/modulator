@@ -140,6 +140,7 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
   let lastTurn = null;
   let lastSubmittedRevision = null;
   let lastFinishRecordKey = null;
+  let lastAuditDecisionKey = null;
   let appliedPresetLog = null;
   let f0Captured = false;
   let pendingReviewAudit = null;
@@ -233,6 +234,37 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
           ...(result?.classification ? { classification: result.classification } : {}),
           ...(result?.postRepairOutcome ? { post_repair: result.postRepairOutcome } : {}),
           ...(result?.parseError ? { parse_error: result.parseError } : {}),
+        });
+      },
+      onAuditDecision(decision) {
+        if (!decision || typeof decision !== 'object') return;
+        const dedupKey = JSON.stringify([
+          decision.guard ?? null,
+          decision.recipient ?? null,
+          decision.mode ?? null,
+          decision.paths ?? [],
+          decision.revision ?? null,
+          decision.delivery_count ?? 0,
+          Boolean(decision.eligible),
+          Boolean(decision.delivered),
+          decision.suppression_reason ?? null,
+        ]);
+        if (dedupKey === lastAuditDecisionKey) return;
+        lastAuditDecisionKey = dedupKey;
+        log({
+          type: 'audit_decision',
+          guard: decision.guard ?? 'unknown',
+          turn: decision.turn ?? lastTurn,
+          ...(decision.round != null ? { round: decision.round } : {}),
+          recipient: decision.recipient ?? null,
+          ...(decision.revision ? { revision: decision.revision } : {}),
+          mode: decision.mode ?? null,
+          ...(Array.isArray(decision.paths) && decision.paths.length > 0 ? { paths: decision.paths } : {}),
+          delivery_count: decision.delivery_count ?? 0,
+          eligible: Boolean(decision.eligible),
+          delivered: Boolean(decision.delivered),
+          ...(decision.suppression_reason ? { suppression_reason: decision.suppression_reason } : {}),
+          at: new Date().toISOString(),
         });
       },
       // Why a build ended without a review appears nowhere else when it settles without the completion tool.

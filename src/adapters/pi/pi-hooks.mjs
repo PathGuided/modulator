@@ -503,6 +503,7 @@ export function createPiHookController({
   onToolResultActivity = null, // (outcomes, tool with a built-in note or null), after handing off the result or steer.
   onFirstFinishAttempt = null, // ({ cwd, baseSha, turn, leafId }) before the build's first finish evaluation.
   onFinishResult = null,
+  onAuditDecision = null,
   onExtraCheck = null, // (name, result) after a second look, witness check or witness replay, also if it was skipped.
   onUserSteer = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
@@ -697,7 +698,9 @@ export function createPiHookController({
   const containerInheritance = createContainerInheritanceTracker();
   const partialLoadWriteSet = createPartialLoadWriteSetTracker();
   const boundaryPurity = createBoundaryPurityTracker();
-  const exceptionAndCachedDelegate = createExceptionAndCachedDelegateTracker();
+  const exceptionAndCachedDelegate = createExceptionAndCachedDelegateTracker({
+    onDecision: (decision) => onAuditDecision?.(decision),
+  });
   const lifecycleAndProvenance = createLifecycleAndProvenanceTracker();
   const postF0Preservation = createPostF0PreservationTracker();
   const hiddenSymbolAndReasonPair = createHiddenSymbolAndReasonPairTracker();
@@ -732,7 +735,7 @@ export function createPiHookController({
   function verifiedSiblingPaths(git) {
     if (!siblingSearch.getState().ruledOutPaths.length) return [];
     const current = git ?? captureGitObservation(sessionCwd, { disabledRules: roleDisabledRules() }).git;
-    return siblingSearch.getState(evidenceRevision(current)).ruledOutPaths;
+    return siblingSearch.getState(evidenceRevision(current), sessionCwd).ruledOutPaths;
   }
 
   // Observed passing shell commands for deterministic evidence-linked certification checks.
@@ -2671,17 +2674,24 @@ export function createPiHookController({
           }
         }
         if (f0LifecycleSnapshot === null && reviewRound === 0 && guardOn('exception-and-cached-delegate-audit')) {
+          const auditMeta = {
+            revision: evidenceRevision(observations.git),
+            turn,
+            round: reviewRound,
+          };
           const bullets = exceptionAndCachedDelegate.peekFirstGreenBullets(
             analyzeExceptionScopeAndCachedDelegate({
               cwd: sessionCwd,
               baseRef,
             }),
+            auditMeta,
           );
           if (bullets.length > 0) {
             firstGreenCandidates.push({
               tag: 'exception-and-cached-delegate-audit',
               bullets,
-              commit: () => exceptionAndCachedDelegate.markFirstGreenNoteDelivered(),
+              commit: () => exceptionAndCachedDelegate.markFirstGreenNoteDelivered(auditMeta),
+              skip: (reason) => exceptionAndCachedDelegate.markFirstGreenNoteSkipped(reason, auditMeta),
             });
           }
         }
@@ -2819,14 +2829,20 @@ export function createPiHookController({
           }
         }
         if (reviewRound > 0 && guardOn('exception-and-cached-delegate-audit')) {
+          const repairAuditMeta = {
+            revision: evidenceRevision(observations.git),
+            turn,
+            round: reviewRound,
+          };
           const repairExceptionBullets = exceptionAndCachedDelegate.peekRepairBullets(
             analyzeExceptionScopeAndCachedDelegate({
               cwd: sessionCwd,
               baseRef,
             }),
+            repairAuditMeta,
           );
           if (repairExceptionBullets.length > 0) {
-            exceptionAndCachedDelegate.markRepairNoteDelivered();
+            exceptionAndCachedDelegate.markRepairNoteDelivered(repairAuditMeta);
             allNotes.push(
               [
                 '[exception-and-cached-delegate-audit] Before wrapping up repair verification, check diagnostic exception scope and cached-delegate parity:',
@@ -2907,7 +2923,10 @@ export function createPiHookController({
           const chosenBullets = [];
           const chosenTags = [];
           for (const cand of firstGreenCandidates) {
-            if (chosenBullets.length >= 2) break;
+            if (chosenBullets.length >= 2) {
+              cand.skip?.('first_green_slot_budget_reached');
+              continue;
+            }
             const take = cand.bullets.slice(0, 2 - chosenBullets.length);
             if (take.length > 0) {
               cand.commit();
@@ -3328,6 +3347,7 @@ export function createPiHookController({
     if (Array.isArray(event.ruled_out_siblings) && event.ruled_out_siblings.length > 0) {
       siblingSearch.recordRuledOutSiblings(sessionCwd, event.ruled_out_siblings, {
         reasonText: [event.notes, event.summary].filter(Boolean).join('\n'),
+        fromGeneralNotes: true,
         revision: siblingRevision,
       });
     }
@@ -5335,9 +5355,19 @@ export function createPiHookController({
         cwd: sessionCwd,
         baseRef: buildStart?.head || 'HEAD',
       });
-      exceptionAndCachedDelegate.observeSnapshot(res);
+      const revMeta = {
+        revision: lastObservedRevision,
+        turn,
+        round: reviewRound + 1,
+      };
       if (res?.triggered) {
         if (reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered >= 2) {
+          exceptionAndCachedDelegate.recordReviewerEvaluation(res, {
+            ...revMeta,
+            delivered: false,
+            deliveryCount: reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered,
+            suppressionReason: 'exception_and_cached_delegate_advisory_cap_reached',
+          });
           return {
             ...res,
             triggered: false,
@@ -5347,6 +5377,14 @@ export function createPiHookController({
           };
         }
         reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered += 1;
+        exceptionAndCachedDelegate.recordReviewerEvaluation(res, {
+          ...revMeta,
+          delivered: true,
+          deliveryCount: reviewerAuditTelemetry.exceptionAndCachedDelegateDelivered,
+          suppressionReason: null,
+        });
+      } else {
+        exceptionAndCachedDelegate.observeSnapshot(res, revMeta);
       }
       return res;
     },

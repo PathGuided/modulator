@@ -610,8 +610,8 @@ test('a blocker explained by redacted detail counts as actionable in the study',
 });
 
 // node --test --test-name-pattern='dismissal evidence' test/post-010-wave8-and-deepseek-fixes.test.mjs
-test('dismissal evidence covers only the lines inspected on this revision', t => {
-  const { cwd } = makeRepo(t, {
+test('dismissal evidence covers inspected lines, retains unchanged consumer+producer evidence across unrelated revisions, and marks modified producer revisions stale', t => {
+  const { cwd, write } = makeRepo(t, {
     'lib.js': 'export function load() {}\n',
     'caller.js': 'import { load } from "./lib.js";\nload(first);\n' + '\n'.repeat(50) + 'load(second);\n',
   });
@@ -637,9 +637,23 @@ test('dismissal evidence covers only the lines inspected on this revision', t =>
   assert.deepEqual(tracker.getState().ruledOutPaths, []);
   tracker.observeShellInspection({ cwd, turn: 6, command: 'tail -1 caller.js', outputText: 'load(second);' });
   assert.equal(formatSiblingSearchAuditBlock(tracker.evaluate({ cwd, revision: 'r1' })), '');
+
+  // Unrelated revision change (`r1 -> r1b`) where neither `lib.js` nor `caller.js` changed on disk:
+  // bound read evidence and verified dismissal MUST be retained (`0` false reviewer alarm!).
+  const unrelatedRev = tracker.evaluate({ cwd, revision: 'r1b' });
+  assert.equal(unrelatedRev.unresolvedClusters.length, 0);
+  assert.deepEqual(tracker.getState('r1b', cwd).ruledOutPaths, ['caller.js']);
+  assert.equal(formatSiblingSearchAuditBlock(unrelatedRev), '');
+
+  // Actual producer edit on `lib.js` (`r1b -> r2`): invalidates old dismissal and distinguishes
+  // previously inspected lines (`staleDismissals`) from never-inspected lines (`unverifiedDismissals`).
+  write('lib.js', 'export function load(options = {}) { return options; }\n');
+  tracker.observeEdit({ cwd, turn: 7, path: 'lib.js' });
   const changed = tracker.evaluate({ cwd, revision: 'r2' });
   assert.equal(changed.unresolvedClusters.length, 1);
   assert.deepEqual(tracker.getState().ruledOutPaths, []);
   const repeated = tracker.evaluate({ cwd, revision: 'r2', ruledOut: ['caller.js'] });
-  assert.deepEqual(repeated.unverifiedDismissals.map(d => d.lines), [[2, 53]]);
+  assert.deepEqual(repeated.unverifiedDismissals, []);
+  assert.deepEqual(repeated.staleDismissals.map(d => d.lines), [[2, 53]]);
+  assert.match(formatSiblingSearchAuditBlock(repeated), /Previously inspected sibling callers/);
 });
