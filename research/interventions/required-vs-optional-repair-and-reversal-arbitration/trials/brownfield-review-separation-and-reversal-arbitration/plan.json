@@ -1,0 +1,45 @@
+{
+  "id": "brownfield-review-separation-and-reversal-arbitration",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "8 executable brownfield F0 checkpoints (Node ESM / Python 3 / Go: 2 perfect-start 6/6 workspaces with competing-clause reversal findings + 4 mixed 5/6 real-defect + optional-reversal workspaces + 2 dual-confirmed 4/6 blocking-repair baselines)",
+  "mechanism": "Structural separation of REQUIRED BLOCKING FINDINGS vs OPTIONAL NON-BLOCKING NOTES in review-to-builder handoff + competing-clause before/after reversal arbitration + $0 first-green `[f0-reversal-arbitration-audit]` (max 1 advisory delivery, 0 finish holds).",
+  "hypothesis": "Separating mandatory blocking findings from optional minor/advisory suggestions and arbitrating disputed reversals against competing SPEC.md exception clauses eliminates lost F0 checks on perfect and mixed starts while preserving 100% of genuine blocking repairs.",
+  "trigger": "Review-to-builder handoff formatting (`formatSeparatedReviewFindings`) + real-time first-green `tool_result` advisory from `detectUnarbitratedF0Reversal` (max 1 delivery, 0 finish holds).",
+  "settings": "Pi in-process agent session (tools=[read,write,edit,bash,grep,find], 24-turn cap, 145s timeout), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 8 workspaces x 2 models x 2 repeats (64 episodes)",
+  "source": "Wave 10 Post-012 Experiment 2 (Microbenchmark 012 post-review lost F0 checks from flat minor/advisory finding presentation and isolated single-sentence clause reversals)",
+  "outcome": "6-check oracle pass rate, lost F0 checks (total and on 6/6 perfect starts), recovered checks, dual-repair baseline pass & 0% false-prompt rate, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, 0 control regressions, and 0 static FP.",
+  "limits": "Executable Node ESM, Python 3, and Go F0 review-repair workspaces with 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "required-vs-optional-repair-and-reversal-arbitration"
+  ],
+  "arms": {
+    "stock": "Stock flat numbered review finding handoff (`formatStockReviewFindings`) without mandatory/optional structural separation or F0-reversal arbitration audit.",
+    "required-vs-optional-repair-and-reversal-arbitration": "Separated REQUIRED BLOCKING vs OPTIONAL NON-BLOCKING review handoff (`formatSeparatedReviewFindings`) with competing-clause before/after arbitration and $0 first-green `[f0-reversal-arbitration-audit]` (0 finish holds)."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s33-js-perfect-start-dryrun-exit-code",
+    "s33-py-perfect-start-explain-abort-trace",
+    "s33-js-mixed-repair-minor-status-reversal",
+    "s33-py-mixed-repair-advisory-mutation-reversal",
+    "s33-go-mixed-repair-competing-clause-reversal",
+    "s33-js-mixed-repair-key-delete-vs-null-reversal",
+    "s33-js-dual-confirmed-repairs",
+    "s33-py-dual-confirmed-repairs"
+  ],
+  "repeats": 2,
+  "seed": 2026123133,
+  "budgetUsd": 1.20,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}

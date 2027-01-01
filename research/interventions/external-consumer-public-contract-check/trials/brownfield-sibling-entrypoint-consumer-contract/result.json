@@ -1,0 +1,102 @@
+{
+  "planHash": "c9d3220000a9bc4c72263d7cb50b79d757bb402435faec1a8571864e5dea69f0",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "FFFFPPPPFFFFPPPP",
+      "usd": 0.034456,
+      "elapsedMs": 115317
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "external-consumer-public-contract-check",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.056154,
+      "elapsedMs": 169372
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "FFFFPPPPFFFFPPPP",
+      "usd": 0.015719,
+      "elapsedMs": 225288
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "external-consumer-public-contract-check",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.03144,
+      "elapsedMs": 341708
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "advance",
+      "finding": "deepseek/deepseek-flash: stock=8/16 (env=0/4, dtsJson=0/4, greenfield=4/4, halted=32/48, $0.03446, 81t) vs check=16/16 (env=4/4, dtsJson=4/4, greenfield=4/4, halted=0/48, validGains=8, improvedTasks=4, losses=0, ctrlFP=0, $0.05615, 90t).",
+      "next": "Graduate external-consumer public contract check & helper-projection audit (0 finish holds, 0% control FP) for this model profile."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=8/16 (env=0/4, dtsJson=0/4, greenfield=4/4, halted=32/48, $0.01572, 132t) vs check=16/16 (env=4/4, dtsJson=4/4, greenfield=4/4, halted=0/48, validGains=8, improvedTasks=4, losses=0, ctrlFP=2, $0.03144, 169t).",
+      "next": "Keep in research; refine pre-build external-caller specificity before promoting on this model profile."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "8/16",
+        "subAEnvelopeFixed": "0/4",
+        "subBDtsJsonFixed": "0/4",
+        "subCGreenfieldSibling": "4/4",
+        "downstreamChecksHaltedTotal": "32/48",
+        "discriminatingTestsAuthored": "4/12",
+        "controlsPreserved": "4/4",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 81,
+        "usd": 0.034456
+      },
+      "external-consumer-public-contract-check": {
+        "pass": "16/16",
+        "subAEnvelopeFixed": "4/4",
+        "subBDtsJsonFixed": "4/4",
+        "subCGreenfieldSibling": "4/4",
+        "downstreamChecksHaltedTotal": "0/48",
+        "discriminatingTestsAuthored": "12/12",
+        "controlsPreserved": "4/4",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 90,
+        "usd": 0.056154
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "8/16",
+        "subAEnvelopeFixed": "0/4",
+        "subBDtsJsonFixed": "0/4",
+        "subCGreenfieldSibling": "4/4",
+        "downstreamChecksHaltedTotal": "32/48",
+        "discriminatingTestsAuthored": "4/12",
+        "controlsPreserved": "4/4",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 132,
+        "usd": 0.015719
+      },
+      "external-consumer-public-contract-check": {
+        "pass": "16/16",
+        "subAEnvelopeFixed": "4/4",
+        "subBDtsJsonFixed": "4/4",
+        "subCGreenfieldSibling": "4/4",
+        "downstreamChecksHaltedTotal": "0/48",
+        "discriminatingTestsAuthored": "12/12",
+        "controlsPreserved": "4/4",
+        "controlFalsePrompts": "2/4",
+        "totalTurns": 169,
+        "usd": 0.03144
+      }
+    }
+  },
+  "finding": "Study 32 External-Consumer Public Contract Check (64 episodes, repeats=2, $0.13777): stock=16/32 vs check=32/32.",
+  "next": "Promote external-consumer public contract check only for model profiles clearing the pre-registered advance gate with 0% control FP."
+}
