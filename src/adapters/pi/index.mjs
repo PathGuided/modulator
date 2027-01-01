@@ -297,3 +297,8 @@ export {
   createExternalConsumerContractTracker,
   formatExternalConsumerContractAuditBlock,
 } from './external-consumer-contract-audit.mjs';
+
+export {
+  annotateFindingsWithWorkspaceParityChecks,
+  detectDisplacedHookAndRoundTripParityGap,
+} from './displaced-hook-and-durable-parity-audit.mjs';
