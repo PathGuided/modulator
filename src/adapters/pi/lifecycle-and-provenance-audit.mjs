@@ -86,9 +86,13 @@ function attachPatchContext(patchText, parsedEntries) {
       const hm = /^@@ [^@]+ @@\s*(.+)$/.exec(line);
       if (hm && hm[1].trim()) {
         const list = hunkHeadersByPath.get(curPath) ?? [];
-        list.push(hm[1].trim());
-        hunkHeadersByPath.set(curPath, list);
-        buf.push(hm[1].trim());
+        // Multiple hunks may belong to a single existing test.
+        const signature = hm[1].trim();
+        if (list.at(-1) !== signature) {
+          list.push(signature);
+          hunkHeadersByPath.set(curPath, list);
+          buf.push(signature);
+        }
       }
       continue;
     }
@@ -291,8 +295,9 @@ function evaluateSubcheckBTests(testFiles, { hasScalarLoaderSite = false } = {})
   let hasPairedRefreshAndLazyTest = false;
   let hasPairedScalarRefreshTest = false;
   for (const tf of testFiles) {
-    const blocks = splitIntoTestBlocks(tf.added, tf.path);
-    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
+    const source = tf.withContext ?? tf.added;
+    const blocks = splitIntoTestBlocks(source, tf.path);
+    const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: source }];
     for (const blk of list) {
       const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, filePath: tf.path });
       const hasRefresh = /\b(?:refresh|reload)\s*\(/i.test(noComments);

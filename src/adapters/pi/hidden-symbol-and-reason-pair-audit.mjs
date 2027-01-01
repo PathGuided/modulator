@@ -452,7 +452,7 @@ function validatorHasPolaritySplit(unitBody, fullNoComments) {
 }
 
 const VALIDATOR_KEY_CHECK_RE =
-  /\b(?:unknown_?key\w*|allowed_?keys?\b|valid_?keys?\b|reject_?unknown\w*|invalid_?option\b|unknown_?option\b|unexpected_?key\b|is_boolean\b|typeof\s+[^\n]+===\s*['"]boolean['"]|isinstance\s*\([^,]+,\s*bool\)|Object\.keys\s*\(|Map\.keys\s*\()/i;
+  /\b(?:unknown_?key\w*|check_?keys?\s*\(|allowed_?keys?\b|valid_?keys?\b|reject_?unknown\w*|invalid_?option\b|unknown_?option\b|unexpected_?key\b|is_boolean\b|typeof\s+[^\n]+===\s*['"]boolean['"]|isinstance\s*\([^,]+,\s*bool\)|Object\.keys\s*\(|Map\.keys\s*\()/i;
 
 function hasSharedClausePolarityWithoutSplit(noComments, filePath = '') {
   const units = extractValidatorFunctionUnits(noComments, filePath);
@@ -533,12 +533,20 @@ function evaluateModeC1Tests(testFiles) {
     const list = blocks.length > 0 ? blocks : [{ name: tf.path, body: tf.added }];
     for (const blk of list) {
       const noComments = stripCommentsAndStrings(blk.body, { stripStrings: false, filePath: tf.path });
-      const hasRejectionAssertion =
-        /\b(?:error|errors|invalid|unknown_?key|unexpected_?key|unknown_?option|reject\w*|assert_raise|assertRaises|pytest\.raises|assert\.throws|toThrow)\b/i.test(
-          noComments,
+      // A success assertion (e.g. errors == []) and a later, unrelated
+      // rejection cannot establish that this particular deny input failed.
+      const assertions = noComments.split(/(?:^|\n|;)\s*(?=(?:assert\b|assert_raise\b|refute\b|expect\s*\(|with\s+|self\.assert))/);
+      for (const assertion of assertions) {
+        const raises =
+          /\b(?:assert_raise|assertRaises|pytest\.raises|assert\.(?:throws|rejects)|(?<!not\.)toThrow)\b/.test(assertion);
+        const expectsError = /^\s*assert\b/.test(assertion) && (
+          /\{\s*:error\b|==\s*:error\b/.test(assertion) ||
+          /\b(?:unknown_?key|unexpected_?key|unknown_?option)\b/i.test(assertion) ||
+          /\berrors\b\s*!=\s*\[\s*\]|\blength\([^)]*\berrors\)\s*(?:>\s*0|==\s*[1-9])/.test(assertion)
         );
-      if (hasRejectionAssertion && hasDenyClauseCarryingAllowOnlyKey(noComments)) {
-        hasDenyRejectsAllowOnlyKeyTest = true;
+        if ((raises || expectsError) && hasDenyClauseCarryingAllowOnlyKey(assertion)) {
+          hasDenyRejectsAllowOnlyKeyTest = true;
+        }
       }
     }
   }

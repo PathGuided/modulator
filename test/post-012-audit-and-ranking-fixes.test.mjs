@@ -434,3 +434,68 @@ test('Go (package, -race) pairing in discovered-path-radar: flags modified paren
   noRaceRadar.observeTestCommand({ cwd: dir, command: 'go test ./...', passed: true });
   assert.deepEqual(noRaceRadar.evaluate({ cwd: dir }).unverifiedTargets, []);
 });
+
+test('Patch replay keeps refresh and denial in their enclosing test functions', () => {
+  const patch = [
+    'diff --git a/orm/loader.py b/orm/loader.py',
+    '@@ -8,0 +9,2 @@ def load_scalar(state):',
+    '+    if passive & attributes.SQL_OK:',
+    '+        policies.check_lazy_load(session)',
+    'diff --git a/tests/test_policy.py b/tests/test_policy.py',
+    '@@ -8,0 +9 @@ def test_explicit_refresh():',
+    '+    sess.refresh(account, attribute_names=["title"])',
+    '@@ -18,0 +20,3 @@ def test_implicit_lazy():',
+    '+    sess.expire(account)',
+    '+    with pytest.raises(PolicyError):',
+    '+        _ = account.title',
+  ].join('\n');
+  assert.equal(analyzeLifecycleAndProvenance({ patchText: patch }).triggered, true);
+  const paired = patch.replace('test_implicit_lazy', 'test_explicit_refresh');
+  assert.equal(analyzeLifecycleAndProvenance({ patchText: paired }).triggered, false);
+});
+
+test('A successful deny rule and an unrelated rejection do not prove the option was rejected', () => {
+  const prodFiles = [{
+    path: 'lib/compiler.ex',
+    added: 'defp validate_rules(rules, kind) do\n  reject_unknown_keys(rules, [:respect_public_api], kind)\nend',
+  }];
+  const testFiles = [{
+    path: 'test/compiler_test.exs',
+    added: [
+      'test "rejects another key" do',
+      '  assert compile(%{deny: [%{respect_public_api: false}]}).errors == []',
+      '  assert {:error, _} = compile(%{deny: [%{typo: true}]})',
+      'end',
+    ].join('\n'),
+  }];
+  assert.equal(analyzeHiddenSymbolAndReasonPair({ prodFiles, testFiles }).triggered, true);
+});
+
+test('Go race coverage follows each invocation, including implicit package targets', (t) => {
+  const { dir: cwd } = makeTempGitRepo(t, {
+    'root.go': 'package root',
+    'root_test.go': 'package root',
+    'pkg/dispatcher/main.go': 'package dispatcher',
+    'pkg/dispatcher/main_test.go': 'package dispatcher',
+    'pkg/dispatcher/sub/sub.go': 'package sub',
+    'pkg/dispatcher/sub/sub_test.go': 'package sub',
+  });
+  const radar = createDiscoveredPathRadar();
+  const run = (command) => radar.observeTestCommand({ cwd, command, passed: true });
+  const editedPaths = ['pkg/dispatcher/main.go', 'pkg/dispatcher/sub/sub.go'];
+  const missing = () => radar.evaluate({ cwd, editedPaths }).unverifiedTargets
+    .filter((target) => target.missingRace).map((target) => target.pkg);
+
+  run('go test ./pkg/dispatcher && go test -race ./pkg/dispatcher/sub');
+  assert.deepEqual(missing(), ['pkg/dispatcher']);
+  run('go test -race');
+  run('go test -race=false ./...');
+  assert.deepEqual(missing(), ['pkg/dispatcher']);
+  run('cd pkg/dispatcher && go test -race');
+  assert.deepEqual(missing(), []);
+  radar.reset();
+  run('go test ./... && go test -race ./pkg/dispatcher/sub');
+  assert.deepEqual(missing(), ['pkg/dispatcher']);
+  run('go test -race ./pkg/dispatcher/...');
+  assert.deepEqual(missing(), []);
+});

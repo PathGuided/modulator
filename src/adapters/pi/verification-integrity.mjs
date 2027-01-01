@@ -366,6 +366,7 @@ function verificationChecks(command, cwd) {
     checks.push({
       kind: parsedInfo.kind,
       runner: parsedInfo.runner,
+      words: displayWords,
       targets: parsedInfo.targets,
       directory,
       inCheckout,
@@ -437,8 +438,12 @@ function scanCompoundVerificationSelections(command, cwd) {
   return found;
 }
 
+export function checkoutTestRuns(command, cwd) {
+  return verificationChecks(command, cwd).filter(check => !check.masked && check.inCheckout !== false && check.kind === 'test');
+}
+
 export function invokesTestRunner(command, cwd) {
-  return verificationChecks(command, cwd).some(check => !check.masked && check.inCheckout !== false && check.kind === 'test');
+  return checkoutTestRuns(command, cwd).length > 0;
 }
 
 function classifyVerificationKind(checks) {

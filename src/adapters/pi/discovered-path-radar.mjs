@@ -15,7 +15,8 @@
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix, relative, sep } from 'node:path';
-import { invokesTestRunner } from './verification-integrity.mjs';
+import { parseGoTestInvocation } from '../../shell-command.mjs';
+import { checkoutTestRuns, invokesTestRunner } from './verification-integrity.mjs';
 import { isBaselineTestFilePath } from './contradictory-evidence.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 import { classifyModuleVerificationScope, moduleCoveredByVerification } from './rothermel-verify.mjs';
@@ -149,23 +150,30 @@ function goTargetCoversDir(target, dir) {
   return normDir === target;
 }
 
-function extractGoTestTargets(cmd) {
-  if (!/\bgo\s+test\b/.test(cmd)) return [];
-  const cdMatch = /(?:^|&&|;)\s*cd\s+(['"]?)([A-Za-z0-9_./-]+)\1\s*&&\s*[^\n]*?\bgo\s+test\b/.exec(cmd);
-  const cdPrefix = cdMatch ? cdMatch[2].replace(/^\.\//, '').replace(/\/+$/, '') : '';
-  const targets = [];
-  for (const rawArg of cmd.split(/\s+/)) {
-    const arg = rawArg.replace(/^['"]|['";)&|]+$/g, '');
-    if (arg === './...' || arg === '...') {
-      targets.push(cdPrefix ? `${cdPrefix}/...` : '...');
-    } else if (arg === '.' || arg === './') {
-      targets.push(cdPrefix || '.');
-    } else if (arg.startsWith('./')) {
-      const clean = arg.slice(2).replace(/\/+$/, '');
-      if (clean) targets.push(cdPrefix ? `${cdPrefix}/${clean}` : clean);
+// Keep flags and relative package paths attached to their own shell segment.
+function goTestScope(runs, cwd) {
+  const targets = new Set();
+  const raceTargets = new Set();
+  const files = new Set();
+  let hasGoRace = false;
+  for (const { words, directory } of runs) {
+    const prefix = cwd ? resolveInsideCheckout(cwd, directory).relPath : posix.relative('/', directory);
+    const run = parseGoTestInvocation(words);
+    if (!run) {
+      // Named files are not package runs, even when a sibling package used -race.
+      for (const arg of words.slice(2)) {
+        if (arg.endsWith('_test.go')) files.add(posix.join(prefix, arg));
+      }
+      continue;
+    }
+    if (run.race) hasGoRace = true;
+    for (const pkg of run.pkgs) {
+      const target = posix.join(prefix, pkg);
+      targets.add(target);
+      if (run.race && !run.narrowed) raceTargets.add(target);
     }
   }
-  return [...new Set(targets)];
+  return { goTargets: [...targets], goRaceTargets: [...raceTargets], hasGoRace, files };
 }
 
 export function resolveNpmScriptTestCommand(command, cwd = null) {
@@ -221,14 +229,12 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
     }
   }
 
-  if (!invokesTestRunner(rawCmd, cwd)) return null;
+  const runs = checkoutTestRuns(cmd, cwd);
+  if (!runs.length) return null;
 
-  // A Go package target runs its own tests, unlike a single test file
-  // whose path happens to contain the same package name, and running a Go
-  // subpackage (`./pkg/scheduler/internal/queue`) does NOT run `./pkg/scheduler`.
-  const isGoTest = /\bgo\s+test\b/.test(cmd);
-  const hasGoRace = isGoTest && /(?:^|\s)--?race(?:\s|=|$)/.test(cmd);
-  const goTargets = isGoTest ? extractGoTestTargets(cmd) : [];
+  const goRuns = runs.filter((run) => run.runner === 'go');
+  const isGoTest = goRuns.length > 0;
+  const { goTargets, goRaceTargets, hasGoRace, files } = goTestScope(goRuns, cwd);
   const isWildcardGoFull = isGoTest && goTargets.includes('...');
   const explicitTestFiles = [];
   for (const tf of testFiles) {
@@ -238,7 +244,7 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
     if (
       ranPackage ||
       (!isGoTest && (cmd.includes(tf) || (tf.includes('/') && cmd.includes(posix.basename(tf))))) ||
-      (isGoTest && cmd.includes(tf))
+      files.has(tf)
     ) {
       explicitTestFiles.push(tf);
     }
@@ -247,7 +253,7 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
   const explicitPackages = [];
   for (const pkg of allPackages) {
     if (pkg === '.') continue;
-    if (isGoTest && goTargets.length > 0) {
+    if (isGoTest) {
       if (!isWildcardGoFull && goTargets.some((target) => goTargetCoversDir(target, pkg))) {
         explicitPackages.push(pkg);
       }
@@ -264,10 +270,7 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
 
   const hasFilter = filterPatterns.length > 0;
   const hasPathRestriction =
-    (!isWildcardGoFull &&
-      (explicitTestFiles.length > 0 ||
-        explicitPackages.length > 0 ||
-        (isGoTest && goTargets.length > 0))) ||
+    (!isWildcardGoFull && (isGoTest || explicitTestFiles.length > 0 || explicitPackages.length > 0)) ||
     /\b(?:test|tests|__tests__|spec|specs)\/[A-Za-z0-9_./-]+/.test(cmd);
 
   return {
@@ -279,7 +282,8 @@ export function parseTestCommandScope(command, allPackages = [], testFiles = [],
     explicitPackages: [...new Set(explicitPackages)],
     isGoTest,
     hasGoRace,
-    goTargets: isGoTest && goTargets.length === 0 && !cmd.includes('.go') ? ['.'] : goTargets,
+    goTargets,
+    goRaceTargets,
   };
 }
 
@@ -319,11 +323,10 @@ export function createDiscoveredPathRadar() {
   const verifiedPackagesUnfiltered = new Set();
   const verifiedTestFilesUnfiltered = new Set();
   const verifiedFilesBySelector = new Set();
-  const verifiedGoDirsWithRace = new Set();
+  const verifiedGoRaceTargets = new Set();
   const packageFilteredRuns = new Map(); // pkg -> Array<filterPatterns[]>
   const narrowCommandCounts = new Map(); // cmd -> count
   let fullSuiteRuns = 0;
-  let fullSuiteGoRaceRuns = 0;
   let sawAnyGoRaceRun = false;
   let totalPassingTestRuns = 0;
   let midBuildRadarNotes = 0;
@@ -339,11 +342,10 @@ export function createDiscoveredPathRadar() {
     verifiedPackagesUnfiltered.clear();
     verifiedTestFilesUnfiltered.clear();
     verifiedFilesBySelector.clear();
-    verifiedGoDirsWithRace.clear();
+    verifiedGoRaceTargets.clear();
     packageFilteredRuns.clear();
     narrowCommandCounts.clear();
     fullSuiteRuns = 0;
-    fullSuiteGoRaceRuns = 0;
     sawAnyGoRaceRun = false;
     totalPassingTestRuns = 0;
     midBuildRadarNotes = 0;
@@ -469,20 +471,7 @@ export function createDiscoveredPathRadar() {
     totalPassingTestRuns += 1;
     if (scope.isGoTest && scope.hasGoRace) {
       sawAnyGoRaceRun = true;
-      if (scope.isFullUnfiltered) {
-        fullSuiteGoRaceRuns += 1;
-      } else if (!scope.hasFilter) {
-        const allGoDirs = new Set(
-          [...inv.srcFiles, ...inv.testFiles]
-            .filter((f) => f.endsWith('.go'))
-            .map((f) => posix.dirname(f)),
-        );
-        for (const goDir of allGoDirs) {
-          if ((scope.goTargets ?? []).some((target) => goTargetCoversDir(target, goDir))) {
-            verifiedGoDirsWithRace.add(goDir);
-          }
-        }
-      }
+      for (const target of scope.goRaceTargets) verifiedGoRaceTargets.add(target);
     }
     if (scope.isFullUnfiltered) {
       fullSuiteRuns += 1;
@@ -525,7 +514,7 @@ export function createDiscoveredPathRadar() {
   }
 
   function collectMissingGoRaceTargets(inv, allEdited) {
-    if (!sawAnyGoRaceRun || fullSuiteGoRaceRuns > 0) return [];
+    if (!sawAnyGoRaceRun || verifiedGoRaceTargets.has('...')) return [];
     const editedGoByDir = new Map();
     for (const ef of allEdited) {
       if (!ef.endsWith('.go')) continue;
@@ -536,7 +525,7 @@ export function createDiscoveredPathRadar() {
     }
     const missing = [];
     for (const [goDir, files] of editedGoByDir.entries()) {
-      if (verifiedGoDirsWithRace.has(goDir)) continue;
+      if ([...verifiedGoRaceTargets].some((target) => goTargetCoversDir(target, goDir))) continue;
       const dirTests = inv.testFiles.filter(
         (tf) => tf.endsWith('_test.go') && posix.dirname(tf) === goDir,
       );
