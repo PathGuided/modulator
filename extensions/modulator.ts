@@ -43,6 +43,7 @@ import {
 	formatEvaluatorParityAuditBlock,
 	formatExceptionAndCachedDelegateAuditBlock,
 	formatExpectedOutputFormatAuditBlock,
+	formatExternalConsumerContractAuditBlock,
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
 	formatHiddenSymbolAndReasonPairAuditBlock,
@@ -1350,6 +1351,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateHiddenSymbolAndReasonPair?.(),
 					);
 					pushAudit("hidden-symbol-and-reason-pair-audit", hsrAuditBlock);
+				}
+				if (isGuardEnabled("external-consumer-contract-audit", guardOptions)) {
+					const eccAuditBlock = formatExternalConsumerContractAuditBlock(
+						v2Controller?.evaluateExternalConsumerContract?.(),
+					);
+					pushAudit("external-consumer-contract-audit", eccAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
