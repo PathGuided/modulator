@@ -29,7 +29,7 @@ import { resolveInsideCheckout } from './observations.mjs';
 const CODE_EXT_RE = /\.(?:go|[cm]?[jt]sx?|py|rs|java|rb|ex|exs|cs|kt)$/i;
 
 const SNAPSHOT_FN_RE =
-  /\b(?:snapshot\w*|capture(?:State|Snapshot)\w*|takeSnapshot\w*|recordSnapshot\w*)\s*\(/;
+  /\b(?:snapshot\w*|capture(?:State|Snapshot)\w*|capture[A-Z]\w*Snapshot|takeSnapshot\w*|recordSnapshot\w*)\s*\(/;
 
 const ROLLBACK_OR_RESTORE_FN_RE =
   /\b(?:rollback\w*|applyRollback\w*|restore(?:Snapshot|State|Entity|Object)?\w*)\s*\(/;
