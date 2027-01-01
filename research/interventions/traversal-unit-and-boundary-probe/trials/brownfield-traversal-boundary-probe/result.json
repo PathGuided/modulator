@@ -1,0 +1,102 @@
+{
+  "planHash": "a24fa925c7d5c6c200d4c23906be24ae3a2303ba6c5758c7aaf99fb913b6647b",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PFPPPPPPPFPPPPPP",
+      "usd": 0.148942,
+      "elapsedMs": 466133
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "traversal-unit-and-boundary-probe",
+      "marks": "PFPPPPPPPFPPPPPP",
+      "usd": 0.152407,
+      "elapsedMs": 469791
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.08615,
+      "elapsedMs": 683069
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "traversal-unit-and-boundary-probe",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0.088392,
+      "elapsedMs": 702264
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=14/16 (checks=88/96, trav=4/6, state=6/6, ctrl=4/4, $0.14894, 103t) vs f0Probe=14/16 (checks=88/96, trav=4/6, state=6/6, ctrl=4/4, trig=10/12, matched=9/12, validGains=0, improvedTasks=0, losses=0, ctrlFP=0, $0.15241, 115t).",
+      "next": "Keep in research on this model profile; refine F0 boundary probe triggers."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=16/16 (checks=96/96, trav=6/6, state=6/6, ctrl=4/4, $0.08615, 216t) vs f0Probe=16/16 (checks=96/96, trav=6/6, state=6/6, ctrl=4/4, trig=11/12, matched=6/12, validGains=0, improvedTasks=0, losses=0, ctrlFP=0, $0.08839, 205t).",
+      "next": "Keep in research on this model profile; refine F0 boundary probe triggers."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "14/16",
+        "f0ChecksTotal": "88/96",
+        "traversalUnitClean": "4/6",
+        "statefulBoundaryClean": "6/6",
+        "controlsClean": "4/4",
+        "targetTriggers": "0/12",
+        "matchingTargetTriggers": "0/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 103,
+        "usd": 0.148942
+      },
+      "traversal-unit-and-boundary-probe": {
+        "pass": "14/16",
+        "f0ChecksTotal": "88/96",
+        "traversalUnitClean": "4/6",
+        "statefulBoundaryClean": "6/6",
+        "controlsClean": "4/4",
+        "targetTriggers": "10/12",
+        "matchingTargetTriggers": "9/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 115,
+        "usd": 0.152407
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "16/16",
+        "f0ChecksTotal": "96/96",
+        "traversalUnitClean": "6/6",
+        "statefulBoundaryClean": "6/6",
+        "controlsClean": "4/4",
+        "targetTriggers": "0/12",
+        "matchingTargetTriggers": "0/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 216,
+        "usd": 0.08615
+      },
+      "traversal-unit-and-boundary-probe": {
+        "pass": "16/16",
+        "f0ChecksTotal": "96/96",
+        "traversalUnitClean": "6/6",
+        "statefulBoundaryClean": "6/6",
+        "controlsClean": "4/4",
+        "targetTriggers": "11/12",
+        "matchingTargetTriggers": "6/12",
+        "controlFalsePrompts": "0/4",
+        "totalTurns": 205,
+        "usd": 0.088392
+      }
+    }
+  },
+  "finding": "Study 37 / Trial 3C First-Draft Traversal Unit-of-Counting & Stateful Boundary Probe (64 episodes, repeats=2, $0.47589): stock=30/32 vs f0Probe=30/32.",
+  "next": "Evaluate F0 promotion eligibility against advance criteria, 0% control FP, and archive precision."
+}
