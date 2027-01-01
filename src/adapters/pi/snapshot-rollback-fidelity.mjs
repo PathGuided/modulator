@@ -32,7 +32,7 @@ const SNAPSHOT_FN_RE =
   /\b(?:snapshot\w*|capture(?:State|Snapshot)\w*|capture[A-Z]\w*Snapshot|takeSnapshot\w*|recordSnapshot\w*)\s*\(/;
 
 const ROLLBACK_OR_RESTORE_FN_RE =
-  /\b(?:rollback\w*|applyRollback\w*|restore(?:Snapshot|State|Entity|Object)?\w*)\s*\(/;
+  /\b(?:rollback\w*|applyRollback\w*|undo(?:Journal|Frame|Entity)|restore(?:Snapshot|State|Entity|Object)?\w*)\s*\(/;
 
 const DESCRIPTOR_RE = /\b(?:getOwnPropertyDescriptors?|defineProperty)\b/;
 const KEY_ACCESS_RE = /\b(?:Reflect\.ownKeys|Object\.keys|__dict__|getattr)\b/;

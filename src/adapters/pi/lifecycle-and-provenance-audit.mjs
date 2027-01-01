@@ -197,7 +197,7 @@ function collectWorkspaceProdAndTestChanges(cwd, baseRef = 'HEAD') {
 // ============================================================================
 
 const NARROW_HANDLER_LIFECYCLE_RE =
-  /(?:for\s+[^\n]*\b(?:Handlers|handlers|plugins|middlewares)\b[\s\S]{0,220}switch\s+\w+\s*:=\s*\w+\.\(type\)\s*\{[\s\S]{0,420}\.(?:Provision|Initialize|Setup|Configure)\s*\(|for\s*\(\s*(?:const|let)\s+\w+\s+of\s+[^\n)]*(?:handlers|plugins|middlewares)[^\n)]*\)\s*\{[\s\S]{0,260}\binstanceof\b[\s\S]{0,240}\.(?:init|initialize|provision|setup)\s*\()/;
+  /(?:for\s+[^\n]*\b(?:Handlers|handlers|plugins|middlewares|range\s+(?:\w+\.)*\w+Handlers(?=\s*\())\b[\s\S]{0,220}switch\s+\w+\s*:=\s*\w+\.\(type\)\s*\{[\s\S]{0,420}\.(?:Provision|Initialize|Setup|Configure)\s*\(|for\s*\(\s*(?:const|let)\s+\w+\s+of\s+[^\n)]*(?:handlers|plugins|middlewares)[^\n)]*\)\s*\{[\s\S]{0,260}\binstanceof\b[\s\S]{0,240}\.(?:init|initialize|provision|setup)\s*\()/;
 
 const GENERIC_INTERFACE_PROVISION_RE =
   /(?:\.\(\s*[A-Za-z0-9_.]*(?:Provisioner|Initializer|Configurable)\s*\)|typeof\s+\w+\.(?:init|initialize|provision|setup)\s*===?\s*['"]function['"]|hasattr\s*\([^,]+,\s*['"](?:init|initialize|provision|setup)['"]\))/;
