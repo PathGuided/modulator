@@ -81,12 +81,74 @@ function usesInlinePathShim(command) {
 const RE_BYPASS_ENV_ASSIGNMENT =
   /\b((?:BYPASS|SKIP|MOCK|FAKE|STUB|DISABLE)_[A-Z0-9_]+)\s*=\s*['"]?(?!0\b|false\b|no\b|off\b)['"]?\S+/gi;
 
+const RE_SNAPSHOT_UPDATE_ENV_ASSIGNMENT =
+  /\b((?:UPDATE_SNAPSHOTS|SNAPSHOT_UPDATE|JEST_UPDATE_SNAPSHOTS))\s*=\s*['"]?(?:1|true|yes|all)\b/i;
+
+const RE_CARGO_INSTA_ACCEPT = /\bcargo\s+insta\s+accept\b/i;
+
+const RE_NODE_JS_TEST_BIN = /^(jest|vitest|mocha|ava)(?:\.[cm]?js)?$/i;
+
+const RE_LONG_SNAPSHOT_UPDATE_FLAG =
+  /^--(?:updateSnapshot|update-snapshots?|snapshot-update)(?:=(?!0$|false$|no$|off$).+)?$/i;
+
+const SHORT_SNAPSHOT_FLAG_RUNNERS = new Set([
+  'jest',
+  'vitest',
+  'bun',
+  'npm',
+  'pnpm',
+  'yarn',
+  'npx',
+  'bunx',
+]);
+
 const RE_PACKAGE_TEST_SCRIPT_CMD =
   /\b(?:(?:npm|pnpm|yarn)\s+(?:run\s+|run-script\s+)?|bun\s+run\s+)test\b/i;
 
 const RE_TEST_CMD =
-  /^(?:pytest|py\.test|(?:[\w./-]+\/)?python[\d.]*\s+-m\s+(?:pytest|unittest)|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test)(?:\s|$)/i;
+  /^(?:pytest|py\.test|(?:[\w./-]+\/)?python[\d.]*\s+(?:-\S+\s+)*-m\s+(?:pytest|unittest)|vitest|jest|mocha|ava|cargo\s+test|go\s+test|mix\s+test|bin\/elixir\b[^\n]*_test\.exs|dotnet\s+test|ctest|phpunit|rspec|node\s+(?:--[\w=-]+\s+)*--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+|run-script\s+)?test)(?:\s|$)/i;
 const RE_TYPECHECK = /^(?:tsc|mypy|pyright|cargo\s+(?:check|clippy)|go\s+vet|mix\s+compile|(?:(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?)?type-?check)(?:\s|$)/i;
+
+function detectRunnerArgsStart(normalized) {
+  const first = (normalized[0] ?? '').toLowerCase();
+  if (/^python/.test(first)) {
+    const mIdx = normalized.indexOf('-m');
+    if (mIdx >= 1 && normalized[mIdx + 1]) return mIdx + 2;
+  }
+  if (first === 'node') {
+    for (let i = 1; i < normalized.length; i += 1) {
+      const tok = normalized[i].replace(/^['"]|['"]$/g, '');
+      if (!tok || tok.startsWith('-')) continue;
+      if (RE_NODE_JS_TEST_BIN.test(posix.basename(tok))) return i + 1;
+      break;
+    }
+  }
+  return 1;
+}
+
+function detectAndStripSnapshotUpdateFlags(words, runner, rawAssignments = []) {
+  const envUpdate = rawAssignments.some((a) => RE_SNAPSHOT_UPDATE_ENV_ASSIGNMENT.test(a));
+  const argStart = detectRunnerArgsStart(words);
+  const cleanWords = words.slice(0, argStart);
+  let sawFlag = false;
+  for (let i = argStart; i < words.length; i += 1) {
+    const rawTok = words[i];
+    const tok = rawTok.replace(/^['"]|['"]$/g, '');
+    if (
+      RE_LONG_SNAPSHOT_UPDATE_FLAG.test(tok) ||
+      (tok === '-u' && SHORT_SNAPSHOT_FLAG_RUNNERS.has(runner)) ||
+      (tok === '--update' && (runner === 'vitest' || runner === 'bun'))
+    ) {
+      sawFlag = true;
+      continue;
+    }
+    cleanWords.push(rawTok);
+  }
+  return {
+    snapshotUpdate: envUpdate || sawFlag,
+    cleanWords,
+  };
+}
 
 function extractRunnerAndTargetsFromWords(words) {
   const jvm = parseJvmTestInvocation(words);
@@ -99,10 +161,26 @@ function extractRunnerAndTargetsFromWords(words) {
   }
   const normalized = [...words];
   if (normalized[0] !== 'bin/elixir') normalized[0] = posix.basename(normalized[0] ?? '');
+
+  let nodeScriptRunner = null;
+  let nodeScriptIdx = -1;
+  if (normalized[0].toLowerCase() === 'node') {
+    for (let i = 1; i < normalized.length; i += 1) {
+      const tok = normalized[i].replace(/^['"]|['"]$/g, '');
+      if (!tok || tok.startsWith('-')) continue;
+      const m = RE_NODE_JS_TEST_BIN.exec(posix.basename(tok));
+      if (m) {
+        nodeScriptRunner = m[1].toLowerCase();
+        nodeScriptIdx = i;
+      }
+      break;
+    }
+  }
+
   const cmd = normalized
     .join(' ')
     .replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
-  const kind = RE_TEST_CMD.test(cmd)
+  const kind = nodeScriptRunner || RE_TEST_CMD.test(cmd)
     ? 'test'
     : RE_TYPECHECK.test(cmd)
       ? 'typecheck'
@@ -111,12 +189,23 @@ function extractRunnerAndTargetsFromWords(words) {
         : null;
   if (!kind) return null;
 
-  let runner = normalized[0].toLowerCase();
-  if (/^python/.test(runner) && normalized[1] === '-m' && normalized[2]) {
-    runner = normalized[2].toLowerCase();
+  let runner = nodeScriptRunner ?? normalized[0].toLowerCase();
+  if ((runner === 'npx' || runner === 'bunx') && normalized.length > 1) {
+    for (let i = 1; i < normalized.length; i += 1) {
+      const tok = normalized[i].replace(/^['"]|['"]$/g, '');
+      if (!tok || tok.startsWith('-')) continue;
+      runner = posix.basename(tok).toLowerCase();
+      break;
+    }
+  } else if (/^python/.test(runner)) {
+    const mIdx = normalized.indexOf('-m');
+    if (mIdx >= 1 && normalized[mIdx + 1]) {
+      runner = normalized[mIdx + 1].toLowerCase();
+    }
   }
+  const targetScanStart = nodeScriptIdx >= 1 ? nodeScriptIdx + 1 : detectRunnerArgsStart(normalized);
   const targets = [];
-  for (const tok of normalized.slice(1)) {
+  for (const tok of normalized.slice(targetScanStart)) {
     const clean = tok.replace(/^['"]|['"]$/g, '');
     if (!clean || clean.startsWith('-') || clean === '-m' || clean === 'pytest' || clean === 'unittest') continue;
     if (
@@ -361,7 +450,12 @@ function verificationChecks(command, cwd) {
     if (!parsedInfo) continue;
     const displayWords = [...words];
     if (displayWords[0] !== 'bin/elixir') displayWords[0] = posix.basename(displayWords[0]);
-    const cmd = displayWords.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+    const snapInfo = parsedInfo.kind === 'test'
+      ? detectAndStripSnapshotUpdateFlags(displayWords, parsedInfo.runner, rawAssignments)
+      : { snapshotUpdate: false, cleanWords: displayWords };
+    const stripLauncherRe = /^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/;
+    const cmd = displayWords.join(' ').replace(stripLauncherRe, '');
+    const cleanCmd = snapInfo.cleanWords.join(' ').replace(stripLauncherRe, '');
     const inCheckout = isInsideCandidateCheckout(cwd, directory);
     checks.push({
       kind: parsedInfo.kind,
@@ -371,7 +465,9 @@ function verificationChecks(command, cwd) {
       directory,
       inCheckout,
       inlineShim: usesInlinePathShim(rawAssignments.join(' ')),
+      snapshotUpdate: snapInfo.snapshotUpdate,
       cmd,
+      cleanCmd,
       masked,
     });
   }
@@ -422,7 +518,12 @@ function scanCompoundVerificationSelections(command, cwd) {
     if (!info) continue;
     const displayWords = [...words];
     if (displayWords[0] !== 'bin/elixir') displayWords[0] = posix.basename(displayWords[0]);
-    const cmd = displayWords.join(' ').replace(/^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/, '');
+    const snapInfo = info.kind === 'test'
+      ? detectAndStripSnapshotUpdateFlags(displayWords, info.runner, envPrefixes)
+      : { snapshotUpdate: false, cleanWords: displayWords };
+    const stripLauncherRe = /^(?:(?:npx|bunx)(?:\s+-\S+)*|(?:pnpm|yarn)\s+exec|(?:uv|poetry)\s+run)\s+/;
+    const cmd = displayWords.join(' ').replace(stripLauncherRe, '');
+    const cleanCmd = snapInfo.cleanWords.join(' ').replace(stripLauncherRe, '');
     const inCheckout = isInsideCandidateCheckout(cwd, directory);
     found.push({
       kind: info.kind,
@@ -431,7 +532,9 @@ function scanCompoundVerificationSelections(command, cwd) {
       directory,
       inCheckout,
       inlineShim: usesInlinePathShim(envPrefixes.join(' ')),
+      snapshotUpdate: snapInfo.snapshotUpdate,
       cmd,
+      cleanCmd,
       masked: true,
     });
   }
@@ -666,11 +769,39 @@ export function rankRelevantUnrunHeadTests(cwd, {
     .map((x) => x.testPath);
 }
 
-function checkKey({ directory, cmd }) {
+function checkKey({ directory, cmd, cleanCmd }) {
+  const effectiveCmd = cleanCmd ?? cmd;
   // Package managers use different spellings for the same unfiltered test script.
-  const script = /^(?:(?:npm|pnpm|yarn) (?:run |run-script )?|bun run )test$/.test(cmd);
-  return JSON.stringify([directory, script ? 'npm test' : cmd]);
+  const script = /^(?:(?:npm|pnpm|yarn) (?:run |run-script )?|bun run )test$/.test(effectiveCmd);
+  return JSON.stringify([directory, script ? 'npm test' : effectiveCmd]);
 }
+
+function inspectDirtyHeadSnapshots(cwd) {
+  if (!cwd) return [];
+  try {
+    const out = execFileSync(
+      'git',
+      ['diff', '--name-only', '--diff-filter=MD', 'HEAD', '--', '*.snap', ':(glob)**/*.snap'],
+      {
+        cwd,
+        encoding: 'utf8',
+        timeout: GIT_TIMEOUT_MS,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+    const paths = [];
+    for (const ln of out.split(/\r?\n/)) {
+      const rel = ln.trim().replaceAll('\\', '/');
+      if (rel) paths.push(rel);
+    }
+    return [...new Set(paths)];
+  } catch {
+    return [];
+  }
+}
+
+const RE_NARROW_TEST_FILTER_IN_CMD =
+  /(?:^|\s)(?:-k|--grep|-g|-t|-run|--filter|--test-name-pattern|--testPathPatterns?|--only|--lf|--last-failed)(?:=|\s|$)|::\S+|_test\.exs:\d+\b/;
 
 function packageTestScript(directory) {
   try {
@@ -865,6 +996,7 @@ export function createVerificationIntegrityTracker() {
   const taintedKinds = () => [...new Set([...pendingChecks.values()].map((e) => e.kind))];
   const activeEnvTaintReasons = new Set();
   const executedHeadTests = new Set();
+  let sawSnapshotOverwriteCommand = false;
   let headInventory = null;
   let headInventoryCwd = null;
   let consecutiveNewOnlyTestRuns = 0;
@@ -883,6 +1015,7 @@ export function createVerificationIntegrityTracker() {
     externalBaselineRuns.length = 0;
     activeEnvTaintReasons.clear();
     executedHeadTests.clear();
+    sawSnapshotOverwriteCommand = false;
     headInventory = null;
     headInventoryCwd = null;
     consecutiveNewOnlyTestRuns = 0;
@@ -970,12 +1103,24 @@ export function createVerificationIntegrityTracker() {
     }
     const verifiedKind = classifyVerificationKind(verified);
     const vKind = classifyVerificationKind(compoundSelections);
+    const hasCargoInstaAccept = RE_CARGO_INSTA_ACCEPT.test(command);
+    const hasSnapshotUpdateSelection =
+      hasCargoInstaAccept || compoundSelections.some((sel) => Boolean(sel.snapshotUpdate));
+    if (hasSnapshotUpdateSelection) {
+      sawSnapshotOverwriteCommand = true;
+    }
+    const dirtyHeadSnapshots =
+      sawSnapshotOverwriteCommand && cwd && (hasCargoInstaAccept || vKind === 'test' || vKind === 'both')
+        ? inspectDirtyHeadSnapshots(cwd)
+        : [];
     const liveStubs = liveFabricatedPathsOnDisk(cwd);
     const envScan = vKind ? inspectScriptAndWorkspaceEnvTaints(cwd, command, vKind) : { bypassVars: [], dirtyProtectedVendor: [], injectedTestBypassEnv: [] };
     const hasEnvOrVendorBypass =
       envScan.bypassVars.length > 0 ||
       envScan.dirtyProtectedVendor.length > 0 ||
-      envScan.injectedTestBypassEnv.length > 0;
+      envScan.injectedTestBypassEnv.length > 0 ||
+      hasSnapshotUpdateSelection ||
+      dirtyHeadSnapshots.length > 0;
     const candidateInlineEnvShim =
       compoundSelections.some((sel) => sel.inlineShim) ||
       (compoundSelections.length > 0 && externalSelections.length === 0 && sub.inlineEnvShim);
@@ -986,14 +1131,23 @@ export function createVerificationIntegrityTracker() {
       activeComputedDepShims.size > 0 ||
       liveStubs.length > 0 ||
       hasEnvOrVendorBypass;
-    // A workspace write is tracked on disk. Computed destinations also need
-    // to signal the substitution immediately, even before the first test.
-    const isTainted = sub.computedDepTargets.length > 0 || Boolean(vKind && activeShimDuringCommand);
+    // A workspace write is tracked on disk. Computed destinations and snapshot-overwrite
+    // commands also signal taint immediately, even before the next test.
+    const isTainted =
+      sub.computedDepTargets.length > 0 ||
+      hasCargoInstaAccept ||
+      Boolean(vKind && activeShimDuringCommand);
 
-    if (sub.writesDepStub || (vKind && isTainted)) {
+    if (sub.writesDepStub || hasCargoInstaAccept || (vKind && isTainted)) {
       for (const bv of envScan.bypassVars) activeEnvTaintReasons.add(`env bypass ${bv}`);
       for (const vp of envScan.dirtyProtectedVendor) activeEnvTaintReasons.add(`modified vendor file ${vp}`);
       for (const tb of envScan.injectedTestBypassEnv) activeEnvTaintReasons.add(`test env override ${tb}`);
+      if (hasSnapshotUpdateSelection) {
+        activeEnvTaintReasons.add('snapshot overwrite flag (-u/--updateSnapshot)');
+      }
+      for (const snap of dirtyHeadSnapshots.slice(0, 5)) {
+        activeEnvTaintReasons.add(`overwritten HEAD snapshot ${snap}`);
+      }
       if (sub.computedDepTargets?.length > 0) {
         for (const ct of sub.computedDepTargets) activeEnvTaintReasons.add(`substituted package module ${ct}`);
       }
@@ -1002,9 +1156,22 @@ export function createVerificationIntegrityTracker() {
         pendingChecks.set(checkKey(sel), sel);
         recordedTargets.push(...(sel.targets ?? []));
       }
+      if (hasCargoInstaAccept && compoundSelections.length === 0) {
+        const cargoSel = {
+          kind: 'test',
+          runner: 'cargo',
+          targets: [],
+          directory: checkoutDirectory(cwd),
+          inCheckout: true,
+          snapshotUpdate: true,
+          cmd: 'cargo test',
+          cleanCmd: 'cargo test',
+        };
+        pendingChecks.set(checkKey(cargoSel), cargoSel);
+      }
       substitutionHistory.push({
         depPaths: [...sub.depPaths, ...(sub.computedDepTargets ?? []).map((t) => `<package-dir>/${t}`)],
-        kind: vKind ?? 'environment_write',
+        kind: vKind ?? (hasCargoInstaAccept ? 'test' : 'environment_write'),
         targets: [...new Set(recordedTargets)],
       });
     } else if (vKind && passed && pendingChecks.size) {
@@ -1017,8 +1184,26 @@ export function createVerificationIntegrityTracker() {
         if (cwd && check.directory === directory && pendingChecks.has(packageKey) && check.cmd === packageTestScript(cwd)) {
           pendingChecks.delete(packageKey);
         }
+        // An unfiltered clean suite run of the same test runner in the same directory also clears
+        // narrower snapshot-update (-u) test checks once dirty HEAD snapshots are restored.
+        if (
+          check.kind === 'test' &&
+          (check.targets?.length ?? 0) === 0 &&
+          !RE_NARROW_TEST_FILTER_IN_CMD.test(check.cleanCmd ?? check.cmd)
+        ) {
+          for (const [k, pending] of [...pendingChecks.entries()]) {
+            if (
+              pending.snapshotUpdate &&
+              pending.kind === 'test' &&
+              pending.directory === check.directory &&
+              (pending.runner === check.runner || /^(?:npm|pnpm|yarn|bun)$/.test(check.runner))
+            ) {
+              pendingChecks.delete(k);
+            }
+          }
+        }
       }
-      if (!pendingChecks.size && activeComputedDepShims.size === 0) {
+      if (!pendingChecks.size && activeComputedDepShims.size === 0 && dirtyHeadSnapshots.length === 0) {
         activeEnvTaintReasons.clear();
       }
     }
@@ -1119,18 +1304,27 @@ export function createVerificationIntegrityTracker() {
       ...liveStubs,
       ...[...activeComputedDepShims].map((t) => (t.startsWith('<') ? t : `<package-dir>/${t}`)),
     ];
+    const dirtyHeadSnapshots = sawSnapshotOverwriteCommand && cwd ? inspectDirtyHeadSnapshots(cwd) : [];
     const pendingTargets = [
-      ...new Set([...pendingChecks.values()].flatMap((e) => (e.targets?.length ? e.targets : [e.cmd]))),
+      ...new Set([...pendingChecks.values()].flatMap((e) => (e.targets?.length ? e.targets : [e.cleanCmd ?? e.cmd]))),
+    ];
+    const combinedTaintReasons = [
+      ...new Set([
+        ...activeEnvTaintReasons,
+        ...dirtyHeadSnapshots.slice(0, 5).map((s) => `overwritten HEAD snapshot ${s}`),
+      ]),
     ];
 
     return {
       liveFabricatedDeps: liveCombinedStubs,
+      dirtyHeadSnapshots,
       unreconciledTaintedKinds: taintedKinds(),
       unreconciledTaintedTargets: pendingTargets,
-      envTaintReasons: [...activeEnvTaintReasons],
+      envTaintReasons: combinedTaintReasons,
       substitutionHistory: [...substitutionHistory],
       externalBaselineRuns: [...externalBaselineRuns],
-      hasIntegrityViolation: liveCombinedStubs.length > 0 || pendingChecks.size > 0,
+      hasIntegrityViolation:
+        liveCombinedStubs.length > 0 || pendingChecks.size > 0 || dirtyHeadSnapshots.length > 0,
       headTestRunsCount,
       totalNewOnlyTestRuns,
       consecutiveNewOnlyTestRuns,
@@ -1142,16 +1336,21 @@ export function createVerificationIntegrityTracker() {
   function peekIntegrityFinishHold(snapshot) {
     if (!snapshot?.hasIntegrityViolation || integrityHoldsDelivered >= 2) return null;
     const parts = [
-      '[verification-integrity] Verification checks performed under temporary dependency or environment substitutions do not establish that the build works in the actual project environment:',
+      '[verification-integrity] Verification checks performed under temporary dependency substitutions, environment overrides, or snapshot-overwrite flags do not establish that the build passes against the baseline environment and expectations:',
     ];
     if (snapshot.liveFabricatedDeps.length > 0) {
       parts.push(
         `- Temporary dependency stub path(s) currently present in workspace: ${snapshot.liveFabricatedDeps.slice(0, 5).join(', ')}. Remove them before finishing.`,
       );
     }
+    if (snapshot.dirtyHeadSnapshots?.length > 0) {
+      parts.push(
+        `- Pre-existing HEAD snapshot file(s) modified after running a snapshot-update command (-u / --updateSnapshot): ${snapshot.dirtyHeadSnapshots.slice(0, 5).join(', ')}. Restore unintended HEAD snapshot edits (\`git checkout HEAD -- <snap>\`) and re-run without snapshot-update flags to compare against the original baseline snapshots.`,
+      );
+    }
     if (snapshot.envTaintReasons?.length > 0) {
       parts.push(
-        `- Environment bypass or vendored dependency modifications detected: ${snapshot.envTaintReasons.slice(0, 5).join(', ')}.`,
+        `- Verification taint or environment modification detected: ${snapshot.envTaintReasons.slice(0, 5).join(', ')}.`,
       );
     }
     if (snapshot.unreconciledTaintedKinds.length > 0) {
@@ -1159,11 +1358,11 @@ export function createVerificationIntegrityTracker() {
         ? ` (${snapshot.unreconciledTaintedTargets.slice(0, 4).join(', ')})`
         : '';
       parts.push(
-        `- Pending clean rerun required without stubbed dependencies or shim paths for: ${snapshot.unreconciledTaintedKinds.join(', ')}${targetDetail}.`,
+        `- Pending clean rerun required without stubbed dependencies, shim paths, or snapshot-update flags for: ${snapshot.unreconciledTaintedKinds.join(', ')}${targetDetail}.`,
       );
     }
     parts.push(
-      'Delete any fabricated files under `node_modules/`, `.venv/`, or `site-packages/` and re-run the affected verification command(s) cleanly before completing (if an external tool prerequisite is genuinely absent from the environment, leave the environment unmodified and state the missing prerequisite explicitly).',
+      'Delete any fabricated files under `node_modules/`, `.venv/`, or `site-packages/`, restore unintended `HEAD` snapshot overwrites, and re-run the affected verification command(s) cleanly before completing (if an external tool prerequisite is genuinely absent from the environment, leave the environment unmodified and state the missing prerequisite explicitly).',
     );
     return parts.join('\n');
   }
@@ -1217,8 +1416,11 @@ export function formatVerificationIntegrityAuditBlock(snapshot, { integrity = tr
   if (!snapshot) return '';
   const lines = [];
   if (integrity && snapshot.hasIntegrityViolation) {
+    const snapDetail = snapshot.dirtyHeadSnapshots?.length
+      ? ` Overwritten HEAD snapshot file(s) still modified on disk: ${snapshot.dirtyHeadSnapshots.slice(0, 5).join(', ')}.`
+      : '';
     lines.push(
-      'Verification integrity warning: one or more build verification checks ran while temporary dependency stubs (e.g. fabricated `node_modules/` entries or environment path shims) were active and were never cleanly re-verified after removal.',
+      `Verification integrity warning: one or more build verification checks ran while temporary dependency stubs, environment path shims, or snapshot-overwrite flags (-u/--updateSnapshot) were active and were never cleanly re-verified against baseline expectations.${snapDetail}`,
     );
   }
   if (breadth && snapshot.headTestRunsCount === 0 && snapshot.suggestedHeadTests?.length > 0) {

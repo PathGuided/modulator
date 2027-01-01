@@ -10,6 +10,34 @@ import { checkoutRoot, isPathOutsideCheckout } from './observations.mjs';
 
 const F0_GIT_TIMEOUT_MS = 30_000;
 const F0_GIT_MAX_BUFFER = 32 * 1024 * 1024;
+const SAFE_SUMMARY_TOKEN_RE = /^[A-Za-z0-9_.:/-]{1,80}$/;
+
+function sanitizeSummaryToken(value, fallback = null) {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return SAFE_SUMMARY_TOKEN_RE.test(trimmed) ? trimmed : fallback;
+}
+
+function summarizeUnresolvedChecks(result) {
+  const rawGaps = Array.isArray(result?.unresolvedChecks)
+    ? result.unresolvedChecks
+    : Array.isArray(result?.decision?.remaining_gaps)
+      ? result.decision.remaining_gaps
+      : [];
+  const summarized = [];
+  for (const gap of rawGaps) {
+    if (!gap) continue;
+    const rawBlocks = gap.blocksReview ?? gap.blocks_review;
+    if (rawBlocks === false) continue;
+    const ruleId = sanitizeSummaryToken(gap.ruleId ?? gap.rule_id);
+    if (!ruleId) continue;
+    summarized.push({
+      rule_id: ruleId,
+      reason: sanitizeSummaryToken(gap.reason, 'retry_limit_exhausted'),
+      blocks_review: typeof rawBlocks === 'boolean' ? rawBlocks : null,
+    });
+  }
+  return summarized;
+}
 
 /**
  * Path of the pack that the A/B runner compares, or null. The runner keeps it outside the working
@@ -214,6 +242,9 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
           result.event?.observations?.git?.diff_sha256 ??
           lastSubmittedRevision ??
           null;
+        const isTerminalFinish = Boolean(result.accepted || result.stopped);
+        const unresolvedChecks = isTerminalFinish ? summarizeUnresolvedChecks(result) : [];
+        const verificationComplete = isTerminalFinish ? unresolvedChecks.length === 0 : null;
         const dedupKey = JSON.stringify([
           lastTurn,
           finalRev,
@@ -221,6 +252,8 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
           Boolean(result.stopped),
           result.hold ?? null,
           result.openFindings ?? null,
+          verificationComplete,
+          unresolvedChecks,
         ]);
         if (dedupKey === lastFinishRecordKey) return;
         lastFinishRecordKey = dedupKey;
@@ -228,6 +261,8 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
           type: 'finish', turn: lastTurn, accepted: result.accepted,
           ...(finalRev ? { revision: finalRev } : {}),
           ...(result.stopped ? { stopped: true } : {}),
+          ...(isTerminalFinish ? { verification_complete: verificationComplete } : {}),
+          ...(unresolvedChecks.length > 0 ? { unresolved_checks: unresolvedChecks } : {}),
           ...(Array.isArray(result.openFindings) && result.openFindings.length > 0
             ? { open_findings: result.openFindings }
             : {}),

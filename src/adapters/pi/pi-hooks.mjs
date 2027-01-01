@@ -3757,6 +3757,51 @@ export function createPiHookController({
       };
     }
 
+    function withUnresolvedAdapterGaps(baseDecision) {
+      if (role !== 'build' || !baseDecision) return baseDecision;
+      const extra = [];
+      const existingIds = new Set((baseDecision.remaining_gaps ?? []).map((g) => g?.rule_id));
+      if (probeRatchet.hasUnauditedMutations(prSnapshot) && !existingIds.has('pre-review-probe-ratchet')) {
+        extra.push({
+          rule_id: 'pre-review-probe-ratchet',
+          obligation_id: null,
+          reason: 'retry_limit_exhausted',
+          message: 'Changes to pre-review test or probe assertions during repair still need to be checked against the specification.',
+          blocks_review: null,
+        });
+      }
+      if (
+        guardOn('verification-integrity') &&
+        viSnapshot?.hasIntegrityViolation &&
+        !existingIds.has('verification-integrity')
+      ) {
+        extra.push({
+          rule_id: 'verification-integrity',
+          obligation_id: null,
+          reason: 'retry_limit_exhausted',
+          message: 'Verification checks performed under temporary dependency substitutions, environment overrides, or snapshot-overwrite flags were not cleanly re-verified.',
+          blocks_review: null,
+        });
+      }
+      if (
+        guardOn('contradictory-evidence-ledger') &&
+        ((ceSnapshot?.unreconciledHeadTestEdits?.length ?? 0) > 0 ||
+          (ceSnapshot?.byDisposition?.evaded_by_selector_narrowing ?? []).some((e) => e.narrowerGreenFollowed)) &&
+        !existingIds.has('contradictory-evidence-ledger')
+      ) {
+        extra.push({
+          rule_id: 'contradictory-evidence-ledger',
+          obligation_id: null,
+          reason: 'retry_limit_exhausted',
+          message: 'Unreconciled baseline HEAD test expectation edits or selector-narrowed test evasions remain.',
+          blocks_review: null,
+        });
+      }
+      return extra.length > 0
+        ? { ...baseDecision, remaining_gaps: [...(baseDecision.remaining_gaps ?? []), ...extra] }
+        : baseDecision;
+    }
+
     const detailRequest = !event.finish_ends && findingDetailRequest(event.review_result);
     if (detailRequest) askedForFindingDetails = true;
     if (deliveryCtx.finishRefusal?.refused || detailRequest) {
@@ -4088,7 +4133,7 @@ export function createPiHookController({
             reviewResult: rr,
             ...(lastVerifierOutcome ? { verifierOutcome: lastVerifierOutcome } : {}),
             ...reviewAnswer,
-            decision,
+            decision: withUnresolvedAdapterGaps(decision),
             outcomes,
           };
         }
@@ -4192,7 +4237,7 @@ export function createPiHookController({
           reviewSkipped: true,
           reason: reviewOut.failure_reason,
           reviewResult: null,
-          decision,
+          decision: withUnresolvedAdapterGaps(decision),
           outcomes,
         };
       }
@@ -4223,15 +4268,6 @@ export function createPiHookController({
       return { ...held, decision, outcomes };
     }
     const fixesAlreadyReviewed = reviewAnswer && activeRevision && passedRevision === activeRevision;
-    const unresolvedProbeGap = probeRatchet.hasUnauditedMutations(prSnapshot)
-      ? {
-          rule_id: 'pre-review-probe-ratchet',
-          obligation_id: null,
-          reason: 'retry_limit_exhausted',
-          message: 'Changes to pre-review test or probe assertions during repair still need to be checked against the specification.',
-          blocks_review: null,
-        }
-      : null;
 
     // One rule may have hit its own limit while another was still eligible.
     const reviewsDisabled = observations.facts?.reviews_disabled === true && !witnessReplacesReview && !sameFailedReview;
@@ -4252,9 +4288,7 @@ export function createPiHookController({
       ...(lastVerifierOutcome ? { verifierOutcome: lastVerifierOutcome } : {}),
       ...reviewAnswer,
       ...(fixesAlreadyReviewed ? { fixesAlreadyReviewed: true } : {}),
-      decision: unresolvedProbeGap
-        ? { ...decision, remaining_gaps: [...(decision.remaining_gaps ?? []), unresolvedProbeGap] }
-        : decision,
+      decision: withUnresolvedAdapterGaps(decision),
       outcomes,
     };
   }

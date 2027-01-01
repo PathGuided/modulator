@@ -16,7 +16,7 @@ const MAX_SPEC_FILE_BYTES = 160 * 1024;
 const MAX_ANNOTATIONS_PER_REVIEW = 3;
 const MAX_EXCERPT_CHARS = 520;
 
-const STOP_IDENTIFIERS = new Set([
+const RAW_STOP_IDENTIFIERS = [
   'true', 'false', 'null', 'undefined', 'string', 'number', 'boolean', 'object', 'array',
   'return', 'returns', 'returned', 'value', 'values', 'opts', 'options', 'config', 'input',
   'output', 'result', 'results', 'error', 'errors', 'Error', 'RangeError', 'TypeError',
@@ -24,7 +24,8 @@ const STOP_IDENTIFIERS = new Set([
   'pkg', 'cmd', 'mjs', 'cjs', 'tsx', 'json', 'async', 'await', 'const', 'function', 'class',
   'export', 'import', 'from', 'default', 'throw', 'throws', 'catch', 'data', 'item', 'items',
   'list', 'name', 'type', 'code', 'path', 'file', 'line', 'state', 'status', 'index', 'count',
-]);
+];
+const STOP_IDENTIFIERS_LOWER = new Set(RAW_STOP_IDENTIFIERS.map((s) => s.toLowerCase()));
 
 const RE_OVERRIDE_OR_BOUNDARY_SECTION =
   /\b(?:override|exception|special|bypass|exempt|legacy|grace|sticky|pinned|fallback|strict|opaque|critical\s+boundary|unless|except|unschedulable|parked|backoff|rootless|deferred|not_deferrable|nullsdistinct|idempotent|rollback|withdraw)\b/i;
@@ -41,7 +42,7 @@ function* specificationIdentifierOccurrences(text) {
     // Keep leading whitespace when measuring the offset inside the backticks.
     for (const tok of m[1].matchAll(/\b([A-Za-z_][A-Za-z0-9_]{2,36})\b/g)) {
       const id = tok[1];
-      if (!STOP_IDENTIFIERS.has(id) && !STOP_IDENTIFIERS.has(id.toLowerCase())) {
+      if (!STOP_IDENTIFIERS_LOWER.has(id.toLowerCase())) {
         yield { id, index: m.index + 1 + tok.index };
       }
     }
@@ -50,7 +51,7 @@ function* specificationIdentifierOccurrences(text) {
   // 2. Distinctive mixed-case / snake_case / UPPER_SNAKE identifiers outside backticks
   for (const tok of rawText.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{3,36})\b/g)) {
     const id = tok[1];
-    if (STOP_IDENTIFIERS.has(id) || STOP_IDENTIFIERS.has(id.toLowerCase())) continue;
+    if (STOP_IDENTIFIERS_LOWER.has(id.toLowerCase())) continue;
     if (/[A-Z]/.test(id.slice(1)) || id.includes('_') || /^[A-Z][A-Z0-9_]{3,}$/.test(id)) {
       yield { id, index: tok.index };
     }
@@ -66,11 +67,13 @@ export function extractSpecificationIdentifiers(text) {
 export function extractCitedSectionKeys(text) {
   const cited = new Set();
   const src = String(text ?? '');
-  for (const m of src.matchAll(/(?:§\s*|Section\s+)(\d+[A-Za-z0-9.-]*)/gi)) {
-    cited.add(`sec:${m[1].toLowerCase()}`);
+  for (const m of src.matchAll(/(?:§\s*|Sections?\s+)(\d+[A-Za-z0-9.-]*)/gi)) {
+    const norm = m[1].replace(/[.-]+$/, '').toLowerCase();
+    if (norm) cited.add(`sec:${norm}`);
   }
   for (const m of src.matchAll(/\b(REQ-\d+[A-Za-z0-9.-]*)\b/gi)) {
-    cited.add(`req:${m[1].toUpperCase()}`);
+    const norm = m[1].replace(/[.-]+$/, '').toUpperCase();
+    if (norm) cited.add(`req:${norm}`);
   }
   return cited;
 }
@@ -87,8 +90,8 @@ export function parseSpecificationSections(specText) {
     if (hm) {
       if (cur && cur.bodyLines.some((l) => l.trim())) rawSections.push(cur);
       const headingText = hm[2].trim();
-      const secNum = /^(?:§\s*|Section\s+)?(\d+(?:\.\d+)*)\b/i.exec(headingText)?.[1] ?? null;
-      const reqTag = /\b(REQ-\d+[A-Za-z0-9.-]*)\b/i.exec(headingText)?.[1]?.toUpperCase() ?? null;
+      const secNum = /^(?:§\s*|Sections?\s+)?(\d+(?:\.\d+)*[A-Za-z]?)\b/i.exec(headingText)?.[1] ?? null;
+      const reqTag = /\b(REQ-\d+[A-Za-z0-9.-]*)\b/i.exec(headingText)?.[1]?.replace(/[.-]+$/, '').toUpperCase() ?? null;
       const keys = new Set();
       if (secNum) keys.add(`sec:${secNum.toLowerCase()}`);
       if (reqTag) keys.add(`req:${reqTag}`);
@@ -209,21 +212,22 @@ export function buildFindingSpecOmissionAnnotations(findings = [], specText = nu
       const hasSectionUnique = uniqueHits.some((id) => idSectionCount.get(id) === 1);
       if (!hasSectionUnique && uniqueHits.length < 2) continue;
 
-      if (!bestMatch || uniqueHits.length > bestMatch.uniqueHits.length) {
-        bestMatch = { sec, uniqueHits: uniqueHits.slice(0, 4) };
+      if (!bestMatch || uniqueHits.length > bestMatch.hitCount) {
+        bestMatch = { sec, hitCount: uniqueHits.length, uniqueHits };
       }
     }
 
     if (bestMatch) {
       totalAnnotations += 1;
-      const quoted = matchingExcerpt(bestMatch.sec.body, bestMatch.uniqueHits)
+      const displayHits = bestMatch.uniqueHits.slice(0, 4);
+      const quoted = matchingExcerpt(bestMatch.sec.body, displayHits)
         .split('\n')
         .map((ln) => `  > ${ln}`)
         .join('\n');
       byFindingIdx.set(
         i,
         [
-          `  [SPEC CROSS-CHECK — omitted from reviewer citation: ${bestMatch.sec.heading} governs ${bestMatch.uniqueHits.map((x) => `\`${x}\``).join(', ')}]`,
+          `  [SPEC CROSS-CHECK — omitted from reviewer citation: ${bestMatch.sec.heading} governs ${displayHits.map((x) => `\`${x}\``).join(', ')}]`,
           quoted,
           '  Verify whether this finding contradicts the specification clause above before editing production code; if it contradicts the spec, preserve the spec-compliant behavior and reject the finding via `rejected_findings`.',
         ].join('\n'),
