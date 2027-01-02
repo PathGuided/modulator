@@ -204,8 +204,17 @@ export function piStudyOptions({ stateDir, cwd, env = process.env, preset = 'def
       },
       onReviewAudit({ guards = [], bytes = 0 } = {}) {
         pendingReviewAudit = {
+          ...(pendingReviewAudit ?? {}),
           audit_guards: Array.isArray(guards) ? [...guards] : [],
           audit_bytes: Number.isFinite(bytes) ? Math.max(0, Math.floor(bytes)) : 0,
+        };
+      },
+      onReviewTelemetry({ prepacked_diff = null, parallel_merge = null } = {}) {
+        if (!prepacked_diff && !parallel_merge) return;
+        pendingReviewAudit = {
+          ...(pendingReviewAudit ?? {}),
+          ...(prepacked_diff ? { prepacked_diff } : {}),
+          ...(parallel_merge ? { parallel_merge } : {}),
         };
       },
       onFirstFinishAttempt({ cwd: finishCwd = cwd, baseSha = null, turn = lastTurn, leafId = null } = {}) {

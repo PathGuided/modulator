@@ -60,14 +60,64 @@ test('semantic-equality audit flags raw ==/!= on method calls in files using sem
     }).length,
     0,
   );
+  // Java charAt and getClass/handledType are primitive/singleton returns and must not trigger false positives
   assert.equal(
     findSemanticEqualityCandidatesInText({
-      filePath: 'pkg/compare/plain.go',
-      addedText: 'if a.Type() != b.Type() {}',
-      fullFileText: 'func f(a, b X) bool { return a.Type() != b.Type() }',
+      filePath: 'src/Encoder.java',
+      addedText: 'if (ta.charAt(pre) == tb.charAt(pre) && resolved.handledType() == cur.getClass()) {}',
+      fullFileText: 'class Encoder { boolean same(Object a, Object b) { return a.equals(b); } }',
     }).length,
     0,
   );
+});
+
+test('buildPrepackedReviewDiffWithMeta allocates budget proportionally and routes truncated tails into spillText with symbol outline', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'prepack-spill-'));
+  try {
+    execFileSync('git', ['init', '--quiet'], { cwd: dir });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir });
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    writeFileSync(join(dir, 'src/base.js'), 'export const base = 1;\n');
+    execFileSync('git', ['add', '.'], { cwd: dir });
+    execFileSync('git', ['commit', '--quiet', '-m', 'init'], { cwd: dir });
+
+    // One tiny sibling file + one large new file that overflows the primary preload
+    writeFileSync(join(dir, 'src/small.js'), 'export function smallHelper() { return 7; }\n');
+    const bigLines = ['export function earlyFn() { return 1; }'];
+    for (let i = 0; i < 400; i += 1) bigLines.push(`const pad_${i} = "${'x'.repeat(40)}";`);
+    bigLines.push('export function lateMonitorTeardown() { return 2; }');
+    writeFileSync(join(dir, 'src/big.js'), bigLines.join('\n') + '\n');
+
+    const res = await buildPrepackedReviewDiffWithMeta(dir, { maxChars: 10_000, spillMaxChars: 30_000 });
+    assert.match(res.text, /src\/small\.js/);
+    assert.match(res.text, /smallHelper/);
+    assert.match(res.text, /Remaining symbols in src\/big\.js.*lateMonitorTeardown/);
+    assert.match(res.spillText, /new-file-tail: src\/big\.js/);
+    assert.match(res.spillText, /lateMonitorTeardown/);
+    assert.ok(res.meta.spill_chars > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('mergeParallelReviewResults deduplicates same-line paraphrased findings across reviewers without collapsing nearby distinct lines', () => {
+  const merged = mergeParallelReviewResults([
+    {
+      verdict: 'needs-fix',
+      parallel_lens: 'primary',
+      findings: [{ severity: 'blocking', path: 'src/Writer.java', line: 53, summary: 'Serialized writer drops outer prefix transformation when composing nested serializers' }],
+      summary: 'A',
+    },
+    {
+      verdict: 'needs-fix',
+      parallel_lens: 'edge_and_caller',
+      findings: [{ severity: 'blocking', path: 'src/Writer.java', line: 53, summary: 'Serialized writer drops outer prefix transformation when composing nested serializer' }],
+      summary: 'B',
+    },
+  ]);
+  assert.equal(merged.findings.length, 1);
+  assert.equal(merged.parallel_merge.deduplicated_count, 1);
 });
 
 test('mergeParallelReviewResults emits parallel_merge telemetry with per-reviewer finding keys and merge decisions', () => {

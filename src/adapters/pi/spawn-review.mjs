@@ -49,6 +49,52 @@ export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_dif
 const DIFF_PART_CHARS = 60_000;
 const PREPACK_REVIEW_DIFF_CHARS = 96_000;
 const PREPACK_MAX_NEW_FILE_CHARS = 40_000;
+const PREPACK_SPILL_CHARS = 64_000;
+
+const SYMBOL_DECL_RE =
+  /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:class|interface|struct|enum|trait|impl|fn|func|def|function|(?:public|private|protected)\s+(?:static\s+)?(?:final\s+)?[\w<>[\], ?]+\s+\w+\s*\()/;
+
+function extractSymbolOutline(content, fromLine = 1, maxEntries = 24) {
+  const lines = String(content ?? '').split(/\r?\n/);
+  const entries = [];
+  for (let i = Math.max(0, fromLine - 1); i < lines.length; i += 1) {
+    const raw = lines[i];
+    if (!SYMBOL_DECL_RE.test(raw)) continue;
+    const sig = raw.trim().replace(/\{.*$/, '').trim().slice(0, 96);
+    if (sig) entries.push(`L${i + 1}: ${sig}`);
+    if (entries.length >= maxEntries) break;
+  }
+  return entries;
+}
+
+function formatNumberedRange(relPath, content, startLine, maxChars) {
+  const lines = String(content ?? '').split(/\r?\n/);
+  const startIdx = Math.max(0, startLine - 1);
+  if (startIdx >= lines.length) return { text: '', clipped: false, lastLine: lines.length };
+  const header = startIdx === 0
+    ? `+++ new-file: ${relPath} (${lines.length} lines)`
+    : `+++ new-file-tail: ${relPath} (lines ${startLine}-${lines.length} of ${lines.length})`;
+  const out = [header];
+  let chars = header.length + 1;
+  let clipped = false;
+  let lastLine = startIdx;
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const line = `${i + 1}: ${lines[i]}`;
+    if (chars + line.length + 1 > maxChars) {
+      clipped = true;
+      const outline = extractSymbolOutline(content, i + 1, 18);
+      out.push(`[... ${relPath} truncated after line ${i}; use read on ${relPath} for lines ${i + 1}-${lines.length}]`);
+      if (outline.length > 0) {
+        out.push(`[Remaining symbols in ${relPath}: ${outline.join(' | ')}]`);
+      }
+      break;
+    }
+    out.push(line);
+    chars += line.length + 1;
+    lastLine = i + 1;
+  }
+  return { text: out.join('\n'), clipped, lastLine };
+}
 
 const REVIEW_TEST_PATH_RE =
   /(?:^|\/)(?:tests?|__tests__|specs?|fixtures|testdata)(?:\/|$)|(?:_test\.[^/]+|\.(?:test|spec)\.[^/]+|test_[^/]+\.py)$/i;
@@ -118,11 +164,17 @@ function formatNumberedFile(relPath, content, maxChars) {
 }
 
 /**
- * Build a production-first pre-packed workspace diff plus preload coverage metadata for Turn-1 isolated review.
- * Includes git status, diff --stat, tracked production diffs, line-numbered untracked
- * production files, and remaining test diffs up to `maxChars`.
+ * Build a production-first pre-packed workspace diff plus preload coverage metadata and
+ * overflow slices for Turn-1 isolated review.
+ * Includes git status, diff --stat, tracked production diffs, proportionally budgeted
+ * line-numbered untracked production files (with symbol outlines for truncated tails),
+ * plus an overflow packet (`spillText`) for parallel Reviewer B so combined coverage
+ * reaches ~160 KB without bloating Reviewer A's shared prefix.
  */
-export async function buildPrepackedReviewDiffWithMeta(cwd, { maxChars = PREPACK_REVIEW_DIFF_CHARS } = {}) {
+export async function buildPrepackedReviewDiffWithMeta(
+  cwd,
+  { maxChars = PREPACK_REVIEW_DIFF_CHARS, spillMaxChars = PREPACK_SPILL_CHARS } = {},
+) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
   env.GIT_OPTIONAL_LOCKS = '0';
   const statusRes = await runGitCapture(cwd, ['status', '--short', '-uall'], env, 32_000);
@@ -135,10 +187,14 @@ export async function buildPrepackedReviewDiffWithMeta(cwd, { maxChars = PREPACK
   const testUntracked = untracked.filter((p) => isReviewTestPath(p));
 
   const sections = [];
+  const spillSections = [];
   let used = 0;
+  let spillUsed = 0;
   const omitted = [];
   const truncatedFiles = [];
   const includedUntrackedProd = [];
+  const spillFiles = [];
+
   const pushSection = (text, label = null) => {
     if (!text) return true;
     const sep = sections.length ? 2 : 0;
@@ -164,6 +220,17 @@ export async function buildPrepackedReviewDiffWithMeta(cwd, { maxChars = PREPACK
     return false;
   };
 
+  const pushSpill = (relPath, content, startLine) => {
+    if (!content || spillUsed >= spillMaxChars - 400) return;
+    const budget = spillMaxChars - spillUsed - (spillSections.length ? 2 : 0);
+    if (budget < 400) return;
+    const formatted = formatNumberedRange(relPath, content, startLine, budget);
+    if (!formatted.text) return;
+    spillSections.push(formatted.text);
+    spillUsed += (spillSections.length > 1 ? 2 : 0) + formatted.text.length;
+    spillFiles.push(`${relPath}:L${startLine}-L${formatted.lastLine}`);
+  };
+
   pushSection([statusRes.text.trimEnd(), statRes.text.trimEnd()].filter(Boolean).join('\n\n'));
 
   // 1. Tracked production diffs first
@@ -177,16 +244,13 @@ export async function buildPrepackedReviewDiffWithMeta(cwd, { maxChars = PREPACK
     if (diffRes.text.trim()) pushSection(diffRes.text.trimEnd(), 'tracked production diff');
   }
 
-  // 2. Untracked new production files (with line numbers for direct citations)
+  // 2. Untracked new production files with proportional per-file budget so one large file cannot starve siblings.
+  const loadedUntracked = [];
   for (const rel of prodUntracked) {
-    if (used >= maxChars - 300) {
-      omitted.push(rel);
-      continue;
-    }
     try {
       const fullPath = join(cwd, rel);
       const st = await stat(fullPath);
-      if (!st.isFile() || st.size === 0 || st.size > 250_000) {
+      if (!st.isFile() || st.size === 0 || st.size > 300_000) {
         omitted.push(rel);
         continue;
       }
@@ -195,18 +259,38 @@ export async function buildPrepackedReviewDiffWithMeta(cwd, { maxChars = PREPACK
         omitted.push(`${rel} (binary)`);
         continue;
       }
-      const budget = Math.min(PREPACK_MAX_NEW_FILE_CHARS, maxChars - used - 160);
-      if (budget < 400) {
-        omitted.push(rel);
-        continue;
-      }
-      const formatted = formatNumberedFile(rel, buf.toString('utf8'), budget);
-      if (pushSection(formatted.text, formatted.clipped ? rel : null)) {
-        includedUntrackedProd.push(rel);
-        if (formatted.clipped) truncatedFiles.push(rel);
-      }
+      loadedUntracked.push({ rel, content: buf.toString('utf8') });
     } catch {
       omitted.push(rel);
+    }
+  }
+
+  // Pack smaller new production files first so all small/medium modules appear in full, then give the largest files fair share + spill tails.
+  loadedUntracked.sort((a, b) => a.content.length - b.content.length);
+  for (let idx = 0; idx < loadedUntracked.length; idx += 1) {
+    const { rel, content } = loadedUntracked[idx];
+    const remainingFiles = loadedUntracked.length - idx;
+    const avail = maxChars - used - 200;
+    if (avail < 400) {
+      omitted.push(rel);
+      const outline = extractSymbolOutline(content, 1, 12);
+      if (outline.length > 0 && used < maxChars - 120) {
+        pushSection(`[Omitted new file ${rel} (${content.split(/\r?\n/).length} lines) symbols: ${outline.join(' | ')}]`);
+      }
+      pushSpill(rel, content, 1);
+      continue;
+    }
+    const fairShare = Math.max(8_000, Math.floor(avail / remainingFiles));
+    const budget = Math.min(PREPACK_MAX_NEW_FILE_CHARS, Math.max(fairShare, Math.min(content.length + 120, avail)));
+    const formatted = formatNumberedRange(rel, content, 1, Math.min(budget, avail));
+    if (pushSection(formatted.text, formatted.clipped ? rel : null)) {
+      includedUntrackedProd.push(rel);
+      if (formatted.clipped) {
+        truncatedFiles.push(rel);
+        pushSpill(rel, content, formatted.lastLine + 1);
+      }
+    } else {
+      pushSpill(rel, content, 1);
     }
   }
 
@@ -230,11 +314,15 @@ export async function buildPrepackedReviewDiffWithMeta(cwd, { maxChars = PREPACK
     sections.push(`[Omitted or truncated from preload (read on demand if needed): ${omitted.slice(0, 20).join(', ')}${omitted.length > 20 ? `, +${omitted.length - 20} more` : ''}]`);
   }
   const text = sections.filter(Boolean).join('\n\n');
+  const spillText = spillSections.filter(Boolean).join('\n\n');
   return {
     text,
+    spillText,
     meta: {
       chars: text.length,
       max_chars: maxChars,
+      spill_chars: spillText.length,
+      spill_files: spillFiles,
       tracked_prod_files: prodTracked,
       untracked_prod_files: includedUntrackedProd,
       truncated_files: [...new Set(truncatedFiles)],
@@ -652,17 +740,47 @@ const PARALLEL_EDGE_AND_CALLER_LENS = [
   'Also check: (1) Branch reachability & composite-value safety — on any new comparison, fallback, or conditional branch, verify that tests actually execute that branch rather than short-circuiting on an earlier return, and check for runtime panics or identity bugs from raw ==/!= on composite/non-primitive values where semantic .Equals/.Equal/.equals is required; (2) Error isolation — check whether a broad exception catch or early error return skips independent validation or sibling checks that must still report; (3) Persisted/cached state — when cache or schema version constants change, verify all reader/worker paths and version identifiers invalidate or migrate pre-change state.',
 ].join(' ');
 
+const FOLLOW_UP_HARDENING_GUIDE = [
+  'Follow-up wave discipline: (1) Do NOT return "pass" after merely confirming earlier repair edits; also audit lifecycle symmetry around the repaired area (acquire vs concurrent or out-of-order teardown/release, shared mutable default/snapshot cloning) and inspect at least one production region or file that was truncated or omitted from the primary preload.',
+  '(2) Because this is the final automatic review wave (no further review will verify this repair), any net-new blocking finding that asks to change currently passing behavior MUST include a verbatim quote from the task or specification proving the current behavior violates it; mark speculative or ambiguous behavioral suggestions as "advisory" instead of "blocking".',
+].join(' ');
+
 const SEVERITY_RANK = Object.freeze({ blocking: 3, minor: 2, advisory: 1 });
+
+function summaryTokens(text) {
+  return new Set(
+    String(text ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3),
+  );
+}
 
 function findingsOverlap(a, b) {
   const pathA = typeof a?.path === 'string' ? a.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
   const pathB = typeof b?.path === 'string' ? b.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
   if (!pathA || pathA !== pathB) return false;
-  // Adjacent branches can have opposite defects described with nearly identical words.
   if (typeof a.summary !== 'string' || typeof b.summary !== 'string') return false;
-  const summary = a.summary.trim();
-  if (!summary || summary !== b.summary.trim()) return false;
-  return !Number.isInteger(a.line) || !Number.isInteger(b.line) || Math.abs(a.line - b.line) <= 10;
+  const sumA = a.summary.trim();
+  const sumB = b.summary.trim();
+  if (!sumA || !sumB) return false;
+  // Exact summary match within 10 lines (or missing line)
+  if (sumA === sumB) {
+    return !Number.isInteger(a.line) || !Number.isInteger(b.line) || Math.abs(a.line - b.line) <= 10;
+  }
+  // Exact same line with high lexical overlap across independent reviewers (never collapses opposite nearby lines).
+  if (Number.isInteger(a.line) && Number.isInteger(b.line) && a.line === b.line) {
+    const ta = summaryTokens(sumA);
+    const tb = summaryTokens(sumB);
+    if (ta.size >= 4 && tb.size >= 4) {
+      let inter = 0;
+      for (const w of ta) if (tb.has(w)) inter += 1;
+      const union = ta.size + tb.size - inter;
+      if (union > 0 && inter / union >= 0.65) return true;
+    }
+  }
+  return false;
 }
 
 function matchReviewFindings(previous, incoming) {
@@ -829,6 +947,9 @@ export async function runParallelDualReview(params) {
   if (params.createReviewShell || params.signal?.aborted) {
     return runPiSubsessionReview(params);
   }
+  const sharedPrepacked = params.workspacePath
+    ? await buildPrepackedReviewDiffWithMeta(params.workspacePath, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null)
+    : null;
   const usageBySlot = [null, null];
   const reportMergedUsage = (slot) => (u) => {
     usageBySlot[slot] = u;
@@ -838,11 +959,14 @@ export async function runParallelDualReview(params) {
   const [resA, resB] = await Promise.all([
     runPiSubsessionReview({
       ...params,
+      prepackedOverride: sharedPrepacked,
       onUsage: reportMergedUsage(0),
     }),
     runPiSubsessionReview({
       ...params,
       parallelLens: 'edge_and_caller',
+      prepackedOverride: sharedPrepacked,
+      includeSpillOverflow: true,
       onUsage: reportMergedUsage(1),
     }),
   ]);
@@ -901,14 +1025,21 @@ async function reviewOnce(params) {
   const request = prompt === reviewBrief ? null : prompt;
   const hasPriorFindings = Array.isArray(params.priorFindings) && params.priorFindings.length > 0;
   const isFollowUp = Boolean(params.followUp || hasPriorFindings);
-  const prepacked = workspacePath
-    ? await buildPrepackedReviewDiffWithMeta(workspacePath, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(async () => {
-        const fallback = await reviewDiff(workspacePath, 0, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null);
-        return fallback ? { text: fallback, meta: null } : null;
-      })
-    : null;
+  const prepacked = params.prepackedOverride
+    ? params.prepackedOverride
+    : workspacePath
+      ? await buildPrepackedReviewDiffWithMeta(workspacePath, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(async () => {
+          const fallback = await reviewDiff(workspacePath, 0, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null);
+          return fallback ? { text: fallback, spillText: '', meta: null } : null;
+        })
+      : null;
   const trimmedPrepackedDiff = typeof prepacked?.text === 'string' && prepacked.text.trim() ? prepacked.text.trim() : null;
-  const semanticEqHints = trimmedPrepackedDiff ? findSemanticEqualityCandidatesInDiff(trimmedPrepackedDiff) : [];
+  const trimmedSpillOverflow =
+    (params.includeSpillOverflow || isFollowUp) && typeof prepacked?.spillText === 'string' && prepacked.spillText.trim()
+      ? prepacked.spillText.trim()
+      : null;
+  const combinedForHints = [trimmedPrepackedDiff, trimmedSpillOverflow].filter(Boolean).join('\n');
+  const semanticEqHints = combinedForHints ? findSemanticEqualityCandidatesInDiff(combinedForHints) : [];
   const semanticEqBlock = formatReviewerSemanticEqualityHints(semanticEqHints);
   const prepackedMeta = prepacked?.meta
     ? { ...prepacked.meta, semantic_equality_hints: semanticEqHints }
@@ -982,7 +1113,9 @@ async function reviewOnce(params) {
       semanticEqBlock,
       !hideReport && reviewBrief,
       retainedRequest,
-      // Place parallel reviewer lens at the end so concurrent Round-1 reviewers share 100% of the prompt prefix KV cache.
+      // Place follow-up hardening, overflow tails, and parallel Reviewer-B lens at the end so concurrent Round-1 reviewers share 100% of the prompt prefix KV cache.
+      isFollowUp && FOLLOW_UP_HARDENING_GUIDE,
+      trimmedSpillOverflow && `<workspace_diff_overflow>\n${trimmedSpillOverflow}\n</workspace_diff_overflow>`,
       params.parallelLens === 'edge_and_caller' && PARALLEL_EDGE_AND_CALLER_LENS,
     ].filter(Boolean).join('\n\n');
   };

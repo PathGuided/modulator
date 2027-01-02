@@ -12,9 +12,9 @@ const SEMANTIC_EQ_METHOD_RE = /\.(?:Equals|RawEquals|Equal|DeepEqual|equals)\s*\
 const METHOD_CALL_RAW_EQ_RE =
   /(?<![!=<>])([A-Za-z_][\w.]*\.[A-Za-z_]\w*\s*\([^()]{0,40}\))\s*([!=]=)(?!=)\s*([A-Za-z_][\w.]*\.[A-Za-z_]\w*\s*\([^()]{0,40}\))/g;
 
-// Method names whose return types are almost always primitive scalars (strings, ints, bools, enums/kinds).
+// Method names whose return types are almost always primitive scalars (strings, ints, bools, enums/kinds, Class<?> singletons).
 const PRIMITIVE_METHOD_RE =
-  /\.(?:len|cap|count|size|length|string|error|name|id|kind|code|status|index|offset|line|col|column|port|host|path|hash|ordinal|int|int32|int64|uint|uint64|float|float64|bool|byte|rune|char|toString|getName|getId|getCode|getStatus|getIndex|getLine|hashCode|is[A-Z]\w*|has[A-Z]\w*|can[A-Z]\w*|should[A-Z]\w*)\s*\(/i;
+  /\.(?:len|cap|count|size|length|string|error|name|id|kind|code|status|index|offset|line|col|column|port|host|path|hash|ordinal|int|int32|int64|uint|uint64|float|float64|bool|byte|rune|char|charAt|codePointAt|toString|getName|getId|getCode|getStatus|getIndex|getLine|getClass|handledType|getRawClass|hashCode|is[A-Z]\w*|has[A-Z]\w*|can[A-Z]\w*|should[A-Z]\w*)\s*\(/i;
 
 function isCommentOnlyLine(line) {
   const t = String(line ?? '').trim();

@@ -1404,7 +1404,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				);
 				const shellEnabled = reviewShellEnabled();
 				const invoke = !isFollowUpPass && !shellEnabled ? runParallelDualReview : runPiSubsessionReview;
-				return invoke({
+				return Promise.resolve(invoke({
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
 					...params, disabledRules: effectiveDisabledRules, ...(reviewer ? { model: reviewer.model } : {}),
@@ -1415,6 +1415,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						}).thinking,
 					stateDir, recordsDir, eventsDir, modelProfiles,
 					task: buildReviewTask(activeSpec, ctx, undefined, currentReviewAuditBlock(params)),
+				})).then((res: any) => {
+					if (res && (res.prepacked_diff || res.parallel_merge)) {
+						study?.hooks.onReviewTelemetry?.({
+							prepacked_diff: res.prepacked_diff ?? null,
+							parallel_merge: res.parallel_merge ?? null,
+						});
+					}
+					return res;
 				});
 			});
 			const reviewRunner = (params: any) => {
