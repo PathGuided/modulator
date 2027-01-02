@@ -1,0 +1,106 @@
+{
+  "planHash": "145339cf72dbee97c5a9b756bafecae35f2983cc93c0a39b4f6adc8b4cd21fe4",
+  "date": "2027-01-01",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "stock",
+      "marks": "PPFFPPPPPPFFFPPP",
+      "usd": 0.162277,
+      "elapsedMs": 437892
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "arm": "independent-observer-review-audit",
+      "marks": "PPFPPPPPPPFPPPPP",
+      "usd": 0.141538,
+      "elapsedMs": 381428
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "stock",
+      "marks": "PPFFPPPPPPFFPPPP",
+      "usd": 0.048206,
+      "elapsedMs": 423564
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "independent-observer-review-audit",
+      "marks": "PPFPPPPPPPFPPPPP",
+      "usd": 0.053907,
+      "elapsedMs": 474062
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-flash": {
+      "decision": "hold",
+      "finding": "deepseek/deepseek-flash: stock=11/16 (targets=5/10, caught=7/10, cleanCtrl=4/4, repairCtrl=2/2, checks=81/96, $0.16228) vs audit=14/16 (targets=8/10, caught=10/10, cleanCtrl=4/4, repairCtrl=2/2, checks=91/96, delivered=10, ctrlDelivered=0, validGains=3, improvedTasks=2, losses=0, ctrlReg=0, $0.14154).",
+      "next": "Hold in research on this model profile; inspect remaining deceptive-green misses and ceiling tasks."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "meta/muse-ember-1.1: stock=12/16 (targets=6/10, caught=8/10, cleanCtrl=4/4, repairCtrl=2/2, checks=86/96, $0.04821) vs audit=14/16 (targets=8/10, caught=10/10, cleanCtrl=4/4, repairCtrl=2/2, checks=92/96, delivered=10, ctrlDelivered=0, validGains=2, improvedTasks=1, losses=0, ctrlReg=0, $0.05391).",
+      "next": "Hold in research on this model profile; inspect remaining deceptive-green misses and ceiling tasks."
+    }
+  },
+  "breakdown": {
+    "deepseek/deepseek-flash": {
+      "stock": {
+        "pass": "11/16",
+        "targetsPassed": "5/10",
+        "targetsCaughtByReview": "7/10",
+        "cleanControlsPassed": "4/4",
+        "cleanControlsFalsePassRejects": 1,
+        "repairControlsPassed": "2/2",
+        "auditDelivered": 0,
+        "controlAuditsDelivered": 0,
+        "totalChecks": "81/96",
+        "totalTurns": 135,
+        "usd": 0.162277
+      },
+      "independent-observer-review-audit": {
+        "pass": "14/16",
+        "targetsPassed": "8/10",
+        "targetsCaughtByReview": "10/10",
+        "cleanControlsPassed": "4/4",
+        "cleanControlsFalsePassRejects": 1,
+        "repairControlsPassed": "2/2",
+        "auditDelivered": 10,
+        "controlAuditsDelivered": 0,
+        "totalChecks": "91/96",
+        "totalTurns": 135,
+        "usd": 0.141538
+      }
+    },
+    "meta/muse-ember-1.1": {
+      "stock": {
+        "pass": "12/16",
+        "targetsPassed": "6/10",
+        "targetsCaughtByReview": "8/10",
+        "cleanControlsPassed": "4/4",
+        "cleanControlsFalsePassRejects": 0,
+        "repairControlsPassed": "2/2",
+        "auditDelivered": 0,
+        "controlAuditsDelivered": 0,
+        "totalChecks": "86/96",
+        "totalTurns": 187,
+        "usd": 0.048206
+      },
+      "independent-observer-review-audit": {
+        "pass": "14/16",
+        "targetsPassed": "8/10",
+        "targetsCaughtByReview": "10/10",
+        "cleanControlsPassed": "4/4",
+        "cleanControlsFalsePassRejects": 0,
+        "repairControlsPassed": "2/2",
+        "auditDelivered": 10,
+        "controlAuditsDelivered": 0,
+        "totalChecks": "92/96",
+        "totalTurns": 225,
+        "usd": 0.053907
+      }
+    }
+  },
+  "finding": "Study 39 Independent-Observer Review Audit (64 episodes, repeats=2, $0.40593): stock=23/32 vs independent-observer-review-audit=28/32.",
+  "next": "Evaluate promotion eligibility against advance criteria and zero safety-control regressions."
+}

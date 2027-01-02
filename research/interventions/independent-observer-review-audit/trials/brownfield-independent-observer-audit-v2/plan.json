@@ -1,0 +1,46 @@
+{
+  "id": "brownfield-independent-observer-audit-v2",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "9 executable multi-package brownfield workspaces (Node ESM, Go, Python 3) evaluated through an isolated round-2 follow-up review -> conditional builder repair loop: 6 deceptive-green targets covering all 6 independent-observer gaps (parent-vs-fork rollback, fresh-process durable reload, composed handler lifecycle + caller-visible flush, unchanged downstream alias consumer, deferred Provider/Lazy governance, baseline expectation mutation) + 3 mandatory safety controls (2 clean 6/6 builds already testing the independent observer + 1 productive-repair sibling-caller control).",
+  "mechanism": "Deterministic ($0-LLM, zero-hold) independent-observer review audit v2 with split composed-handler lifecycle vs caller-visible flush checks (explicitly locating untouched response buffer wrappers) and explicit multi-item verification instruction so reviewers report every confirmed observer defect instead of stopping after the first finding.",
+  "hypothesis": "Splitting composed-handler lifecycle from caller-visible flush (naming the untouched buffer file) and surfacing mutated baseline expectations alongside downstream/deferred observer gaps yields >= 3 net gains across >= 3 tasks on both models with 0 losses and 0 control regressions.",
+  "trigger": "Deterministic pre-review evaluation (`evaluateIndependentObserverAudit`) firing strictly when a diff touches an observer-sensitive contract without independent-observer test coverage or mutates pre-existing baseline test expectations.",
+  "settings": "Pi in-process isolated reviewer session (read-only tools=[read,grep,find], 12-turn cap) followed conditionally on `needs-fix` by Pi builder repair session (tools=[read,write,edit,bash,grep,find], 18-turn cap), pinned deepseek/deepseek-flash and meta/muse-ember-1.1 (openrouter-meta), 2 arms x 9 workspaces x 2 models x 2 repeats (72 episodes)",
+  "source": "Post-014 Trial 2 v2 (`independent-observer-review-audit`): confirmation trial after splitting composed-handler lifecycle vs caller-visible flush and adding baseline expectation mutation coverage",
+  "outcome": "6-check oracle pass rate after review+conditional-repair, deceptive-green detection rate, zero spoilage on clean 6/6 controls, zero regression on productive-repair control, turns, and spend.",
+  "decision": "Advance per model if validGains - losses >= 3, improvedTasks >= 3, losses == 0, costPerPassRatio <= 2.5, and 0 regressions on mandatory safety controls.",
+  "limits": "Executable Go, Python 3, and Node ESM multi-package brownfield workspaces with 2 repeated attempts per cell.",
+  "primary": [
+    "stock",
+    "independent-observer-review-audit"
+  ],
+  "arms": {
+    "stock": "Standard isolated follow-up reviewer (diff + spec + prior round summary + repo tools) -> conditional builder repair on needs-fix.",
+    "independent-observer-review-audit": "Standard isolated follow-up reviewer + deterministic $0 `[independent-observer-review-audit]` block injected ONLY when an observer-sensitive contract lacks independent-observer tests or mutates baseline expectations -> conditional builder repair on needs-fix."
+  },
+  "models": [
+    "deepseek/deepseek-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "tasks": [
+    "s39-js-rollback-parent-observer",
+    "s39-go-durable-fresh-reader",
+    "s39-go-composed-handler-flush",
+    "s39-py-downstream-alias-consumer",
+    "s39-js-deferred-provider-bypass",
+    "s39-py-baseline-expectation-mutation",
+    "s39-js-ctrl-clean-rollback",
+    "s39-go-ctrl-clean-durable",
+    "s39-py-ctrl-valid-repair-caller"
+  ],
+  "repeats": 2,
+  "seed": 2027010141,
+  "budgetUsd": 1.80,
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.5
+  }
+}
