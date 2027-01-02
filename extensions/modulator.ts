@@ -47,6 +47,7 @@ import {
 	formatF0MatrixInteractionChecklist,
 	formatFalsificationContractAuditBlock,
 	formatHiddenSymbolAndReasonPairAuditBlock,
+	formatIndependentObserverAuditBlock,
 	formatInteractionCoverageAuditBlock,
 	formatLifecycleAndProvenanceAuditBlock,
 	formatPartialLoadWriteSetAuditBlock,
@@ -1365,6 +1366,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						v2Controller?.evaluateExternalConsumerContract?.(),
 					);
 					pushAudit("external-consumer-contract-audit", eccAuditBlock);
+				}
+				if (isGuardEnabled("independent-observer-review-audit", guardOptions)) {
+					const ioAuditBlock = formatIndependentObserverAuditBlock(
+						v2Controller?.evaluateIndependentObserver?.(),
+					);
+					pushAudit("independent-observer-review-audit", ioAuditBlock);
 				}
 				if (isGuardEnabled("requirement-interaction-gate", {
 					model: currentModelLabel,
