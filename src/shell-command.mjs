@@ -787,8 +787,10 @@ function tokenizeShellSegment(seg, syntax, { redirections = true } = {}) {
     const closesDoubleQuote = quote === '"' && seg[i + 1] === '"';
     if (syntax && ch === '$' && !closesDoubleQuote && /[\w${(@#?!*$'"-]/.test(seg[i + 1] ?? '')) {
       // Shell assignments are not word-split. After env, an unquoted
-      // assignment can introduce a new executable before the apparent one.
-      const envValue = quote && RE_ENV_ASSIGN.test(cur) &&
+      // assignment can introduce a new executable before the apparent one,
+      // except for standard scalar path env vars (e.g. env PATH=/venv/bin:$PATH pytest).
+      const safeEnvVar = /^\$(?:PATH|PWD|HOME|PYTHONPATH|GOPATH|NODE_PATH|VIRTUAL_ENV)\b|^\$\{(?:PATH|PWD|HOME|PYTHONPATH|GOPATH|NODE_PATH|VIRTUAL_ENV)\}/.test(seg.slice(i));
+      const envValue = (quote || safeEnvVar) && RE_ENV_ASSIGN.test(cur) &&
         unwrapCommand([...tokens, cur]).invocation.length === 0;
       // A quoted scalar inside an attached pnpm location stays in the
       // same argument. Unquoted variables and "$@" may supply more flags.

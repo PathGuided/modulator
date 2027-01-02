@@ -98,9 +98,15 @@ function formatNumberedRange(relPath, content, startLine, maxChars) {
 
 const REVIEW_TEST_PATH_RE =
   /(?:^|\/)(?:tests?|__tests__|specs?|fixtures|testdata)(?:\/|$)|(?:_test\.[^/]+|\.(?:test|spec)\.[^/]+|test_[^/]+\.py)$/i;
+const TRANSIENT_CACHE_PATH_RE =
+  /(?:^|\/)(?:__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache)(?:\/|$)|\.py[co]$|(?:^|\/)\.DS_Store$/i;
 
 function isReviewTestPath(relPath) {
   return REVIEW_TEST_PATH_RE.test(String(relPath ?? '').replaceAll('\\', '/'));
+}
+
+function isTransientCachePath(relPath) {
+  return TRANSIENT_CACHE_PATH_RE.test(String(relPath ?? '').replaceAll('\\', '/'));
 }
 
 function parseGitStatusPorcelain(statusText) {
@@ -116,7 +122,10 @@ function parseGitStatusPorcelain(statusText) {
     if (p.startsWith('"') && p.endsWith('"')) {
       try { p = JSON.parse(p); } catch { /* keep raw */ }
     }
-    if (xy === '??') untracked.push(p);
+    if (isTransientCachePath(p)) continue;
+    // Isolated worktrees run `git add --intent-to-add --all --force`, turning `??` into ` A` (or `A `/`AM`).
+    // Treat all files added since HEAD as new files so proportional budgeting, outlines, and Reviewer-B spill apply.
+    if (xy === '??' || xy[0] === 'A' || xy[1] === 'A') untracked.push(p);
     else tracked.push(p);
   }
   return { tracked: [...new Set(tracked)], untracked: [...new Set(untracked)] };
@@ -231,7 +240,26 @@ export async function buildPrepackedReviewDiffWithMeta(
     spillFiles.push(`${relPath}:L${startLine}-L${formatted.lastLine}`);
   };
 
-  pushSection([statusRes.text.trimEnd(), statRes.text.trimEnd()].filter(Boolean).join('\n\n'));
+  const filteredStatus = statusRes.text
+    .split(/\r?\n/)
+    .filter((line) => {
+      if (!line || line.length < 4) return Boolean(line);
+      let p = line.slice(3).trim();
+      const arrow = p.indexOf(' -> ');
+      if (arrow >= 0) p = p.slice(arrow + 4).trim();
+      return !isTransientCachePath(p.replace(/^"|"$/g, ''));
+    })
+    .join('\n')
+    .trimEnd();
+  const filteredStat = statRes.text
+    .split(/\r?\n/)
+    .filter((line) => {
+      const m = /^\s*([^|]+?)\s*\|/.exec(line);
+      return !m || !isTransientCachePath(m[1].trim());
+    })
+    .join('\n')
+    .trimEnd();
+  pushSection([filteredStatus, filteredStat].filter(Boolean).join('\n\n'));
 
   // 1. Tracked production diffs first
   if (prodTracked.length > 0 && used < maxChars) {

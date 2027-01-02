@@ -202,7 +202,10 @@ export function createIsolatedWorkspace({
       }
 
       const links = [];
+      const TRANSIENT_REVIEW_CACHE_RE =
+        /(?:^|\/)(?:__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache)(?:\/|$)|\.py[co]$|(?:^|\/)\.DS_Store$/i;
       for (const path of git.untracked_files) {
+        if (TRANSIENT_REVIEW_CACHE_RE.test(String(path ?? '').replaceAll('\\', '/'))) continue;
         const src = resolve(root, path);
         const dest = resolve(workspace, path);
         const stat = lstatSync(src);

@@ -2292,7 +2292,7 @@ function goSelectorsExecuteTestsInPackage(cwd, requiredPkg, rawRunFilter, rawSki
   });
 }
 
-function evaluatePlannedModeScopeObligations({
+export function evaluatePlannedModeScopeObligations({
   matrixRows = [],
   activeRows = [],
   specText = null,
@@ -2374,9 +2374,24 @@ function evaluatePlannedModeScopeObligations({
     }
   }
 
-  if (specExplicitlyMandatesGoRace && dirtyGoPackages.size > 0 && requiredMap.size === 0) {
+  const dirHasGoTests = (pkgDir) => {
+    if (!cwd) return true;
+    try {
+      const full = pkgDir === '.' ? cwd : join(cwd, pkgDir);
+      return readdirSync(full).some((name) => name.endsWith('_test.go'));
+    } catch {
+      return false;
+    }
+  };
+
+  if (specExplicitlyMandatesGoRace && dirtyGoPackages.size > 0) {
     for (const dp of dirtyGoPackages) {
-      addRequired('race', dp, 'SPEC');
+      // When the spec mandates -race, enforce it across every dirty Go package that has tests
+      // (or all dirty packages if the matrix planned no -race scope yet), so a narrow subpackage
+      // entry in the matrix cannot exempt other modified packages from race verification.
+      if (requiredMap.size === 0 || dirHasGoTests(dp)) {
+        addRequired('race', dp, 'SPEC');
+      }
     }
   }
 

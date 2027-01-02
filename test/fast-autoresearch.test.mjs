@@ -11,6 +11,39 @@ import {
   formatBuilderSemanticEqualityNote,
   formatReviewerSemanticEqualityHints,
 } from '../src/adapters/pi/semantic-equality-audit.mjs';
+import { parseShellCommand } from '../src/shell-command.mjs';
+import { evaluatePlannedModeScopeObligations } from '../src/junior-protocol.mjs';
+
+test('parseShellCommand accepts unquoted env PATH=...:$PATH prefix without setting expands=true', () => {
+  const parsed = parseShellCommand('env PATH=/work/.venv/bin:$PATH .venv/bin/python -m pytest tests/test_core.py');
+  assert.ok(parsed);
+  assert.equal(parsed.segments[0].expands, false);
+  const unsafe = parseShellCommand('env FOO=$UNKNOWN_CMD pytest');
+  assert.equal(unsafe.segments[0].expands, true);
+});
+
+test('evaluatePlannedModeScopeObligations enforces spec-mandated go test -race across all dirty Go packages with tests', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'go-race-scope-'));
+  try {
+    mkdirSync(join(dir, 'pkg/core/sub'), { recursive: true });
+    mkdirSync(join(dir, 'pkg/core/queue'), { recursive: true });
+    writeFileSync(join(dir, 'pkg/core/sub/sub_test.go'), 'package sub\n');
+    writeFileSync(join(dir, 'pkg/core/queue/queue_test.go'), 'package queue\n');
+    const res = evaluatePlannedModeScopeObligations({
+      cwd: dir,
+      specText: 'All concurrent code must pass `go test -race` cleanly.',
+      matrixRows: [
+        { id: 'R1', clause: 'sub', verification_command: 'go test -race ./pkg/core/sub/...' },
+      ],
+      editedPaths: ['pkg/core/sub/a.go', 'pkg/core/queue/q.go'],
+      freshPermanentCommands: ['go test -race ./pkg/core/sub/...', 'go test ./pkg/core/queue/...'],
+      allPermanentCommands: ['go test -race ./pkg/core/sub/...', 'go test ./pkg/core/queue/...'],
+    });
+    assert.ok(res.unsatisfiedModeScopeObligations.some((u) => u.packageScope === 'pkg/core/queue'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('semantic-equality audit flags raw ==/!= on method calls in files using semantic equality and ignores primitives', () => {
   const fullFile = [
@@ -89,10 +122,17 @@ test('buildPrepackedReviewDiffWithMeta allocates budget proportionally and route
     bigLines.push('export function lateMonitorTeardown() { return 2; }');
     writeFileSync(join(dir, 'src/big.js'), bigLines.join('\n') + '\n');
 
+    // Simulate isolated-review worktree `git add --intent-to-add --all --force` (` A` status)
+    // plus transient Python bytecode litter that must be excluded from prepack.
+    mkdirSync(join(dir, 'src/__pycache__'), { recursive: true });
+    writeFileSync(join(dir, 'src/__pycache__/big.cpython-313.pyc'), 'pyc');
+    execFileSync('git', ['add', '--intent-to-add', '--all', '--force'], { cwd: dir });
+
     const res = await buildPrepackedReviewDiffWithMeta(dir, { maxChars: 10_000, spillMaxChars: 30_000 });
     assert.match(res.text, /src\/small\.js/);
     assert.match(res.text, /smallHelper/);
     assert.match(res.text, /Remaining symbols in src\/big\.js.*lateMonitorTeardown/);
+    assert.doesNotMatch(res.text, /__pycache__|\.pyc/);
     assert.match(res.spillText, /new-file-tail: src\/big\.js/);
     assert.match(res.spillText, /lateMonitorTeardown/);
     assert.ok(res.meta.spill_chars > 0);
