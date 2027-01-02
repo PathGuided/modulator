@@ -185,6 +185,13 @@ import {
   analyzeExternalConsumerContract,
   createExternalConsumerContractTracker,
 } from './external-consumer-contract-audit.mjs';
+import {
+  createPanicOperatorSweepTracker,
+  extractChangedLineSlices,
+} from './panic-operator-sweep.mjs';
+import {
+  analyzeIndependentObserverGaps,
+} from './independent-observer-audit.mjs';
 
 const MAX_GUARD_NOTES = 4; // In a session, for each guard.
 /** Built-in guards that compare the text before and after an edit, in the order of their notes. */
@@ -684,6 +691,8 @@ export function createPiHookController({
     postF0PreservationDelivered: 0,
     hiddenSymbolAndReasonPairDelivered: 0,
     externalConsumerContractDelivered: 0,
+    independentObserverDelivered: 0,
+    postPanicOperatorSweepDelivered: 0,
   };
   const representationConsumers = createRepresentationConsumerTracker();
   const contextVariation = createContextVariationTracker();
@@ -705,6 +714,7 @@ export function createPiHookController({
   const postF0Preservation = createPostF0PreservationTracker();
   const hiddenSymbolAndReasonPair = createHiddenSymbolAndReasonPairTracker();
   const externalConsumerContract = createExternalConsumerContractTracker();
+  const panicOperatorSweep = createPanicOperatorSweepTracker();
   let modeScopeHoldDelivered = false;
   let lastStoppedFinishKey = null;
   let lastKnownMatrixRows = [];
@@ -1246,6 +1256,8 @@ export function createPiHookController({
     reviewerAuditTelemetry.postF0PreservationDelivered = 0;
     reviewerAuditTelemetry.hiddenSymbolAndReasonPairDelivered = 0;
     reviewerAuditTelemetry.externalConsumerContractDelivered = 0;
+    reviewerAuditTelemetry.independentObserverDelivered = 0;
+    reviewerAuditTelemetry.postPanicOperatorSweepDelivered = 0;
     representationConsumers.reset();
     contextVariation.reset();
     setupWeakening.reset();
@@ -1264,6 +1276,7 @@ export function createPiHookController({
     postF0Preservation.reset();
     hiddenSymbolAndReasonPair.reset();
     externalConsumerContract.reset();
+    panicOperatorSweep.reset();
     modeScopeHoldDelivered = false;
     lastStoppedFinishKey = null;
     lastKnownMatrixRows = [];
@@ -1748,7 +1761,7 @@ export function createPiHookController({
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
       Boolean(pathVal) &&
-      ['unread-coherence', 'codegen-provenance', ...EDIT_GUARDS.map(([id]) => id)].some(guardOn)
+      ['unread-coherence', 'codegen-provenance', 'post-panic-operator-sibling-sweep', ...EDIT_GUARDS.map(([id]) => id)].some(guardOn)
         ? readBoundedCheckoutText(sessionCwd, pathVal)
         : null;
 
@@ -2506,6 +2519,62 @@ export function createPiHookController({
         packCoveredBanners.add(hit.key);
         return null;
       });
+    }
+
+    if (
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut &&
+      guardOn('post-panic-operator-sibling-sweep')
+    ) {
+      if (SHELL_TOOLS.has(toolName) && (isError || (typeof checked?.exitCode === 'number' && checked.exitCode !== 0))) {
+        panicOperatorSweep.observeCommandResult({
+          output: rawText,
+          exitCode: typeof checked?.exitCode === 'number' && checked.exitCode !== 0 ? checked.exitCode : 1,
+          turn,
+        });
+      } else if (!isError && (toolName === 'edit' || toolName === 'write') && inCheckout && pathVal) {
+        const directOld = typeof inputObj?.oldText === 'string'
+          ? inputObj.oldText
+          : typeof inputObj?.old_string === 'string'
+            ? inputObj.old_string
+            : null;
+        const directNew = typeof inputObj?.newText === 'string'
+          ? inputObj.newText
+          : typeof inputObj?.new_string === 'string'
+            ? inputObj.new_string
+            : null;
+        let oldSlice = directOld;
+        let newSlice = directNew;
+        if (oldSlice === null || newSlice === null) {
+          const afterText = readBoundedCheckoutText(sessionCwd, pathVal);
+          if (typeof tracked?.prevEditContent === 'string' && typeof afterText === 'string') {
+            const diffed = extractChangedLineSlices(tracked.prevEditContent, afterText);
+            oldSlice = diffed.oldText;
+            newSlice = diffed.newText;
+          }
+        }
+        const sweepHit = panicOperatorSweep.observeEdit({
+          filePath: pathVal,
+          oldText: oldSlice ?? '',
+          newText: newSlice ?? '',
+          cwd: sessionCwd,
+          modifiedFiles: [...allSessionEditedPaths],
+          turn,
+        });
+        if (sweepHit?.triggered && sweepHit.note) {
+          reviewerAuditTelemetry.postPanicOperatorSweepDelivered += 1;
+          allNotes.push(sweepHit.note);
+          onAuditDecision?.({
+            guard: 'post-panic-operator-sibling-sweep',
+            decision: 'delivered',
+            kind: sweepHit.panic.kind,
+            siteCount: sweepHit.sites.length,
+            turn,
+          });
+        }
+      }
     }
 
     if (
@@ -5500,6 +5569,31 @@ export function createPiHookController({
           };
         }
         reviewerAuditTelemetry.externalConsumerContractDelivered += 1;
+      }
+      return res;
+    },
+    evaluateIndependentObserver() {
+      const res = analyzeIndependentObserverGaps({
+        cwd: sessionCwd,
+        baseRef: buildStart?.head || 'HEAD',
+      });
+      if (res?.triggered) {
+        if (reviewerAuditTelemetry.independentObserverDelivered >= 2) {
+          return {
+            ...res,
+            triggered: false,
+            reason: 'independent_observer_advisory_cap_reached',
+            auditBlock: '',
+          };
+        }
+        reviewerAuditTelemetry.independentObserverDelivered += 1;
+        onAuditDecision?.({
+          guard: 'independent-observer-review-audit',
+          decision: 'delivered',
+          kinds: res.findings.map((f) => f.kind),
+          findingCount: res.findings.length,
+          turn,
+        });
       }
       return res;
     },

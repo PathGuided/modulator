@@ -345,6 +345,14 @@ export const BUILTIN_GUARDS = Object.freeze([
     ['pi', 'harness'], {
       excludeTraits: { buildTempo: ['sprinter'] },
     }),
+  // Study 38 promotion: double advance on DeepSeek Flash (6/16 -> 14/16) and Muse Ember 1.1 (6/16 -> 15/16), 0 losses, 0 safety-control regressions.
+  guard('post-panic-operator-sibling-sweep',
+    'After a runtime comparison, hashing, serialization, or ordering panic and semantic operator replacement, scan modified production files for remaining sites using the old expression',
+    HOOK_HOSTS),
+  // Study 39 promotion: 36/36 (100%, 216/216 checks) on Trial 2 v2 (advance on DeepSeek Flash 14/18 -> 18/18, +4 ceiling-capped 18/18 on Muse Ember 1.1, 0 losses, 1.19% archive FP rate across 252 6/6 patches).
+  guard('independent-observer-review-audit',
+    'Before isolated review passes a deceptive-green diff, flag observer-sensitive contracts lacking independent-observer test coverage or mutated baseline test expectations',
+    ['pi', 'harness']),
 ]);
 const BY_ID = new Map(BUILTIN_GUARDS.map((entry) => [entry.id, entry]));
 

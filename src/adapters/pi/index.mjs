@@ -308,3 +308,18 @@ export {
   buildLateRepairArbitrationNotice,
   classifyLateRepairArbitration,
 } from './late-repair-arbitration.mjs';
+
+export {
+  createPanicOperatorSweepTracker,
+  detectRuntimePanicInOutput,
+  detectSemanticOperatorSwap,
+  extractChangedLineSlices,
+  formatPostPanicSweepNote,
+  scanModifiedFilesForRemainingSites,
+} from './panic-operator-sweep.mjs';
+
+export {
+  analyzeIndependentObserverGaps,
+  formatIndependentObserverAuditBlock,
+  isObserverTestPath,
+} from './independent-observer-audit.mjs';
