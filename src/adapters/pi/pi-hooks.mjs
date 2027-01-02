@@ -3364,7 +3364,6 @@ export function createPiHookController({
         ? 'sprinter-closeout-spec-recall'
         : null;
     if (
-      !rothermelReason &&
       closeoutSpecRecallRuleId &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -3397,7 +3396,6 @@ export function createPiHookController({
     let oversizedChangeHoldReason = null;
     let oversizedHoldKey = null;
     if (
-      !rothermelReason &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict' &&
@@ -3454,7 +3452,6 @@ export function createPiHookController({
 
     let verificationIntegrityReason, viSnapshot;
     if (
-      !rothermelReason &&
       (guardOn('verification-integrity') || guardOn('repetitive-new-test-breadth')) &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -3472,9 +3469,6 @@ export function createPiHookController({
 
     let contradictoryEvidenceReason, ceSnapshot;
     if (
-      !rothermelReason &&
-      !verificationIntegrityReason &&
-      !lateSpecRecallReason &&
       guardOn('contradictory-evidence-ledger') &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -3523,10 +3517,6 @@ export function createPiHookController({
 
     let workbenchSoftFailureReason;
     if (
-      !rothermelReason &&
-      !verificationIntegrityReason &&
-      !lateSpecRecallReason &&
-      !contradictoryEvidenceReason &&
       guardOn('workbench-soft-failure-guard') &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -3537,11 +3527,6 @@ export function createPiHookController({
 
     let expectedOutputFormatHold;
     if (
-      !rothermelReason &&
-      !verificationIntegrityReason &&
-      !lateSpecRecallReason &&
-      !contradictoryEvidenceReason &&
-      !workbenchSoftFailureReason &&
       guardOn('expected-output-format-validity') &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -3558,12 +3543,6 @@ export function createPiHookController({
 
     let plannedModeScopeReason;
     if (
-      !rothermelReason &&
-      !verificationIntegrityReason &&
-      !lateSpecRecallReason &&
-      !contradictoryEvidenceReason &&
-      !workbenchSoftFailureReason &&
-      !expectedOutputFormatHold &&
       !modeScopeHoldDelivered &&
       hasEditedFile &&
       (guardOn('reconstructed-verification-evidence') || guardOn('immutable-obligation-ledger')) &&
@@ -3589,13 +3568,6 @@ export function createPiHookController({
 
     let probeRatchetReason, prSnapshot;
     if (
-      !rothermelReason &&
-      !verificationIntegrityReason &&
-      !lateSpecRecallReason &&
-      !contradictoryEvidenceReason &&
-      !workbenchSoftFailureReason &&
-      !expectedOutputFormatHold &&
-      !plannedModeScopeReason &&
       (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit')) &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -3614,14 +3586,6 @@ export function createPiHookController({
 
     let siblingSearchReason, discoveredPathReason, breadthHoldReason, falsificationHoldReason, interactionHoldReason;
     if (
-      !rothermelReason &&
-      !verificationIntegrityReason &&
-      !lateSpecRecallReason &&
-      !contradictoryEvidenceReason &&
-      !workbenchSoftFailureReason &&
-      !expectedOutputFormatHold &&
-      !plannedModeScopeReason &&
-      !probeRatchetReason &&
       !preReviewHoldDelivered &&
       role === 'build' &&
       currentMode === 'active' &&
@@ -3956,163 +3920,166 @@ export function createPiHookController({
       };
     }
 
+    // Autoresearch fast-e3: coalesce all active deterministic pre-review finish holds into
+    // one unified checklist pass instead of rejecting sequentially across peak-context turns.
+    const coalescedHolds = [];
     if (rothermelReason) {
-      if (rothermelIsRepairScopeHold) rothermelRepairScopeRefusals += 1;
-      if (selectionRetentionHold?.holdSignature) {
-        passingSelectionRetention.markHoldDelivered(selectionRetentionHold.holdSignature);
-      }
-      rothermelRefusals += 1;
-      for (const rel of rothermelAllEditedSources) {
-        const snap = readBoundedCheckoutText(sessionCwd, rel);
-        if (snap != null) rothermelPriorHoldContent.set(rel, snap);
-      }
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'verify',
-        reason: rothermelReason,
-        ruleIds: ['rothermel-verify'],
-        decision,
-        outcomes,
-      };
+        ruleId: 'rothermel-verify',
+        text: rothermelReason,
+        mark() {
+          if (rothermelIsRepairScopeHold) rothermelRepairScopeRefusals += 1;
+          if (selectionRetentionHold?.holdSignature) {
+            passingSelectionRetention.markHoldDelivered(selectionRetentionHold.holdSignature);
+          }
+          rothermelRefusals += 1;
+          for (const rel of rothermelAllEditedSources) {
+            const snap = readBoundedCheckoutText(sessionCwd, rel);
+            if (snap != null) rothermelPriorHoldContent.set(rel, snap);
+          }
+        },
+      });
     }
-
     if (verificationIntegrityReason) {
-      verificationIntegrity.markIntegrityFinishHoldDelivered();
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'verification_integrity',
-        reason: verificationIntegrityReason,
-        ruleIds: ['verification-integrity'],
-        decision,
-        outcomes,
-      };
+        ruleId: 'verification-integrity',
+        text: verificationIntegrityReason,
+        mark() {
+          verificationIntegrity.markIntegrityFinishHoldDelivered();
+        },
+      });
     }
-
     if (oversizedChangeHoldReason) {
-      if (oversizedHoldKey) oversizedChangeHoldKeys.add(oversizedHoldKey);
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'oversized_change',
-        reason: oversizedChangeHoldReason,
-        ruleIds: ['diff-hygiene'],
-        decision,
-        outcomes,
-      };
+        ruleId: 'diff-hygiene',
+        text: oversizedChangeHoldReason,
+        mark() {
+          if (oversizedHoldKey) oversizedChangeHoldKeys.add(oversizedHoldKey);
+        },
+      });
     }
-
     if (lateSpecRecallReason) {
-      if (
-        reviewRound === 0 &&
-        (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit'))
-      ) {
-        probeRatchet.snapshotBeforeLateEdit({
-          cwd: sessionCwd,
-          workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
-          editedPaths: [...allSessionEditedPaths],
-          changedFiles: observations.git?.changed_files ?? [],
-          untrackedFiles: observations.git?.untracked_files ?? [],
-        });
-      }
-      if (reviewRound === 0 && guardOn('post-f0-preservation-audit')) {
-        postF0Preservation.snapshotBaseline({
-          cwd: sessionCwd,
-          baseRef: buildStart?.head || 'HEAD',
-        });
-      }
-      lateSpecRecall.markFinishHoldDelivered();
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'spec_recall',
-        reason: lateSpecRecallReason,
-        ruleIds: [closeoutSpecRecallRuleId ?? 'late-spec-recall'],
-        decision,
-        outcomes,
-      };
+        ruleId: closeoutSpecRecallRuleId ?? 'late-spec-recall',
+        text: lateSpecRecallReason,
+        mark() {
+          if (
+            reviewRound === 0 &&
+            (guardOn('pre-review-probe-ratchet') || guardOn('probe-drift-review-audit'))
+          ) {
+            probeRatchet.snapshotBeforeLateEdit({
+              cwd: sessionCwd,
+              workbenchDir: workbench?.dir ?? explicitWorkbenchDir ?? getWorkbenchDir(),
+              editedPaths: [...allSessionEditedPaths],
+              changedFiles: observations.git?.changed_files ?? [],
+              untrackedFiles: observations.git?.untracked_files ?? [],
+            });
+          }
+          if (reviewRound === 0 && guardOn('post-f0-preservation-audit')) {
+            postF0Preservation.snapshotBaseline({
+              cwd: sessionCwd,
+              baseRef: buildStart?.head || 'HEAD',
+            });
+          }
+          lateSpecRecall.markFinishHoldDelivered();
+        },
+      });
     }
-
     if (contradictoryEvidenceReason) {
-      contradictoryEvidence.evaluateFinishHold(ceSnapshot);
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'contradictory_evidence',
-        reason: contradictoryEvidenceReason,
-        ruleIds: ['contradictory-evidence-ledger'],
-        decision,
-        outcomes,
-      };
+        ruleId: 'contradictory-evidence-ledger',
+        text: contradictoryEvidenceReason,
+        mark() {
+          contradictoryEvidence.evaluateFinishHold(ceSnapshot);
+        },
+      });
     }
-
     if (workbenchSoftFailureReason) {
-      workbenchSoftFailure.markFinishHoldDelivered();
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'workbench_soft_failure',
-        reason: workbenchSoftFailureReason,
-        ruleIds: ['workbench-soft-failure-guard'],
-        decision,
-        outcomes,
-      };
+        ruleId: 'workbench-soft-failure-guard',
+        text: workbenchSoftFailureReason,
+        mark() {
+          workbenchSoftFailure.markFinishHoldDelivered();
+        },
+      });
     }
-
     if (expectedOutputFormatHold) {
-      expectedOutputFormat.markFinishHoldDelivered(expectedOutputFormatHold.kind);
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'expected_output_format',
-        reason: expectedOutputFormatHold.reason,
-        ruleIds: ['expected-output-format-validity'],
-        decision,
-        outcomes,
-      };
+        ruleId: 'expected-output-format-validity',
+        text: expectedOutputFormatHold.reason,
+        mark() {
+          expectedOutputFormat.markFinishHoldDelivered(expectedOutputFormatHold.kind);
+        },
+      });
     }
-
     if (plannedModeScopeReason) {
-      modeScopeHoldDelivered = true;
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'planned_mode_scope',
-        reason: plannedModeScopeReason,
-        ruleIds: [
-          guardOn('reconstructed-verification-evidence')
-            ? 'reconstructed-verification-evidence'
-            : 'immutable-obligation-ledger',
-        ],
-        decision,
-        outcomes,
-      };
+        ruleId: guardOn('reconstructed-verification-evidence')
+          ? 'reconstructed-verification-evidence'
+          : 'immutable-obligation-ledger',
+        text: plannedModeScopeReason,
+        mark() {
+          modeScopeHoldDelivered = true;
+        },
+      });
     }
-
     if (probeRatchetReason) {
-      probeRatchet.markFinishHoldDelivered();
-      return {
-        accepted: false,
-        refused: true,
+      coalescedHolds.push({
         hold: 'probe_ratchet',
-        reason: probeRatchetReason,
-        ruleIds: ['pre-review-probe-ratchet'],
-        decision,
-        outcomes,
-      };
+        ruleId: 'pre-review-probe-ratchet',
+        text: probeRatchetReason,
+        mark() {
+          probeRatchet.markFinishHoldDelivered();
+        },
+      });
     }
-
-    if (consolidatedPreReviewParts.length > 0) {
-      preReviewHoldDelivered = true;
-      const deliveredParts = consolidatedPreReviewParts.slice(0, 2);
-      for (const part of deliveredParts) part.mark();
+    const MAX_COALESCED_FINISH_HOLDS = 5;
+    if (consolidatedPreReviewParts.length > 0 && coalescedHolds.length < MAX_COALESCED_FINISH_HOLDS) {
+      const remainingSlots = Math.min(2, MAX_COALESCED_FINISH_HOLDS - coalescedHolds.length);
+      for (const part of consolidatedPreReviewParts.slice(0, remainingSlots)) {
+        coalescedHolds.push({
+          hold: part.id,
+          ruleId: part.id,
+          text: part.text,
+          mark() {
+            preReviewHoldDelivered = true;
+            part.mark();
+          },
+        });
+      }
+    }
+    if (coalescedHolds.length > 0) {
+      const deliveredHolds = coalescedHolds.slice(0, MAX_COALESCED_FINISH_HOLDS);
+      for (const item of deliveredHolds) item.mark();
+      if (deliveredHolds.length === 1) {
+        return {
+          accepted: false,
+          refused: true,
+          hold: deliveredHolds[0].hold,
+          reason: deliveredHolds[0].text,
+          ruleIds: [deliveredHolds[0].ruleId],
+          decision,
+          outcomes,
+        };
+      }
       return {
         accepted: false,
         refused: true,
-        hold: deliveredParts[0].id,
-        reason: deliveredParts.map((p) => p.text).join('\n\n'),
-        ruleIds: deliveredParts.map((p) => p.id),
+        hold: deliveredHolds[0].hold,
+        coalescedHolds: deliveredHolds.map((h) => h.hold),
+        reason: [
+          `[modulator pre-review checklist] Resolve all ${deliveredHolds.length} items below in one pass before retrying completion:`,
+          ...deliveredHolds.map((h, idx) => `--- (${idx + 1}/${deliveredHolds.length}) ---\n${h.text}`),
+        ].join('\n\n'),
+        ruleIds: [...new Set(deliveredHolds.map((h) => h.ruleId))],
         decision,
         outcomes,
       };
