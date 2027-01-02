@@ -38,6 +38,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 import { interpolateFacts } from '../../contracts/patterns.mjs';
 import { resolveFamilyPolicy, resolveWorkloadThinking } from '../../config/family-policy.mjs';
+import {
+  findSemanticEqualityCandidatesInDiff,
+  formatReviewerSemanticEqualityHints,
+} from './semantic-equality-audit.mjs';
 
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
 
@@ -114,11 +118,11 @@ function formatNumberedFile(relPath, content, maxChars) {
 }
 
 /**
- * Build a production-first pre-packed workspace diff for Turn-1 isolated review.
+ * Build a production-first pre-packed workspace diff plus preload coverage metadata for Turn-1 isolated review.
  * Includes git status, diff --stat, tracked production diffs, line-numbered untracked
  * production files, and remaining test diffs up to `maxChars`.
  */
-export async function buildPrepackedReviewDiff(cwd, { maxChars = PREPACK_REVIEW_DIFF_CHARS } = {}) {
+export async function buildPrepackedReviewDiffWithMeta(cwd, { maxChars = PREPACK_REVIEW_DIFF_CHARS } = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
   env.GIT_OPTIONAL_LOCKS = '0';
   const statusRes = await runGitCapture(cwd, ['status', '--short', '-uall'], env, 32_000);
@@ -133,6 +137,8 @@ export async function buildPrepackedReviewDiff(cwd, { maxChars = PREPACK_REVIEW_
   const sections = [];
   let used = 0;
   const omitted = [];
+  const truncatedFiles = [];
+  const includedUntrackedProd = [];
   const pushSection = (text, label = null) => {
     if (!text) return true;
     const sep = sections.length ? 2 : 0;
@@ -151,7 +157,10 @@ export async function buildPrepackedReviewDiff(cwd, { maxChars = PREPACK_REVIEW_
     if (nl > 0) slice = slice.slice(0, nl);
     sections.push(`${slice}\n[... truncated to fit ${maxChars}-char review preload; use read or modulator_review_diff for the rest]`);
     used = maxChars;
-    if (label) omitted.push(`${label} (truncated)`);
+    if (label) {
+      omitted.push(`${label} (truncated)`);
+      truncatedFiles.push(label);
+    }
     return false;
   };
 
@@ -192,7 +201,10 @@ export async function buildPrepackedReviewDiff(cwd, { maxChars = PREPACK_REVIEW_
         continue;
       }
       const formatted = formatNumberedFile(rel, buf.toString('utf8'), budget);
-      pushSection(formatted.text, formatted.clipped ? rel : null);
+      if (pushSection(formatted.text, formatted.clipped ? rel : null)) {
+        includedUntrackedProd.push(rel);
+        if (formatted.clipped) truncatedFiles.push(rel);
+      }
     } catch {
       omitted.push(rel);
     }
@@ -217,7 +229,23 @@ export async function buildPrepackedReviewDiff(cwd, { maxChars = PREPACK_REVIEW_
   if (omitted.length > 0) {
     sections.push(`[Omitted or truncated from preload (read on demand if needed): ${omitted.slice(0, 20).join(', ')}${omitted.length > 20 ? `, +${omitted.length - 20} more` : ''}]`);
   }
-  return sections.filter(Boolean).join('\n\n');
+  const text = sections.filter(Boolean).join('\n\n');
+  return {
+    text,
+    meta: {
+      chars: text.length,
+      max_chars: maxChars,
+      tracked_prod_files: prodTracked,
+      untracked_prod_files: includedUntrackedProd,
+      truncated_files: [...new Set(truncatedFiles)],
+      omitted_files: omitted.slice(0, 30),
+    },
+  };
+}
+
+export async function buildPrepackedReviewDiff(cwd, opts = {}) {
+  const { text } = await buildPrepackedReviewDiffWithMeta(cwd, opts);
+  return text;
 }
 
 /** Return status and diff from character `offset`, and say how to get the rest. */
@@ -619,8 +647,10 @@ async function runOnHost({ piAgent, modelRegistry, currentModel, heartbeatPath =
   }
 }
 
-const PARALLEL_EDGE_AND_CALLER_LENS =
-  'Independent second-lens emphasis: pay special attention to boundary and invalid/missing/empty inputs, object/resource existence checks, state persistence or cleanup across callers and repeated/concurrent calls, and cross-clause interactions in the specification.';
+const PARALLEL_EDGE_AND_CALLER_LENS = [
+  'Independent second-lens emphasis: pay special attention to boundary and invalid/missing/empty inputs, object/resource existence checks, state persistence or cleanup across callers and repeated/concurrent calls, and cross-clause interactions in the specification.',
+  'Also check: (1) Branch reachability & composite-value safety — on any new comparison, fallback, or conditional branch, verify that tests actually execute that branch rather than short-circuiting on an earlier return, and check for runtime panics or identity bugs from raw ==/!= on composite/non-primitive values where semantic .Equals/.Equal/.equals is required; (2) Error isolation — check whether a broad exception catch or early error return skips independent validation or sibling checks that must still report; (3) Persisted/cached state — when cache or schema version constants change, verify all reader/worker paths and version identifiers invalidate or migrate pre-change state.',
+].join(' ');
 
 const SEVERITY_RANK = Object.freeze({ blocking: 3, minor: 2, advisory: 1 });
 
@@ -705,13 +735,25 @@ export function mergeParallelReviewResults(results) {
   }
 
   const merged = [];
-  for (const res of terminal) {
+  const mergeDecisions = [];
+  let totalPreMerge = 0;
+  for (const [slotIdx, res] of terminal.entries()) {
     const incoming = Array.isArray(res.findings) ? res.findings : [];
+    totalPreMerge += incoming.length;
     const matches = matchReviewFindings(merged, incoming);
     for (const [i, f] of incoming.entries()) {
       const existingIdx = matches.get(i);
       if (existingIdx === undefined) {
+        const intoIndex = merged.length;
         merged.push({ ...f });
+        mergeDecisions.push({
+          slot: slotIdx,
+          lens: res.parallel_lens ?? (slotIdx === 0 ? 'primary' : 'edge_and_caller'),
+          path: f.path ?? null,
+          line: f.line ?? null,
+          action: 'kept',
+          into_index: intoIndex,
+        });
       } else {
         const prev = merged[existingIdx];
         const prevRank = SEVERITY_RANK[prev.severity] ?? 0;
@@ -729,6 +771,14 @@ export function mergeParallelReviewResults(results) {
           ...(!primary.correction && secondary.correction ? { correction: secondary.correction } : {}),
           ...(!primary.detail && secondary.detail ? { detail: secondary.detail } : {}),
         };
+        mergeDecisions.push({
+          slot: slotIdx,
+          lens: res.parallel_lens ?? (slotIdx === 0 ? 'primary' : 'edge_and_caller'),
+          path: f.path ?? null,
+          line: f.line ?? null,
+          action: 'merged',
+          into_index: existingIdx,
+        });
       }
     }
   }
@@ -739,12 +789,34 @@ export function mergeParallelReviewResults(results) {
     .map((r) => (typeof r.summary === 'string' ? r.summary.trim() : ''))
     .filter(Boolean);
   const injectedBytes = terminal.find((r) => Number.isSafeInteger(r.injected_bytes))?.injected_bytes;
+  const prepackedMeta = terminal.find((r) => r.prepacked_diff)?.prepacked_diff ?? null;
 
   return {
     verdict,
     findings: merged,
     summary: clipText([...new Set(summaries)].join(' | '), 8000),
     ...(injectedBytes !== undefined ? { injected_bytes: injectedBytes } : {}),
+    ...(prepackedMeta ? { prepacked_diff: prepackedMeta } : {}),
+    parallel_merge: {
+      reviewers: list.map((r, idx) => ({
+        slot: idx,
+        lens: r.parallel_lens ?? (idx === 0 ? 'primary' : 'edge_and_caller'),
+        verdict: r.verdict ?? null,
+        elapsed_ms: r.usage?.elapsed_ms ?? null,
+        findings_count: Array.isArray(r.findings) ? r.findings.length : 0,
+        finding_keys: (Array.isArray(r.findings) ? r.findings : []).map((f) => ({
+          id: f.id ?? null,
+          severity: f.severity ?? null,
+          path: f.path ?? null,
+          line: f.line ?? null,
+          summary: String(f.summary ?? '').slice(0, 120),
+        })),
+      })),
+      pre_merge_count: totalPreMerge,
+      merged_count: merged.length,
+      deduplicated_count: Math.max(0, totalPreMerge - merged.length),
+      decisions: mergeDecisions,
+    },
     ...(usage ? { usage } : {}),
   };
 }
@@ -829,12 +901,18 @@ async function reviewOnce(params) {
   const request = prompt === reviewBrief ? null : prompt;
   const hasPriorFindings = Array.isArray(params.priorFindings) && params.priorFindings.length > 0;
   const isFollowUp = Boolean(params.followUp || hasPriorFindings);
-  const prepackedDiff = workspacePath
-    ? await buildPrepackedReviewDiff(workspacePath, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() =>
-        reviewDiff(workspacePath, 0, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null),
-      )
+  const prepacked = workspacePath
+    ? await buildPrepackedReviewDiffWithMeta(workspacePath, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(async () => {
+        const fallback = await reviewDiff(workspacePath, 0, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null);
+        return fallback ? { text: fallback, meta: null } : null;
+      })
     : null;
-  const trimmedPrepackedDiff = typeof prepackedDiff === 'string' && prepackedDiff.trim() ? prepackedDiff.trim() : null;
+  const trimmedPrepackedDiff = typeof prepacked?.text === 'string' && prepacked.text.trim() ? prepacked.text.trim() : null;
+  const semanticEqHints = trimmedPrepackedDiff ? findSemanticEqualityCandidatesInDiff(trimmedPrepackedDiff) : [];
+  const semanticEqBlock = formatReviewerSemanticEqualityHints(semanticEqHints);
+  const prepackedMeta = prepacked?.meta
+    ? { ...prepacked.meta, semantic_equality_hints: semanticEqHints }
+    : null;
   let injectedBytes = 0;
   const inputForModel = reviewer => {
     const reviewerId = reviewer.provider + '/' + reviewer.id;
@@ -901,6 +979,7 @@ async function reviewOnce(params) {
         `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
       task,
       trimmedPrepackedDiff && `<workspace_diff>\n${trimmedPrepackedDiff}\n</workspace_diff>`,
+      semanticEqBlock,
       !hideReport && reviewBrief,
       retainedRequest,
       // Place parallel reviewer lens at the end so concurrent Round-1 reviewers share 100% of the prompt prefix KV cache.
@@ -973,7 +1052,12 @@ async function reviewOnce(params) {
         : 'Missing valid final review verdict',
     ...(failedMessage && { failedMessage }),
   };
-  return usage ? { ...result, usage } : result;
+  return {
+    ...result,
+    parallel_lens: params.parallelLens ?? 'primary',
+    ...(prepackedMeta ? { prepacked_diff: prepackedMeta } : {}),
+    ...(usage ? { usage } : {}),
+  };
 }
 
 /**

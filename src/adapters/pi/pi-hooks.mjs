@@ -43,6 +43,10 @@ import {
   reconstructVerificationLedger,
 } from '../../junior-protocol.mjs';
 import { isVacuousBlockingFinding, reviewFinishFields, splitThinking } from './spawn-review.mjs';
+import {
+  findSemanticEqualityCandidatesInText,
+  formatBuilderSemanticEqualityNote,
+} from './semantic-equality-audit.mjs';
 import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { GENERIC_RECHECK_PROMPT } from './spec-verifier.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
@@ -722,6 +726,7 @@ export function createPiHookController({
   let preReviewHoldDelivered = false;
   let reviewSoftBudgetSent = false;
   let reviewHardBudgetSent = false;
+  const semanticEqWarned = new Set();
   const reviewRoundTelemetry = [];
   const citedReviewPaths = new Set();
   const acceptedRepairInvariants = [];
@@ -1286,6 +1291,7 @@ export function createPiHookController({
     preReviewHoldDelivered = false;
     reviewSoftBudgetSent = false;
     reviewHardBudgetSent = false;
+    semanticEqWarned.clear();
     reviewRoundTelemetry.length = 0;
     citedReviewPaths.clear();
     acceptedRepairInvariants.length = 0;
@@ -2590,6 +2596,17 @@ export function createPiHookController({
             siteCount: sweepHit.sites.length,
             turn,
           });
+        }
+        const fullAfterText = readBoundedCheckoutText(sessionCwd, pathVal) ?? '';
+        const eqCandidates = findSemanticEqualityCandidatesInText({
+          filePath: pathVal,
+          addedText: newSlice ?? '',
+          fullFileText: fullAfterText,
+        }).filter((hit) => !semanticEqWarned.has(`${hit.path}::${hit.expr}`));
+        if (eqCandidates.length > 0) {
+          for (const hit of eqCandidates) semanticEqWarned.add(`${hit.path}::${hit.expr}`);
+          const eqNote = formatBuilderSemanticEqualityNote(eqCandidates);
+          if (eqNote) allNotes.push(eqNote);
         }
       }
     }
