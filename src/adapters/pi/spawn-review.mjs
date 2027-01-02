@@ -3,6 +3,7 @@
 // fixed Git query instead of an arbitrary shell. The second look runs in this process too. Only the witness
 // check of dsh and Claude Code still starts `pi`, through `runPiOnce`.
 import { spawn } from 'node:child_process';
+import { readFile, stat } from 'node:fs/promises';
 import { limitTo } from './deadline.mjs';
 import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { startSubsessionWatchdog } from './subsession-watchdog.mjs';
@@ -42,7 +43,182 @@ export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_dif
 
 // Bounds one result, so that a very large diff cannot fill the reviewer's context.
 const DIFF_PART_CHARS = 60_000;
-const PREPACK_REVIEW_DIFF_CHARS = 24_000;
+const PREPACK_REVIEW_DIFF_CHARS = 96_000;
+const PREPACK_MAX_NEW_FILE_CHARS = 40_000;
+
+const REVIEW_TEST_PATH_RE =
+  /(?:^|\/)(?:tests?|__tests__|specs?|fixtures|testdata)(?:\/|$)|(?:_test\.[^/]+|\.(?:test|spec)\.[^/]+|test_[^/]+\.py)$/i;
+
+function isReviewTestPath(relPath) {
+  return REVIEW_TEST_PATH_RE.test(String(relPath ?? '').replaceAll('\\', '/'));
+}
+
+function parseGitStatusPorcelain(statusText) {
+  const tracked = [];
+  const untracked = [];
+  for (const rawLine of String(statusText ?? '').split(/\r?\n/)) {
+    if (!rawLine || rawLine.length < 4) continue;
+    const xy = rawLine.slice(0, 2);
+    let p = rawLine.slice(3).trim();
+    if (!p) continue;
+    const arrow = p.indexOf(' -> ');
+    if (arrow >= 0) p = p.slice(arrow + 4).trim();
+    if (p.startsWith('"') && p.endsWith('"')) {
+      try { p = JSON.parse(p); } catch { /* keep raw */ }
+    }
+    if (xy === '??') untracked.push(p);
+    else tracked.push(p);
+  }
+  return { tracked: [...new Set(tracked)], untracked: [...new Set(untracked)] };
+}
+
+function runGitCapture(cwd, args, env, maxBytes = 256_000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('git', args, { cwd, env, timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const chunks = [];
+    let total = 0;
+    let truncated = false;
+    child.stdout.on('data', (buf) => {
+      if (total < maxBytes) {
+        const slice = total + buf.length <= maxBytes ? buf : buf.subarray(0, maxBytes - total);
+        chunks.push(slice);
+        total += slice.length;
+      } else {
+        truncated = true;
+      }
+    });
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      if (code === 0) resolve({ text: Buffer.concat(chunks).toString('utf8'), truncated });
+      else reject(new Error(`git ${args[0]} failed during review (${signal ?? code})`));
+    });
+  });
+}
+
+function formatNumberedFile(relPath, content, maxChars) {
+  const lines = content.split(/\r?\n/);
+  const out = [`+++ new-file: ${relPath} (${lines.length} lines)`];
+  let chars = out[0].length + 1;
+  let clipped = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = `${i + 1}: ${lines[i]}`;
+    if (chars + line.length + 1 > maxChars) {
+      clipped = true;
+      out.push(`[... ${relPath} truncated after line ${i}; use read on ${relPath} for lines ${i + 1}-${lines.length}]`);
+      break;
+    }
+    out.push(line);
+    chars += line.length + 1;
+  }
+  return { text: out.join('\n'), clipped };
+}
+
+/**
+ * Build a production-first pre-packed workspace diff for Turn-1 isolated review.
+ * Includes git status, diff --stat, tracked production diffs, line-numbered untracked
+ * production files, and remaining test diffs up to `maxChars`.
+ */
+export async function buildPrepackedReviewDiff(cwd, { maxChars = PREPACK_REVIEW_DIFF_CHARS } = {}) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  env.GIT_OPTIONAL_LOCKS = '0';
+  const statusRes = await runGitCapture(cwd, ['status', '--short', '-uall'], env, 32_000);
+  const { tracked, untracked } = parseGitStatusPorcelain(statusRes.text);
+  const statRes = await runGitCapture(cwd, ['diff', '--stat', 'HEAD', '--'], env, 16_000).catch(() => ({ text: '' }));
+
+  const prodTracked = tracked.filter((p) => !isReviewTestPath(p));
+  const testTracked = tracked.filter((p) => isReviewTestPath(p));
+  const prodUntracked = untracked.filter((p) => !isReviewTestPath(p));
+  const testUntracked = untracked.filter((p) => isReviewTestPath(p));
+
+  const sections = [];
+  let used = 0;
+  const omitted = [];
+  const pushSection = (text, label = null) => {
+    if (!text) return true;
+    const sep = sections.length ? 2 : 0;
+    const remaining = maxChars - used - sep;
+    if (remaining <= 200) {
+      if (label) omitted.push(label);
+      return false;
+    }
+    if (text.length <= remaining) {
+      sections.push(text);
+      used += sep + text.length;
+      return true;
+    }
+    let slice = text.slice(0, remaining - 120);
+    const nl = slice.lastIndexOf('\n');
+    if (nl > 0) slice = slice.slice(0, nl);
+    sections.push(`${slice}\n[... truncated to fit ${maxChars}-char review preload; use read or modulator_review_diff for the rest]`);
+    used = maxChars;
+    if (label) omitted.push(`${label} (truncated)`);
+    return false;
+  };
+
+  pushSection([statusRes.text.trimEnd(), statRes.text.trimEnd()].filter(Boolean).join('\n\n'));
+
+  // 1. Tracked production diffs first
+  if (prodTracked.length > 0 && used < maxChars) {
+    const diffRes = await runGitCapture(
+      cwd,
+      ['diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--', ...prodTracked],
+      env,
+      maxChars,
+    ).catch(() => ({ text: '' }));
+    if (diffRes.text.trim()) pushSection(diffRes.text.trimEnd(), 'tracked production diff');
+  }
+
+  // 2. Untracked new production files (with line numbers for direct citations)
+  for (const rel of prodUntracked) {
+    if (used >= maxChars - 300) {
+      omitted.push(rel);
+      continue;
+    }
+    try {
+      const fullPath = join(cwd, rel);
+      const st = await stat(fullPath);
+      if (!st.isFile() || st.size === 0 || st.size > 250_000) {
+        omitted.push(rel);
+        continue;
+      }
+      const buf = await readFile(fullPath);
+      if (buf.includes(0)) {
+        omitted.push(`${rel} (binary)`);
+        continue;
+      }
+      const budget = Math.min(PREPACK_MAX_NEW_FILE_CHARS, maxChars - used - 160);
+      if (budget < 400) {
+        omitted.push(rel);
+        continue;
+      }
+      const formatted = formatNumberedFile(rel, buf.toString('utf8'), budget);
+      pushSection(formatted.text, formatted.clipped ? rel : null);
+    } catch {
+      omitted.push(rel);
+    }
+  }
+
+  // 3. Test diffs only if budget remains
+  if (testTracked.length > 0 && used < maxChars - 500) {
+    const testDiff = await runGitCapture(
+      cwd,
+      ['diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--', ...testTracked],
+      env,
+      Math.max(1024, maxChars - used),
+    ).catch(() => ({ text: '' }));
+    if (testDiff.text.trim()) pushSection(testDiff.text.trimEnd(), 'tracked test diff');
+  } else if (testTracked.length > 0) {
+    omitted.push(...testTracked);
+  }
+  if (testUntracked.length > 0) {
+    omitted.push(...testUntracked);
+  }
+
+  if (omitted.length > 0) {
+    sections.push(`[Omitted or truncated from preload (read on demand if needed): ${omitted.slice(0, 20).join(', ')}${omitted.length > 20 ? `, +${omitted.length - 20} more` : ''}]`);
+  }
+  return sections.filter(Boolean).join('\n\n');
+}
 
 /** Return status and diff from character `offset`, and say how to get the rest. */
 export async function reviewDiff(cwd, offset = 0, { includeUntracked = true, maxChars = DIFF_PART_CHARS } = {}) {
@@ -640,7 +816,9 @@ async function reviewOnce(params) {
   const hasPriorFindings = Array.isArray(params.priorFindings) && params.priorFindings.length > 0;
   const isFollowUp = Boolean(params.followUp || hasPriorFindings);
   const prepackedDiff = workspacePath
-    ? await reviewDiff(workspacePath, 0, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null)
+    ? await buildPrepackedReviewDiff(workspacePath, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() =>
+        reviewDiff(workspacePath, 0, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null),
+      )
     : null;
   const trimmedPrepackedDiff = typeof prepackedDiff === 'string' && prepackedDiff.trim() ? prepackedDiff.trim() : null;
   let injectedBytes = 0;
@@ -683,11 +861,10 @@ async function reviewOnce(params) {
         ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then inspect the diff, changed files, and callers.'
         : 'Review the changes in this isolated workspace. Inspect the diff, changed files, and callers.',
       trimmedPrepackedDiff
-        ? 'Workspace status and diff are preloaded below in <workspace_diff>; skip calling modulator_review_diff unless <workspace_diff> reports a continuation offset. Batch independent read and grep calls in parallel (3-6 per turn) and read whole changed files rather than small line slices.'
-        : 'Use modulator_review_diff for status and diff, then batch independent read and grep calls in parallel (3-6 per turn) and read whole changed files rather than small line slices.',
+        ? 'Workspace status, tracked production diffs, and line-numbered new production files are preloaded below in <workspace_diff>; do NOT re-read files already shown in full in <workspace_diff>. Only batch parallel read/grep calls (4-6 per turn) for untouched callers, base definitions, or omitted files, then call modulator_complete_review concisely.'
+        : 'Use modulator_review_diff for status and diff, then batch independent read and grep calls in parallel (4-6 per turn) and read whole changed files rather than small line slices.',
       (!guidance || independentFollowUp) && task &&
         'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
-      params.parallelLens === 'edge_and_caller' && PARALLEL_EDGE_AND_CALLER_LENS,
       guidance && !independentFollowUp ? LEGACY_FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
       (!guidance || independentFollowUp) && claimScopeCounterexample && CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE,
       (!guidance || independentFollowUp) && siblingSweep && SIBLING_ASSUMPTION_REVIEW_GUIDE,
@@ -712,6 +889,8 @@ async function reviewOnce(params) {
       trimmedPrepackedDiff && `<workspace_diff>\n${trimmedPrepackedDiff}\n</workspace_diff>`,
       !hideReport && reviewBrief,
       retainedRequest,
+      // Place parallel reviewer lens at the end so concurrent Round-1 reviewers share 100% of the prompt prefix KV cache.
+      params.parallelLens === 'edge_and_caller' && PARALLEL_EDGE_AND_CALLER_LENS,
     ].filter(Boolean).join('\n\n');
   };
   // The reviewer's settings. The builder shares this process, so process.env stays as it is.

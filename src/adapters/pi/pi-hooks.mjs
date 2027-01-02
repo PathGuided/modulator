@@ -1828,12 +1828,12 @@ export function createPiHookController({
       role === 'review' &&
       reviewDepth > 0 &&
       currentMode === 'active' &&
-      turn >= 20 &&
+      turn >= 12 &&
       toolName !== 'modulator_complete_review'
     ) {
       return blockCall(
         v2Event,
-        'Inspection turn budget reached (20 turns). Stop reading new files and call modulator_complete_review now with every concrete verified blocking defect (or verdict "pass" if none was confirmed).',
+        'Inspection turn budget reached (12 turns). Stop reading new files and call modulator_complete_review now with every concrete verified blocking defect (or verdict "pass" if none was confirmed).',
       );
     }
 
@@ -3128,15 +3128,15 @@ export function createPiHookController({
     }
 
     if (role === 'review' && reviewDepth > 0 && currentMode === 'active') {
-      if (!reviewSoftBudgetSent && turn >= 12 && turn < 18) {
+      if (!reviewSoftBudgetSent && turn >= 7 && turn < 10) {
         reviewSoftBudgetSent = true;
         allNotes.push(
-          '[review-budget] You have completed 12 inspection turns. Batch any remaining critical file or caller checks into 1-2 turns and prepare to submit modulator_complete_review.',
+          '[review-budget] You have completed 7 inspection turns (and production diffs/new files were preloaded). Batch any remaining caller or edge checks into 1-2 turns and prepare to submit modulator_complete_review.',
         );
-      } else if (!reviewHardBudgetSent && turn >= 18) {
+      } else if (!reviewHardBudgetSent && turn >= 10) {
         reviewHardBudgetSent = true;
         allNotes.push(
-          '[review-budget] Final inspection budget reached (18 turns). Do not start new speculative reads or searches; call modulator_complete_review now with every concrete verified blocking defect (or verdict "pass" if none was confirmed).',
+          '[review-budget] Final inspection budget reached (10 turns). Do not start new speculative reads or searches; call modulator_complete_review now with every concrete verified blocking defect (or verdict "pass" if none was confirmed).',
         );
       }
     }

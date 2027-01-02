@@ -1,6 +1,37 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { mergeParallelReviewResults } from '../src/adapters/pi/spawn-review.mjs';
+import { buildPrepackedReviewDiff, mergeParallelReviewResults } from '../src/adapters/pi/spawn-review.mjs';
+
+test('buildPrepackedReviewDiff prioritizes tracked and untracked production files ahead of tests', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'prepack-rev-'));
+  try {
+    execFileSync('git', ['init', '--quiet'], { cwd: dir });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir });
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    mkdirSync(join(dir, 'test'), { recursive: true });
+    writeFileSync(join(dir, 'src/core.js'), 'export const x = 1;\n');
+    writeFileSync(join(dir, 'test/core.test.js'), 'export const t = 1;\n');
+    execFileSync('git', ['add', '.'], { cwd: dir });
+    execFileSync('git', ['commit', '--quiet', '-m', 'init'], { cwd: dir });
+
+    writeFileSync(join(dir, 'src/core.js'), 'export const x = 2;\n');
+    writeFileSync(join(dir, 'src/new-feature.js'), 'export function run() {\n  return 42;\n}\n');
+    writeFileSync(join(dir, 'test/core.test.js'), `// ${'a'.repeat(4000)}\nexport const t = 2;\n`);
+
+    const packed = await buildPrepackedReviewDiff(dir, { maxChars: 2000 });
+    assert.match(packed, /src\/core\.js/);
+    assert.match(packed, /\+\+\+ new-file: src\/new-feature\.js/);
+    assert.match(packed, /2:   return 42;/);
+    assert.ok(packed.indexOf('src/new-feature.js') < packed.indexOf('test/core.test.js') || !packed.includes('export const t = 2;'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('mergeParallelReviewResults deduplicates overlapping findings, keeps highest severity, and combines parallel usage', () => {
   const resA = {
