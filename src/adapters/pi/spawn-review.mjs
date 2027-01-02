@@ -635,6 +635,33 @@ function findingsOverlap(a, b) {
   return !Number.isInteger(a.line) || !Number.isInteger(b.line) || Math.abs(a.line - b.line) <= 10;
 }
 
+function matchReviewFindings(previous, incoming) {
+  const matches = new Map();
+  const used = new Set();
+  // Reserve exact citations across the whole report before considering nearby lines.
+  for (const exactOnly of [true, false]) {
+    const candidates = incoming.map(() => []);
+    const counts = previous.map(() => 0);
+    for (const [i, finding] of incoming.entries()) {
+      if (matches.has(i)) continue;
+      for (const [j, prior] of previous.entries()) {
+        if (used.has(j)) continue;
+        if (exactOnly && (!Number.isInteger(finding.line) || finding.line !== prior.line)) continue;
+        if (!findingsOverlap(prior, finding)) continue;
+        candidates[i].push(j);
+        counts[j]++;
+      }
+    }
+    // A pair must be unambiguous from both reviewers' perspectives.
+    for (const [i, options] of candidates.entries()) {
+      if (options.length !== 1 || counts[options[0]] !== 1) continue;
+      matches.set(i, options[0]);
+      used.add(options[0]);
+    }
+  }
+  return matches;
+}
+
 function mergeUsageParallel(usages) {
   const valid = usages.filter(Boolean);
   if (!valid.length) return undefined;
@@ -679,17 +706,13 @@ export function mergeParallelReviewResults(results) {
 
   const merged = [];
   for (const res of terminal) {
-    // Match each earlier finding at most once per reviewer, never within a report.
-    const available = new Set(merged.keys());
-    for (const f of Array.isArray(res.findings) ? res.findings : []) {
-      const matches = [...available].filter(i => findingsOverlap(merged[i], f));
-      const exact = Number.isInteger(f.line) ? matches.filter(i => merged[i].line === f.line) : [];
-      const candidates = exact.length ? exact : matches;
-      if (candidates.length !== 1) {
+    const incoming = Array.isArray(res.findings) ? res.findings : [];
+    const matches = matchReviewFindings(merged, incoming);
+    for (const [i, f] of incoming.entries()) {
+      const existingIdx = matches.get(i);
+      if (existingIdx === undefined) {
         merged.push({ ...f });
       } else {
-        const [existingIdx] = candidates;
-        available.delete(existingIdx);
         const prev = merged[existingIdx];
         const prevRank = SEVERITY_RANK[prev.severity] ?? 0;
         const nextRank = SEVERITY_RANK[f.severity] ?? 0;
