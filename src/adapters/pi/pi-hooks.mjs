@@ -720,6 +720,8 @@ export function createPiHookController({
   let lastKnownMatrixRows = [];
   let f0LifecycleSnapshot = null;
   let preReviewHoldDelivered = false;
+  let reviewSoftBudgetSent = false;
+  let reviewHardBudgetSent = false;
   const reviewRoundTelemetry = [];
   const citedReviewPaths = new Set();
   const acceptedRepairInvariants = [];
@@ -1282,6 +1284,8 @@ export function createPiHookController({
     lastKnownMatrixRows = [];
     f0LifecycleSnapshot = null;
     preReviewHoldDelivered = false;
+    reviewSoftBudgetSent = false;
+    reviewHardBudgetSent = false;
     reviewRoundTelemetry.length = 0;
     citedReviewPaths.clear();
     acceptedRepairInvariants.length = 0;
@@ -3107,6 +3111,20 @@ export function createPiHookController({
             `[rothermel-verify] Narrowed test scope warning: ${newlyNarrowed.map((p) => `\`${p}\``).join(', ')} previously passed as a full module, and this command ran only a filtered subset after new source edits. Re-run ${newlyNarrowed.join(' ')} without selector filters before finishing so excluded baseline tests in that module are not regressed.`,
           );
         }
+      }
+    }
+
+    if (role === 'review' && reviewDepth > 0 && currentMode === 'active') {
+      if (!reviewSoftBudgetSent && turn >= 12 && turn < 18) {
+        reviewSoftBudgetSent = true;
+        allNotes.push(
+          '[review-budget] You have completed 12 inspection turns. Batch any remaining critical file or caller checks into 1-2 turns and prepare to submit modulator_complete_review.',
+        );
+      } else if (!reviewHardBudgetSent && turn >= 18) {
+        reviewHardBudgetSent = true;
+        allNotes.push(
+          '[review-budget] Final inspection budget reached (18 turns). Do not start new speculative reads or searches; call modulator_complete_review now with every concrete verified blocking defect (or verdict "pass" if none was confirmed).',
+        );
       }
     }
 

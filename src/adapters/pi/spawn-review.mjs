@@ -42,16 +42,17 @@ export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_dif
 
 // Bounds one result, so that a very large diff cannot fill the reviewer's context.
 const DIFF_PART_CHARS = 60_000;
+const PREPACK_REVIEW_DIFF_CHARS = 24_000;
 
 /** Return status and diff from character `offset`, and say how to get the rest. */
-export async function reviewDiff(cwd, offset = 0, { includeUntracked = true } = {}) {
+export async function reviewDiff(cwd, offset = 0, { includeUntracked = true, maxChars = DIFF_PART_CHARS } = {}) {
   // Count the full text for the continuation notice, keeping only this page.
   let page = '';
   let length = 0;
   function append(chunk) {
     const start = Math.max(0, offset - length);
-    if (start < chunk.length && page.length < DIFF_PART_CHARS) {
-      page += chunk.slice(start, start + DIFF_PART_CHARS - page.length);
+    if (start < chunk.length && page.length < maxChars) {
+      page += chunk.slice(start, start + maxChars - page.length);
     }
     length += chunk.length;
   }
@@ -494,6 +495,10 @@ async function reviewOnce(params) {
   const request = prompt === reviewBrief ? null : prompt;
   const hasPriorFindings = Array.isArray(params.priorFindings) && params.priorFindings.length > 0;
   const isFollowUp = Boolean(params.followUp || hasPriorFindings);
+  const prepackedDiff = workspacePath
+    ? await reviewDiff(workspacePath, 0, { maxChars: PREPACK_REVIEW_DIFF_CHARS }).catch(() => null)
+    : null;
+  const trimmedPrepackedDiff = typeof prepackedDiff === 'string' && prepackedDiff.trim() ? prepackedDiff.trim() : null;
   let injectedBytes = 0;
   const inputForModel = reviewer => {
     const reviewerId = reviewer.provider + '/' + reviewer.id;
@@ -531,8 +536,11 @@ async function reviewOnce(params) {
     injectedBytes = Buffer.byteLength((hideReport ? retainedRequest : prompt) ?? '', 'utf8');
     return [
       (!guidance || independentFollowUp) && task
-        ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
-        : 'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
+        ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then inspect the diff, changed files, and callers.'
+        : 'Review the changes in this isolated workspace. Inspect the diff, changed files, and callers.',
+      trimmedPrepackedDiff
+        ? 'Workspace status and diff are preloaded below in <workspace_diff>; skip calling modulator_review_diff unless <workspace_diff> reports a continuation offset. Batch independent read and grep calls in parallel (3-6 per turn) and read whole changed files rather than small line slices.'
+        : 'Use modulator_review_diff for status and diff, then batch independent read and grep calls in parallel (3-6 per turn) and read whole changed files rather than small line slices.',
       (!guidance || independentFollowUp) && task &&
         'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
       guidance && !independentFollowUp ? LEGACY_FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
@@ -556,6 +564,7 @@ async function reviewOnce(params) {
       params.omittedLinks?.length &&
         `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
       task,
+      trimmedPrepackedDiff && `<workspace_diff>\n${trimmedPrepackedDiff}\n</workspace_diff>`,
       !hideReport && reviewBrief,
       retainedRequest,
     ].filter(Boolean).join('\n\n');
