@@ -624,30 +624,42 @@ const PARALLEL_EDGE_AND_CALLER_LENS =
 
 const SEVERITY_RANK = Object.freeze({ blocking: 3, minor: 2, advisory: 1 });
 
-function findingTokens(text) {
-  return new Set(
-    String(text ?? '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_]+/g, ' ')
-      .split(/\s+/)
-      .filter((w) => w.length >= 3),
-  );
-}
-
 function findingsOverlap(a, b) {
   const pathA = typeof a?.path === 'string' ? a.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
   const pathB = typeof b?.path === 'string' ? b.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
-  if (pathA && pathB && pathA !== pathB) return false;
-  if (pathA && pathB && Number.isInteger(a?.line) && Number.isInteger(b?.line) && Math.abs(a.line - b.line) <= 10) {
-    return true;
+  if (!pathA || pathA !== pathB) return false;
+  // Adjacent branches can have opposite defects described with nearly identical words.
+  if (typeof a.summary !== 'string' || typeof b.summary !== 'string') return false;
+  const summary = a.summary.trim();
+  if (!summary || summary !== b.summary.trim()) return false;
+  return !Number.isInteger(a.line) || !Number.isInteger(b.line) || Math.abs(a.line - b.line) <= 10;
+}
+
+function matchReviewFindings(previous, incoming) {
+  const matches = new Map();
+  const used = new Set();
+  // Reserve exact citations across the whole report before considering nearby lines.
+  for (const exactOnly of [true, false]) {
+    const candidates = incoming.map(() => []);
+    const counts = previous.map(() => 0);
+    for (const [i, finding] of incoming.entries()) {
+      if (matches.has(i)) continue;
+      for (const [j, prior] of previous.entries()) {
+        if (used.has(j)) continue;
+        if (exactOnly && (!Number.isInteger(finding.line) || finding.line !== prior.line)) continue;
+        if (!findingsOverlap(prior, finding)) continue;
+        candidates[i].push(j);
+        counts[j]++;
+      }
+    }
+    // A pair must be unambiguous from both reviewers' perspectives.
+    for (const [i, options] of candidates.entries()) {
+      if (options.length !== 1 || counts[options[0]] !== 1) continue;
+      matches.set(i, options[0]);
+      used.add(options[0]);
+    }
   }
-  const ta = findingTokens(`${a?.summary ?? ''} ${a?.detail ?? ''}`);
-  const tb = findingTokens(`${b?.summary ?? ''} ${b?.detail ?? ''}`);
-  if (ta.size < 3 || tb.size < 3) return false;
-  let inter = 0;
-  for (const w of ta) if (tb.has(w)) inter += 1;
-  const union = ta.size + tb.size - inter;
-  return union > 0 && inter / union >= 0.45;
+  return matches;
 }
 
 function mergeUsageParallel(usages) {
@@ -694,9 +706,11 @@ export function mergeParallelReviewResults(results) {
 
   const merged = [];
   for (const res of terminal) {
-    for (const f of Array.isArray(res.findings) ? res.findings : []) {
-      const existingIdx = merged.findIndex((m) => findingsOverlap(m, f));
-      if (existingIdx < 0) {
+    const incoming = Array.isArray(res.findings) ? res.findings : [];
+    const matches = matchReviewFindings(merged, incoming);
+    for (const [i, f] of incoming.entries()) {
+      const existingIdx = matches.get(i);
+      if (existingIdx === undefined) {
         merged.push({ ...f });
       } else {
         const prev = merged[existingIdx];

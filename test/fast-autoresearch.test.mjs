@@ -68,6 +68,39 @@ test('mergeParallelReviewResults deduplicates overlapping findings, keeps highes
   assert.equal(merged.usage.elapsed_ms, 55000);
 });
 
+test('parallel review preserves distinct failures reported against nearby lines', () => {
+  const first = { severity: 'blocking', path: 'src/store.js', line: 40, summary: 'The store rejects a valid update when a parent exists' };
+  const second = { severity: 'blocking', path: 'src/store.js', line: 43, summary: 'The store accepts an invalid update when a sibling exists' };
+  const result = mergeParallelReviewResults([
+    { verdict: 'needs-fix', findings: [first] },
+    { verdict: 'needs-fix', findings: [second] },
+  ]);
+  assert.deepEqual(result.findings, [first, second]);
+});
+
+test('one corroborating report cannot collapse two findings from a single reviewer', () => {
+  const first = { severity: 'blocking', path: 'src/store.js', line: 40, summary: 'Missing guard', evidence: 'read path' };
+  const second = { ...first, line: 43, evidence: 'write path' };
+  const both = { verdict: 'needs-fix', findings: [first, second] };
+  for (const finding of [first, second]) {
+    const single = { verdict: 'needs-fix', findings: [finding] };
+    assert.deepEqual(mergeParallelReviewResults([both, single]).findings, [first, second]);
+    const other = finding === first ? second : first;
+    assert.deepEqual(mergeParallelReviewResults([single, both]).findings, [finding, other]);
+  }
+});
+
+test('parallel review prefers exact citations and retains ambiguous matches separately', () => {
+  const item = line => ({ severity: 'minor', path: 'src/store.js', line, summary: 'Missing guard' });
+  const pair = { verdict: 'needs-fix', findings: [item(10), item(14)] };
+  const single = line => ({ verdict: 'needs-fix', findings: [{ ...item(line), severity: 'blocking' }] });
+  const exact = mergeParallelReviewResults([pair, single(14)]);
+  assert.deepEqual(exact.findings.map(f => f.severity), ['minor', 'blocking']);
+  const ambiguous = single(12);
+  assert.deepEqual(mergeParallelReviewResults([pair, ambiguous]).findings, [...pair.findings, ...ambiguous.findings]);
+  assert.deepEqual(mergeParallelReviewResults([ambiguous, pair]).findings, [...ambiguous.findings, ...pair.findings]);
+});
+
 test('mergeParallelReviewResults passes when both reviewers pass and falls back gracefully if one fails', () => {
   const bothPass = mergeParallelReviewResults([
     { verdict: 'pass', findings: [], summary: 'Clean A', usage: { input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cache_write_tokens: 0, spend_usd: 0.01, elapsed_ms: 1000 } },
