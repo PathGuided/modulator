@@ -624,30 +624,15 @@ const PARALLEL_EDGE_AND_CALLER_LENS =
 
 const SEVERITY_RANK = Object.freeze({ blocking: 3, minor: 2, advisory: 1 });
 
-function findingTokens(text) {
-  return new Set(
-    String(text ?? '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_]+/g, ' ')
-      .split(/\s+/)
-      .filter((w) => w.length >= 3),
-  );
-}
-
 function findingsOverlap(a, b) {
   const pathA = typeof a?.path === 'string' ? a.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
   const pathB = typeof b?.path === 'string' ? b.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
-  if (pathA && pathB && pathA !== pathB) return false;
-  if (pathA && pathB && Number.isInteger(a?.line) && Number.isInteger(b?.line) && Math.abs(a.line - b.line) <= 10) {
-    return true;
-  }
-  const ta = findingTokens(`${a?.summary ?? ''} ${a?.detail ?? ''}`);
-  const tb = findingTokens(`${b?.summary ?? ''} ${b?.detail ?? ''}`);
-  if (ta.size < 3 || tb.size < 3) return false;
-  let inter = 0;
-  for (const w of ta) if (tb.has(w)) inter += 1;
-  const union = ta.size + tb.size - inter;
-  return union > 0 && inter / union >= 0.45;
+  if (!pathA || pathA !== pathB) return false;
+  // Adjacent branches can have opposite defects described with nearly identical words.
+  if (typeof a.summary !== 'string' || typeof b.summary !== 'string') return false;
+  const summary = a.summary.trim();
+  if (!summary || summary !== b.summary.trim()) return false;
+  return !Number.isInteger(a.line) || !Number.isInteger(b.line) || Math.abs(a.line - b.line) <= 10;
 }
 
 function mergeUsageParallel(usages) {
@@ -694,11 +679,17 @@ export function mergeParallelReviewResults(results) {
 
   const merged = [];
   for (const res of terminal) {
+    // Match each earlier finding at most once per reviewer, never within a report.
+    const available = new Set(merged.keys());
     for (const f of Array.isArray(res.findings) ? res.findings : []) {
-      const existingIdx = merged.findIndex((m) => findingsOverlap(m, f));
-      if (existingIdx < 0) {
+      const matches = [...available].filter(i => findingsOverlap(merged[i], f));
+      const exact = Number.isInteger(f.line) ? matches.filter(i => merged[i].line === f.line) : [];
+      const candidates = exact.length ? exact : matches;
+      if (candidates.length !== 1) {
         merged.push({ ...f });
       } else {
+        const [existingIdx] = candidates;
+        available.delete(existingIdx);
         const prev = merged[existingIdx];
         const prevRank = SEVERITY_RANK[prev.severity] ?? 0;
         const nextRank = SEVERITY_RANK[f.severity] ?? 0;

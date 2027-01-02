@@ -68,6 +68,37 @@ test('mergeParallelReviewResults deduplicates overlapping findings, keeps highes
   assert.equal(merged.usage.elapsed_ms, 55000);
 });
 
+test('parallel review preserves distinct failures reported against nearby lines', () => {
+  const first = { severity: 'blocking', path: 'src/store.js', line: 40, summary: 'The store rejects a valid update when a parent exists' };
+  const second = { severity: 'blocking', path: 'src/store.js', line: 43, summary: 'The store accepts an invalid update when a sibling exists' };
+  const result = mergeParallelReviewResults([
+    { verdict: 'needs-fix', findings: [first] },
+    { verdict: 'needs-fix', findings: [second] },
+  ]);
+  assert.deepEqual(result.findings, [first, second]);
+});
+
+test('one corroborating report cannot collapse two findings from a single reviewer', () => {
+  const first = { severity: 'blocking', path: 'src/store.js', line: 40, summary: 'Missing guard', evidence: 'read path' };
+  const second = { ...first, line: 43, evidence: 'write path' };
+  for (const reports of [
+    [{ verdict: 'needs-fix', findings: [first, second] }, { verdict: 'needs-fix', findings: [first] }],
+    [{ verdict: 'needs-fix', findings: [first] }, { verdict: 'needs-fix', findings: [first, second] }],
+  ]) {
+    assert.deepEqual(mergeParallelReviewResults(reports).findings, [first, second]);
+  }
+});
+
+test('parallel review prefers exact citations and retains ambiguous matches separately', () => {
+  const item = line => ({ severity: 'minor', path: 'src/store.js', line, summary: 'Missing guard' });
+  const merge = line => mergeParallelReviewResults([
+    { verdict: 'needs-fix', findings: [item(10), item(14)] },
+    { verdict: 'needs-fix', findings: [{ ...item(line), severity: 'blocking' }] },
+  ]).findings;
+  assert.deepEqual(merge(14).map(f => f.severity), ['minor', 'blocking']);
+  assert.deepEqual(merge(12).map(f => f.line), [10, 14, 12]);
+});
+
 test('mergeParallelReviewResults passes when both reviewers pass and falls back gracefully if one fails', () => {
   const bothPass = mergeParallelReviewResults([
     { verdict: 'pass', findings: [], summary: 'Clean A', usage: { input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cache_write_tokens: 0, spend_usd: 0.01, elapsed_ms: 1000 } },
