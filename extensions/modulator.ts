@@ -76,6 +76,7 @@ import {
 	REVIEW_TOOLS,
 	mapCompletionFindingsToV2,
 	reviewDiff,
+	runParallelDualReview,
 	runPiSecondLook,
 	runPiSubsessionReview,
 	splitThinking,
@@ -134,8 +135,11 @@ type EngineKind = "v2" | "v1";
 const VALID_V1_ROLES: readonly V1Role[] = ["ambient", "build", "review", "off"];
 const VALID_V2_ROLES: readonly V2Role[] = ["chat", "build", "review"];
 const VALID_V2_MODES: readonly V2Mode[] = ["active", "silent", "off"];
-const REGULAR_REVIEWS = 2;
-const REVIEW_LIMIT = REGULAR_REVIEWS + 2;
+// Autoresearch fast-e2: 2 wall-clock review waves = 2 concurrent independent Round-1 reviews
+// + 1 fresh independent Round-2 review (3 total independent defect searches in <= 2 waves).
+const REGULAR_REVIEWS = 1;
+const REVIEW_LIMIT = REGULAR_REVIEWS + 1;
+const BUNDLED_UNIVERSAL_REVIEW_LIMIT = 2;
 
 // Only the shipped Pi review gets a repair pass. Keep the limits and digests of team packs intact.
 function reserveRepairReview(packs: any[]): string | null {
@@ -144,7 +148,7 @@ function reserveRepairReview(packs: any[]): string | null {
 	const loaded = packs[index];
 	const pack = structuredClone(loaded.pack);
 	const review = pack.rules.find((rule: any) => rule.id === "fresh-self-review");
-	if (review?.limit?.per_session !== REGULAR_REVIEWS) return null;
+	if (review?.limit?.per_session !== BUNDLED_UNIVERSAL_REVIEW_LIMIT) return null;
 	review.limit.per_session = REVIEW_LIMIT;
 	pack.digest = computePackDigest(pack);
 	packs[index] = { ...loaded, pack, digest: pack.digest };
@@ -1392,11 +1396,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			};
 			const runReview = options.reviewRunner ?? ((params: any) => {
 				const buildThinking = pi.getThinkingLevel();
-				return runPiSubsessionReview({
+				const isFollowUpPass = Boolean(
+					params?.followUp ||
+					params?.hasRepairs ||
+					(Array.isArray(params?.priorFindings) && params.priorFindings.length > 0) ||
+					(typeof params?.reviewPass === "number" && params.reviewPass >= 2),
+				);
+				const shellEnabled = reviewShellEnabled();
+				const invoke = !isFollowUpPass && !shellEnabled ? runParallelDualReview : runPiSubsessionReview;
+				return invoke({
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
 					...params, disabledRules: effectiveDisabledRules, ...(reviewer ? { model: reviewer.model } : {}),
-					createReviewShell: reviewShellEnabled() ? createReviewShell : undefined,
+					createReviewShell: shellEnabled ? createReviewShell : undefined,
 					thinkingForModel: (model: ExtensionContext["model"]) =>
 						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
 							explicitThinking: reviewer?.thinking ?? null,
@@ -1502,7 +1514,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					replaySpecVerifierAfterRepair(heldState, { root, baseSha, remainingMs, signal }),
 			};
 			const probeCaps = buildPiAdapterCapabilities({
-				budgets: { retries: { max_review_passes_per_session: repairPackDigest ? REVIEW_LIMIT : REGULAR_REVIEWS } },
+				budgets: { retries: { max_review_passes_per_session: REVIEW_LIMIT } },
 			});
 
 			const resolution = resolvePacks(discovered.packs, {
@@ -1630,6 +1642,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 			});
 
+			const activeUniversalReview = resolution.activeRules.some(
+				(entry: any) => entry.pack_layer === "universal" && entry.rule?.id === "fresh-self-review",
+			);
 			const digestRoles = stackDigestRoles(resolution.activeRules);
 			v2Controller = createPiHookController({
 				...study?.hooks,
@@ -1675,10 +1690,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				observeTypeScript: Boolean(v2EventStore) || digestRoles.typescript.size > 0,
 				fileRules: fileCheckRules(resolution.activeRules),
 				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir, ...digestRoles.files]),
-				repairReview: repairPackDigest && {
-					after: Math.max(0, REGULAR_REVIEWS - previousReviewPasses),
+				repairReview: repairPackDigest && activeUniversalReview && previousReviewPasses === 0 ? {
+					after: REGULAR_REVIEWS,
 					packDigest: repairPackDigest,
-				},
+				} : null,
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
 				secondLookModel,

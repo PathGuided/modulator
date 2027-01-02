@@ -1824,6 +1824,19 @@ export function createPiHookController({
       return blockCall(v2Event, deliveryCtx.block.reason);
     }
 
+    if (
+      role === 'review' &&
+      reviewDepth > 0 &&
+      currentMode === 'active' &&
+      turn >= 20 &&
+      toolName !== 'modulator_complete_review'
+    ) {
+      return blockCall(
+        v2Event,
+        'Inspection turn budget reached (20 turns). Stop reading new files and call modulator_complete_review now with every concrete verified blocking defect (or verdict "pass" if none was confirmed).',
+      );
+    }
+
     if (role === 'review' && SHELL_TOOLS.has(toolName)) {
       const command = deliveryCtx.inputRewrite ? deliveryCtx.toolInput?.command : inputObj.command;
       const reason = typeof command === 'string' && reviewTestScopeRefusal(readableCommand(hostTool, command) ?? command, sessionCwd);

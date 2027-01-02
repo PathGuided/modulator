@@ -443,6 +443,150 @@ async function runOnHost({ piAgent, modelRegistry, currentModel, heartbeatPath =
   }
 }
 
+const PARALLEL_EDGE_AND_CALLER_LENS =
+  'Independent second-lens emphasis: pay special attention to boundary and invalid/missing/empty inputs, object/resource existence checks, state persistence or cleanup across callers and repeated/concurrent calls, and cross-clause interactions in the specification.';
+
+const SEVERITY_RANK = Object.freeze({ blocking: 3, minor: 2, advisory: 1 });
+
+function findingTokens(text) {
+  return new Set(
+    String(text ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3),
+  );
+}
+
+function findingsOverlap(a, b) {
+  const pathA = typeof a?.path === 'string' ? a.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+  const pathB = typeof b?.path === 'string' ? b.path.trim().replaceAll('\\', '/').replace(/^\.\//, '') : '';
+  if (pathA && pathB && pathA !== pathB) return false;
+  if (pathA && pathB && Number.isInteger(a?.line) && Number.isInteger(b?.line) && Math.abs(a.line - b.line) <= 10) {
+    return true;
+  }
+  const ta = findingTokens(`${a?.summary ?? ''} ${a?.detail ?? ''}`);
+  const tb = findingTokens(`${b?.summary ?? ''} ${b?.detail ?? ''}`);
+  if (ta.size < 3 || tb.size < 3) return false;
+  let inter = 0;
+  for (const w of ta) if (tb.has(w)) inter += 1;
+  const union = ta.size + tb.size - inter;
+  return union > 0 && inter / union >= 0.45;
+}
+
+function mergeUsageParallel(usages) {
+  const valid = usages.filter(Boolean);
+  if (!valid.length) return undefined;
+  const sumOrNull = (key) => {
+    let total = 0;
+    for (const u of valid) {
+      if (u[key] === null) return null;
+      if (typeof u[key] === 'number' && Number.isFinite(u[key])) total += u[key];
+    }
+    return total;
+  };
+  const elapsedValues = valid
+    .map((u) => u.elapsed_ms)
+    .filter((v) => typeof v === 'number' && Number.isFinite(v));
+  return {
+    input_tokens: sumOrNull('input_tokens'),
+    output_tokens: sumOrNull('output_tokens'),
+    cache_read_tokens: sumOrNull('cache_read_tokens'),
+    cache_write_tokens: sumOrNull('cache_write_tokens'),
+    spend_usd: sumOrNull('spend_usd'),
+    ...(elapsedValues.length ? { elapsed_ms: Math.max(...elapsedValues) } : {}),
+  };
+}
+
+/**
+ * Merge and deduplicate findings from concurrent independent Round-1 reviewers.
+ * Preserves blocking severity, richer evidence, and honest combined spend/token accounting
+ * while taking max wall-clock elapsed_ms.
+ */
+export function mergeParallelReviewResults(results) {
+  const list = (Array.isArray(results) ? results : []).filter(Boolean);
+  if (list.length === 0) {
+    return { verdict: 'failed', findings: [], error: 'No parallel review results returned' };
+  }
+  if (list.length === 1) return list[0];
+
+  const usage = mergeUsageParallel(list.map((r) => r.usage));
+  const terminal = list.filter((r) => r.verdict === 'pass' || r.verdict === 'needs-fix');
+  if (terminal.length === 0) {
+    return { ...list[0], ...(usage ? { usage } : {}) };
+  }
+
+  const merged = [];
+  for (const res of terminal) {
+    for (const f of Array.isArray(res.findings) ? res.findings : []) {
+      const existingIdx = merged.findIndex((m) => findingsOverlap(m, f));
+      if (existingIdx < 0) {
+        merged.push({ ...f });
+      } else {
+        const prev = merged[existingIdx];
+        const prevRank = SEVERITY_RANK[prev.severity] ?? 0;
+        const nextRank = SEVERITY_RANK[f.severity] ?? 0;
+        const prevLen = (prev.evidence?.length ?? 0) + (prev.detail?.length ?? 0);
+        const nextLen = (f.evidence?.length ?? 0) + (f.detail?.length ?? 0);
+        const primary = nextRank > prevRank || (nextRank === prevRank && nextLen > prevLen) ? f : prev;
+        const secondary = primary === f ? prev : f;
+        merged[existingIdx] = {
+          ...secondary,
+          ...primary,
+          severity: nextRank >= prevRank ? f.severity : prev.severity,
+          ...(!primary.evidence && secondary.evidence ? { evidence: secondary.evidence } : {}),
+          ...(!primary.harm && secondary.harm ? { harm: secondary.harm } : {}),
+          ...(!primary.correction && secondary.correction ? { correction: secondary.correction } : {}),
+          ...(!primary.detail && secondary.detail ? { detail: secondary.detail } : {}),
+        };
+      }
+    }
+  }
+
+  const rawVerdict = terminal.some((r) => r.verdict === 'needs-fix') ? 'needs-fix' : 'pass';
+  const verdict = effectiveReviewVerdict(rawVerdict, merged);
+  const summaries = terminal
+    .map((r) => (typeof r.summary === 'string' ? r.summary.trim() : ''))
+    .filter(Boolean);
+  const injectedBytes = terminal.find((r) => Number.isSafeInteger(r.injected_bytes))?.injected_bytes;
+
+  return {
+    verdict,
+    findings: merged,
+    summary: clipText([...new Set(summaries)].join(' | '), 8000),
+    ...(injectedBytes !== undefined ? { injected_bytes: injectedBytes } : {}),
+    ...(usage ? { usage } : {}),
+  };
+}
+
+/**
+ * Run two independent fresh-context reviewers concurrently on the same read-only Round-1
+ * snapshot, then merge and deduplicate their findings into one repair packet.
+ */
+export async function runParallelDualReview(params) {
+  if (params.createReviewShell || params.signal?.aborted) {
+    return runPiSubsessionReview(params);
+  }
+  const usageBySlot = [null, null];
+  const reportMergedUsage = (slot) => (u) => {
+    usageBySlot[slot] = u;
+    const merged = mergeUsageParallel(usageBySlot);
+    if (merged) params.onUsage?.(merged);
+  };
+  const [resA, resB] = await Promise.all([
+    runPiSubsessionReview({
+      ...params,
+      onUsage: reportMergedUsage(0),
+    }),
+    runPiSubsessionReview({
+      ...params,
+      parallelLens: 'edge_and_caller',
+      onUsage: reportMergedUsage(1),
+    }),
+  ]);
+  return mergeParallelReviewResults([resA, resB]);
+}
+
 /**
  * Review the isolated copy at `workspacePath` in a new session. `createExtension(options)` returns the
  * extension of that session, which takes its settings from `options` only. See `runOnHost` for the rest.
@@ -543,6 +687,7 @@ async function reviewOnce(params) {
         : 'Use modulator_review_diff for status and diff, then batch independent read and grep calls in parallel (3-6 per turn) and read whole changed files rather than small line slices.',
       (!guidance || independentFollowUp) && task &&
         'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
+      params.parallelLens === 'edge_and_caller' && PARALLEL_EDGE_AND_CALLER_LENS,
       guidance && !independentFollowUp ? LEGACY_FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
       (!guidance || independentFollowUp) && claimScopeCounterexample && CLAIM_SCOPE_COUNTEREXAMPLE_GUIDE,
       (!guidance || independentFollowUp) && siblingSweep && SIBLING_ASSUMPTION_REVIEW_GUIDE,
